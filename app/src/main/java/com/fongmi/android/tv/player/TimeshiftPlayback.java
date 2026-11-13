@@ -78,6 +78,10 @@ public final class TimeshiftPlayback {
         return timeline.isReplaying();
     }
 
+    void onSourceRestart() {
+        timeline.onSourceRestart();
+    }
+
     private void updateWindow() {
         if (!isActive()) return;
         long end = clock.currentTimeMillis();
