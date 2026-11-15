@@ -7,7 +7,10 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
 import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.util.NullableType;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.DecoderManager;
 import androidx.media3.exoplayer.DecoderMode;
@@ -23,17 +26,22 @@ import androidx.media3.exoplayer.text.SecondaryTextOutput;
 import androidx.media3.exoplayer.text.SubtitleTranscriptSession;
 import androidx.media3.exoplayer.trackselection.DecodeTrackSelector;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
+import androidx.media3.exoplayer.trackselection.PreloadAudioTrackSelection;
 import androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector;
 import androidx.media3.exoplayer.trackselection.TrackSelector;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.player.subtitle.AndroidFontConfig;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.player.subtitle.SubtitleFileContent;
+import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.SubtitleSetting;
+
+import com.google.common.base.Function;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -53,6 +61,7 @@ final class ExoPlayerSession {
     private final LibassPlaybackSession libassPlaybackSession;
     private final SubtitleTranscriptSession subtitleTranscriptSession;
     private final DefaultPreloadManager preloadManager;
+    private final PreloadAudioTrackSelection preloadAudioSelection = new PreloadAudioTrackSelection();
     private final List<DecodeTrackSelector> trackSelectors = new ArrayList<>(2);
     private boolean audioPassThrough;
     private @DolbyVisionOutputPolicy.Mode int dolbyVisionOutputPolicy;
@@ -140,7 +149,9 @@ final class ExoPlayerSession {
     }
 
     private DecodeTrackSelector createTrackSelector() {
-        DecodeTrackSelector selector = ExoUtil.buildTrackSelector(decoderManager);
+        DecodeTrackSelector selector = preloadAudioSelection.createTrackSelector(App.get());
+        decoderManager.registerTrackSelector(selector);
+        ExoUtil.configureTrackSelector(selector);
         trackSelectors.add(selector);
         return selector;
     }
@@ -168,6 +179,7 @@ final class ExoPlayerSession {
     void preload(MediaItem mediaItem, long startPositionMs, Runnable onReady, Runnable onError) {
         PreloadRequest request = new PreloadRequest(mediaItem, Math.max(0, startPositionMs), onReady, onError);
         clearPreload();
+        preloadAudioSelection.set(mediaItem, findAudioPreference(mediaItem));
         preloadRequest = request;
         libassPlaybackSession.setPreloadMediaItem(mediaItem);
         subtitleTranscriptSession.setPreloadMediaItem(mediaItem);
@@ -175,8 +187,21 @@ final class ExoPlayerSession {
         preloadManager.invalidate();
     }
 
+    void updatePreloadAudioPreference() {
+        PreloadRequest request = preloadRequest;
+        if (request == null) return;
+        preloadAudioSelection.update(request.mediaItem(), findAudioPreference(request.mediaItem()));
+        preloadManager.invalidate();
+    }
+
     @Nullable
-    MediaSource usePreloadedMediaSource(MediaItem mediaItem) {
+    private Function<Tracks, @NullableType TrackSelectionOverride> findAudioPreference(MediaItem mediaItem) {
+        Track track = Track.find(mediaItem.mediaId).stream().filter(item -> item.getType() == C.TRACK_TYPE_AUDIO && !item.isSecondary()).findFirst().orElse(null);
+        return track == null ? null : tracks -> TrackUtil.findRestorationOverride(tracks, track);
+    }
+
+    @Nullable
+    private MediaSource usePreloadedMediaSource(MediaItem mediaItem) {
         PreloadRequest request = preloadRequest;
         if (request != null && mediaItem.equals(request.mediaItem())) return preloadManager.getMediaSource(request.mediaItem());
         clearPreload();
@@ -184,6 +209,7 @@ final class ExoPlayerSession {
     }
 
     MediaSource createMediaSource(MediaItem mediaItem) {
+        preloadAudioSelection.clear();
         MediaSource preloaded = usePreloadedMediaSource(mediaItem);
         return preloaded != null ? preloaded
                 : ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession)
@@ -191,12 +217,21 @@ final class ExoPlayerSession {
     }
 
     void clearPreload() {
+        preloadAudioSelection.clear();
+        detachPreload();
+    }
+
+    void detachPreload() {
         PreloadRequest request = preloadRequest;
         libassPlaybackSession.setPreloadMediaItem(null);
         subtitleTranscriptSession.setPreloadMediaItem(null);
         if (request == null) return;
         preloadRequest = null;
         preloadManager.remove(request.mediaItem());
+    }
+
+    void onTrackRestoreRequested() {
+        preloadAudioSelection.onTrackParametersRestored(player);
     }
 
     void release() {
