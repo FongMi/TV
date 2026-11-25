@@ -23,9 +23,12 @@ import com.github.bassaer.library.MDColor;
 import com.github.catvod.utils.RuntimeModule;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 public class ModuleDialog extends BaseAlertDialog {
+
+    private static final List<RuntimeModule> LEGACY_MODULES = List.of(RuntimeModule.BDJ, RuntimeModule.PYTHON, RuntimeModule.NODEJS, RuntimeModule.QUICKJS, RuntimeModule.THUNDER, RuntimeModule.MPV);
 
     private DialogModuleBinding binding;
     private ModuleViewModel model;
@@ -34,9 +37,9 @@ public class ModuleDialog extends BaseAlertDialog {
     private long progressBytes;
     private long transferSpeed;
 
-    public static ModuleDialog create(int index) {
+    public static ModuleDialog create(RuntimeModule module) {
         Bundle args = new Bundle();
-        args.putInt("index", index);
+        args.putString("module", module.name());
         ModuleDialog dialog = new ModuleDialog();
         dialog.setArguments(args);
         return dialog;
@@ -74,11 +77,17 @@ public class ModuleDialog extends BaseAlertDialog {
 
     @Override
     protected void initView() {
-        int index = requireArguments().getInt("index");
-        model = ModuleViewModel.get(requireActivity(), index == 0 ? RuntimeModule.BDJ : RuntimeModule.values()[index - 1]);
+        RuntimeModule module = getModule();
+        model = ModuleViewModel.get(requireActivity(), module);
         binding.title.setText(model.getTitle());
         model.getState().observe(this, this::render);
         model.getHealth().observe(this, health -> render(model.getState().getValue()));
+    }
+
+    private RuntimeModule getModule() {
+        Bundle args = requireArguments();
+        String name = args.getString("module");
+        return name == null ? LEGACY_MODULES.get(args.getInt("index", -1)) : RuntimeModule.valueOf(name);
     }
 
     @Override

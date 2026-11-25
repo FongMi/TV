@@ -286,6 +286,7 @@
     <string name="setting_on">On</string>
 
     <string name="module_bdj">BD-J</string>
+    <string name="module_ocr" translatable="false">OCR</string>
     <string name="module_thunder">Thunder</string>
     <string name="module_version">Version: %1$s</string>
     <string name="module_installing">Installing…</string>

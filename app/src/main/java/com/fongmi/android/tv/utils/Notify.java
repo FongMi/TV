@@ -50,13 +50,14 @@ public class Notify {
 
     public static String getError(Throwable e) {
         RuntimeModule.MissingException missing = RuntimeModule.MissingException.find(e);
-        if (missing != null) {
-            String title = missing.module == RuntimeModule.THUNDER ? ResUtil.getString(R.string.module_thunder) : missing.module.title;
-            return ResUtil.getString(R.string.error_module_missing, title);
-        }
+        if (missing != null) return getMissingModuleMessage(missing.module);
         for (Throwable current = e; current != null; current = current.getCause()) if (current instanceof ExtractException) return current.getMessage();
         for (Throwable current = e; current != null; current = current.getCause()) if (current instanceof SpiderLoadException) return ResUtil.getString(R.string.error_spider_load);
         return null;
+    }
+
+    public static String getMissingModuleMessage(RuntimeModule module) {
+        return ResUtil.getString(R.string.error_module_missing, ModuleUtil.getTitle(App.get(), module));
     }
 
     public static void show(Notification notification) {

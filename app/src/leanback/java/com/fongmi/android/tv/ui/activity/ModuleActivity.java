@@ -34,9 +34,9 @@ public class ModuleActivity extends BaseActivity {
 
     @Override
     protected void initView(Bundle savedInstanceState) {
-        models = new ModuleViewModel[]{ModuleViewModel.get(this, RuntimeModule.BDJ), ModuleViewModel.get(this, RuntimeModule.PYTHON), ModuleViewModel.get(this, RuntimeModule.NODEJS), ModuleViewModel.get(this, RuntimeModule.QUICKJS), ModuleViewModel.get(this, RuntimeModule.THUNDER), ModuleViewModel.get(this, RuntimeModule.MPV)};
-        items = new ItemModuleBinding[]{mBinding.bdj, mBinding.python, mBinding.nodejs, mBinding.quickjs, mBinding.thunder, mBinding.mpv};
-        for (int i = 0; i < items.length; i++) bind(items[i], models[i], i);
+        models = new ModuleViewModel[]{ModuleViewModel.get(this, RuntimeModule.BDJ), ModuleViewModel.get(this, RuntimeModule.PYTHON), ModuleViewModel.get(this, RuntimeModule.NODEJS), ModuleViewModel.get(this, RuntimeModule.QUICKJS), ModuleViewModel.get(this, RuntimeModule.THUNDER), ModuleViewModel.get(this, RuntimeModule.MPV), ModuleViewModel.get(this, RuntimeModule.OCR)};
+        items = new ItemModuleBinding[]{mBinding.bdj, mBinding.python, mBinding.nodejs, mBinding.quickjs, mBinding.thunder, mBinding.mpv, mBinding.ocr};
+        for (int i = 0; i < items.length; i++) bind(items[i], models[i]);
         mBinding.check.requestFocus();
     }
 
@@ -50,19 +50,18 @@ public class ModuleActivity extends BaseActivity {
         for (ModuleViewModel model : models) model.check();
     }
 
-    private void bind(ItemModuleBinding binding, ModuleViewModel model, int index) {
-        binding.getRoot().setOnClickListener(view -> select(index));
+    private void bind(ItemModuleBinding binding, ModuleViewModel model) {
+        binding.getRoot().setOnClickListener(view -> select(model));
         binding.icon.setImageResource(model.getIcon());
         binding.title.setText(model.getTitle());
         model.getState().observe(this, state -> render(binding, model, state));
     }
 
-    private void select(int index) {
-        ModuleViewModel model = models[index];
+    private void select(ModuleViewModel model) {
         ModuleViewModel.State state = model.getState().getValue();
         if (state.isPending()) confirmInstallation(model, state);
         else if (state.canInstall()) model.install();
-        else ModuleDialog.create(index).show(this);
+        else ModuleDialog.create(model.getModule()).show(this);
     }
 
     private void confirmInstallation(ModuleViewModel model, ModuleViewModel.State state) {

@@ -25,9 +25,11 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.utils.ApkCache;
+import com.fongmi.android.tv.utils.ModuleUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.RuntimeInstaller;
 import com.github.catvod.net.Download;
+import com.github.catvod.runtime.OcrRuntime;
 import com.github.catvod.runtime.PythonRuntime;
 import com.github.catvod.runtime.QuickJsRuntime;
 import com.github.catvod.runtime.ThunderRuntime;
@@ -137,9 +139,12 @@ public final class ModuleViewModel extends AndroidViewModel {
         check();
     }
 
+    public RuntimeModule getModule() {
+        return module;
+    }
+
     public String getTitle() {
-        if (module == RuntimeModule.THUNDER) return getApplication().getString(R.string.module_thunder);
-        return module.title;
+        return ModuleUtil.getTitle(getApplication(), module);
     }
 
     public int getIcon() {
@@ -150,6 +155,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             case QUICKJS -> R.drawable.ic_module_quickjs;
             case THUNDER -> R.drawable.ic_module_thunder;
             case MPV -> R.drawable.ic_module_mpv;
+            case OCR -> R.drawable.ic_module_ocr;
         };
     }
 
@@ -221,6 +227,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             case QUICKJS -> module.entry(QuickJsRuntime.class).check();
             case THUNDER -> module.entry(ThunderRuntime.class).check();
             case MPV -> MpvUtil.loadRuntime();
+            case OCR -> module.entry(OcrRuntime.class, module.requireRevision()).check();
         }
         signal.throwIfCanceled();
         return version;
