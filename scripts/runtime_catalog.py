@@ -20,6 +20,7 @@ MODULES = {
     "thunder": ("catvod-thunder-plugin-v1", "libxl_thunder_sdk.so"),
     "bdj": ("libbluray-1.4.1-openjdk8-zero-v1", None),
     "mpv": ("mpv-jni-ffmpeg-shared-v1", "libplayer.so"),
+    "ocr": ("subtitle-ocr-mlkit-v1", "libmlkit_google_ocr_pipeline.so"),
 }
 LIBRARIES = {
     "python": ("libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so", "libcrypto_chaquopy.so", "libssl_chaquopy.so", "libsqlite3_chaquopy.so", "libpython3.10.so", "libpython3.so", "libchaquopy_java.so"),
@@ -27,9 +28,17 @@ LIBRARIES = {
     "quickjs": ("libquickjs-wrapper.so",),
     "thunder": ("libxl_stat.so", "libxl_thunder_sdk.so"),
     "mpv": ("libmpv.so", "libplayer.so"),
+    "ocr": ("libmlkit_google_ocr_pipeline.so",),
 }
 PYTHON_ASSETS = ("app.imy", "build.json", "bootstrap.imy", "stdlib-common.imy", "stdlib-{abi}.imy", "requirements-common.imy", "requirements-{abi}.imy", "cacert.pem")
-JAVA_ENTRIES = {"python": "com.fongmi.chaquo.RuntimeEntry", "nodejs": "com.fongmi.nodejs.RuntimeEntry", "quickjs": "com.fongmi.quickjs.RuntimeEntry", "thunder": "com.xunlei.downloadlib.RuntimeEntry"}
+JAVA_ENTRIES = {
+    "python": "com.fongmi.chaquo.RuntimeEntry",
+    "nodejs": "com.fongmi.nodejs.RuntimeEntry",
+    "quickjs": "com.fongmi.quickjs.RuntimeEntry",
+    "thunder": "com.xunlei.downloadlib.RuntimeEntry",
+    "ocr": "com.fongmi.ocr.RuntimeEntry",
+}
+OCR_ASSET_PREFIX = "assets/mlkit-google-ocr-models/"
 BDJ_ARCHIVE = "assets/bdj/runtime.zip"
 BDJ_LIBRARIES = ("libjava.so", "libverify.so", "libzip.so", "libnet.so", "libnio.so", "server/libjvm.so")
 DEFAULT_URL = "https://github.com/FongMi/Release/releases/download/module"
@@ -51,16 +60,19 @@ def read_version(file, metadata):
     return code, name
 
 
-def read_catalog(file):
+def read_catalog(file, allow_missing_ocr=False):
     catalog = json.loads(file.read_text(encoding="utf-8"))
     if not isinstance(catalog, dict) or type(catalog.get("schema")) is not int or catalog["schema"] != 1:
         raise ValueError(f"{file.name}: invalid catalog schema")
     modules = catalog.get("modules")
-    if not isinstance(modules, list) or len(modules) != len(MODULES):
+    if not isinstance(modules, list):
         raise ValueError(f"{file.name}: incomplete runtime catalog")
     ids = set()
     for module in modules:
         verify_catalog_module(file, module, ids)
+    missing = MODULES.keys() - ids
+    if missing and not (allow_missing_ocr and missing == {"ocr"}):
+        raise ValueError(f"{file.name}: incomplete runtime catalog")
     return catalog
 
 
@@ -164,7 +176,7 @@ def verify_payload_path(file, path, module, libraries):
         if path not in libraries:
             raise ValueError(f"{file.name}: invalid runtime library path")
     else:
-        prefix = {"python": "assets/chaquopy/", "quickjs": "assets/js/", "nodejs": "assets/nodejs/"}.get(module)
+        prefix = {"python": "assets/chaquopy/", "quickjs": "assets/js/", "nodejs": "assets/nodejs/", "ocr": OCR_ASSET_PREFIX}.get(module)
         if prefix is None or not path.startswith(prefix) or ".." in path or "\\" in path or "//" in path or path.endswith("/"):
             raise ValueError(f"{file.name}: invalid runtime asset path")
 
@@ -178,6 +190,8 @@ def verify_required_payloads(file, module, abi, libraries, paths):
         raise ValueError(f"{file.name}: Node.js bootstrap is missing")
     if module == "quickjs" and not {"assets/js/lib/net.js", "assets/js/lib/spider.js"} <= paths:
         raise ValueError(f"{file.name}: QuickJS helpers are missing")
+    if module == "ocr" and not any(path.startswith(OCR_ASSET_PREFIX) for path in paths):
+        raise ValueError(f"{file.name}: OCR models are missing")
 
 
 def verify_elf(file, stream, abi):
@@ -298,7 +312,10 @@ def read_runtime_metadata(file, apk, module, abi):
 def verify_apk_payloads(file, apk, metadata, module, abi):
     if module in JAVA_ENTRIES:
         verify_java_runtime(file, apk, metadata, module)
-    for payload in read_payloads(file, metadata, module, abi):
+    payloads = read_payloads(file, metadata, module, abi)
+    if module == "ocr":
+        verify_ocr_payload_paths(file, apk, payloads)
+    for payload in payloads:
         if payload["path"].startswith("lib/") and apk.getinfo(payload["path"]).compress_type != ZIP_STORED:
             raise ValueError(f"{file.name}: {module} libraries must be stored uncompressed")
         verify_payload(file, apk, payload, abi)
@@ -306,6 +323,14 @@ def verify_apk_payloads(file, apk, metadata, module, abi):
         verify_bdj_archive(file, apk, abi)
     if module == "mpv":
         verify_mpv_runtime(file, apk, metadata, module, abi)
+
+
+def verify_ocr_payload_paths(file, apk, payloads):
+    expected = {payload["path"] for payload in payloads}
+    actual = [entry.filename for entry in apk.infolist()
+              if not entry.is_dir() and entry.filename.startswith(("lib/", OCR_ASSET_PREFIX))]
+    if set(actual) != expected or len(actual) != len(expected):
+        raise ValueError(f"{file.name}: OCR assets or libraries differ from the payload manifest")
 
 
 def read_manifest(file, module, abi, code, name, aapt2):
@@ -402,20 +427,15 @@ def publish(directory, output, aapt2="aapt2", url_base=DEFAULT_URL, base_catalog
     url = urlsplit(url_base)
     if url.scheme not in ("https", "http") or not url.netloc or url.query or url.fragment:
         raise ValueError("URL base must be an HTTP(S) directory without query or fragment")
-    catalog = read_catalog(base_catalog) if base_catalog is not None else {"schema": 1, "modules": []}
-    previous = {module["id"]: module for module in catalog["modules"]}
     selected = input_modules(directory) if base_catalog is not None else MODULES
-    modules, copies = {}, []
+    catalog = read_catalog(base_catalog, allow_missing_ocr="ocr" in selected) if base_catalog is not None else {"schema": 1, "modules": []}
+    modules = {module["id"]: module for module in catalog["modules"]}
+    copies = []
     for module in selected:
         current, pending = read_module_pair(directory, output, module, aapt2, url_base)
         copies.extend(pending)
-        if module in previous:
-            current = merge_published_module(module, current, previous[module])
-        modules[module] = current
-    if base_catalog is None:
-        catalog["modules"] = list(modules.values())
-    else:
-        catalog["modules"] = [modules.get(module["id"], module) for module in catalog["modules"]]
+        modules[module] = merge_published_module(module, current, modules[module]) if module in modules else current
+    catalog["modules"] = list(modules.values())
     for _, target, artifact in copies:
         check_existing(target, artifact)
     output.mkdir(parents=True, exist_ok=True)
@@ -427,7 +447,7 @@ def publish(directory, output, aapt2="aapt2", url_base=DEFAULT_URL, base_catalog
 
 def main():
     parser = argparse.ArgumentParser(description="Create catalog.json and versioned APKs from finalized runtime modules.")
-    parser.add_argument("directory", type=Path, help="Twelve finalized runtime APKs, or complete changed module pairs with --base-catalog")
+    parser.add_argument("directory", type=Path, help="Finalized runtime APKs for all modules, or complete changed module pairs with --base-catalog")
     parser.add_argument("--output", type=Path, required=True, help="Catalog and versioned APK directory")
     parser.add_argument("--aapt2", default="aapt2", help="Android SDK aapt2 executable")
     parser.add_argument("--url-base", default=DEFAULT_URL, help="Release asset directory URL")

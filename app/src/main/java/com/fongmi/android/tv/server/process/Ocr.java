@@ -144,6 +144,10 @@ public final class Ocr {
             Log.e("Ocr", "Unable to load OCR module", e);
             return error(Status.SERVICE_UNAVAILABLE, "ocr_module_unavailable");
         }
+        return recognizeText(runtime, bitmap, model);
+    }
+
+    private Response recognizeText(OcrRuntime runtime, Bitmap bitmap, String model) {
         try {
             Recognition result = model.equals(AUTO) ? recognizeAutomatically(runtime, bitmap) : recognizeModel(runtime, bitmap, MODELS.get(model));
             return textResponse(result);

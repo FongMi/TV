@@ -21,7 +21,7 @@ import {
 export const metadata: Metadata = {
   title: "本地 API",
   description:
-    "影視TV 本地 HTTP API：播放控制、裝置資訊、檔案管理、快取與同步的參數及範例。",
+    "影視TV 本地 HTTP API：播放控制、圖片辨識、裝置資訊、檔案管理、快取與同步的參數及範例。",
 };
 
 function ReferenceTable({
@@ -65,7 +65,7 @@ export default function LocalPage() {
   return (
     <DocsLayout
       title="本地 HTTP API"
-      lead="透過 App 的區域網路服務，控制播放、管理檔案與同步資料。"
+      lead="透過 App 的本地服務控制播放、辨識圖片、管理檔案與同步資料。"
     >
       <div className="docs-layout wrap">
         <DocsNav items={localSections} />
@@ -391,6 +391,38 @@ curl --data-urlencode "key=MEDIA_KEY" --data-urlencode "path=https://example.com
             <p>
               GET 回傳 JSON；停止或失敗後仍保留來源時，網址也會保留。
               不含封面 URL、UUID、序號或 MAC。
+            </p>
+          </section>
+
+          <section id="ocr">
+            <h2>圖片辨識（OCR）</h2>
+            <p>
+              OCR 僅接受 App 所在裝置的 <code>127.0.0.1</code> 連線。
+              安裝 OCR 模組後，可在同一位址開啟 <code>/ocr.html</code> 選圖辨識。
+            </p>
+            <p>
+              <code>GET /ocr/status</code> 以 JSON 回傳 <code>installed</code>（布林值），表示模組是否已安裝。
+            </p>
+            <p>
+              <code>POST /ocr</code> 接收原始圖片位元組，上限 32 MiB。
+              <code>Content-Type</code> 須對應實際格式（<code>image/png</code>、
+              <code>image/jpeg</code> 或 <code>image/bmp</code>）。
+              須提供 <code>Content-Length</code>，並省略 <code>Expect</code> 與 <code>Transfer-Encoding</code>。
+            </p>
+            <p>
+              網址參數 <code>model</code> 可用 <code>latin</code>（預設）、<code>chinese</code>、
+              <code>japanese</code> 或 <code>auto</code>。<code>auto</code> 先試日文，有假名就採用，
+              否則優先採用中文結果。
+            </p>
+            <CodeBlock label="HTTP" path="查詢模組與辨識圖片">
+              {`curl "http://127.0.0.1:9978/ocr/status"
+curl "http://127.0.0.1:9978/ocr?model=chinese" -H "Content-Type: image/png" -H "Expect:" --data-binary "@demo.png"`}
+            </CodeBlock>
+            <p>
+              辨識成功回傳 JSON，例如 <code>{'{"model":"chinese","text":"範例文字"}'}</code>。
+              <code>model</code> 是實際採用的模型，<code>text</code> 可能是空字串。
+              失敗時查看 JSON 的 <code>error</code>，例如 429 <code>ocr_busy</code>、
+              503 <code>ocr_module_missing</code> 或 503 <code>ocr_restart_required</code>。
             </p>
           </section>
 
