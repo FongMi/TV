@@ -98,6 +98,12 @@ public enum RuntimeModule {
         return info == null ? 0 : versionCode(info);
     }
 
+    public boolean supportsKoreanOcr() throws IOException {
+        if (this != OCR) return false;
+        PackageInfo info = getInstalledInfo();
+        return info != null && info.applicationInfo != null && info.applicationInfo.metaData != null && info.applicationInfo.metaData.getBoolean("com.fongmi.ocr.KOREAN");
+    }
+
     private synchronized PackageInfo getInstalledInfo() throws IOException {
         PackageInfo info = external().info;
         if (info != null) verifyPackage(info);
@@ -706,7 +712,9 @@ public enum RuntimeModule {
 
     private PackageInfo getExternalInfo() {
         try {
-            return Runtime.context().getPackageManager().getPackageInfo(getPackageName(), signatureFlags());
+            int flags = signatureFlags();
+            if (this == OCR) flags |= PackageManager.GET_META_DATA;
+            return Runtime.context().getPackageManager().getPackageInfo(getPackageName(), flags);
         } catch (PackageManager.NameNotFoundException e) {
             return null;
         }
