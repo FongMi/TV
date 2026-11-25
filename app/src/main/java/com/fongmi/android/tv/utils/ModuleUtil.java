@@ -9,11 +9,20 @@ import androidx.core.view.accessibility.AccessibilityNodeInfoCompat.Accessibilit
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ItemModuleBinding;
 import com.fongmi.android.tv.model.ModuleViewModel;
+import com.github.catvod.utils.RuntimeModule;
 import com.google.android.material.progressindicator.CircularProgressIndicator;
 
 import java.util.Arrays;
 
 public class ModuleUtil {
+
+    public static String getTitle(Context context, RuntimeModule module) {
+        return switch (module) {
+            case THUNDER -> context.getString(R.string.module_thunder);
+            case OCR -> context.getString(R.string.module_ocr);
+            default -> module.title;
+        };
+    }
 
     public static boolean isBusy(ModuleViewModel[] models) {
         return Arrays.stream(models).anyMatch(model -> model.getState().getValue().isBusy());

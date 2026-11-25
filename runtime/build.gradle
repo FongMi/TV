@@ -1,6 +1,7 @@
 import com.fongmi.gradle.AbiApkPackaging
 import com.fongmi.gradle.PrepareRuntimeIconTask
 import com.fongmi.gradle.PrepareRuntimeTask
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
     alias libs.plugins.android.application
@@ -11,7 +12,8 @@ def module = providers.gradleProperty('tvRuntimeModule').getOrElse('')
 def profile = AbiApkPackaging.RUNTIME_PROFILES[module]
 def engines = [python: 'chaquo', nodejs: 'nodejs', quickjs: 'quickjs', thunder: 'thunder']
 def engine = engines[module]
-if (!profile) throw new GradleException('Set -PtvRuntimeModule=python|nodejs|quickjs|thunder|bdj|mpv')
+def hasCode = profile?.entryClass != null
+if (!profile) throw new GradleException('Set -PtvRuntimeModule=python|nodejs|quickjs|thunder|bdj|mpv|ocr')
 
 def repository = layout.projectDirectory.dir('..')
 def appDirectory = repository.dir('app')
@@ -53,7 +55,7 @@ android {
         targetSdk = libs.versions.targetSdk.get().toInteger()
         versionCode = requestedVersionCode
         versionName = requestedVersionName
-        manifestPlaceholders = [runtimeLabel: profile.label, runtimeIcon: "ic_module_${module}".toString(), runtimeHasCode: engine != null]
+        manifestPlaceholders = [runtimeLabel: profile.label, runtimeIcon: "ic_module_${module}".toString(), runtimeHasCode: hasCode]
     }
 
     flavorDimensions = ['abi']
@@ -77,6 +79,13 @@ android {
         buildConfig = false
     }
 
+    if (module == 'ocr') {
+        sourceSets {
+            main.java.srcDir 'src/ocr/java'
+            arm64.manifest.srcFile 'src/ocr/AndroidManifest.xml'
+            arm32.manifest.srcFile 'src/ocr/AndroidManifest.xml'
+        }
+    }
     if (module in ['python', 'quickjs']) {
         sourceSets.main.java {
             srcDir repository.dir('catvod/src/main/java')
@@ -85,7 +94,7 @@ android {
     }
 
     compileOptions {
-        coreLibraryDesugaringEnabled = engine != null
+        coreLibraryDesugaringEnabled = hasCode
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }
@@ -124,7 +133,13 @@ android {
 dependencies {
     compileOnly project(':catvod')
     if (engine != null) implementation project(":${engine}")
-    if (engine != null) coreLibraryDesugaring libs.desugar
+    if (hasCode) coreLibraryDesugaring libs.desugar
+    if (module == 'ocr') {
+        implementation libs.mlkit.text.recognition
+        implementation libs.mlkit.text.recognition.chinese
+        implementation libs.mlkit.text.recognition.japanese
+        implementation libs.mlkit.text.recognition.korean
+    }
     if (module == 'quickjs') quickjsNative files(repository.file('quickjs/libs/runtime-release.aar'))
 }
 
@@ -142,6 +157,9 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     } else if (module == 'mpv') {
         archive = repository.file('app/libs/lib-mpvplayer-release.aar')
     }
+    def ocrArchives = module == 'ocr' ? variant.runtimeConfiguration.incoming.artifactView {
+        componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.google.mlkit' && id.module.startsWith('text-recognition') }
+    }.files : null
     def payload = tasks.register("prepare${variant.name.capitalize()}Runtime", PrepareRuntimeTask) { task ->
         task.module.set(module)
         task.abi.set(abi)
@@ -152,9 +170,10 @@ androidComponents.onVariants(androidComponents.selector().all()) { variant ->
         if (module == 'quickjs') task.bridgeArchive.set(bridgeArchive)
         if (module == 'python') task.cxxAar.set(repository.file('app/libs/lib-mpvplayer-release.aar'))
         if (module == 'mpv') task.ffmpegAar.set(repository.file('app/libs/lib-decoder-ffmpeg-release.aar'))
+        if (ocrArchives != null) task.ocrArchives.from(ocrArchives)
         task.outputDirectory.set(layout.buildDirectory.dir("generated/${variant.name}/payload"))
     }
-    if (!(module in ['python', 'nodejs', 'thunder'])) variant.sources.jniLibs.addGeneratedSourceDirectory(payload, { it.jniDirectory })
+    if (!(module in ['python', 'nodejs', 'thunder', 'ocr'])) variant.sources.jniLibs.addGeneratedSourceDirectory(payload, { it.jniDirectory })
     variant.sources.assets.addGeneratedSourceDirectory(payload, { it.assetsDirectory })
     variant.sources.res.addGeneratedSourceDirectory(icon, { it.resourceDirectory })
     variant.outputs.each { it.outputFileName.set("runtime-${module}-${abi.replace('-', '_')}.apk") }
