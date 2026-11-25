@@ -294,6 +294,13 @@ const entries: Entry[] = [
     keywords: "應用日誌 logcat 日誌資訊 日誌文字檔 純文字 UTF-8 診斷資料 原始日誌 512 KiB query 參數 匯出時間 狀態取樣時間 日誌筆數 缺漏 裝置命名 別名 循環播放",
   },
   {
+    title: "圖片辨識（OCR）",
+    description: "查詢 OCR 模組狀態，從本機圖片擷取文字",
+    href: "/local#ocr",
+    names: ["OCR", "/ocr", "/ocr/status", "/ocr.html", "圖片辨識"],
+    keywords: "OCR API 圖片文字辨識 GET /ocr/status POST /ocr latin chinese japanese auto",
+  },
+  {
     title: "播放狀態 /media",
     description: "播放狀態碼、位置、速率、媒體資訊與 JSON 回應",
     href: "/local#media",

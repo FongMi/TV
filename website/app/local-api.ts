@@ -6,6 +6,7 @@ export const localSections = [
   ["sync", "裝置同步"],
   ["remote", "網頁播放與遙控器"],
   ["logs", "日誌下載與分享"],
+  ["ocr", "圖片辨識（OCR）"],
   ["media", "播放狀態"],
   ["device", "裝置資訊"],
   ["files", "檔案管理"],
