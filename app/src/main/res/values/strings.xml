@@ -636,4 +636,79 @@
     <string name="dialog_min_choices">Select at least %1$d options</string>
     <string name="dialog_max_choices">Select at most %1$d options</string>
 
+    <string name="content_translate">Translate</string>
+    <string name="content_translation_language">Translation language</string>
+    <string name="content_translation_check_settings">Check the translation service settings.</string>
+    <string name="translation_service">Translation service</string>
+    <string name="translation_api_key">API key</string>
+    <string name="translation_model">Model</string>
+    <string name="translation_custom_model">Custom model ID</string>
+    <string name="translation_enable">Use this service</string>
+    <string name="translation_disabled">Off</string>
+    <string name="translation_enabled">On</string>
+    <string name="translation_needs_setup">Setup required</string>
+    <string name="translation_sort_active">↑ ↓ Move · OK Save · Back Cancel</string>
+    <string name="translation_sorting">Moving</string>
+    <string name="translation_auto_sort">Auto-sort</string>
+    <string name="translation_auto_sort_done">Services sorted by response time.</string>
+    <string name="translation_auto_sort_failed">No service passed the test. Order kept.</string>
+    <string name="translation_auto_sort_changed">Settings changed. Run auto-sort again.</string>
+    <string name="translation_save">Save</string>
+    <string name="translation_stop_test">Stop test</string>
+    <string name="translation_test_result">%1$s\n%2$s</string>
+    <string name="translation_no_service">Set up and enable a translation service in Player settings.</string>
+    <string name="translation_invalid_key">Enter a valid API key.</string>
+    <string name="translation_invalid_model">Enter a valid model name.</string>
+    <string name="translation_deepl" translatable="false">DeepL</string>
+    <string name="translation_mymemory" translatable="false">MyMemory</string>
+    <string name="translation_index" translatable="false">Bilibili</string>
+    <string name="translation_google_gtx" translatable="false">Google</string>
+    <string name="translation_gemini" translatable="false">Gemini</string>
+    <string name="translation_openai" translatable="false">OpenAI</string>
+    <string name="translation_claude" translatable="false">Claude</string>
+    <string name="translation_deepseek" translatable="false">DeepSeek</string>
+    <string name="translation_doubao">Doubao</string>
+    <string name="translation_chatgpt" translatable="false">ChatGPT</string>
+    <string name="chatgpt_sign_in">Sign in</string>
+    <string name="chatgpt_another_account">Use another ChatGPT account</string>
+    <string name="chatgpt_pending">Finish signing in on this device’s browser.</string>
+    <string name="chatgpt_permission">Sign in and allow ChatGPT plan usage to enable translation.</string>
+    <string name="chatgpt_error">ChatGPT sign-in failed or expired. Try again.</string>
+    <string name="chatgpt_browser_required">Install a browser on this device to sign in to ChatGPT.</string>
+    <string name="chatgpt_sign_out">Sign out</string>
+    <string name="chatgpt_usage">Usage</string>
+    <string name="chatgpt_signed_out_locally">Signed out on this device. You can also disconnect the app in ChatGPT settings.</string>
+    <string name="chatgpt_sign_out_error">Could not sign out. Try again.</string>
+    <string name="chatgpt_rate_limit">ChatGPT usage limit reached. Check Usage in translation service settings.</string>
+    <string name="chatgpt_plan_unavailable">ChatGPT plan usage is unavailable for this account or workspace.</string>
+    <string name="content_translation_reading">Reading subtitle file…</string>
+    <string name="content_translation_progress">Translating %1$d/%2$d</string>
+    <string name="content_translation_ready">Translation added to subtitle tracks</string>
+    <string name="content_translation_failed">Translation failed</string>
+    <string name="content_translation_rate_limited">Translation service rate limit reached. Try again later.</string>
+    <string name="content_translation_track">%1$s · %2$s (translation)</string>
+    <string name="content_translation_traditional_chinese">Traditional Chinese</string>
+    <string name="content_translation_simplified_chinese">Simplified Chinese</string>
+    <string name="content_translation_source">Subtitle %1$d</string>
+
+    <string name="content_translation_live">Translate current subtitle as it plays</string>
+
+    <string name="content_translation_embedded">Translate the selected embedded track</string>
+    <string name="content_translation_external">Translate the full track · %1$s</string>
+    <string name="content_translation_pgs">Recognize PGS subtitles</string>
+    <string name="content_translation_exists">Translated track already added</string>
+    <string name="content_translation_export">Export translated subtitles</string>
+    <string name="content_translation_export_downloads">Saved to Downloads</string>
+    <string name="content_translation_secondary_live">Translate secondary subtitles as they play</string>
+    <string name="content_translation_secondary_embedded">Translate the full secondary embedded track</string>
+    <string name="content_translation_secondary_pgs">Recognize secondary PGS subtitles</string>
+    <string name="content_translation_dvb">Recognize DVB subtitles</string>
+    <string name="content_translation_secondary_dvb">Recognize secondary DVB subtitles</string>
+    <string name="content_translation_ocr_model">Subtitle script</string>
+    <string name="content_translation_ocr_latin">Latin script</string>
+    <string name="content_translation_ocr_chinese">Chinese</string>
+    <string name="content_translation_ocr_japanese">Japanese</string>
+    <string name="content_translation_ocr_korean">Korean</string>
+    <string name="content_translation_ocr_progress">Recognizing subtitles %1$d</string>
+
 </resources>

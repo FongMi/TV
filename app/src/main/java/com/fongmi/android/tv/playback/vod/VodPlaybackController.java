@@ -309,7 +309,7 @@ public class VodPlaybackController {
 
     private void playEpisode(Episode item) {
         VodPlaybackState.PreloadEntry preload = preloader.consume(item);
-        host.stopPlaybackForRefresh();
+        host.stopPlaybackForEpisodeTransition();
         if (preload == null) {
             requestSelectedEpisode();
             return;
@@ -752,8 +752,9 @@ public class VodPlaybackController {
     private MediaMetadata publishPlaybackMetadata(Episode episode) {
         History history = state.getHistory();
         Result result = state.getPlayingRequest() == null ? null : state.getQuality();
-        VodPlaybackInfo.update(history, state.getFlag(), episode);
-        MediaMetadata metadata = VodPlaybackMedia.metadata(history, episode, result);
+        Flag flag = state.getFlag();
+        VodPlaybackInfo.update(history, flag, episode);
+        MediaMetadata metadata = VodPlaybackMedia.metadata(history, flag, episode, result);
         state.setPlaybackMetadata(metadata);
         host.renderPlaybackMetadata(metadata);
         return metadata;

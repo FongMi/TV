@@ -19,7 +19,6 @@ import com.fongmi.android.tv.databinding.DialogPlaybackContentBinding;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.fongmi.android.tv.utils.Util;
 
 import java.util.Objects;
 
@@ -49,15 +48,11 @@ public final class PlaybackContentDialog {
         showSheet(activity);
     }
 
-    private static boolean isSideSheet(FragmentActivity activity) {
-        return Util.isLeanback() || ResUtil.isLand(activity);
-    }
-
     private static void showSheet(FragmentActivity activity) {
         FragmentManager manager = activity.getSupportFragmentManager();
         if (manager.isStateSaved()) return;
         for (Fragment fragment : manager.getFragments()) if (fragment instanceof BottomSheet || fragment instanceof SideSheet) return;
-        if (isSideSheet(activity)) new SideSheet().show(manager, null);
+        if (PlaybackDialog.usesSideSheet(activity)) new SideSheet().show(manager, null);
         else new BottomSheet().show(manager, null);
     }
 
@@ -66,7 +61,7 @@ public final class PlaybackContentDialog {
         fragment.getView().post(() -> {
             if (!fragment.isAdded() || fragment.getParentFragmentManager().isStateSaved()) return;
             FragmentActivity activity = fragment.requireActivity();
-            if ((fragment instanceof SideSheet) == isSideSheet(activity)) return;
+            if ((fragment instanceof SideSheet) == PlaybackDialog.usesSideSheet(activity)) return;
             fragment.dismissNow();
             showSheet(activity);
         });
@@ -128,7 +123,7 @@ public final class PlaybackContentDialog {
 
         @Override
         protected int getWidth() {
-            return Math.min(ResUtil.dp2px(420), ResUtil.getScreenWidth() / 2);
+            return PlaybackDialog.getSideSheetWidth();
         }
 
         @Override

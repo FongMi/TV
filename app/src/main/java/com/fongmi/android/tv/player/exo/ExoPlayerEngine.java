@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.player.exo;
 
+import android.net.Uri;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -31,15 +32,25 @@ import androidx.media3.exoplayer.util.EventLogger;
 import androidx.media3.ui.PlayerView;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.bean.Sub;
+import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
+import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
+import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.server.LogSession;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.google.gson.JsonObject;
 
+import java.io.File;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+
+import okhttp3.WebSocket;
 
 public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
@@ -49,6 +60,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private final ExoPlayerEffect effect;
     private final ExoDiskPreload preload;
     private final ExoPlayer player;
+    private final AudioSubtitleTranslation audioTranslation;
     private final IsoNavigationPlayerController navigation;
     private final ExoPlaybackLog playbackLog = new ExoPlaybackLog();
     private final Runnable updateLog = this::updateEventLogger;
@@ -61,13 +73,22 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private boolean preloadAttached;
     private EndTrimMediaSource endingSource;
     private EndTrimMediaSource preloadEndingSource;
+    private Map<Uri, SubtitleFileVersion> subtitleVersions = new HashMap<>();
+    private Map<Uri, SubtitleFileVersion> preloadSubtitleVersions = new HashMap<>();
+    @Nullable private String pendingSubtitleId;
 
     public ExoPlayerEngine(Player.Listener listener) {
+        this(listener, RealtimeAudioTranslation::openSocket);
+    }
+
+    ExoPlayerEngine(Player.Listener listener, WebSocket.Factory translationSocket) {
         this.effect = new ExoPlayerEffect();
         this.preload = new ExoDiskPreload();
         this.provider = new ExoErrorMessageProvider();
-        this.session = new ExoPlayerSession(effect.getAudioProcessor());
+        PcmSubtitleTap translationTap = new PcmSubtitleTap(effect.getAudioProcessor());
+        this.session = new ExoPlayerSession(translationTap);
         this.player = session.player();
+        this.audioTranslation = new AudioSubtitleTranslation(player, translationTap, translationSocket, this::getAudioTranslationOutputError);
         this.navigation = new IsoNavigationPlayerController(player);
         this.subtitles = new ExoSubtitleController(session, navigation.getPlayer());
         this.navigation.getPlayer().addListener(listener);
@@ -101,6 +122,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     private void onAudioOutputChanged() {
         effect.applyAudioEffect();
+        audioTranslation.onOutputChanged();
         if (audioOutputListener != null) audioOutputListener.run();
     }
 
@@ -156,6 +178,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     public void setTunnelingEnabled(boolean enabled) {
         session.setTunnelingEnabled(enabled);
+        if (enabled) audioTranslation.onTunnelingEnabled();
     }
 
     @Override
@@ -165,6 +188,27 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     public ExoPlayer getExoPlayer() {
         return player;
+    }
+
+    @Override
+    public int getAudioSubtitleTranslationError() {
+        int error = getAudioTranslationOutputError();
+        return error == AudioSubtitleTranslation.OUTPUT_PENDING ? R.string.audio_translation_pcm : error;
+    }
+
+    private int getAudioTranslationOutputError() {
+        if (OutputSetting.isTunnelingEnabled()) return R.string.audio_translation_tunneling;
+        return switch (player.getAudioProcessingSupport()) {
+            case ExoPlayer.AUDIO_PROCESSING_SUPPORTED -> 0;
+            case ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE -> AudioSubtitleTranslation.OUTPUT_PENDING;
+            case ExoPlayer.AUDIO_PROCESSING_UNSUPPORTED_PASSTHROUGH -> R.string.audio_translation_passthrough;
+            default -> R.string.audio_translation_pcm;
+        };
+    }
+
+    @Override
+    public AudioSubtitleTranslation getAudioSubtitleTranslation() {
+        return audioTranslation;
     }
 
     public FfmpegMotionInterpolationController getMotionInterpolationController() {
@@ -194,6 +238,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void release() {
+        audioTranslation.stop();
         LogSession.get().removeListener(logListener);
         App.removeCallbacks(updateLog);
         if (eventLogger != null) {
@@ -236,18 +281,127 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
+        cancelPendingSubtitleSelection();
         this.spec = spec;
+        session.libassSubtitleController().clearPendingTrackSelections();
         session.clearPreloadAudioPreference();
         clearPreloadQueue();
         MediaItem item = MediaItemFactory.from(this.spec);
         MediaSource source = navigation.prepareMediaSource(App.get(),
                 session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(this.spec.getHeaders(), this.spec.getAuth()));
         if (source == null) return false;
+        subtitleVersions = readSubtitleVersions(item);
         endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, this.spec.getEnding());
         if (endingSource != null) source = endingSource;
         effect.clearAudioEffect();
         player.setMediaSource(source, startPositionMs);
         preload.start(player, item);
+        return true;
+    }
+
+    @Override
+    public boolean supportsCurrentSubtitleText(TrackSelectionOverride selection) {
+        return session.libassSubtitleController().supportsCurrentSubtitleText(selection, session.subtitleTranscriptSession());
+    }
+
+    @Override
+    public String getCurrentSubtitleText(TrackSelectionOverride selection) {
+        return session.libassSubtitleController().getCurrentSubtitleText(selection, session.subtitleTranscriptSession());
+    }
+
+    @Nullable
+    @Override
+    public Uri getExternalSubtitleUri(TrackSelectionOverride selection) {
+        Format format = selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
+        MediaItem.SubtitleConfiguration source = session.subtitleTranscriptSession().getExternalSubtitle(format);
+        return source == null ? null : source.uri;
+    }
+
+    @Override
+    public int getMatroskaSubtitleTrackNumber(TrackSelectionOverride selection) {
+        return session.libassSubtitleController().getMatroskaSubtitleTrackNumber(selection, session.subtitleTranscriptSession());
+    }
+
+    @Override
+    public boolean addSubtitle(Sub sub) {
+        EndTrimMediaSource source = endingSource;
+        if (source == null || navigation.isStarted() || player.isCurrentMediaItemLive()) return false;
+        int state = player.getPlaybackState();
+        if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) return false;
+        MediaItem.SubtitleConfiguration subtitle = MediaItemFactory.buildSubConfig(sub, C.SELECTION_FLAG_AUTOSELECT);
+        SubtitleFileVersion version = readSubtitleVersion(subtitle.uri);
+        SubtitleFileVersion previousVersion = subtitleVersions.get(subtitle.uri);
+        if (previousVersion != null && !previousVersion.equals(version)) return false;
+        if (selectSideloadedSubtitle(player.getCurrentTracks(), subtitle.id)) return true;
+        if (!source.addSideloadedSubtitle(subtitle)) return false;
+        if (version != null) subtitleVersions.put(subtitle.uri, version);
+        pendingSubtitleId = subtitle.id;
+        return true;
+    }
+
+    private Map<Uri, SubtitleFileVersion> readSubtitleVersions(MediaItem item) {
+        Map<Uri, SubtitleFileVersion> versions = new HashMap<>();
+        if (item.localConfiguration == null) return versions;
+        for (MediaItem.SubtitleConfiguration subtitle : item.localConfiguration.subtitleConfigurations) {
+            SubtitleFileVersion version = readSubtitleVersion(subtitle.uri);
+            if (version != null) versions.put(subtitle.uri, version);
+        }
+        return versions;
+    }
+
+    @Nullable
+    private SubtitleFileVersion readSubtitleVersion(Uri uri) {
+        if (!"file".equals(uri.getScheme())) return null;
+        String path = uri.getPath();
+        if (path == null) return null;
+        File file = new File(path);
+        return new SubtitleFileVersion(file.lastModified(), file.length());
+    }
+
+    @Override
+    public void cancelPendingSubtitleSelection() {
+        pendingSubtitleId = null;
+    }
+
+    @Override
+    public void selectPendingSubtitle(Tracks tracks) {
+        if (pendingSubtitleId != null) selectSideloadedSubtitle(tracks, pendingSubtitleId);
+    }
+
+    private boolean selectSideloadedSubtitle(Tracks tracks, String id) {
+        Tracks.Group group = findSideloadedSubtitle(tracks, id);
+        if (group == null) return false;
+        cancelPendingSubtitleSelection();
+        if (group.isTrackSupported(0)) selectSubtitleTrack(group);
+        return true;
+    }
+
+    @Nullable
+    private Tracks.Group findSideloadedSubtitle(Tracks tracks, String id) {
+        for (Tracks.Group group : tracks.getGroups()) {
+            if (group.getType() != C.TRACK_TYPE_TEXT || group.length != 1) continue;
+            String formatId = group.getTrackFormat(0).id;
+            if (formatId != null && (formatId.equals(id) || formatId.endsWith(":" + id))) return group;
+        }
+        return null;
+    }
+
+    private void selectSubtitleTrack(Tracks.Group group) {
+        TrackSelectionOverride selection = new TrackSelectionOverride(group.getMediaTrackGroup(), 0);
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).setOverrideForType(selection).build());
+    }
+
+    @Override
+    public boolean canAddTranslatedSubtitle() {
+        int state = player.getPlaybackState();
+        return spec != null && !navigation.isStarted() && (state == Player.STATE_READY || state == Player.STATE_BUFFERING) && player.isCurrentMediaItemSeekable() && !player.isCurrentMediaItemLive() && ConcatenatingUrl.parse(spec.getUrl()).isEmpty();
+    }
+
+    @Override
+    public boolean addTranslatedSubtitle(PlaySpec spec, MediaItem.SubtitleConfiguration subtitle) {
+        long positionMs = player.getCurrentPosition();
+        if (!session.libassSubtitleController().replaceSourcePreservingTrackSelections(() -> setMediaItem(spec, positionMs))) return false;
+        player.prepare();
         return true;
     }
 
@@ -277,6 +431,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         clearPreload();
         preloadSpec = spec;
         preloadItem = item;
+        preloadSubtitleVersions = readSubtitleVersions(item);
         session.preload(item, startPositionMs, () -> onPreloadReady(item, spec, startPositionMs), () -> onPreloadError(item, onError));
         return true;
     }
@@ -307,7 +462,10 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     public PlaySpec consumePreload(MediaItem item) {
         if (!preloadAttached || player.getCurrentMediaItemIndex() <= 0 || preloadItem == null || !preloadItem.equals(item)) return null;
         spec = preloadSpec;
+        cancelPendingSubtitleSelection();
         endingSource = preloadEndingSource;
+        subtitleVersions = preloadSubtitleVersions;
+        preloadSubtitleVersions = new HashMap<>();
         preloadEndingSource = null;
         preloadSpec = null;
         preloadItem = null;
@@ -333,6 +491,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     private void clearPreloadQueue() {
+        preloadSubtitleVersions.clear();
         preloadEndingSource = null;
         preloadSpec = null;
         preloadItem = null;
@@ -353,18 +512,18 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     @Override
+    public void setSubtitleOutputVisibility(boolean primaryVisible, boolean secondaryVisible) {
+        subtitles.setSubtitleOutputVisibility(primaryVisible, secondaryVisible);
+    }
+
+    @Override
     public SubtitleSelectionState getSubtitleSelectionState() {
         return subtitles.getSubtitleSelectionState();
     }
 
     @Override
     public SubtitleContent getSubtitleContent(TrackSelectionOverride selection) {
-        SubtitleSelectionState state = subtitles.getSubtitleSelectionState();
-        boolean isPrimary = state.isPrimary(selection);
-        if (!isPrimary && !state.isActiveSecondary(selection)) return SubtitleContent.UNSUPPORTED;
-        Format format = selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
-        SubtitleOffsets offsets = getSubtitleOffsets();
-        return session.subtitleTranscriptSession().getContent(format, isPrimary ? offsets.primaryMs : offsets.secondaryMs);
+        return session.libassSubtitleController().getSubtitleContent(selection, session.subtitleTranscriptSession());
     }
 
     @Override
@@ -414,6 +573,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void stop() {
+        cancelPendingSubtitleSelection();
+        subtitleVersions.clear();
         clearPreloadQueue();
         preload.stop();
         if (navigation.isStarted()) navigation.close();
@@ -438,5 +599,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         player.seekToDefaultPosition();
         player.prepare();
         return ErrorAction.RECOVERED;
+    }
+
+    private record SubtitleFileVersion(long modified, long length) {
     }
 }

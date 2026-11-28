@@ -97,6 +97,10 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         return ProgressiveIsoCache.withDiskCache(factory, sharedCache);
     }
 
+    public static DataSource.Factory createDataSourceFactoryForMediaItem(MediaItem item) {
+        return createDataSourceFactory(ExoUtil.extractHeaders(item), ExoUtil.extractAuth(item));
+    }
+
     public static synchronized Cache getCache() {
         if (cache != null) return cache;
         File dir = Path.exoCache();
@@ -139,25 +143,29 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     @Override
     public MediaSource createMediaSource(@NonNull MediaItem mediaItem) {
         List<ConcatenatingUrl.Segment> segments = ConcatenatingUrl.parse(mediaItem.localConfiguration.uri.toString());
-        MediaSource.Factory factory = createMediaSourceFactory(mediaItem);
-        if (segments.isEmpty()) return factory.createMediaSource(mediaItem);
+        SubtitleTranscript transcript = new SubtitleTranscript(mediaItem);
+        MediaSource.Factory factory = createMediaSourceFactory(mediaItem, transcript);
+        MediaSource source = segments.isEmpty() ? factory.createMediaSource(mediaItem) : createConcatenatingMediaSource(mediaItem, factory, segments);
+        return subtitleTranscriptSession.bindToSource(source, transcript);
+    }
+
+    private MediaSource createConcatenatingMediaSource(MediaItem mediaItem, MediaSource.Factory factory, List<ConcatenatingUrl.Segment> segments) {
         ConcatenatingMediaSource2.Builder builder = new ConcatenatingMediaSource2.Builder().setMediaItem(mediaItem);
         for (ConcatenatingUrl.Segment segment : segments) builder.add(factory.createMediaSource(mediaItem.buildUpon().setUri(UriUtil.uri(segment.url())).build()), segment.durationMs());
         return builder.build();
     }
 
-    private MediaSource.Factory createMediaSourceFactory(MediaItem mediaItem) {
-        SubtitleTranscript transcript = subtitleTranscriptSession.forMediaItem(mediaItem);
+    private MediaSource.Factory createMediaSourceFactory(MediaItem mediaItem, SubtitleTranscript transcript) {
         ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory().setMp4ClearKeys(
                 LocalClearKeyLicense.parse(mediaItem.localConfiguration.drmConfiguration));
         SubtitleParser.Factory subtitleParserFactory;
         if (libassPlaybackSession.isAvailable()) {
-            LibassPlaybackSession.MediaComponents components = libassPlaybackSession.createMediaComponents(mediaItem, extractorsFactory, transcript);
+            LibassPlaybackSession.MediaComponents components = libassPlaybackSession.createMediaComponentsForSource(extractorsFactory, transcript);
             extractorsFactory = components.extractorsFactory;
             subtitleParserFactory = components.subtitleParserFactory;
         } else subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);
-        DataSource.Factory dataSourceFactory = createDataSourceFactory(ExoUtil.extractHeaders(mediaItem), ExoUtil.extractAuth(mediaItem));
-        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).setSubtitleParserFactory(subtitleParserFactory);
+        DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);
+        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).setSubtitleParserFactory(subtitleParserFactory).enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
     }
 

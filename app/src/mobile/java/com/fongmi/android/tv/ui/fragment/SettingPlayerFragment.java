@@ -56,6 +56,9 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
         mBinding.background.setOnClickListener(this::onBackground);
         mBinding.buffer.setOnClickListener(this::onBuffer);
         mBinding.preload.setOnClickListener(this::onPreload);
+        mBinding.danmaku.setOnClickListener(this::onDanmaku);
+        mBinding.subtitleServices.setOnClickListener(this::onSubtitleServices);
+        mBinding.translationService.setOnClickListener(this::onTranslationService);
         mBinding.ua.setOnClickListener(this::onUa);
     }
 
@@ -109,8 +112,20 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
         ((HomeActivity) requireActivity()).change(4);
     }
 
+    private void onDanmaku(View view) {
+        ((HomeActivity) requireActivity()).change(3);
+    }
+
     private void onOutput(View view) {
         ((HomeActivity) requireActivity()).change(5);
+    }
+
+    private void onSubtitleServices(View view) {
+        ((HomeActivity) requireActivity()).showSubtitleServices();
+    }
+
+    private void onTranslationService(View view) {
+        ((HomeActivity) requireActivity()).showTranslationServices();
     }
 
     private void onUa(View view) {
