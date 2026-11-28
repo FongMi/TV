@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "revision": 1,
+  "models": {
+    "GEMINI": ["gemini-3.5-flash-lite", "gemini-3.8-flash"],
+    "OPENAI": ["gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol"],
+    "CLAUDE": ["claude-haiku-5-5", "claude-sonnet-5-5"],
+    "DEEPSEEK": ["deepseek-flash", "deepseek-v4-pro"],
+    "DOUBAO": ["doubao-seed-2-1-lite-260915", "doubao-seed-2-1-pro-260915"],
+    "CLOUDFLARE": ["@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3.8-27b"]
+  }
+}

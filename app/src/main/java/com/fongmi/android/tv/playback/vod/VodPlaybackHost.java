@@ -72,6 +72,10 @@ public interface VodPlaybackHost {
 
     void stopPlaybackForRefresh();
 
+    default void stopPlaybackForEpisodeTransition() {
+        stopPlaybackForRefresh();
+    }
+
     void resetPlaybackForError(String msg);
 
     void replay(long position);

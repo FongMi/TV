@@ -102,6 +102,7 @@ dependencies {
     implementation fileTree(dir: "libs", include: ["*.aar"])
     implementation project(':catvod')
     implementation libs.appcompat
+    implementation libs.concurrent.futures
     implementation libs.lifecycle.service
     implementation libs.media
     implementation libs.palette
@@ -120,9 +121,12 @@ dependencies {
     implementation libs.lottie
     implementation libs.material
     implementation libs.materialdesigncolors
+    implementation libs.jsoup
     implementation libs.nanohttpd
     implementation libs.newpipeextractor
+    implementation libs.opencc4j
     implementation libs.permissionx
+    implementation libs.protobuf.javalite
     implementation libs.simple.xml
     implementation libs.textdrawable
     leanbackImplementation libs.leanback

@@ -1,0 +1,15 @@
+<resources>
+
+    <string name="subtitle_service_title">字幕服務</string>
+    <string name="subtitle_service_assrt">偽射手網</string>
+    <string name="subtitle_service_shooter">射手網</string>
+    <string name="subtitle_service_no_ready">請先設定並啟用字幕服務。</string>
+    <string name="subtitle_service_invalid_token">請輸入有效的 Token。</string>
+    <string name="subtitle_source_title">搜尋來源</string>
+    <string name="subtitle_source_all">全部來源</string>
+    <string name="subtitle_search_title">片名</string>
+    <string name="subtitle_search_episode">集數</string>
+    <string name="subtitle_search_episode_invalid">請輸入集數，例如 5 或 S02E05。</string>
+    <string name="subtitle_search_failed_sources">搜尋失敗：%1$s</string>
+
+</resources>

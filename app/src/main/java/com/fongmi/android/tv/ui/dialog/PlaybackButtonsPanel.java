@@ -416,7 +416,7 @@ final class PlaybackButtonsPanel {
     }
 
     private void updateItemSpacing() {
-        int spacing = owner.getResources().getInteger(page == EDIT ? R.integer.mpv_script_action_spacing : R.integer.mpv_script_item_spacing);
+        int spacing = owner.getResources().getInteger(page == EDIT ? R.integer.playback_action_spacing : R.integer.mpv_script_item_spacing);
         if (itemSpacing == spacing) return;
         if (itemDecoration != null) binding.items.removeItemDecoration(itemDecoration);
         itemSpacing = spacing;
@@ -569,7 +569,7 @@ final class PlaybackButtonsPanel {
 
         @Override
         public int getItemViewType(int position) {
-            return page == EDIT ? R.layout.adapter_mpv_script_action : R.layout.adapter_mpv_script;
+            return page == EDIT ? R.layout.item_playback_action : R.layout.adapter_mpv_script;
         }
 
         @Override

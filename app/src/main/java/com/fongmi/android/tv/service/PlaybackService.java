@@ -343,9 +343,19 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     private void stopPlayback() {
+        stopPlayback(player::stop);
+    }
+
+    public boolean stopPlaybackForEpisodeTransition(NavigationCallback owner) {
+        if (!ownsBinding(owner)) return false;
+        stopPlayback(player::stopForEpisodeTransition);
+        return true;
+    }
+
+    private void stopPlayback(Runnable stopPlayer) {
         liveMetadata.cancel();
         cancelNavigation();
-        player.stop();
+        stopPlayer.run();
         Source.get().stop();
     }
 

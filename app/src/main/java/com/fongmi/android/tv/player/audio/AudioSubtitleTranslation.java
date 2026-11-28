@@ -1,0 +1,316 @@
+package com.fongmi.android.tv.player.audio;
+
+import android.os.Handler;
+import android.util.Log;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
+import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.Tracks;
+
+import com.fongmi.android.tv.R;
+
+import java.util.Objects;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import java.util.function.IntSupplier;
+
+import okhttp3.WebSocket;
+
+public final class AudioSubtitleTranslation implements Player.Listener {
+
+    public static final int OUTPUT_PENDING = -1;
+
+    private static final String TAG = "SubtitleTranslation";
+    private static final int UPDATE_INTERVAL_MS = 40;
+    private final Player player;
+    private final AudioPcmSource tap;
+    private final IntSupplier outputError;
+    private final WebSocket.Factory factory;
+    private final Handler handler;
+    private final Runnable update = this::update;
+    @Nullable private AudioTranslationService.Selection selection;
+    @Nullable private Consumer<String> subtitle;
+    @Nullable private IntConsumer failure;
+    @Nullable private Object captureToken;
+    @Nullable private TrackSelectionOverride selectedAudio;
+    @Nullable private Object selectedAudioPeriod;
+    @Nullable private MediaItem sourceItem;
+    @Nullable private AudioPcmSource.Stream blockedStream;
+    @Nullable private AudioPcmSource.Stream lastStream;
+    @Nullable private RealtimeAudioTranslation session;
+    @Nullable private AudioPcmSource.Stream sessionStream;
+    private long subtitleOffsetMs;
+    private boolean drainingCapture;
+    private String displayed = "";
+
+    public AudioSubtitleTranslation(Player player, AudioPcmSource tap, WebSocket.Factory factory, IntSupplier outputError) {
+        this.player = player;
+        this.tap = tap;
+        this.factory = factory;
+        this.outputError = outputError;
+        this.handler = new Handler(player.getApplicationLooper());
+    }
+
+    public void start(AudioTranslationService.Selection selection, Consumer<String> subtitle, IntConsumer failure) {
+        stop();
+        this.selection = selection;
+        this.subtitle = subtitle;
+        this.failure = failure;
+        this.selectedAudio = AudioTranslationService.selectedAudioTrack(player.getCurrentTracks());
+        this.selectedAudioPeriod = getCurrentPeriodUid();
+        this.sourceItem = player.getCurrentMediaItem();
+        this.lastStream = tap.stream();
+        player.addListener(this);
+        update();
+    }
+
+    public boolean isEnabled() {
+        return selection != null;
+    }
+
+    public void setSubtitleOffsetMs(long offsetMs) {
+        subtitleOffsetMs = offsetMs;
+        if (session != null) session.setSubtitleOffsetMs(offsetMs);
+    }
+
+    public void stop() {
+        if (!isEnabled()) return;
+        player.removeListener(this);
+        handler.removeCallbacks(update);
+        stopCapture("stop");
+        selection = null;
+        subtitle = null;
+        failure = null;
+        blockedStream = null;
+        lastStream = null;
+        selectedAudio = null;
+        selectedAudioPeriod = null;
+        sourceItem = null;
+    }
+
+    private void stopCapture(String reason) {
+        disableCapture();
+        resetSession(reason);
+    }
+
+    private void disableCapture() {
+        if (captureToken == null) return;
+        captureToken = null;
+        drainingCapture = false;
+        tap.capture(null);
+    }
+
+    private void finishPlayback() {
+        Object token = captureToken;
+        if (token == null || drainingCapture) return;
+        drainingCapture = true;
+        long positionUs = player.getCurrentPosition() * 1_000;
+        tap.drain(() -> finishPlayback(token, positionUs));
+    }
+
+    private void finishPlayback(Object token, long positionUs) {
+        if (captureToken != token) return;
+        drainingCapture = false;
+        if (prepareSession()) session.finish(positionUs);
+        disableCapture();
+    }
+
+    private void resetSession(String reason) {
+        if (drainingCapture) disableCapture();
+        if (session != null) session.close(reason);
+        session = null;
+        sessionStream = null;
+        show("");
+    }
+
+    private void show(String text) {
+        if (text.equals(displayed)) return;
+        displayed = text;
+        if (subtitle != null) subtitle.accept(text);
+    }
+
+    public void onOutputChanged() {
+        if (!isEnabled()) return;
+        int error = outputError.getAsInt();
+        if (error != 0 && error != OUTPUT_PENDING) failPlayback(error, "output");
+    }
+
+    public void onTunnelingEnabled() {
+        if (isEnabled()) failPlayback(R.string.audio_translation_tunneling, "tunneling");
+    }
+
+    public void resetForEpisode() {
+        if (!isEnabled()) return;
+        blockedStream = lastStream;
+        stopCapture("episode");
+    }
+
+    @Override
+    public void onPlaybackSuppressionReasonChanged(int reason) {
+        if (reason != Player.PLAYBACK_SUPPRESSION_REASON_NONE && player.getPlaybackState() != Player.STATE_ENDED) stopCapture("playback_suppressed");
+    }
+
+    @Override
+    public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
+        if (!playWhenReady && reason != Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) stopCapture("pause");
+    }
+
+    @Override
+    public void onPlaybackStateChanged(int state) {
+        if (state == Player.STATE_ENDED) finishPlayback();
+        else if (state == Player.STATE_IDLE) stopCapture("idle");
+    }
+
+    @Override
+    public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
+        boolean periodChanged = !Objects.equals(oldPosition.periodUid, newPosition.periodUid);
+        if (periodChanged || reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION || reason == Player.DISCONTINUITY_REASON_SKIP || reason == Player.DISCONTINUITY_REASON_SEEK && oldPosition.positionMs != newPosition.positionMs) awaitNewStream("discontinuity");
+        else if (reason == Player.DISCONTINUITY_REASON_SEEK) resetSession("seek");
+    }
+
+    @Override
+    public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
+        if (requiresSourceLanguage() && mediaItem != null && !isSameSource(mediaItem)) fail(R.string.audio_translation_language_missing);
+        else resetSession("media_item");
+    }
+
+    @Override
+    public void onTracksChanged(@NonNull Tracks tracks) {
+        if (tracks.isEmpty()) return;
+        TrackSelectionOverride next = AudioTranslationService.selectedAudioTrack(tracks);
+        Object periodUid = getCurrentPeriodUid();
+        if (selectedAudio != null && !selectedAudio.equals(next) && player.getPlaybackState() != Player.STATE_ENDED) {
+            if (next != null && requiresSourceLanguage()) {
+                fail(R.string.audio_translation_language_missing);
+                return;
+            }
+            if (Objects.equals(selectedAudioPeriod, periodUid)) restartForAudioTrackChange();
+        }
+        if (next != null) {
+            selectedAudio = next;
+            selectedAudioPeriod = periodUid;
+        }
+    }
+
+    private void restartForAudioTrackChange() {
+        if (tap.restartCaptureOnTrackChange()) {
+            blockedStream = null;
+            stopCapture("audio_track");
+        } else {
+            awaitNewStream("audio_track");
+        }
+    }
+
+    private boolean requiresSourceLanguage() {
+        return selection != null && !selection.service().sourceLanguages().isEmpty();
+    }
+
+    private boolean isSameSource(MediaItem item) {
+        if (sourceItem == null || !sourceItem.mediaId.equals(item.mediaId)) return false;
+        return sourceItem.localConfiguration != null && item.localConfiguration != null && sourceItem.localConfiguration.uri.equals(item.localConfiguration.uri);
+    }
+
+    private void awaitNewStream(String reason) {
+        blockedStream = lastStream;
+        resetSession(reason);
+    }
+
+    private void update() {
+        if (!isEnabled()) return;
+        int state = player.getPlaybackState();
+        if (session != null && session.isFinishing()) {
+            updateFinishingSession();
+        } else if (player.getPlayWhenReady() && player.getPlaybackSuppressionReason() == Player.PLAYBACK_SUPPRESSION_REASON_NONE && (state == Player.STATE_BUFFERING || state == Player.STATE_READY)) {
+            if (captureToken == null) {
+                captureToken = new Object();
+                if (!tap.capture(captureToken)) {
+                    failPlayback(R.string.audio_translation_pcm, "capture");
+                    return;
+                }
+            }
+            boolean playing = player.isPlaying();
+            if (playing || state == Player.STATE_BUFFERING) updateSession(playing);
+        }
+        if (isEnabled()) handler.postDelayed(update, UPDATE_INTERVAL_MS);
+    }
+
+    private void updateFinishingSession() {
+        int error = session.getError();
+        if (error != 0) {
+            fail(error);
+            return;
+        }
+        boolean finished = session.isFinished();
+        String text = session.getSubtitle();
+        if (finished && text.isEmpty() && !session.hasPendingSubtitles()) resetSession("finish");
+        else show(text);
+    }
+
+    private void updateSession(boolean playing) {
+        if ((playing || session == null) && (outputError.getAsInt() != 0 || !prepareSession())) return;
+        int error = session.getError();
+        if (error != 0) {
+            fail(error);
+        } else if (playing) {
+            session.setPlaybackPositionUs(player.getCurrentPosition() * 1_000);
+            show(session.getSubtitle());
+        }
+    }
+
+    private boolean prepareSession() {
+        AudioPcmSource.Stream stream = tap.stream();
+        if (stream == null || isBlockedStream(stream) || !isCurrentStream(stream)) {
+            resetSession("stream_unavailable");
+            return false;
+        }
+        lastStream = stream;
+        blockedStream = null;
+        TranslationPcmBuffer queue = stream.queue();
+        if (session != null && sessionStream != stream) resetSession("pcm_stream");
+        if (queue == null || queue.token != captureToken) return false;
+        return session != null || openSession(stream, queue);
+    }
+
+    private boolean openSession(AudioPcmSource.Stream stream, TranslationPcmBuffer queue) {
+        AudioTranslationService.Selection current = Objects.requireNonNull(selection);
+        if (requiresSourceLanguage() && !current.service().sourceLanguages().contains(current.sourceLanguage())) {
+            failPlayback(R.string.audio_translation_language_missing, "language");
+            return false;
+        }
+        session = new RealtimeAudioTranslation(factory, current, queue, stream.format());
+        session.setSubtitleOffsetMs(subtitleOffsetMs);
+        sessionStream = stream;
+        return true;
+    }
+
+    private boolean isBlockedStream(AudioPcmSource.Stream stream) {
+        return blockedStream != null && stream.generation().equals(blockedStream.generation());
+    }
+
+    private boolean isCurrentStream(AudioPcmSource.Stream stream) {
+        Object periodUid = getCurrentPeriodUid();
+        return periodUid != null && periodUid.equals(stream.periodUid());
+    }
+
+    @Nullable
+    private Object getCurrentPeriodUid() {
+        Timeline timeline = player.getCurrentTimeline();
+        return timeline.isEmpty() ? null : timeline.getUidOfPeriod(player.getCurrentPeriodIndex());
+    }
+
+    private void failPlayback(int message, String stage) {
+        AudioTranslationService.Selection current = selection;
+        if (current != null) Log.w(TAG, "mode=audio provider=" + current.service().name() + " stage=" + stage + " failure=playback resource=" + message);
+        fail(message);
+    }
+
+    private void fail(int message) {
+        IntConsumer callback = failure;
+        stop();
+        if (callback != null) callback.accept(message);
+    }
+}

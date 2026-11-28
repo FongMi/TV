@@ -6,43 +6,20 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
+    <include
+        android:id="@+id/searchBar"
+        layout="@layout/view_playback_search" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/searchStatus"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="16dp">
-
-        <com.fongmi.android.tv.ui.custom.CustomEditText
-            android:id="@+id/keyword"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/shape_danmaku_search_keyword"
-            android:hint="@string/search_keyword"
-            android:imeOptions="actionSearch"
-            android:inputType="textCapWords|textAutoCorrect|textAutoComplete"
-            android:maxLength="255"
-            android:nextFocusDown="@id/recycler"
-            android:nextFocusRight="@id/setting"
-            android:singleLine="true"
-            android:textSize="14sp" />
-
-        <com.fongmi.android.tv.ui.custom.DialogActionView
-            android:id="@+id/setting"
-            android:contentDescription="@string/dialog_action_search_settings"
-            android:layout_width="40dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:background="@drawable/selector_chip_round"
-            android:focusable="true"
-            android:nextFocusLeft="@id/keyword"
-            android:padding="8dp"
-            android:src="@drawable/ic_action_setting" />
-
-    </androidx.appcompat.widget.LinearLayoutCompat>
+        android:layout_marginHorizontal="24dp"
+        android:layout_marginBottom="8dp"
+        android:accessibilityLiveRegion="polite"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:textSize="14sp"
+        android:visibility="gone" />
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/progress"

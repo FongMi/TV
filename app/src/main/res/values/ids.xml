@@ -2,5 +2,14 @@
 
     <item name="remove" type="id" />
     <item name="test" type="id" />
+    <item name="stop" type="id" />
+    <item name="translationCurrentSubtitles" type="id" />
+    <item name="translationCurrentAudio" type="id" />
+    <item name="translationLanguage" type="id" />
+    <item name="translationTrackOptions" type="id" />
+    <item name="translationAudioLanguage" type="id" />
+    <item name="translationAudioTargetLanguage" type="id" />
+
+    <item name="episodeDivider" type="id" />
 
 </resources>

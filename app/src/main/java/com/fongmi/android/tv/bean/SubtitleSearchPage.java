@@ -5,22 +5,26 @@ import java.util.List;
 public final class SubtitleSearchPage {
 
     private final List<SubtitleSearchItem> items;
-    private final int resultCount;
+    private final int nextOffset;
 
-    private SubtitleSearchPage(List<SubtitleSearchItem> items, int resultCount) {
+    private SubtitleSearchPage(List<SubtitleSearchItem> items, int nextOffset) {
         this.items = items;
-        this.resultCount = resultCount;
+        this.nextOffset = nextOffset;
     }
 
-    public static SubtitleSearchPage from(List<SubtitleSearchItem> items, int resultCount) {
-        return new SubtitleSearchPage(items, resultCount);
+    public static SubtitleSearchPage from(List<SubtitleSearchItem> items, int nextOffset) {
+        return new SubtitleSearchPage(items, nextOffset);
+    }
+
+    public static SubtitleSearchPage empty() {
+        return from(List.of(), 0);
     }
 
     public List<SubtitleSearchItem> getItems() {
         return items;
     }
 
-    public int getResultCount() {
-        return resultCount;
+    public int getNextOffset() {
+        return nextOffset;
     }
 }

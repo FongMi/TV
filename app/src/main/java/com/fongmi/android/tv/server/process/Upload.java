@@ -105,7 +105,7 @@ public class Upload implements Process {
             if (!path.equals(info.getProperty("path")) || !name.equals(info.getProperty("name")) || !hash.equals(info.getProperty("sha256")) || size != Long.parseLong(info.getProperty("size"))) throw new IllegalArgumentException("Upload file changed");
             if (!info.containsKey("revision") && !Boolean.parseBoolean(info.getProperty("complete"))) {
                 if (data.length() > size) throw new IOException("Invalid saved upload size");
-                if (!data.exists()) Files.createFile(data.toPath());
+                if (!data.exists() && !data.createNewFile()) throw new IOException("Unable to create " + data);
             }
         } else {
             Files.createDirectories(storage.toPath());
@@ -183,7 +183,7 @@ public class Upload implements Process {
             saveChunk(target, staged, size);
             save(info, meta);
         } finally {
-            Files.deleteIfExists(staged.toPath());
+            Path.deleteIfExists(staged);
         }
     }
 
@@ -197,7 +197,7 @@ public class Upload implements Process {
         if (target.isFile()) {
             if (target.length() != size || !Arrays.equals(Crypto.sha256(target), Crypto.sha256(staged))) throw new IllegalArgumentException("Upload chunk changed");
         } else {
-            Files.move(staged.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            Path.move(staged, target);
         }
     }
 
@@ -246,11 +246,11 @@ public class Upload implements Process {
             }
             publishUpload(target, data, staged, parallel);
         } finally {
-            Files.deleteIfExists(staged.toPath());
+            Path.deleteIfExists(staged);
         }
         info.setProperty("complete", "true");
         save(info, meta);
-        Files.deleteIfExists(data.toPath());
+        Path.deleteIfExists(data);
         if (info.containsKey("revision")) deleteChunks(data, info.getProperty("revision"));
     }
 
@@ -270,7 +270,7 @@ public class Upload implements Process {
             if (!Archive.zipDecompress(parallel ? staged : data, target.getParentFile())) throw new IOException("Unable to extract archive");
         } else {
             if (!parallel) stageFile(data, staged);
-            Files.move(staged.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            Path.move(staged, target);
         }
     }
 
@@ -326,7 +326,7 @@ public class Upload implements Process {
         File[] files = storage.listFiles();
         if (files == null) return;
         String prefix = data.getName() + "." + revision + ".";
-        for (File file : files) if (file.isFile() && file.getName().startsWith(prefix)) Files.deleteIfExists(file.toPath());
+        for (File file : files) if (file.isFile() && file.getName().startsWith(prefix)) Path.deleteIfExists(file);
     }
 
     private File target(String path, String name) throws IOException {
@@ -343,9 +343,9 @@ public class Upload implements Process {
         File staged = new File(meta.getPath() + ".tmp");
         try {
             writeInfo(info, staged);
-            Files.move(staged.toPath(), meta.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            Path.move(staged, meta);
         } finally {
-            Files.deleteIfExists(staged.toPath());
+            Path.deleteIfExists(staged);
         }
     }
 
@@ -363,7 +363,7 @@ public class Upload implements Process {
         for (File file : files) {
             if (!file.isFile() || file.lastModified() >= cutoff) continue;
             File meta = new File(storage, file.getName().split("\\.", 2)[0] + ".properties");
-            if (!meta.isFile() || meta.lastModified() < cutoff) Files.deleteIfExists(file.toPath());
+            if (!meta.isFile() || meta.lastModified() < cutoff) Path.deleteIfExists(file);
         }
     }
 }

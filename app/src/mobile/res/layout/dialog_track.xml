@@ -35,6 +35,17 @@
             android:src="@drawable/ic_action_content" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
+            android:id="@+id/translate"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="16dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/content_translate"
+            android:src="@drawable/ic_action_translate"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/search"
             android:contentDescription="@string/dialog_action_search_subtitles"
             android:layout_width="wrap_content"

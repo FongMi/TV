@@ -8,7 +8,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.StandardCopyOption;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -46,27 +45,27 @@ public final class ApkCache {
     private static void migratePackages(File legacy, File directory, Pattern pattern) throws IOException {
         for (File file : Path.list(legacy)) {
             File target = new File(directory, file.getName());
-            if (pattern.matcher(file.getName()).matches() && Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && !target.exists()) Files.move(file.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+            if (pattern.matcher(file.getName()).matches() && Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && !target.exists()) Path.move(file, target);
         }
     }
 
     private static void migrateDownloads(File legacy, File directory, boolean app) throws IOException {
         File partials = new File(legacy, ".downloads");
         File target = new File(directory, ".downloads");
-        if (!app && partials.isDirectory() && !target.exists()) Files.move(partials.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        if (!app && partials.isDirectory() && !target.exists()) Path.move(partials, target);
         Download.clearExpired(partials);
     }
 
     private static void clearLegacy(File cache, File legacy, boolean app) throws IOException {
         if (app) Download.clearExpired(new File(cache, ".downloads"));
         File[] files = legacy.listFiles();
-        if (files != null && files.length == 0) Files.deleteIfExists(legacy.toPath());
+        if (files != null && files.length == 0) Path.deleteIfExists(legacy);
     }
 
     static void installed(File directory, String id, String name) throws IOException {
         if (name != null && MODULE.matcher(name).matches() && name.contains("-runtime-" + id + "-")) {
             File file = new File(directory, name);
-            if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) Files.deleteIfExists(file.toPath());
+            if (Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS)) Path.deleteIfExists(file);
         }
         clearModules(directory, id, System.currentTimeMillis() - MAX_AGE);
     }

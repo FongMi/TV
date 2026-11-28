@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.mpv;
 
+import android.net.Uri;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -21,6 +23,9 @@ import androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption;
 import androidx.media3.mpvplayer.MpvPlayerConfig;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
+import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
@@ -39,12 +44,16 @@ import org.json.JSONException;
 
 import java.util.List;
 
+import okhttp3.WebSocket;
+
 public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     private final MpvErrorMessageProvider provider;
     private final MpvPlayerEffect effect;
     private final MpvScriptSession scripts;
     private final MpvPlayer player;
+    private final MpvSubtitleTap translationTap;
+    private final AudioSubtitleTranslation audioTranslation;
     private boolean audioPassThrough;
     private @DolbyVisionOutputPolicy.Mode int dolbyVisionOutputPolicy;
     private boolean gpuNext;
@@ -56,6 +65,10 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Nullable private Runnable audioOutputListener;
 
     public MpvPlayerEngine(Player.Listener listener) {
+        this(listener, RealtimeAudioTranslation::openSocket);
+    }
+
+    MpvPlayerEngine(Player.Listener listener, WebSocket.Factory translationSocket) {
         List<MpvScripts.Item> scriptItems = MpvUtil.readScripts();
         this.gpuNext = OutputSetting.isMpvGpuNext();
         this.vulkan = OutputSetting.isMpvVulkan();
@@ -65,6 +78,8 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         MpvPlayerConfig config = MpvUtil.buildConfig(videoOptions);
         this.configuredMotionFps = videoOptions.motionFps();
         this.player = MpvUtil.buildPlayer(listener, config);
+        this.translationTap = new MpvSubtitleTap(player);
+        this.audioTranslation = new AudioSubtitleTranslation(player, translationTap, translationSocket, this::getAudioTranslationOutputError);
         this.player.addMotionInterpolationListener(motionListener);
         this.scripts = new MpvScriptSession(player, scriptItems);
         this.provider = new MpvErrorMessageProvider();
@@ -160,7 +175,28 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     private void onAudioOutputChanged() {
         effect.applyAudioEffect();
+        audioTranslation.onOutputChanged();
         if (audioOutputListener != null) audioOutputListener.run();
+    }
+
+    @Override
+    public AudioSubtitleTranslation getAudioSubtitleTranslation() {
+        return audioTranslation;
+    }
+
+    @Override
+    public int getAudioSubtitleTranslationError() {
+        int error = getAudioTranslationOutputError();
+        return error == AudioSubtitleTranslation.OUTPUT_PENDING ? R.string.audio_translation_pcm : error;
+    }
+
+    private int getAudioTranslationOutputError() {
+        if (!translationTap.isAvailable()) return R.string.audio_translation_mpv_runtime;
+        return switch (player.getAudioEffectsSupport()) {
+            case MpvPlayer.AUDIO_EFFECTS_SUPPORTED -> 0;
+            case MpvPlayer.AUDIO_EFFECTS_UNSUPPORTED_PASSTHROUGH -> R.string.audio_translation_passthrough;
+            default -> AudioSubtitleTranslation.OUTPUT_PENDING;
+        };
     }
 
     @Override
@@ -170,6 +206,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     @Override
     public void release() {
+        audioTranslation.stop();
         LogSession.get().removeListener(logListener);
         App.removeCallbacks(updateLog);
         scripts.release();
@@ -182,6 +219,11 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public void applySubtitleStyle() {
         MpvUtil.applySubtitleStyle(player);
+    }
+
+    @Override
+    public void setSubtitleOutputVisibility(boolean primaryVisible, boolean secondaryVisible) {
+        player.setSubtitleOutputVisibility(primaryVisible, secondaryVisible);
     }
 
     public boolean runScript(MpvScripts.Item item) {
@@ -261,6 +303,33 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public void prepareForNewMedia() {
         applySecondarySubtitleMode(SubtitleSetting.getSecondaryMode());
+    }
+
+    @Override
+    public String getCurrentSubtitleText(TrackSelectionOverride selection) {
+        return player.getCurrentSubtitleText(selection);
+    }
+
+    @Nullable
+    @Override
+    public Uri getExternalSubtitleUri(TrackSelectionOverride selection) {
+        return player.getExternalSubtitleUri(selection);
+    }
+
+    @Override
+    public int getMatroskaSubtitleTrackNumber(TrackSelectionOverride selection) {
+        return player.getCurrentMatroskaSubtitleTrackNumber(selection);
+    }
+
+    @Override
+    public boolean canAddTranslatedSubtitle() {
+        int state = player.getPlaybackState();
+        return player.getCurrentMediaItem() != null && (state == Player.STATE_READY || state == Player.STATE_BUFFERING);
+    }
+
+    @Override
+    public boolean addTranslatedSubtitle(PlaySpec spec, MediaItem.SubtitleConfiguration subtitle) {
+        return player.addSubtitleUnselected(subtitle);
     }
 
     @Override
