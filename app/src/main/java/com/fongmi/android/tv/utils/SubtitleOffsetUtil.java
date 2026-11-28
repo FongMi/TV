@@ -7,6 +7,7 @@ import androidx.media3.common.text.SubtitleOffsets;
 public final class SubtitleOffsetUtil {
 
     public static final long MAX_OFFSET_MS = 300_000;
+    public static final long MAX_AUDIO_TRANSLATION_OFFSET_MS = 5_000;
 
     private SubtitleOffsetUtil() {
     }

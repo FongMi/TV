@@ -627,10 +627,17 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public void stopPlaybackForRefresh() {
+        stopVideoPlayback(false);
+    }
+
+    @Override
+    public void stopPlaybackForEpisodeTransition() {
+        stopVideoPlayback(true);
+    }
+
+    private void stopVideoPlayback(boolean episodeTransition) {
         if (!isBindingOwner()) return;
-        stopWebPlayback();
-        service().stopPlayback(getNavigationCallback());
-        player().clear();
+        stopPlaybackForRefresh(episodeTransition);
         mClock.setCallback(null);
         checkControl();
     }

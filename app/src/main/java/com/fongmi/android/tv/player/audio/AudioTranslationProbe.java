@@ -1,0 +1,127 @@
+package com.fongmi.android.tv.player.audio;
+
+import android.content.res.Resources;
+
+import androidx.annotation.Nullable;
+import androidx.media3.common.C;
+import androidx.media3.common.audio.AudioProcessor.AudioFormat;
+
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.player.subtitle.TimedAudioTranslationProbe;
+import com.fongmi.android.tv.setting.AudioTranslationSetting;
+import com.google.common.io.ByteStreams;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.util.concurrent.TimeUnit;
+
+import okhttp3.WebSocket;
+
+public final class AudioTranslationProbe {
+
+    public record Result(String translation, long elapsedNanos, int error) {
+    }
+
+    static final AudioFormat SAMPLE_FORMAT = new AudioFormat(16_000, 1, C.ENCODING_PCM_16BIT);
+    private static final long TIMEOUT_NANOS = TimeUnit.SECONDS.toNanos(19);
+    private static final long SAMPLE_INTERVAL_MS = 25;
+    private static final int SAMPLE_CHUNK_BYTES = SAMPLE_FORMAT.sampleRate * SAMPLE_FORMAT.bytesPerFrame * 40 / 1_000;
+
+    private final Resources resources;
+    private final WebSocket.Factory socketFactory;
+    private final TimedAudioTranslationProbe timed = new TimedAudioTranslationProbe();
+    private volatile boolean cancelled;
+    @Nullable private volatile RealtimeAudioTranslation session;
+
+    public AudioTranslationProbe(Resources resources) {
+        this(resources, RealtimeAudioTranslation::openSocket);
+    }
+
+    AudioTranslationProbe(Resources resources, WebSocket.Factory socketFactory) {
+        this.resources = resources;
+        this.socketFactory = socketFactory;
+    }
+
+    public Result run(AudioTranslationService.Selection selection) {
+        if (cancelled) return failed(R.string.audio_translation_test_no_result);
+        try (InputStream input = resources.openRawResource(R.raw.audio_translation_probe)) {
+            byte[] bytes = ByteStreams.toByteArray(input);
+            if (!selection.service().supportsRealtime()) {
+                var result = timed.run(AudioTranslationSetting.prefetchConfig(selection), bytes, SAMPLE_FORMAT.sampleRate);
+                return result.error() == 0 ? new Result(result.translation(), result.elapsedNanos(), 0) : failed(result.error());
+            }
+            if (cancelled || bytes.length == 0 || bytes.length % SAMPLE_FORMAT.bytesPerFrame != 0) return failed(R.string.audio_translation_test_no_result);
+            return runProbe(selection, bytes);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return failed(R.string.audio_translation_test_no_result);
+        } catch (IOException | RuntimeException e) {
+            return failed(R.string.audio_translation_test_no_result);
+        }
+    }
+
+    private Result runProbe(AudioTranslationService.Selection selection, byte[] sample) throws InterruptedException {
+        TranslationPcmBuffer buffer = new TranslationPcmBuffer(this);
+        long startNanos = System.nanoTime();
+        RealtimeAudioTranslation current = new RealtimeAudioTranslation(socketFactory, selection, buffer, SAMPLE_FORMAT);
+        session = current;
+        try {
+            return awaitTranslation(current, buffer, sample, startNanos);
+        } finally {
+            current.close("probe");
+            session = null;
+        }
+    }
+
+    private Result awaitTranslation(RealtimeAudioTranslation current, TranslationPcmBuffer buffer, byte[] sample, long startNanos) throws InterruptedException {
+        long durationUs = sample.length / SAMPLE_FORMAT.bytesPerFrame * C.MICROS_PER_SECOND / SAMPLE_FORMAT.sampleRate;
+        long readyNanos = startNanos;
+        int queued = 0;
+        while (!cancelled && System.nanoTime() - startNanos < TIMEOUT_NANOS) {
+            int error = current.getError();
+            if (error != 0) return failed(testError(error));
+            String translation = current.getLatestTranslation();
+            if (!translation.isBlank()) return new Result(translation, System.nanoTime() - startNanos, 0);
+            if (current.isFinished()) break;
+            long nowNanos = System.nanoTime();
+            if (!current.isReady()) {
+                readyNanos = nowNanos;
+            } else if (!current.isFinishing()) {
+                long positionUs = Math.min(durationUs, TimeUnit.NANOSECONDS.toMicros(nowNanos - readyNanos));
+                queued = queueSample(buffer, sample, positionUs, durationUs, queued);
+                current.setPlaybackPositionUs(positionUs);
+                if (queued == sample.length) current.finish(durationUs);
+            }
+            Thread.sleep(SAMPLE_INTERVAL_MS);
+        }
+        return failed(R.string.audio_translation_test_no_result);
+    }
+
+    private static int queueSample(TranslationPcmBuffer buffer, byte[] sample, long positionUs, long durationUs, int queued) {
+        int played = positionUs == durationUs ? sample.length : (int) (positionUs * SAMPLE_FORMAT.sampleRate / C.MICROS_PER_SECOND) * SAMPLE_FORMAT.bytesPerFrame;
+        while (queued < played) {
+            int length = Math.min(SAMPLE_CHUNK_BYTES, played - queued);
+            buffer.offer(ByteBuffer.wrap(sample, queued, length), queued / SAMPLE_FORMAT.bytesPerFrame, SAMPLE_FORMAT, 0);
+            queued += length;
+        }
+        return queued;
+    }
+
+    private static int testError(int error) {
+        if (error == R.string.audio_translation_access) return error;
+        if (error == R.string.audio_translation_limit) return R.string.content_translation_rate_limited;
+        return R.string.audio_translation_test_no_result;
+    }
+
+    private static Result failed(int error) {
+        return new Result("", 0, error);
+    }
+
+    public void cancel() {
+        cancelled = true;
+        timed.cancel();
+        RealtimeAudioTranslation current = session;
+        if (current != null) current.close("probe_cancelled");
+    }
+}

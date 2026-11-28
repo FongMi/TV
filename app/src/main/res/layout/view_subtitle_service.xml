@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:overScrollMode="never">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingTop="@dimen/playback_dialog_spacing"
+        android:paddingBottom="4dp">
+
+        <FrameLayout
+            android:id="@+id/serviceEnabledRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/playback_dialog_inset"
+            android:layout_marginEnd="@dimen/playback_dialog_inset"
+            android:focusable="false"
+            android:importantForAccessibility="no"
+            android:minHeight="48dp">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center_vertical"
+                android:importantForAccessibility="no"
+                android:paddingEnd="64dp"
+                android:text="@string/translation_enable"
+                android:textAppearance="?attr/textAppearanceBodyLarge"
+                android:textColor="?attr/colorOnSurface" />
+
+            <FrameLayout
+                style="@style/PlaybackDialogSwitchContainer"
+                android:layout_gravity="end|center_vertical">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/serviceEnabled"
+                    style="@style/PlaybackDialogSwitch"
+                    android:contentDescription="@string/translation_enable"
+                    android:saveEnabled="false" />
+
+            </FrameLayout>
+
+        </FrameLayout>
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/serviceKeyInput"
+            style="@style/PlaybackDialogTextInput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/playback_dialog_inset"
+            android:layout_marginTop="@dimen/playback_dialog_spacing"
+            android:layout_marginEnd="@dimen/playback_dialog_inset"
+            android:hint="@string/translation_api_key"
+            app:endIconMode="password_toggle">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/serviceKey"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:imeOptions="actionDone"
+                android:importantForAutofill="no"
+                android:inputType="textPassword"
+                android:saveEnabled="false"
+                android:singleLine="true" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+</androidx.core.widget.NestedScrollView>

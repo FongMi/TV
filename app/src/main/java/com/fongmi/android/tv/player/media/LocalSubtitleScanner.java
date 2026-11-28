@@ -3,9 +3,8 @@ package com.fongmi.android.tv.player.media;
 import android.net.Uri;
 
 import com.fongmi.android.tv.bean.Sub;
-import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.utils.FileChooser;
-import com.fongmi.android.tv.utils.SubtitleArchive;
+import com.fongmi.android.tv.utils.SubtitleFile;
 import com.github.catvod.utils.UriUtil;
 
 import java.io.File;
@@ -33,7 +32,7 @@ public final class LocalSubtitleScanner {
         File[] files = parent == null ? null : parent.listFiles();
         if (files == null) return List.of();
         String videoName = removeExtension(video.getName());
-        List<File> subtitles = Arrays.stream(files).filter(File::isFile).filter(file -> SubtitleArchive.isSubtitle(file.getName())).toList();
+        List<File> subtitles = Arrays.stream(files).filter(File::isFile).filter(file -> SubtitleFile.isSubtitle(file.getName())).toList();
         List<File> matching = subtitles.stream().filter(file -> matches(videoName, file.getName())).toList();
         List<File> selected = matching.isEmpty() ? subtitles : matching;
         return selected.stream().sorted(Comparator.comparingInt((File file) -> removeExtension(file.getName()).equalsIgnoreCase(videoName) ? 0 : 1).thenComparing(File::getName, String.CASE_INSENSITIVE_ORDER)).toList();
@@ -52,6 +51,6 @@ public final class LocalSubtitleScanner {
 
     private static Sub toSub(File file) {
         String name = removeExtension(file.getName());
-        return Sub.from(name, Uri.fromFile(file).toString(), "", TrackUtil.getSubtitleMimeType(file.getName()));
+        return Sub.from(name, Uri.fromFile(file).toString(), "", SubtitleFile.getMimeType(file.getName()));
     }
 }

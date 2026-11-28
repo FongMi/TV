@@ -93,7 +93,7 @@ public final class PlaybackAction {
     }
 
     private static boolean hasTextTrack(PlayerManager player) {
-        return player != null && (player.haveTrack(C.TRACK_TYPE_TEXT) || player.isVod());
+        return player != null && (player.haveTrack(C.TRACK_TYPE_TEXT) || player.isVod() || player.isAudioSubtitleTranslationEnabled() || player.getPreferredAudioTranslationService() != null);
     }
 
     private static boolean hasAudioTrack(PlayerManager player) {

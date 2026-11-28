@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.DolbyVisionOutputPolicy;
+import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Timeline;
 import androidx.media3.common.TrackSelectionOverride;
@@ -36,6 +37,7 @@ import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.player.subtitle.AndroidFontConfig;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.player.subtitle.SubtitleFileContent;
+import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
@@ -94,7 +96,12 @@ final class ExoPlayerSession {
         this.motionController = new FfmpegMotionInterpolationController(player);
         this.subtitleTranscriptSession.setPlayer(player);
         this.decoderManager.attach(player);
-        this.libassSubtitleController = new LibassSubtitleController(player, libassPlaybackSession, secondaryTextTrackSelectorFactory, secondaryTextOutput);
+        this.libassSubtitleController = new LibassSubtitleController(player, libassPlaybackSession, secondaryTextTrackSelectorFactory, secondaryTextOutput, this::canAutoSelectSubtitle);
+    }
+
+    private boolean canAutoSelectSubtitle(Format format) {
+        MediaItem.SubtitleConfiguration subtitle = subtitleTranscriptSession.getExternalSubtitle(format);
+        return subtitle == null || !SubtitleTranslation.isTranslated(subtitle.id);
     }
 
     ExoPlayer player() {
@@ -218,8 +225,8 @@ final class ExoPlayerSession {
 
     void clearPreload() {
         PreloadRequest request = preloadRequest;
-        libassPlaybackSession.setPreloadMediaItem(null);
         subtitleTranscriptSession.setPreloadMediaItem(null);
+        libassPlaybackSession.setPreloadMediaItem(null);
         if (request == null) return;
         preloadRequest = null;
         preloadManager.remove(request.mediaItem());
