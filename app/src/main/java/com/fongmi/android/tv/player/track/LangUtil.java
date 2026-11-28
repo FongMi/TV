@@ -1,5 +1,10 @@
 package com.fongmi.android.tv.player.track;
 
+import android.content.Context;
+
+import androidx.core.app.LocaleManagerCompat;
+import androidx.core.os.LocaleListCompat;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -15,6 +20,17 @@ public final class LangUtil {
     private static final String SCRIPT_HANT = "Hant";
     private static final String TAG_HANS = "zh-Hans";
     private static final String TAG_HANT = "zh-Hant";
+
+    public static String getDeviceTranslationLanguage(Context context, List<String> supportedLanguages) {
+        LocaleListCompat locales = LocaleManagerCompat.getSystemLocales(context);
+        for (int i = 0; i < locales.size(); i++) {
+            Locale locale = locales.get(i);
+            String language = locale.getLanguage();
+            if (isChinese(locale)) language = isTraditionalChinese(locale) ? "zh-TW" : "zh-CN";
+            if (supportedLanguages.contains(language)) return language;
+        }
+        return "en";
+    }
 
     public static String[] getPreferredTextLanguages() {
         Locale locale = Locale.getDefault();

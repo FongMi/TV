@@ -19,6 +19,7 @@ import androidx.fragment.app.FragmentManager;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
+import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.text.SubtitleSelectionState;
@@ -33,6 +34,7 @@ import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.databinding.DialogTrackBinding;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.track.TrackUtil;
+import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.ui.adapter.TrackAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.FileChooser;
@@ -43,11 +45,13 @@ import com.fongmi.android.tv.utils.Util;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TrackDialog extends BaseBottomSheetDialog implements TrackAdapter.OnClickListener {
+public final class TrackDialog extends BaseBottomSheetDialog implements TrackAdapter.OnClickListener, Player.Listener {
 
     private final TrackNameProvider provider;
     private DialogTrackBinding binding;
     private PlayerManager player;
+    @Nullable private Player translationSource;
+    @Nullable private Runnable stopObservingAudioOutput;
     private Uri pendingSubtitle;
     private int type;
 
@@ -102,6 +106,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void bindPlayer(PlayerManager player) {
+        stopObservingTranslationAvailability();
         this.player = player;
         if (player == null) return;
         setRecyclerView();
@@ -112,7 +117,36 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         binding.setting.setContentDescription(getString(getSettingText()));
         binding.content.setVisibility(type == C.TRACK_TYPE_TEXT ? View.VISIBLE : View.GONE);
         binding.title.setText(ResUtil.getStringArray(R.array.select_track)[type - 1]);
+        updateTranslationVisibility();
+        observeTranslationAvailability();
         applyPendingSubtitle();
+    }
+
+    private void observeTranslationAvailability() {
+        if (type != C.TRACK_TYPE_TEXT || player.isReleased()) return;
+        translationSource = player.getPlayer();
+        translationSource.addListener(this);
+        stopObservingAudioOutput = player.observeAudioOutput(() -> App.post(this::updateTranslationVisibility));
+    }
+
+    private void stopObservingTranslationAvailability() {
+        if (translationSource != null) translationSource.removeListener(this);
+        if (stopObservingAudioOutput != null) stopObservingAudioOutput.run();
+        translationSource = null;
+        stopObservingAudioOutput = null;
+    }
+
+    @Override
+    public void onEvents(Player source, Player.Events events) {
+        if (source == translationSource && events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED)) updateTranslationVisibility();
+    }
+
+    private void updateTranslationVisibility() {
+        if (binding == null || player == null) return;
+        boolean visible = type == C.TRACK_TYPE_TEXT && SubtitleTranslationDialog.canShow(player);
+        boolean restoreFocus = !visible && binding.translate.hasFocus();
+        binding.translate.setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (restoreFocus) binding.setting.requestFocus();
     }
 
     private int getSettingText() {
@@ -129,6 +163,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         binding.choose.setOnClickListener(this::onChoose);
         binding.setting.setOnClickListener(this::onSetting);
         binding.content.setOnClickListener(this::onContent);
+        binding.translate.setOnClickListener(this::onTranslate);
     }
 
     private void setRecyclerView() {
@@ -164,6 +199,12 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         FragmentActivity activity = requireActivity();
         dismissNow();
         PlaybackContentDialog.create().type(PlaybackContentDialog.SUBTITLE).show(activity);
+    }
+
+    private void onTranslate(View view) {
+        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
+        if (SubtitleTranslationDialog.show((PlaybackActivity) requireActivity(), player)) dismissNow();
+        else updateTranslationVisibility();
     }
 
     private void onChoose(View view) {
@@ -241,6 +282,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
 
     @Override
     public void onDestroyView() {
+        stopObservingTranslationAvailability();
         binding = null;
         player = null;
         super.onDestroyView();

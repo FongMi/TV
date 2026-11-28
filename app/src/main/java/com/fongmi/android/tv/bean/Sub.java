@@ -8,7 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 
 import com.fongmi.android.tv.App;
-import com.fongmi.android.tv.player.track.TrackUtil;
+import com.fongmi.android.tv.utils.SubtitleFile;
 import com.github.catvod.utils.Trans;
 import com.github.catvod.utils.UriUtil;
 import com.google.gson.annotations.SerializedName;
@@ -35,7 +35,7 @@ public class Sub {
         sub.url = url;
         sub.name = name;
         sub.flag = C.SELECTION_FLAG_FORCED;
-        sub.format = TrackUtil.getSubtitleMimeType(sub.name);
+        sub.format = SubtitleFile.getMimeType(name, UriUtil.path(url));
         return sub;
     }
 

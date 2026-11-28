@@ -1,0 +1,25 @@
+<resources>
+
+    <string name="subtitle_service_title">Subtitle services</string>
+    <string name="subtitle_service_assrt">ASSRT</string>
+    <string name="subtitle_service_shooter">Shooter.cn</string>
+    <string name="subtitle_service_subdl" translatable="false">SubDL</string>
+    <string name="subtitle_service_subtitledb" translatable="false">SubtitleDB</string>
+    <string name="subtitle_service_gestdown" translatable="false">Gestdown</string>
+    <string name="subtitle_service_subtis" translatable="false">Subtis</string>
+    <string name="subtitle_service_opensubtitles" translatable="false">OpenSubtitles</string>
+    <string name="subtitle_service_subsource" translatable="false">SubSource</string>
+    <string name="subtitle_service_no_ready">Set up and enable a subtitle service.</string>
+    <string name="subtitle_service_invalid_token">Enter a valid token.</string>
+    <string name="subtitle_source_title">Search source</string>
+    <string name="subtitle_source_all">All sources</string>
+    <string name="subtitle_search_title">Title</string>
+    <string name="subtitle_search_episode">Episode</string>
+    <string name="subtitle_search_episode_invalid">Enter an episode number or a season and episode, such as 5 or S02E05.</string>
+    <string name="subtitle_search_failed_sources">Could not search %1$s</string>
+
+    <style name="SubtitleServiceRow">
+        <item name="android:background">?attr/selectableItemBackground</item>
+    </style>
+
+</resources>

@@ -1,11 +1,8 @@
 package com.fongmi.android.tv.player.track;
 
-import android.text.TextUtils;
-
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
@@ -37,15 +34,6 @@ public class TrackUtil {
         if (format.channelCount != C.LENGTH_UNSET) joiner.add(String.valueOf(format.channelCount));
         if (format.bitrate != Format.NO_VALUE) joiner.add(String.valueOf(format.bitrate));
         return joiner.toString();
-    }
-
-    public static String getSubtitleMimeType(String path) {
-        if (TextUtils.isEmpty(path)) return "";
-        String lower = path.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".vtt")) return MimeTypes.TEXT_VTT;
-        if (lower.endsWith(".ssa") || lower.endsWith(".ass")) return MimeTypes.TEXT_SSA;
-        if (lower.endsWith(".ttml") || lower.endsWith(".xml") || lower.endsWith(".dfxp")) return MimeTypes.APPLICATION_TTML;
-        return MimeTypes.APPLICATION_SUBRIP;
     }
 
     public static int count(Tracks tracks, int type) {
@@ -166,7 +154,9 @@ public class TrackUtil {
     public static boolean setTrackSelection(Player player, Track track) {
         TrackSelectionOverride override = findRestorationOverride(player.getCurrentTracks(), track);
         if (override == null) return false;
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setOverrideForType(override).build());
+        TrackSelectionParameters.Builder builder = player.getTrackSelectionParameters().buildUpon().setOverrideForType(override);
+        if (track.getType() == C.TRACK_TYPE_TEXT && track.isSelected()) builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+        player.setTrackSelectionParameters(builder.build());
         return true;
     }
 

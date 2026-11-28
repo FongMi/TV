@@ -44,6 +44,10 @@ final class ExoSubtitleController {
         playerViewController.setSecondarySubtitleViewConfigurator(this::applySecondarySubtitleStyle);
     }
 
+    void setSubtitleOutputVisibility(boolean primaryVisible, boolean secondaryVisible) {
+        playerViewController.setSubtitleOutputVisibility(primaryVisible, secondaryVisible);
+    }
+
     SubtitleSelectionState getSubtitleSelectionState() {
         return libassSubtitleController.getSubtitleSelectionState();
     }
@@ -59,6 +63,7 @@ final class ExoSubtitleController {
     }
 
     void prepareForNewMedia() {
+        libassSubtitleController.clearPendingTrackSelections();
         applySecondarySubtitleMode();
     }
 

@@ -1,11 +1,15 @@
 package com.fongmi.android.tv.ui.activity;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.PendingIntent;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.IBinder;
 import android.util.Log;
@@ -19,6 +23,9 @@ import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
@@ -32,6 +39,7 @@ import androidx.media3.common.DiscMenuController;
 import androidx.media3.common.DiscMenuState;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.session.MediaController;
@@ -43,6 +51,7 @@ import androidx.media3.ui.danmaku.Danmaku;
 import androidx.media3.ui.danmaku.DanmakuConfig;
 import androidx.media3.ui.danmaku.DanmakuPlayerViewController;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SiteApi;
@@ -51,6 +60,8 @@ import com.fongmi.android.tv.playback.PlaybackIntent;
 import com.fongmi.android.tv.player.LiveDanmaku;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.media.PlaySpec;
+import com.fongmi.android.tv.player.subtitle.SubtitleExport;
+import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.setting.DanmakuSetting;
@@ -61,23 +72,33 @@ import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.BrowserWebView;
 import com.fongmi.android.tv.ui.dialog.CloudflareDialog;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Task;
 import com.github.catvod.utils.UriUtil;
 import com.google.common.util.concurrent.ListenableFuture;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 public abstract class PlaybackActivity extends BaseActivity implements MediaController.Listener, Player.Listener, ServiceConnection {
 
+    private static final String STATE_SUBTITLE_EXPORT = "subtitleExport";
+    private static final String STATE_SUBTITLE_EXPORT_ID = "subtitleExportId";
+
+    private final ActivityResultLauncher<Intent> subtitleExport = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onSubtitleExportResult);
+    @Nullable private PendingSubtitleExport pendingSubtitleExport;
     private final DanmakuPlayerViewController danmakuController = new DanmakuPlayerViewController();
     private final LiveDanmaku liveDanmaku = new LiveDanmaku(danmakuController::post, this::onDanmakuState);
     private final List<ServiceReadyObserver<?>> serviceReadyObservers = new ArrayList<>();
@@ -104,6 +125,117 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private boolean redirect;
     private boolean stop;
     private boolean lock;
+
+    @Override
+    protected void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (savedInstanceState == null) return;
+        String name = savedInstanceState.getString(STATE_SUBTITLE_EXPORT);
+        String id = savedInstanceState.getString(STATE_SUBTITLE_EXPORT_ID);
+        if (name != null && id != null) {
+            File file = new File(getCacheDir(), name);
+            SubtitleTranslation.retainExport(id, file);
+            pendingSubtitleExport = new PendingSubtitleExport(id, file);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (pendingSubtitleExport != null) {
+            outState.putString(STATE_SUBTITLE_EXPORT, pendingSubtitleExport.file().getName());
+            outState.putString(STATE_SUBTITLE_EXPORT_ID, pendingSubtitleExport.id());
+        }
+    }
+
+    public void exportTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle) {
+        if (pendingSubtitleExport != null || !SubtitleTranslation.isTranslated(subtitle.id) || !"file".equals(subtitle.uri.getScheme())) return;
+        String path = subtitle.uri.getPath();
+        if (path == null) return;
+        File file = new File(path);
+        if (!getCacheDir().equals(file.getParentFile()) || !file.isFile()) {
+            Notify.show(R.string.error_file_save);
+            return;
+        }
+        String filename = getSubtitleExportFilename(subtitle);
+        PendingSubtitleExport export = new PendingSubtitleExport(UUID.randomUUID().toString(), file);
+        SubtitleTranslation.retainExport(export.id(), file);
+        pendingSubtitleExport = export;
+        try {
+            subtitleExport.launch(new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("application/octet-stream").putExtra(Intent.EXTRA_TITLE, filename));
+        } catch (ActivityNotFoundException e) {
+            pendingSubtitleExport = null;
+            exportSubtitleToDownloads(export, filename);
+        }
+    }
+
+    private String getSubtitleExportFilename(MediaItem.SubtitleConfiguration subtitle) {
+        String label = subtitle.label == null ? "" : subtitle.label.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "_").strip();
+        if (label.isEmpty()) label = getString(R.string.content_translation_export);
+        int length = Math.min(label.codePointCount(0, label.length()), 80);
+        return label.substring(0, label.offsetByCodePoints(0, length)) + (MimeTypes.TEXT_SSA.equals(subtitle.mimeType) ? ".ass" : ".vtt");
+    }
+
+    private void exportSubtitleToDownloads(PendingSubtitleExport export, String filename) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) saveSubtitleToDownloads(export, filename);
+        else PermissionUtil.requestFile(this, granted -> onSubtitleExportPermission(export, filename, granted));
+    }
+
+    private void onSubtitleExportPermission(PendingSubtitleExport export, String filename, boolean granted) {
+        if (granted) {
+            saveSubtitleToDownloads(export, filename);
+        } else {
+            SubtitleTranslation.releaseExport(export.id());
+            Notify.show(R.string.error_file_save);
+        }
+    }
+
+    private void saveSubtitleToDownloads(PendingSubtitleExport export, String filename) {
+        Task.execute(() -> writeSubtitleToDownloads(export, filename));
+    }
+
+    private void writeSubtitleToDownloads(PendingSubtitleExport export, String filename) {
+        try {
+            SubtitleExport.toDownloads(getContentResolver(), export.file(), filename);
+            App.post(() -> Notify.show(R.string.content_translation_export_downloads));
+        } catch (IOException | SecurityException e) {
+            App.post(() -> Notify.show(Notify.getError(R.string.error_file_save, e)));
+        } finally {
+            SubtitleTranslation.releaseExport(export.id());
+        }
+    }
+
+    private void onSubtitleExportResult(ActivityResult result) {
+        PendingSubtitleExport export = pendingSubtitleExport;
+        pendingSubtitleExport = null;
+        if (export == null) return;
+        if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) {
+            SubtitleTranslation.releaseExport(export.id());
+            return;
+        }
+        Uri destination = result.getData().getData();
+        if (destination != null && ContentResolver.SCHEME_CONTENT.equals(destination.getScheme())) {
+            Task.execute(() -> writeSubtitleExport(export, destination));
+        } else {
+            SubtitleTranslation.releaseExport(export.id());
+            Notify.show(R.string.error_file_save);
+        }
+    }
+
+    private void writeSubtitleExport(PendingSubtitleExport export, Uri destination) {
+        try {
+            SubtitleExport.copy(getContentResolver(), export.file(), destination);
+        } catch (IOException | SecurityException e) {
+            App.post(() -> Notify.show(Notify.getError(R.string.error_file_save, e)));
+            return;
+        } finally {
+            SubtitleTranslation.releaseExport(export.id());
+        }
+        App.post(() -> Notify.show(R.string.file_export_success));
+    }
+
+    private record PendingSubtitleExport(String id, File file) {}
 
     protected MediaController controller() {
         return mController;
@@ -316,6 +448,16 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected boolean isBindingOwner() {
         return mService != null && mService.ownsBinding(getNavigationCallback());
+    }
+
+    protected void stopPlaybackForRefresh(boolean episodeTransition) {
+        stopWebPlayback();
+        if (episodeTransition) {
+            mService.stopPlaybackForEpisodeTransition(getNavigationCallback());
+        } else {
+            mService.stopPlayback(getNavigationCallback());
+            player().clear();
+        }
     }
 
     protected boolean isPlaybackCurrent() {
@@ -856,7 +998,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void detachPlayerView() {
         liveDanmaku.setDataSource(null);
-        getPlayerView().setPlayer(null);
+        PlayerView playerView = getPlayerView();
+        if (mService != null) player().unbindPlayerView(playerView);
+        playerView.setPlayer(null);
     }
 
     private void hidePlayerViewForWebPlayback() {
@@ -1205,6 +1349,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     @Override
     protected void onDestroy() {
+        if (isFinishing() && pendingSubtitleExport != null) SubtitleTranslation.releaseExport(pendingSubtitleExport.id());
         discMenuHeldKeys.clear();
         getPlayerView().setDiscMenuController(null);
         pendingResume = null;

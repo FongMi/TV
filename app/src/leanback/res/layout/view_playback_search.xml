@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="24dp"
+    android:layout_marginTop="24dp"
+    android:layout_marginBottom="16dp"
+    android:background="@drawable/shape_playback_search_bar"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="2dp">
+
+    <com.fongmi.android.tv.ui.custom.CustomEditText
+        android:id="@+id/keyword"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:background="@drawable/selector_playback_search_keyword"
+        android:gravity="start|center_vertical"
+        android:hint="@string/subtitle_search_title"
+        android:imeOptions="actionSearch"
+        android:inputType="textCapWords|textAutoCorrect|textAutoComplete"
+        android:maxLength="255"
+        android:minHeight="48dp"
+        android:nextFocusDown="@id/recycler"
+        android:nextFocusRight="@id/episode"
+        android:paddingHorizontal="14dp"
+        android:paddingVertical="10dp"
+        android:singleLine="true"
+        android:textSize="14sp" />
+
+    <com.fongmi.android.tv.ui.custom.CustomEditText
+        android:id="@+id/episode"
+        android:layout_width="88dp"
+        android:layout_height="wrap_content"
+        android:background="@drawable/selector_playback_search_episode"
+        android:gravity="start|center_vertical"
+        android:hint="@string/subtitle_search_episode"
+        android:imeOptions="actionSearch"
+        android:inputType="text|textNoSuggestions"
+        android:maxLength="24"
+        android:minHeight="48dp"
+        android:nextFocusDown="@id/recycler"
+        android:nextFocusLeft="@id/keyword"
+        android:nextFocusRight="@id/searchButton"
+        android:paddingStart="14dp"
+        android:paddingEnd="8dp"
+        android:paddingVertical="10dp"
+        android:singleLine="true"
+        android:textSize="14sp" />
+
+    <com.fongmi.android.tv.ui.custom.DialogActionView
+        android:id="@+id/searchButton"
+        android:layout_width="40dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:background="@drawable/selector_chip_round"
+        android:clickable="true"
+        android:contentDescription="@string/dialog_action_search_subtitles"
+        android:focusable="true"
+        android:nextFocusDown="@id/recycler"
+        android:nextFocusLeft="@id/episode"
+        android:nextFocusRight="@id/searchSource"
+        android:padding="8dp"
+        android:src="@drawable/ic_action_search" />
+
+    <com.fongmi.android.tv.ui.custom.DialogActionView
+        android:id="@+id/searchSource"
+        android:layout_width="40dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="4dp"
+        android:background="@drawable/selector_chip_round"
+        android:clickable="true"
+        android:contentDescription="@string/subtitle_source_title"
+        android:focusable="true"
+        android:nextFocusDown="@id/recycler"
+        android:nextFocusLeft="@id/searchButton"
+        android:padding="8dp"
+        android:src="@drawable/ic_action_filter" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

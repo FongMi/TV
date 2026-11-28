@@ -76,6 +76,5 @@
     <string name="dialog_action_sync_upload">同步模式：上传</string>
     <string name="dialog_action_sync_download">同步模式：下载</string>
 
-    <string name="subtitle_search_api_title">Assrt</string>
 
 </resources>

@@ -4,6 +4,8 @@ import static fi.iki.elonen.NanoHTTPD.MIME_PLAINTEXT;
 import static fi.iki.elonen.NanoHTTPD.getMimeTypeForFile;
 import static fi.iki.elonen.NanoHTTPD.newFixedLengthResponse;
 
+import android.os.Build;
+
 import com.fongmi.android.tv.server.Nano;
 import com.fongmi.android.tv.server.impl.Process;
 import com.fongmi.android.tv.utils.Formatters;
@@ -131,7 +133,8 @@ public class Local implements Process {
         if (!source.exists()) throw new FileNotFoundException("File not found");
         if (target.exists()) throw new IOException("Target already exists");
         if (target.getCanonicalFile().toPath().startsWith(source.getCanonicalFile().toPath())) throw new IOException("Cannot move into itself");
-        Files.move(source.toPath(), target.toPath());
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) Files.move(source.toPath(), target.toPath());
+        else Path.move(source, target);
     }
 
     private JsonObject buildFileInfo(File file, String rootPath) {

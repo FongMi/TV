@@ -23,6 +23,7 @@ import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.player.subtitle.AndroidFontConfig;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.player.subtitle.SubtitleFileContent;
+import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
@@ -152,6 +153,7 @@ public final class MpvUtil {
         File defaultFontsDirectory = ExternalFont.getDirectory();
         AndroidFontConfig.prepare();
         MpvPlayerConfig.Builder builder = new MpvPlayerConfig.Builder().setDataSourceFactory(createDataSourceFactory()).setDefaultFontDirectories(defaultFontsDirectory, defaultFontsDirectory).addConfigDirectory(Path.mpv());
+        builder.setSecondarySubtitleAutoSelectionExclusion(subtitle -> SubtitleTranslation.isTranslated(subtitle.id));
         builder.addPreInitStringOption("config-ignore-options", String.join(",", SUBTITLE_LAYOUT_OPTIONS));
         builder.addPreInitStringOption("sub-font-size-em", Double.toString(SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION));
         builder.addPreInitStringOption("sub-margin-y", Integer.toString(SUBTITLE_BOTTOM_MARGIN));

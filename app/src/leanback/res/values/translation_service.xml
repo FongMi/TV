@@ -1,0 +1,43 @@
+<resources>
+
+    <dimen name="translation_service_row_height">48dp</dimen>
+    <dimen name="translation_list_inset">24dp</dimen>
+    <style name="TranslationServiceToolbar">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">top</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingTop">24dp</item>
+        <item name="android:paddingBottom">16dp</item>
+        <item name="contentInsetStart">@dimen/translation_list_inset</item>
+        <item name="maxButtonHeight">32dp</item>
+        <item name="titleMarginTop">0dp</item>
+        <item name="titleMarginBottom">0dp</item>
+        <item name="titleTextAppearance">@style/TranslationServiceTitle</item>
+        <item name="titleTextColor">@color/white</item>
+    </style>
+    <style name="TranslationServiceTitle" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">20sp</item>
+    </style>
+    <style name="TranslationServiceItem">
+        <item name="android:background">@drawable/selector_item</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="TranslationServiceText">
+        <item name="android:textSize">18sp</item>
+    </style>
+    <style name="ThemeOverlay.TranslationServiceDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="buttonBarNeutralButtonStyle">@style/TranslationServiceDialogButton.Neutral</item>
+        <item name="buttonBarNegativeButtonStyle">@style/TranslationServiceDialogButton</item>
+        <item name="buttonBarPositiveButtonStyle">@style/TranslationServiceDialogButton</item>
+    </style>
+    <style name="TranslationServiceDialogButton" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:background">@drawable/selector_button</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="backgroundTint">@null</item>
+    </style>
+    <style name="TranslationServiceDialogButton.Neutral">
+        <item name="android:layout_marginLeft">0dp</item>
+        <item name="android:layout_marginStart">0dp</item>
+    </style>
+
+</resources>

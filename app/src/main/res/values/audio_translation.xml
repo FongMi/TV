@@ -1,0 +1,43 @@
+<resources>
+
+    <string name="audio_translation_test_result">%1$s\nFirst translated text in %2$.2f s</string>
+    <string name="audio_translation_test_no_result">No translation received for the sample audio. Check the service and try again.</string>
+    <string name="translation_cloudflare" translatable="false">Cloudflare</string>
+    <string name="translation_cloudflare_account">Account ID</string>
+    <string name="translation_cloudflare_token">API token</string>
+    <string name="translation_cloudflare_authorization">Check that the API token has Workers AI Read permission for this Cloudflare account.</string>
+    <string name="translation_cloudflare_invalid_account">Enter the 32-character Cloudflare Account ID.</string>
+    <string name="audio_translation_mpv_runtime">This mpv build does not expose decoded audio. Update the mpv module to use audio translation.</string>
+    <string name="audio_translation_passthrough">Audio translation is unavailable during audio passthrough. Turn off passthrough to use PCM.</string>
+    <string name="audio_translation_tunneling">Turn off tunneled playback to translate audio.</string>
+    <string name="audio_translation_pcm">Audio translation requires a decoded PCM audio track.</string>
+    <string name="audio_translation_access">The translation service denied access. Check the API key and project permissions.</string>
+    <string name="audio_translation_limit">The translation service reached its rate or usage limit. Audio translation stopped.</string>
+    <string name="audio_translation_failed">Audio translation stopped. Check the service connection and try again.</string>
+    <string name="audio_translation_doubao_key_required">Enter an API key from your Doubao Voice project with Simultaneous Interpretation 2.0 enabled.</string>
+    <string name="audio_translation_language">Source audio language</string>
+    <string name="audio_translation_track_language">Use the current audio track language (%1$s)</string>
+    <string name="audio_translation_language_missing">Restart audio translation and choose the language of the current track.</string>
+    <string name="audio_translation_automatic">Detect Chinese and English</string>
+    <string name="audio_translation_shanghainese">Shanghainese</string>
+    <string-array name="audio_translation_mandarin_variants">
+        <item>Lanzhou–Yinchuan Mandarin</item>
+        <item>Central Plains Mandarin</item>
+        <item>Ji–Lu Mandarin</item>
+        <item>Lower Yangtze Mandarin</item>
+        <item>Sichuanese</item>
+    </string-array>
+    <string name="translation_subtitle_tab">Subtitles</string>
+    <string name="translation_audio_tab">Audio</string>
+    <string name="translation_current_subtitles">Translate subtitles</string>
+    <string name="translation_current_audio">Translate audio track</string>
+    <string name="translation_target_language">Translation language · %1$s</string>
+    <string name="audio_translation_target_language">Audio translation language · %1$s</string>
+    <string name="translation_track_details">Subtitle track options</string>
+    <string name="translation_active_source">%1$s · Translating</string>
+    <string name="audio_translation_active">Translating audio track</string>
+    <string name="translation_stop">Stop translation</string>
+    <string name="translation_showing_translated_track">Showing translated subtitles</string>
+    <string name="audio_translation_enable_service">Set up and enable an audio translation service.</string>
+
+</resources>

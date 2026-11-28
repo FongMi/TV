@@ -21,6 +21,7 @@ import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
+import com.google.android.material.sidesheet.SideSheetDialog;
 
 public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
 
@@ -30,12 +31,15 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
             onBackInvoked();
         }
     };
+    private int sideSheetWidth;
 
     protected abstract ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container);
 
     @NonNull
     @Override
     public Dialog onCreateDialog(Bundle savedInstanceState) {
+        sideSheetWidth = getSideSheetWidth();
+        if (sideSheetWidth > 0) return BaseSideSheetDialog.createDialog(this);
         BottomSheetDialog dialog = (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
         Window window = dialog.getWindow();
         if (window == null) return dialog;
@@ -61,7 +65,9 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
     @Override
     public void onStart() {
         super.onStart();
-        setSheet((BottomSheetDialog) requireDialog());
+        Dialog dialog = requireDialog();
+        if (dialog instanceof SideSheetDialog sideSheet) BaseSideSheetDialog.setWidth(sideSheet, sideSheetWidth);
+        else setSheet((BottomSheetDialog) dialog);
     }
 
     protected void initView() {
@@ -81,6 +87,14 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
         return 0;
     }
 
+    protected int getSideSheetWidth() {
+        return 0;
+    }
+
+    protected boolean fillsMaxHeight() {
+        return true;
+    }
+
     private void setSheet(BottomSheetDialog dialog) {
         FrameLayout sheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
         if (sheet == null) return;
@@ -95,7 +109,7 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
         if (maxHeight <= 0) return;
         behavior.setMaxHeight(maxHeight);
         ViewGroup.LayoutParams params = sheet.getLayoutParams();
-        params.height = ViewGroup.LayoutParams.MATCH_PARENT;
+        params.height = fillsMaxHeight() ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
         sheet.setLayoutParams(params);
         ViewCompat.setOnApplyWindowInsetsListener(requireView(), (view, insets) -> {
             int keyboard = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom;

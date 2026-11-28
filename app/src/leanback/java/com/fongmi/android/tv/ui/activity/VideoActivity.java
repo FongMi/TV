@@ -578,11 +578,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void stopPlaybackForRefresh() {
+        stopVideoPlayback(false);
+    }
+
+    @Override
+    public void stopPlaybackForEpisodeTransition() {
+        stopVideoPlayback(true);
+    }
+
+    private void stopVideoPlayback(boolean episodeTransition) {
         mInput.cancelSeek();
         if (!isBindingOwner()) return;
-        stopWebPlayback();
-        service().stopPlayback(getNavigationCallback());
-        player().clear();
+        stopPlaybackForRefresh(episodeTransition);
         mClock.setCallback(null);
     }
 
