@@ -23,7 +23,6 @@ import java.io.UncheckedIOException;
 import java.net.SocketTimeoutException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
-import java.nio.file.StandardCopyOption;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -160,7 +159,7 @@ public final class Download implements AutoCloseable {
             for (File child : children) clearCache(child);
         }
         for (String retained : RETAINED.keySet()) if (retained.startsWith(path + File.separator)) return;
-        Files.deleteIfExists(file.toPath());
+        Path.deleteIfExists(file);
     }
 
     public Download maxBytes(long maxBytes) {
@@ -196,7 +195,7 @@ public final class Download implements AutoCloseable {
     }
 
     public File get() {
-        doInBackground();
+        doInBackground(null);
         return target;
     }
 
@@ -207,7 +206,7 @@ public final class Download implements AutoCloseable {
             cancelRequests();
         });
         try {
-            download(cancellation, progress);
+            download(null, cancellation, progress);
             cancellation.throwIfCanceled();
             return target;
         } finally {
@@ -216,11 +215,15 @@ public final class Download implements AutoCloseable {
     }
 
     public void start(Callback callback) {
+        start(null, callback);
+    }
+
+    public void start(Call.Factory factory, Callback callback) {
         this.lastProgress = -1;
         this.canceled = false;
         this.paused = false;
         this.callback = callback;
-        future = Task.submit(this::doInBackground);
+        future = Task.submit(() -> doInBackground(factory));
     }
 
     public Download cancel() {
@@ -244,9 +247,9 @@ public final class Download implements AutoCloseable {
         return speed;
     }
 
-    private void doInBackground() {
+    private void doInBackground(Call.Factory factory) {
         try {
-            download(null, null);
+            download(factory, null, null);
             postCallback(listener -> listener.success(target));
         } catch (Exception error) {
             if (paused && callback != null) postCallback(Callback::paused);
@@ -254,11 +257,11 @@ public final class Download implements AutoCloseable {
         }
     }
 
-    private synchronized void download(CancellationSignal cancellation, ProgressListener progress) throws IOException {
+    private synchronized void download(Call.Factory factory, CancellationSignal cancellation, ProgressListener progress) throws IOException {
         if (Thread.currentThread().isInterrupted() || canceled || paused) throw new InterruptedIOException();
         if (key != null) throw new IOException("Download already in progress");
         try (this) {
-            Call.Factory client = OkHttp.client();
+            Call.Factory client = factory == null ? OkHttp.client() : factory;
             call = client.newCall(request(client));
             if (canceled || paused) call.cancel();
             if (cancellation != null) cancellation.throwIfCanceled();
@@ -348,7 +351,7 @@ public final class Download implements AutoCloseable {
                 if (source.isFile()) Files.copy(source.toPath(), new File(partial.getPath() + suffix).toPath());
             }
             prepare();
-            for (String suffix : PART_SUFFIXES) Files.deleteIfExists(new File(previous.getPath() + suffix).toPath());
+            for (String suffix : PART_SUFFIXES) Path.deleteIfExists(new File(previous.getPath() + suffix));
         } finally {
             ACTIVE.remove(path);
         }
@@ -380,10 +383,10 @@ public final class Download implements AutoCloseable {
         modified = Math.max(modified, new File(info.getPath() + ".tmp").lastModified());
         for (int i = 0; i < MAX_PARTS; i++) modified = Math.max(modified, new File(data.getPath() + "." + i).lastModified());
         if (modified >= cutoff) return;
-        Files.deleteIfExists(info.toPath());
-        Files.deleteIfExists(data.toPath());
-        Files.deleteIfExists(new File(info.getPath() + ".tmp").toPath());
-        for (int i = 0; i < MAX_PARTS; i++) Files.deleteIfExists(new File(data.getPath() + "." + i).toPath());
+        Path.deleteIfExists(info);
+        Path.deleteIfExists(data);
+        Path.deleteIfExists(new File(info.getPath() + ".tmp"));
+        for (int i = 0; i < MAX_PARTS; i++) Path.deleteIfExists(new File(data.getPath() + "." + i));
     }
 
     private void prepare() throws IOException {
@@ -819,7 +822,7 @@ public final class Download implements AutoCloseable {
         }
         separateParts = false;
         saveMetadata();
-        for (int i = 0; i < MAX_PARTS; i++) Files.deleteIfExists(part(i).toPath());
+        for (int i = 0; i < MAX_PARTS; i++) Path.deleteIfExists(part(i));
     }
 
     private void mergePart(RandomAccessFile output, int index) throws IOException {
@@ -846,7 +849,7 @@ public final class Download implements AutoCloseable {
         }
         parts = 0;
         saveMetadata();
-        for (int i = 0; i < MAX_PARTS; i++) Files.deleteIfExists(part(i).toPath());
+        for (int i = 0; i < MAX_PARTS; i++) Path.deleteIfExists(part(i));
     }
 
     private void publish(Call call) throws IOException {
@@ -854,9 +857,9 @@ public final class Download implements AutoCloseable {
         if (parts > 0) remainingTime(call);
         Path.chmod(partial);
         checkCanceled(call);
-        Files.move(partial.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
-        Files.deleteIfExists(metadata.toPath());
-        for (int i = 0; i < MAX_PARTS; i++) Files.deleteIfExists(part(i).toPath());
+        Path.move(partial, target);
+        Path.deleteIfExists(metadata);
+        for (int i = 0; i < MAX_PARTS; i++) Path.deleteIfExists(part(i));
     }
 
     private void cancelParts() {
@@ -994,16 +997,16 @@ public final class Download implements AutoCloseable {
                 info.store(output, null);
                 output.getFD().sync();
             }
-            Files.move(temp.toPath(), metadata.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            Path.move(temp, metadata);
         } finally {
-            Files.deleteIfExists(temp.toPath());
+            Path.deleteIfExists(temp);
         }
     }
 
     private void discardPartial() throws IOException {
-        Files.deleteIfExists(metadata.toPath());
-        Files.deleteIfExists(partial.toPath());
-        for (int i = 0; i < MAX_PARTS; i++) Files.deleteIfExists(part(i).toPath());
+        Path.deleteIfExists(metadata);
+        Path.deleteIfExists(partial);
+        for (int i = 0; i < MAX_PARTS; i++) Path.deleteIfExists(part(i));
     }
 
     private boolean copy(Call call, InputStream stream, long responseLength, boolean ranges, BiConsumer<Long, Long> progress) throws IOException {

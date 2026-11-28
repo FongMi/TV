@@ -7,6 +7,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
 
 import com.fongmi.android.tv.bean.Episode;
+import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.playback.PlaybackResult;
@@ -136,7 +137,8 @@ final class VodPreloader {
 
     private void start(VodPlayRequest request, Result result, Episode episode, long positionMs) {
         if (positionMs == C.TIME_UNSET) positionMs = startPositionMs(result);
-        MediaMetadata metadata = VodPlaybackMedia.metadata(state.getHistory(), episode, result);
+        Flag flag = state.findFlag(host.getVodKey(), request);
+        MediaMetadata metadata = VodPlaybackMedia.metadata(state.getHistory(), flag, episode, result);
         if (host.preloadPlayback(result, positionMs, metadata, request)) state.completePreload(result, positionMs);
         else clear();
     }

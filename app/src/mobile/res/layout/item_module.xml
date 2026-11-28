@@ -43,17 +43,11 @@
 
         <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/progress"
-            style="@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy"
+            style="@style/SettingsRowProgress"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:indeterminate="true"
-            android:saveEnabled="false"
-            android:visibility="gone"
-            app:indicatorColor="@color/white"
-            app:indicatorSize="24dp"
-            app:trackThickness="2dp"
-            app:wavelength="8dp" />
+            android:visibility="gone" />
 
     </FrameLayout>
 

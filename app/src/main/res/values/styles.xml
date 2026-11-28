@@ -1,5 +1,16 @@
 <resources>
 
+    <style name="SettingsRowProgress" parent="SettingsRowProgress.Base" />
+
+    <style name="SettingsRowProgress.Base" parent="Widget.Material3Expressive.CircularProgressIndicator.Wavy">
+        <item name="android:indeterminate">true</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="indicatorColor">@color/white</item>
+        <item name="indicatorSize">24dp</item>
+        <item name="trackThickness">2dp</item>
+        <item name="wavelength">8dp</item>
+    </style>
+
     <style name="Control.Script" parent="Control" />
 
     <style name="Vod">

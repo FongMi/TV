@@ -18,11 +18,12 @@ import com.fongmi.android.tv.bean.Drm;
 import com.fongmi.android.tv.bean.EpgData;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.player.track.LangUtil;
-import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.utils.ImgUtil;
+import com.fongmi.android.tv.utils.SubtitleFile;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -62,7 +63,7 @@ public final class MediaItemFactory {
         if (spec.getIsoEditionIndex() != C.INDEX_UNSET) uri = IsoUri.withEditionIndex(uri, spec.getIsoEditionIndex());
         return new MediaItem.Builder().setUri(uri)
                 .setTag(spec.getAuth())
-                .setSubtitleConfigurations(buildSubtitleConfigs(spec.getSubs()))
+                .setSubtitleConfigurations(buildSubtitleConfigs(spec))
                 .setDrmConfiguration(buildDrmConfig(spec.getDrm()))
                 .setRequestMetadata(buildRequestMetadata(spec))
                 .setMediaMetadata(spec.getMetadata())
@@ -82,7 +83,13 @@ public final class MediaItemFactory {
         return bundle;
     }
 
-    private static List<MediaItem.SubtitleConfiguration> buildSubtitleConfigs(List<Sub> subs) {
+    private static List<MediaItem.SubtitleConfiguration> buildSubtitleConfigs(PlaySpec spec) {
+        List<MediaItem.SubtitleConfiguration> configs = new ArrayList<>(getOriginalSubtitleConfigs(spec.getSubs()));
+        configs.addAll(spec.getTranslatedSubtitles());
+        return configs;
+    }
+
+    public static List<MediaItem.SubtitleConfiguration> getOriginalSubtitleConfigs(List<Sub> subs) {
         if (subs == null) return List.of();
         List<Sub> valid = subs.stream().filter(sub -> sub != null && !sub.isEmpty()).toList();
         if (valid.isEmpty()) return List.of();
@@ -94,11 +101,12 @@ public final class MediaItemFactory {
         return buildSubConfig(sub, sub.getFlag());
     }
 
-    private static MediaItem.SubtitleConfiguration buildSubConfig(Sub sub, int flag) {
+    public static MediaItem.SubtitleConfiguration buildSubConfig(Sub sub, int flag) {
+        Uri uri = sub.getUri();
         String mimeType = sub.getFormat();
-        String id = "external:" + UUID.nameUUIDFromBytes(sub.getUrl().getBytes(StandardCharsets.UTF_8));
-        if (TextUtils.isEmpty(mimeType)) mimeType = TrackUtil.getSubtitleMimeType(sub.getUri().getPath());
-        return new MediaItem.SubtitleConfiguration.Builder(sub.getUri()).setId(id).setLabel(sub.getName()).setMimeType(mimeType).setSelectionFlags(flag).setLanguage(sub.getLang()).build();
+        String id = "external:" + UUID.nameUUIDFromBytes(uri.toString().getBytes(StandardCharsets.UTF_8));
+        if (TextUtils.isEmpty(mimeType)) mimeType = SubtitleFile.getMimeType(uri.getPath());
+        return new MediaItem.SubtitleConfiguration.Builder(uri).setId(id).setLabel(sub.getName()).setMimeType(mimeType).setSelectionFlags(flag).setLanguage(sub.getLang()).build();
     }
 
     private static int findPreferredSubtitleIndex(List<Sub> subs) {

@@ -76,6 +76,5 @@
     <string name="dialog_action_sync_upload">Sync mode: upload</string>
     <string name="dialog_action_sync_download">Sync mode: download</string>
 
-    <string name="subtitle_search_api_title">Assrt</string>
 
 </resources>

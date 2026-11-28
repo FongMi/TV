@@ -100,9 +100,8 @@ public final class Archive {
     }
 
     public static boolean zipDecompress(File target, File path, int maxEntries, long maxBytes) {
-        try (ZipFile zip = new ZipFile(target)) {
-            requireArchiveSpace(zip, path, maxBytes);
-            extractEntries(zip, path, maxEntries, maxBytes);
+        try {
+            extractZip(target, path, maxEntries, maxBytes);
             return true;
         } catch (Exception e) {
             e.printStackTrace();
@@ -110,14 +109,23 @@ public final class Archive {
         }
     }
 
+    public static void extractZip(File source, File directory, int maxEntries, long maxBytes) throws IOException {
+        try (ZipFile zip = new ZipFile(source)) {
+            requireArchiveSpace(zip, directory, maxBytes);
+            extractEntries(zip, directory, maxEntries, maxBytes);
+        }
+    }
+
     private static void requireArchiveSpace(ZipFile zip, File path, long maxBytes) throws IOException {
+        if (maxBytes < 0) throw new IOException("Archive size limit exceeded");
         long required = 0;
         Enumeration<? extends ZipEntry> sizes = zip.entries();
         while (sizes.hasMoreElements()) {
             long size = sizes.nextElement().getSize();
-            if (size > 0) required = Math.addExact(required, size);
+            if (size <= 0) continue;
+            if (size > maxBytes - required) throw new IOException("Archive size limit exceeded");
+            required += size;
         }
-        if (required > maxBytes) throw new IOException("Archive size limit exceeded");
         Path.requireSpace(path, required);
     }
 

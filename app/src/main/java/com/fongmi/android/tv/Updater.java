@@ -33,7 +33,6 @@ import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
-import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
@@ -176,7 +175,7 @@ public class Updater {
                 update.verifyApk(App.get(), file);
                 return file;
             } catch (IOException e) {
-                Files.deleteIfExists(file.toPath());
+                Path.deleteIfExists(file);
                 return null;
             }
         }

@@ -3,15 +3,19 @@ package com.fongmi.android.tv.ui.dialog;
 import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
+import android.app.Dialog;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
@@ -21,13 +25,17 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SubtitleApi;
+import com.fongmi.android.tv.api.SubtitleApi.SearchResult;
+import com.fongmi.android.tv.api.SubtitleQuery;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.SubtitleSearchItem;
-import com.fongmi.android.tv.bean.SubtitleSearchPage;
 import com.fongmi.android.tv.databinding.DialogSubtitleSearchBinding;
-import com.fongmi.android.tv.impl.SubtitleListener;
+import com.fongmi.android.tv.databinding.ViewPlaybackSearchBinding;
+import com.fongmi.android.tv.playback.vod.VodPlaybackMedia;
 import com.fongmi.android.tv.player.PlayerManager;
-import com.fongmi.android.tv.setting.SubtitleSetting;
+import com.fongmi.android.tv.setting.SubtitleServiceSetting;
+import com.fongmi.android.tv.setting.SubtitleServiceSetting.Option;
+import com.fongmi.android.tv.setting.SubtitleServiceSetting.Service;
 import com.fongmi.android.tv.ui.adapter.SubtitleAdapter;
 import com.fongmi.android.tv.ui.custom.CustomScroller;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
@@ -35,26 +43,41 @@ import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
+import com.google.android.material.sidesheet.SideSheetDialog;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 
-public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements SubtitleAdapter.OnClickListener, SubtitleListener {
+public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements SubtitleAdapter.OnClickListener {
 
+    private final SubtitleApi api = new SubtitleApi();
     private final ArrayDeque<State> states;
     private final SubtitleAdapter adapter;
     private final CustomScroller scroller;
+    private final Set<Service> failedSources = EnumSet.noneOf(Service.class);
 
     private DialogSubtitleSearchBinding binding;
     private PlayerManager player;
     private boolean keywordInitialized;
     private String keyword;
-    private int nextPos;
+    private String episode;
+    private SubtitleQuery query;
+    private String playbackId;
+    private Map<Service, Integer> offsets = Map.of();
+    private Service selectedSource;
+    private List<Option> sources = List.of();
 
     public SubtitleSearchDialog() {
         this.states = new ArrayDeque<>();
         this.adapter = new SubtitleAdapter(this);
-        this.scroller = new CustomScroller(ignored -> loadMore());
+        this.scroller = new CustomScroller(ignored -> loadMoreFromResults());
     }
 
     public static SubtitleSearchDialog create() {
@@ -72,12 +95,27 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         keywordInitialized = savedInstanceState != null && savedInstanceState.getBoolean("keywordInitialized");
+        if (savedInstanceState != null) {
+            playbackId = savedInstanceState.getString("playbackId");
+            selectedSource = SubtitleSourcesDialog.getSource(savedInstanceState);
+        }
     }
 
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         outState.putBoolean("keywordInitialized", keywordInitialized);
+        outState.putString("playbackId", playbackId);
+        SubtitleSourcesDialog.putSource(outState, selectedSource);
+    }
+
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        Dialog dialog = super.onCreateDialog(savedInstanceState);
+        Window window = dialog.getWindow();
+        if (window != null) window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        return dialog;
     }
 
     @Override
@@ -86,39 +124,48 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
     }
 
     @Override
+    protected int getSideSheetWidth() {
+        return PlaybackDialog.usesSideSheet(requireActivity()) ? PlaybackDialog.getSideSheetWidth() : 0;
+    }
+
+    @Override
     protected void initView() {
+        if (requireDialog() instanceof SideSheetDialog) binding.recycler.setMaxHeight(0);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
         binding.recycler.addOnScrollListener(scroller);
+        resolveSearchSources();
         PlaybackDialog.observe(this, this::bindPlayer);
     }
 
     private void bindPlayer(PlayerManager player) {
-        if (this.player != null && player == null) {
-            SubtitleApi.cancel();
-            showResults(adapter.getItemCount() == 0);
-        }
+        boolean replaced = this.player != null && this.player != player;
         this.player = player;
-        if (player == null || keywordInitialized) return;
-        setKeyword(getTitle());
+        if (replaced) {
+            clearSearch();
+            keywordInitialized = false;
+        }
+        if (player == null) return;
+        if (keywordInitialized) {
+            checkSearchPlayback();
+            return;
+        }
+        bindSearchInputs();
         keywordInitialized = true;
-        Util.showKeyboard(binding.keyword);
     }
 
     @Override
     protected void initEvent() {
-        binding.setting.setOnClickListener(this::onSetting);
+        ViewPlaybackSearchBinding searchBar = binding.searchBar;
+        searchBar.searchButton.setOnClickListener(view -> search());
+        searchBar.searchSource.setOnClickListener(this::onSource);
+        getChildFragmentManager().setFragmentResultListener(SubtitleServicesDialog.RESULT, getViewLifecycleOwner(), (key, result) -> onServicesChanged());
+        getChildFragmentManager().setFragmentResultListener(SubtitleSourcesDialog.RESULT, getViewLifecycleOwner(), (key, result) -> onSourceSelected(result));
         requireDialog().setOnKeyListener((dialog, keyCode, event) -> KeyUtil.isActionDown(event) && KeyUtil.isBackKey(event) && restoreState());
-        binding.keyword.setOnEditorActionListener((textView, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_SEARCH && !getKeyword().isEmpty()) search();
-            return true;
-        });
-        binding.keyword.setOnKeyListener((view, keyCode, event) -> {
-            if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event) && binding.recycler.getVisibility() == VISIBLE) return binding.recycler.requestFocus();
-            return false;
-        });
+        searchBar.keyword.setOnEditorActionListener((textView, actionId, event) -> onSearchAction(actionId));
+        searchBar.episode.setOnEditorActionListener((textView, actionId, event) -> onSearchAction(actionId));
     }
 
     @Override
@@ -128,28 +175,84 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
 
     @Override
     public void onItemClick(SubtitleSearchItem item) {
-        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
-        if (item.hasUrl()) applySub(item);
-        else detail(item);
+        if (!checkSearchPlayback()) return;
+        if (!item.hasUrl() && item.getService() == Service.ASSRT) detail(item);
+        else if (!item.hasUrl() || item.isRemote()) downloadSub(item);
+        else applySub(item.toSub());
     }
 
-    private CharSequence getTitle() {
+    private boolean onSearchAction(int actionId) {
+        if (actionId != EditorInfo.IME_ACTION_SEARCH) return false;
+        search();
+        return true;
+    }
+
+    private void bindSearchInputs() {
+        playbackId = player.getPlaybackId();
         MediaMetadata metadata = player.getMetadata();
-        return metadata == null || TextUtils.isEmpty(metadata.title) ? "" : metadata.title;
+        setKeyword(metadata == null ? null : metadata.title);
+        setEpisode(SubtitleQuery.episodeInput(VodPlaybackMedia.episodeLabel(metadata)));
     }
 
     private String getKeyword() {
-        return binding.keyword.getText().toString().trim();
+        return binding.searchBar.keyword.getText().toString().trim();
     }
 
     private void setKeyword(CharSequence text) {
         if (text == null) text = "";
-        binding.keyword.setText(text);
-        binding.keyword.setSelection(binding.keyword.length());
+        binding.searchBar.keyword.setText(text);
+        binding.searchBar.keyword.setSelection(binding.searchBar.keyword.length());
     }
 
-    private void onSetting(View view) {
-        SubtitleApiDialog.show(this);
+    private void setEpisode(String text) {
+        binding.searchBar.episode.setText(text);
+        binding.searchBar.episode.setSelection(binding.searchBar.episode.length());
+    }
+
+    private void openServices() {
+        Util.hideKeyboard(binding.searchBar.keyword);
+        SubtitleServicesDialog.show(getChildFragmentManager());
+    }
+
+    private void onSource(View view) {
+        Util.hideKeyboard(binding.searchBar.keyword);
+        SubtitleSourcesDialog.show(getChildFragmentManager(), selectedSource);
+    }
+
+    private void onSourceSelected(Bundle result) {
+        Service source = SubtitleSourcesDialog.getSource(result);
+        if (selectedSource == source) return;
+        selectedSource = source;
+        if (getKeyword().isEmpty()) {
+            resolveSearchSources();
+            clearSearch();
+        } else {
+            search();
+        }
+    }
+
+    private void bindSearchSource() {
+        adapter.setShowSource(selectedSource == null);
+        bindEpisodeField(selectedSource == null || selectedSource.supportsEpisodes());
+    }
+
+    private void bindEpisodeField(boolean show) {
+        ViewPlaybackSearchBinding searchBar = binding.searchBar;
+        int visibility = show ? VISIBLE : GONE;
+        if (!show && searchBar.episode.hasFocus()) searchBar.searchButton.requestFocus();
+        searchBar.episode.setVisibility(visibility);
+        if (Util.isLeanback()) searchBar.keyword.setActivated(!show);
+        else searchBar.getRoot().findViewById(R.id.episodeDivider).setVisibility(visibility);
+        searchBar.keyword.setNextFocusRightId(show ? R.id.episode : R.id.searchButton);
+        searchBar.searchButton.setNextFocusLeftId(show ? R.id.episode : R.id.keyword);
+    }
+
+    private void onServicesChanged() {
+        if (!checkSearchPlayback()) return;
+        List<Option> ready = resolveSearchSources();
+        if (ready.equals(sources)) return;
+        if (ready.isEmpty() || getKeyword().isEmpty()) clearSearch();
+        else search(ready);
     }
 
     private void showProgress() {
@@ -165,53 +268,73 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
     }
 
     private void search() {
-        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
-        if (!SubtitleApi.hasToken()) return;
-        Util.hideKeyboard(binding.keyword);
+        List<Option> ready = resolveSearchSources();
+        if (!checkSearchPlayback() || getKeyword().isEmpty()) return;
+        if (ready.isEmpty()) openServices();
+        else search(ready);
+    }
+
+    private List<Option> resolveSearchSources() {
+        List<Option> ready = SubtitleServiceSetting.getReadyOptions();
+        Option selected = ready.stream().filter(option -> option.service() == selectedSource).findFirst().orElse(null);
+        if (selected == null) selectedSource = null;
+        bindSearchSource();
+        return selected == null ? ready : List.of(selected);
+    }
+
+    private void search(List<Option> ready) {
+        String keyword = getKeyword();
+        String episode = binding.searchBar.episode.getText().toString().trim();
+        boolean supportsEpisode = ready.stream().anyMatch(option -> option.service().supportsEpisodes());
+        SubtitleQuery query;
+        try {
+            query = SubtitleQuery.from(keyword, supportsEpisode ? episode : "");
+        } catch (IllegalArgumentException e) {
+            if (!sources.equals(ready)) clearSearch();
+            binding.searchBar.episode.requestFocus();
+            binding.searchBar.episode.setError(getString(R.string.subtitle_search_episode_invalid));
+            return;
+        }
+        binding.searchBar.episode.setError(null);
+        sources = ready;
+        Util.hideKeyboard(binding.searchBar.keyword);
+        resetResults();
         showProgress();
-        states.clear();
-        adapter.clear();
-        scroller.reset();
-        keyword = getKeyword();
-        nextPos = 0;
+        this.keyword = keyword;
+        this.episode = episode;
+        this.query = query;
         requestSearch();
     }
 
-    @Override
-    public void setSubtitleToken(String token) {
-        SubtitleSetting.putSearchToken(token);
-        if (SubtitleApi.hasToken() && !getKeyword().isEmpty()) search();
-    }
-
     private void detail(SubtitleSearchItem item) {
-        showProgress();
-        updateBackCallback();
-        scroller.endLoading(hasMore());
-        SubtitleApi.detail(item.getId(), this::showItems, this::onError);
-    }
-
-    private void applySub(SubtitleSearchItem item) {
-        if (item.isRemote()) downloadSub(item);
-        else applySub(item.toSub());
+        Option source = sources.stream().filter(option -> option.service() == Service.ASSRT).findFirst().orElseThrow();
+        showFileProgress();
+        api.detail(source, item.getId(), this::showItems, this::onError);
     }
 
     private void applySub(Sub sub) {
-        if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
         player.setSub(sub);
         dismiss();
     }
 
     private void downloadSub(SubtitleSearchItem item) {
+        showFileProgress();
+        Option source = sources.stream().filter(option -> option.service() == item.getService()).findFirst().orElse(null);
+        api.loadSubtitle(source, item, this::showDownloaded, this::onError);
+    }
+
+    private void showFileProgress() {
         showProgress();
         updateBackCallback();
         scroller.endLoading(hasMore());
-        SubtitleApi.loadSubtitle(item, this::showDownloaded, this::onError);
     }
 
-    private boolean loadMore() {
-        boolean load = PlaybackDialog.isCurrentPlayer(this, player) && hasMore();
-        if (load) requestSearch();
-        return load;
+    private boolean loadMoreFromResults() {
+        if (binding == null || binding.recycler.getVisibility() != VISIBLE || !hasMore()) return false;
+        if (!binding.recycler.hasWindowFocus()) return false;
+        if (!hasSearchPlayback() || !isCurrentPlayback()) return false;
+        requestSearch();
+        return true;
     }
 
     private boolean hasMore() {
@@ -220,41 +343,77 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
 
     private void requestSearch() {
         updateBackCallback();
-        SubtitleApi.search(keyword, nextPos, this::onSearch, this::onSearchError);
+        api.search(sources, query, offsets, this::onSearch);
     }
 
-    private void onSearchError(Exception e) {
-        scroller.endLoading(false);
-        onError(e);
-    }
-
-    private void onSearch(SubtitleSearchPage page) {
-        boolean hasMore = page.getResultCount() >= SubtitleApi.SEARCH_COUNT;
-        nextPos += page.getResultCount();
-        scroller.endLoading(hasMore);
-        adapter.addAll(page.getItems());
-        if (adapter.getItemCount() == 0) {
-            if (hasMore) loadMore();
-            else onEmpty();
-        } else {
-            showSearchResults();
+    private void onSearch(SearchResult result) {
+        if (!checkSearchPlayback()) return;
+        int previousCount = adapter.getItemCount();
+        appendSearchPage(result.items());
+        offsets = result.offsets();
+        failedSources.addAll(result.failedSources());
+        bindSearchStatus();
+        int itemCount = adapter.getItemCount();
+        boolean hasNextPage = !offsets.isEmpty();
+        if (itemCount == previousCount && hasNextPage) {
+            requestSearch();
+            return;
         }
+        scroller.endLoading(hasNextPage);
+        if (itemCount > 0) showSearchResults();
+        else if (failedSources.isEmpty()) onEmpty();
+        else showResults(true);
+    }
+
+    private void bindSearchStatus() {
+        List<String> labels = failedSources.stream().map(service -> getString(service.label)).toList();
+        binding.searchStatus.setVisibility(labels.isEmpty() ? GONE : VISIBLE);
+        if (!labels.isEmpty()) binding.searchStatus.setText(getString(R.string.subtitle_search_failed_sources, String.join(", ", labels)));
+    }
+
+    private void appendSearchPage(List<SubtitleSearchItem> items) {
+        if (items.isEmpty()) return;
+        if (offsets.isEmpty()) {
+            adapter.addAll(items);
+            return;
+        }
+        Map<Service, Set<String>> urls = new EnumMap<>(Service.class);
+        for (SubtitleSearchItem item : adapter.getItems()) if (item.hasUrl()) addSearchUrl(urls, item);
+        List<SubtitleSearchItem> page = new ArrayList<>();
+        for (SubtitleSearchItem item : items) if (!item.hasUrl() || addSearchUrl(urls, item)) page.add(item);
+        adapter.addAll(page);
+    }
+
+    private boolean addSearchUrl(Map<Service, Set<String>> urls, SubtitleSearchItem item) {
+        return urls.computeIfAbsent(item.getService(), service -> new HashSet<>()).add(item.getUrl());
     }
 
     private void showSearchResults() {
-        showResults(false);
+        if (binding.recycler.getVisibility() != VISIBLE) showResults(false);
+        if (!hasMore()) return;
         RecyclerView recycler = binding.recycler;
-        recycler.post(() -> scroller.checkMore(recycler));
+        OneShotPreDrawListener.add(recycler, () -> checkMore(recycler));
+    }
+
+    private void checkMore(RecyclerView recycler) {
+        if (binding != null && binding.recycler == recycler && !recycler.canScrollVertically(1)) scroller.checkMore(recycler);
     }
 
     private void showDownloaded(List<SubtitleSearchItem> items) {
+        if (!checkSearchPlayback()) return;
         if (items.isEmpty()) onEmpty();
-        else if (items.size() == 1) applySub(items.get(0));
-        else showItems(items);
+        else if (items.size() == 1) applySub(items.get(0).toSub());
+        else replaceItems(items);
     }
 
     private void showItems(List<SubtitleSearchItem> items) {
+        if (!checkSearchPlayback()) return;
+        replaceItems(items);
+    }
+
+    private void replaceItems(List<SubtitleSearchItem> items) {
         saveState();
+        binding.searchStatus.setVisibility(GONE);
         adapter.setItems(items);
         scroller.endLoading(false);
         showResults(false);
@@ -266,17 +425,20 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
     }
 
     private void onError(Exception e) {
+        if (!checkSearchPlayback()) return;
         showResults(adapter.getItemCount() == 0);
         Notify.show(TextUtils.isEmpty(e.getMessage()) ? ResUtil.getString(R.string.error_empty) : e.getMessage());
     }
 
     private void saveState() {
-        states.push(new State(adapter.getItems(), keyword, nextPos, hasMore()));
+        states.push(new State(adapter.getItems(), hasMore()));
     }
 
     private boolean restoreState() {
+        if (binding == null) return false;
+        if ((!states.isEmpty() || canCancelRequest()) && !checkSearchPlayback()) return true;
         if (canCancelRequest()) {
-            SubtitleApi.cancel();
+            api.cancel();
             showResults(false);
             return true;
         }
@@ -287,11 +449,12 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
 
     private void restore(State state) {
         scroller.reset();
-        SubtitleApi.cancel();
-        nextPos = state.nextPos();
+        api.cancel();
         adapter.setItems(state.items());
         scroller.endLoading(state.hasMore());
-        setKeyword(keyword = state.keyword());
+        setKeyword(keyword);
+        setEpisode(episode);
+        if (states.isEmpty()) bindSearchStatus();
         showResults(adapter.getItemCount() == 0);
     }
 
@@ -303,15 +466,57 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
         return binding.progress.getVisibility() == VISIBLE && adapter.getItemCount() > 0;
     }
 
+    private boolean checkSearchPlayback() {
+        if (!hasSearchPlayback()) return false;
+        if (isCurrentPlayback()) return true;
+        clearSearch();
+        bindSearchInputs();
+        bindSearchSource();
+        return false;
+    }
+
+    private boolean hasSearchPlayback() {
+        return PlaybackDialog.isCurrentPlayer(this, player) && !player.isEmpty();
+    }
+
+    private boolean isCurrentPlayback() {
+        return Objects.equals(playbackId, player.getPlaybackId());
+    }
+
+    private void clearSearch() {
+        resetSearch();
+        showResults(true);
+    }
+
+    private void resetSearch() {
+        api.cancel();
+        resetResults();
+        scroller.endLoading(false);
+        sources = List.of();
+        keyword = null;
+        episode = null;
+        query = null;
+    }
+
+    private void resetResults() {
+        states.clear();
+        adapter.clear();
+        scroller.reset();
+        offsets = Map.of();
+        failedSources.clear();
+        bindSearchStatus();
+    }
+
     @Override
     public void onDestroyView() {
-        states.clear();
+        binding.recycler.removeOnScrollListener(scroller);
+        binding.recycler.setAdapter(null);
+        resetSearch();
         binding = null;
         player = null;
-        SubtitleApi.cancel();
         super.onDestroyView();
     }
 
-    private record State(List<SubtitleSearchItem> items, String keyword, int nextPos, boolean hasMore) {
+    private record State(List<SubtitleSearchItem> items, boolean hasMore) {
     }
 }

@@ -1,11 +1,15 @@
 <resources>
 
+    <style name="SettingsRowProgress" parent="SettingsRowProgress.Base">
+        <item name="trackColor">@color/white_20</item>
+    </style>
+
     <dimen name="playback_dialog_inset">24dp</dimen>
     <dimen name="playback_dialog_spacing">8dp</dimen>
     <dimen name="playback_dialog_switch_width">47dp</dimen>
     <dimen name="playback_dialog_tab_content_spacing">16dp</dimen>
 
-    <integer name="mpv_script_action_spacing">16</integer>
+    <integer name="playback_action_spacing">16</integer>
     <integer name="mpv_script_item_spacing">16</integer>
 
     <style name="Theme.Base" parent="Theme.Material3.Dark.NoActionBar">

@@ -12,6 +12,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDialogFragment;
+import androidx.fragment.app.Fragment;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.utils.Util;
@@ -26,12 +27,16 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(Bundle savedInstanceState) {
-        SideSheetDialog dialog = new SideSheetDialog(requireContext());
+        return createDialog(this);
+    }
+
+    static SideSheetDialog createDialog(Fragment fragment) {
+        SideSheetDialog dialog = new SideSheetDialog(fragment.requireContext());
         dialog.getBehavior().setDraggable(false);
         Window window = dialog.getWindow();
         if (window == null) return dialog;
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if (Util.isFullscreen(getActivity())) window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if (Util.isFullscreen(fragment.getActivity())) window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         return dialog;
     }
 
@@ -57,10 +62,14 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     @Override
     public void onStart() {
         super.onStart();
-        FrameLayout sheet = getDialog().findViewById(com.google.android.material.R.id.m3_side_sheet);
+        setWidth((SideSheetDialog) requireDialog(), getWidth());
+    }
+
+    static void setWidth(SideSheetDialog dialog, int width) {
+        FrameLayout sheet = dialog.findViewById(com.google.android.material.R.id.m3_side_sheet);
         if (sheet == null) return;
         ViewGroup.LayoutParams params = sheet.getLayoutParams();
-        params.width = getWidth();
+        params.width = width;
         sheet.setLayoutParams(params);
     }
 }

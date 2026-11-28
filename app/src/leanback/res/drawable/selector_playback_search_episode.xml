@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <corners
+                android:bottomLeftRadius="@dimen/playback_search_start_right_radius"
+                android:bottomRightRadius="@dimen/playback_search_start_left_radius"
+                android:radius="22dp"
+                android:topLeftRadius="@dimen/playback_search_start_right_radius"
+                android:topRightRadius="@dimen/playback_search_start_left_radius" />
+            <solid android:color="?attr/colorSurfaceVariant" />
+            <stroke android:width="2dp" android:color="?attr/colorOnSurface" />
+        </shape>
+    </item>
+
+    <item android:drawable="@android:color/transparent" />
+
+</selector>

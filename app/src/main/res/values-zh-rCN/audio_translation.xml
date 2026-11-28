@@ -1,0 +1,42 @@
+<resources>
+
+    <string name="audio_translation_test_result">%1$s\n收到首段译文耗时 %2$.2f 秒</string>
+    <string name="audio_translation_test_no_result">未收到样本音频的译文，请检查服务后重试。</string>
+    <string name="translation_cloudflare_account">账户 ID</string>
+    <string name="translation_cloudflare_token">API 令牌</string>
+    <string name="translation_cloudflare_authorization">请确认 API 令牌具备此 Cloudflare 账户的 Workers AI 读取权限。</string>
+    <string name="translation_cloudflare_invalid_account">请输入 32 位 Cloudflare 账户 ID。</string>
+    <string name="audio_translation_mpv_runtime">当前 mpv 模块未提供已解码音频，请更新 mpv 模块后再使用音轨翻译。</string>
+    <string name="audio_translation_passthrough">音频直通时无法使用音轨翻译。请关闭直通以改用 PCM。</string>
+    <string name="audio_translation_tunneling">请关闭隧道播放以使用音轨翻译。</string>
+    <string name="audio_translation_pcm">音轨翻译需要已解码的 PCM 音轨。</string>
+    <string name="audio_translation_access">翻译服务拒绝访问，请检查 API 密钥和项目权限。</string>
+    <string name="audio_translation_limit">已达到翻译服务速率或用量上限，音轨翻译已停止。</string>
+    <string name="audio_translation_failed">音轨翻译已停止，请检查服务连接后重试。</string>
+    <string name="audio_translation_doubao_key_required">请输入已开通同声传译 2.0 的豆包语音项目 API 密钥。</string>
+    <string name="audio_translation_language">源音轨语言</string>
+    <string name="audio_translation_track_language">使用音轨语言（%1$s）</string>
+    <string name="audio_translation_language_missing">请重新启动音轨翻译，并选择当前音轨的语言。</string>
+    <string name="audio_translation_automatic">自动识别中文和英文</string>
+    <string name="audio_translation_shanghainese">上海话</string>
+    <string-array name="audio_translation_mandarin_variants">
+        <item>兰银官话</item>
+        <item>中原官话</item>
+        <item>冀鲁官话</item>
+        <item>江淮官话</item>
+        <item>四川话</item>
+    </string-array>
+    <string name="translation_subtitle_tab">字幕</string>
+    <string name="translation_audio_tab">音频</string>
+    <string name="translation_current_subtitles">翻译字幕</string>
+    <string name="translation_current_audio">翻译音轨</string>
+    <string name="translation_target_language">翻译语言 · %1$s</string>
+    <string name="audio_translation_target_language">音轨翻译语言 · %1$s</string>
+    <string name="translation_track_details">字幕轨选项</string>
+    <string name="translation_active_source">%1$s · 翻译中</string>
+    <string name="audio_translation_active">音轨翻译中</string>
+    <string name="translation_stop">停止翻译</string>
+    <string name="translation_showing_translated_track">正在显示译文字幕</string>
+    <string name="audio_translation_enable_service">请先设置并启用音轨翻译服务。</string>
+
+</resources>
