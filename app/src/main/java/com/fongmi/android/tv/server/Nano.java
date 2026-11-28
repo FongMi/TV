@@ -117,6 +117,11 @@ public class Nano extends NanoHTTPD {
     }
 
     @Override
+    protected boolean useGzipWhenAccepted(Response response) {
+        return false;
+    }
+
+    @Override
     public Response serve(IHTTPSession session) {
         String url = session.getUri().trim();
         if (Ocr.isRequest(url)) return ocr.serve(session, url);
