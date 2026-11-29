@@ -4,7 +4,6 @@ import android.text.SpannableString;
 import android.text.Spanned;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
-import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -167,7 +166,6 @@ public class PlaybackContentAdapter extends RecyclerView.Adapter<PlaybackContent
         holder.binding.primaryRow.setVisibility(primary.isEmpty() ? View.GONE : View.VISIBLE);
         holder.binding.secondaryRow.setVisibility(secondary.isEmpty() ? View.GONE : View.VISIBLE);
         holder.binding.primaryRole.setVisibility(item.danmaku() ? View.GONE : View.VISIBLE);
-        holder.binding.getRoot().setGravity(item.danmaku() ? Gravity.CENTER_VERTICAL : Gravity.TOP);
         ViewGroup.MarginLayoutParams secondaryParams = (ViewGroup.MarginLayoutParams) holder.binding.secondaryRow.getLayoutParams();
         int margin = primary.isEmpty() ? 0 : ResUtil.dp2px(4);
         if (secondaryParams.topMargin != margin) {
