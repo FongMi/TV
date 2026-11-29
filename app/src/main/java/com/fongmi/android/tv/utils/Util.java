@@ -124,11 +124,11 @@ public class Util {
     }
 
     public static String clean(String text) {
-        if (!text.contains("<")) return text;
+        if (!text.contains("<")) return text.trim();
+        text = Html.fromHtml(text, Html.FROM_HTML_MODE_LEGACY).toString().replace('\u00A0', ' ').replace('\u3000', ' ');
         StringBuilder sb = new StringBuilder();
-        text = Html.fromHtml(text, Html.FROM_HTML_MODE_LEGACY).toString().replace("\u00A0", " ").replace("\u3000", " ");
-        for (String line : text.split("\\r?\\n")) sb.append(line.trim()).append("\n");
-        return substring(sb.toString()).trim();
+        for (String line : text.split("\\r?\\n")) sb.append(line.trim()).append('\n');
+        return sb.toString().trim();
     }
 
     public static String getAndroidId() {
