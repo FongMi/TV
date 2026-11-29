@@ -88,8 +88,9 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
     }
 
     private void onSearch(View view) {
-        DanmakuSearchDialog.create().show(requireActivity());
-        dismiss();
+        FragmentActivity activity = requireActivity();
+        dismissNow();
+        DanmakuSearchDialog.create().show(activity);
     }
 
     private void onContent(View view) {
