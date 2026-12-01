@@ -44,6 +44,7 @@ import java.util.Objects;
 import java.util.function.Consumer;
 
 import okhttp3.Call;
+import okhttp3.HttpUrl;
 import okhttp3.Response;
 
 public class SiteApi {
@@ -128,7 +129,8 @@ public class SiteApi {
             categoryContent = call(site, params);
         }
         SpiderDebug.log("category", categoryContent);
-        return spider ? Result.fromJson(categoryContent) : Result.fromType(site.getType(), categoryContent);
+        // Patch: resolve relative vod_pic paths (some MacCMS APIs return "/upload/..." without a host)
+        return spider ? Result.fromJson(categoryContent) : resolvePics(site, Result.fromType(site.getType(), categoryContent));
     }
 
     @NonNull
@@ -161,7 +163,8 @@ public class SiteApi {
             detailContent = call(site, params);
         }
         SpiderDebug.log("detail", detailContent);
-        Result result = spider ? Result.fromJson(detailContent) : Result.fromType(site.getType(), detailContent);
+        // Patch: resolve relative vod_pic paths (some MacCMS APIs return "/upload/..." without a host)
+        Result result = spider ? Result.fromJson(detailContent) : resolvePics(site, Result.fromType(site.getType(), detailContent));
         if (push) result.getVod().setId(originalId);
         Source.get().parse(result.getVod().setFlags());
         return result;
@@ -311,11 +314,15 @@ public class SiteApi {
             params.put("wd", keyword);
             params.put("quick", String.valueOf(quick));
             params.put("extend", "");
+            // Patch: MacCMS search scenario — bare wd search may return incomplete results;
+            // ac=detail returns full entries (with pics) for type 1, videolist for type 0.
+            params.put("ac", ac(site.getType()));
             if (hasPage) params.put("pg", page);
             searchContent = call(site, params);
         }
         SpiderDebug.log("search", searchContent);
-        Result result = spider ? Result.fromJson(searchContent) : fetchPic(site, Result.fromType(site.getType(), searchContent));
+        // Patch: resolve relative vod_pic paths (some MacCMS APIs return "/upload/..." without a host)
+        Result result = spider ? Result.fromJson(searchContent) : resolvePics(site, fetchPic(site, Result.fromType(site.getType(), searchContent)));
         for (Vod vod : result.getList()) vod.setSite(site);
         return result;
     }
@@ -331,6 +338,7 @@ public class SiteApi {
 
     @NonNull
     public static Result fetchPic(@NonNull Site site, @NonNull Result result) throws Exception {
+        resolvePics(site, result);
         if (site.getType() > 2 || result.getList().isEmpty() || !result.getVod().getPic().isEmpty()) return result;
         ArrayList<String> ids = new ArrayList<>();
         boolean empty = site.getCategories().isEmpty();
@@ -340,9 +348,25 @@ public class SiteApi {
         params.put("ac", ac(site.getType()));
         params.put("ids", TextUtils.join(",", ids));
         try (Response response = OkHttp.newCall(site.getApi(), site.getHeader(), params).execute()) {
-            result.setList(Result.fromType(site.getType(), response.body().string()).getList());
+            result.setList(resolvePics(site, Result.fromType(site.getType(), response.body().string())).getList());
             return result;
         }
+    }
+
+    // Patch: some MacCMS APIs return vod_pic as a relative path (e.g. "/upload/vod/x.jpg")
+    // while others return absolute URLs — relative ones can't be loaded by the image loader.
+    // Resolve them against the API origin (scheme + host of site.getApi()).
+    @NonNull
+    private static Result resolvePics(@NonNull Site site, @NonNull Result result) {
+        if (result.getList().isEmpty()) return result;
+        HttpUrl api = HttpUrl.parse(site.getApi());
+        if (api == null) return result;
+        String origin = api.scheme() + "://" + api.host();
+        for (Vod item : result.getList()) {
+            String pic = item.getPic();
+            if (pic.startsWith("/") && !pic.startsWith("//")) item.setPic(origin + pic);
+        }
+        return result;
     }
 
     private static void setTypes(@NonNull Site site, @NonNull Result result) {
