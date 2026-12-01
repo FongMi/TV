@@ -42,8 +42,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.Call;
+import okhttp3.HttpUrl;
 import okhttp3.Response;
 
 public class SiteApi {
@@ -51,12 +54,53 @@ public class SiteApi {
     public static final String LOCAL = "local_file";
     public static final String PUSH = "push_agent";
 
+    private static final Pattern PIC_HEADERS = Pattern.compile("@(?:Headers|Cookie|Referer|User-Agent)=");
+    private static final Pattern URI_SCHEME = Pattern.compile("[a-zA-Z][a-zA-Z0-9+.-]*:");
+
     public static String call(@NonNull Site site, @NonNull ArrayMap<String, String> params) throws IOException {
-        if (!site.getExt().isEmpty()) params.put("extend", site.getExt());
-        Call call = site.getExt().length() <= 1000 ? OkHttp.newCall(site.getApi(), site.getHeader(), params) : OkHttp.newCall(site.getApi(), site.getHeader(), OkHttp.toBody(params));
-        try (Response response = call.execute()) {
+        try (Response response = newCall(site, params).execute()) {
             return response.body().string();
         }
+    }
+
+    private static Call newCall(Site site, ArrayMap<String, String> params) {
+        String extend = site.getExt();
+        if (!extend.isEmpty()) params.put("extend", extend);
+        return extend.length() <= 1000 ? OkHttp.newCall(site.getApi(), site.getHeader(), params) : OkHttp.newCall(site.getApi(), site.getHeader(), OkHttp.toBody(params));
+    }
+
+    private static Result callResult(Site site, ArrayMap<String, String> params, String action) throws IOException {
+        try (Response response = newCall(site, params).execute()) {
+            return readResult(site, response, action);
+        }
+    }
+
+    private static Result readResult(Site site, Response response, String action) throws IOException {
+        String body = response.body().string();
+        SpiderDebug.log(action, body);
+        return parseResult(site, response.request().url(), body);
+    }
+
+    private static Result parseResult(Site site, HttpUrl base, String body) {
+        int type = site.getType();
+        Result result = Result.fromType(type, body);
+        if (type == 0 || type == 1) for (Vod vod : result.getList()) resolvePic(vod, base);
+        return result;
+    }
+
+    private static void resolvePic(Vod vod, HttpUrl base) {
+        String pic = vod.getPic();
+        if (pic.isEmpty() || URI_SCHEME.matcher(pic).lookingAt()) return;
+        Matcher matcher = PIC_HEADERS.matcher(pic);
+        int end = matcher.find() ? matcher.start() : pic.length();
+        if (end == 0) return;
+        HttpUrl resolved = base.resolve(pic.substring(0, end));
+        if (resolved != null) vod.setPic(resolved + pic.substring(end));
+    }
+
+    private static Result readSpiderResult(String action, String body) {
+        SpiderDebug.log(action, body);
+        return Result.fromJson(body);
     }
 
     private static boolean isSpider(@NonNull Site site) {
@@ -101,9 +145,7 @@ public class SiteApi {
             result = Result.fromJson(homeContent);
         } else {
             try (Response response = OkHttp.newCall(site.getApi(), site.getHeader()).execute()) {
-                String homeContent = response.body().string();
-                SpiderDebug.log("home", homeContent);
-                result = fetchPic(site, Result.fromType(site.getType(), homeContent));
+                result = fetchPic(site, readResult(site, response, "home"));
             }
         }
         setTypes(site, result);
@@ -114,21 +156,14 @@ public class SiteApi {
     public static Result categoryContent(@NonNull String key, @NonNull String tid, @NonNull String page, boolean filter, @NonNull HashMap<String, String> extend) throws Exception {
         SpiderDebug.log("category", "key=%s,tid=%s,page=%s,filter=%s,extend=%s", key, tid, page, filter, extend);
         Site site = VodConfig.get().getSite(key);
-        boolean spider = isSpider(site);
-        String categoryContent;
-        if (spider) {
-            categoryContent = site.recent().spider().categoryContent(tid, page, filter, extend);
-        } else {
-            ArrayMap<String, String> params = new ArrayMap<>();
-            if (site.getType() == 1 && !extend.isEmpty()) params.put("f", App.gson().toJson(extend));
-            if (site.getType() == 4) params.put("ext", Util.base64(App.gson().toJson(extend), Util.URL_SAFE));
-            params.put("ac", ac(site.getType()));
-            params.put("t", tid);
-            params.put("pg", page);
-            categoryContent = call(site, params);
-        }
-        SpiderDebug.log("category", categoryContent);
-        return spider ? Result.fromJson(categoryContent) : Result.fromType(site.getType(), categoryContent);
+        if (isSpider(site)) return readSpiderResult("category", site.recent().spider().categoryContent(tid, page, filter, extend));
+        ArrayMap<String, String> params = new ArrayMap<>();
+        if (site.getType() == 1 && !extend.isEmpty()) params.put("f", App.gson().toJson(extend));
+        if (site.getType() == 4) params.put("ext", Util.base64(App.gson().toJson(extend), Util.URL_SAFE));
+        params.put("ac", ac(site.getType()));
+        params.put("t", tid);
+        params.put("pg", page);
+        return callResult(site, params, "category");
     }
 
     @NonNull
@@ -150,18 +185,15 @@ public class SiteApi {
         if (PUSH.equals(key) && builtin && !push) return directDetail(originalId, id, id, R.string.push);
         Site site = VodConfig.get().getSite(key);
         if (site.isEmpty() && PUSH.equals(key)) return directDetail(originalId, id, id, R.string.push);
-        boolean spider = isSpider(site);
-        String detailContent;
-        if (spider) {
-            detailContent = site.recent().spider().detailContent(Arrays.asList(id));
+        Result result;
+        if (isSpider(site)) {
+            result = readSpiderResult("detail", site.recent().spider().detailContent(Arrays.asList(id)));
         } else {
             ArrayMap<String, String> params = new ArrayMap<>();
             params.put("ac", ac(site.getType()));
             params.put("ids", id);
-            detailContent = call(site, params);
+            result = callResult(site, params, "detail");
         }
-        SpiderDebug.log("detail", detailContent);
-        Result result = spider ? Result.fromJson(detailContent) : Result.fromType(site.getType(), detailContent);
         if (push) result.getVod().setId(originalId);
         Source.get().parse(result.getVod().setFlags());
         return result;
@@ -302,20 +334,18 @@ public class SiteApi {
         keyword = Trans.convert(keyword, site.getLang());
         SpiderDebug.log("search", "site=%s,keyword=%s,quick=%s,page=%s", site.getName(), keyword, quick, page);
         boolean hasPage = !page.equals("1");
-        boolean spider = isSpider(site);
-        String searchContent;
-        if (spider) {
-            searchContent = hasPage ? site.spider().searchContent(keyword, quick, page) : site.spider().searchContent(keyword, quick);
+        Result result;
+        if (isSpider(site)) {
+            String body = hasPage ? site.spider().searchContent(keyword, quick, page) : site.spider().searchContent(keyword, quick);
+            result = readSpiderResult("search", body);
         } else {
             ArrayMap<String, String> params = new ArrayMap<>();
             params.put("wd", keyword);
             params.put("quick", String.valueOf(quick));
             params.put("extend", "");
             if (hasPage) params.put("pg", page);
-            searchContent = call(site, params);
+            result = fetchPic(site, callResult(site, params, "search"));
         }
-        SpiderDebug.log("search", searchContent);
-        Result result = spider ? Result.fromJson(searchContent) : fetchPic(site, Result.fromType(site.getType(), searchContent));
         for (Vod vod : result.getList()) vod.setSite(site);
         return result;
     }
@@ -340,7 +370,7 @@ public class SiteApi {
         params.put("ac", ac(site.getType()));
         params.put("ids", TextUtils.join(",", ids));
         try (Response response = OkHttp.newCall(site.getApi(), site.getHeader(), params).execute()) {
-            result.setList(Result.fromType(site.getType(), response.body().string()).getList());
+            result.setList(parseResult(site, response.request().url(), response.body().string()).getList());
             return result;
         }
     }
