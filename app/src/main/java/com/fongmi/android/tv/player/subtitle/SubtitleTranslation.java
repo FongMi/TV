@@ -186,7 +186,7 @@ public final class SubtitleTranslation {
             return new Input("ass:" + SubtitleTranslationCache.hash(script), writer -> translateAss(job, script, language, writer), null);
         }
         Format format = new Format.Builder().setSampleMimeType(source.mimeType).build();
-        SubtitleContent content = fileContent.load(item, source.uri, format, calls -> request -> job.cancellation.track(calls.newCall(request)));
+        SubtitleContent content = fileContent.load(item, source.uri, format, job.cancellation);
         if (content.state != SubtitleContent.State.COMPLETE || content.entries.isEmpty()) throw new IOException("No complete subtitle source");
         return new Input("text:" + SubtitleTranslationCache.hash(content, job.cancellation), writer -> translateText(job, content, language, writer), null);
     }

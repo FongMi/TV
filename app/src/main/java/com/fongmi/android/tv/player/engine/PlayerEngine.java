@@ -11,7 +11,6 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
-import androidx.media3.common.Tracks;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
@@ -27,6 +26,10 @@ import com.google.gson.JsonObject;
 import java.util.List;
 
 public interface PlayerEngine {
+
+    enum SubtitleAddition {
+        ADDED, SOURCE_REPLACED, REJECTED
+    }
 
     @Nullable
     default DiscMenuController getDiscMenuController() {
@@ -197,14 +200,11 @@ public interface PlayerEngine {
         return false;
     }
 
-    default boolean addTranslatedSubtitle(PlaySpec spec, MediaItem.SubtitleConfiguration subtitle) {
-        return false;
+    default SubtitleAddition addTranslatedSubtitle(PlaySpec spec, MediaItem.SubtitleConfiguration subtitle) {
+        return SubtitleAddition.REJECTED;
     }
 
     boolean addSubtitle(Sub sub);
-
-    default void selectPendingSubtitle(Tracks tracks) {
-    }
 
     default void cancelPendingSubtitleSelection() {
     }
