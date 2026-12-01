@@ -8,26 +8,17 @@ public interface AudioPcmSource {
     interface Stream {
         AudioFormat format();
 
-        default Object generation() {
-            return this;
-        }
+        Object generation();
 
         @Nullable
         Object periodUid();
 
-        @Nullable
         TranslationPcmBuffer queue();
     }
 
     boolean capture(@Nullable Object token);
 
-    default void drain(Runnable onDrained) {
-        onDrained.run();
-    }
-
-    default boolean restartCaptureOnTrackChange() {
-        return false;
-    }
+    void drain(Runnable onDrained);
 
     @Nullable
     Stream stream();

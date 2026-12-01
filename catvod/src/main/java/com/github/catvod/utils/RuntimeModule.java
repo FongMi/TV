@@ -42,9 +42,11 @@ public enum RuntimeModule {
     THUNDER("thunder", "Thunder", "libxl_thunder_sdk.so"),
     MPV("mpv", "MPV", "libplayer.so"),
     BDJ("bdj", "BD-J", ""),
-    OCR("ocr", "OCR", "libmlkit_google_ocr_pipeline.so");
+    OCR("ocr", "OCR", "libmlkit_google_ocr_pipeline.so"),
+    SILERO("silero", "Silero", "libonnxruntime4j_jni.so");
 
     private static final String OCR_MODEL_PREFIX = "assets/mlkit-google-ocr-models/";
+    private static final List<String> SILERO_ASSETS = List.of("assets/speech/silero.onnx", "assets/speech/LICENSE.txt");
 
     public final String id;
     public final String title;
@@ -85,6 +87,7 @@ public enum RuntimeModule {
             case MPV -> "mpv-jni-ffmpeg-shared-v1";
             case BDJ -> "libbluray-1.4.1-openjdk8-zero-v1";
             case OCR -> "subtitle-ocr-mlkit-v1";
+            case SILERO -> "speech-silero-v1";
         };
     }
 
@@ -158,6 +161,7 @@ public enum RuntimeModule {
             case QUICKJS -> "com.fongmi.quickjs.RuntimeEntry";
             case THUNDER -> "com.xunlei.downloadlib.RuntimeEntry";
             case OCR -> "com.fongmi.ocr.RuntimeEntry";
+            case SILERO -> "com.fongmi.silero.RuntimeEntry";
             default -> "";
         };
     }
@@ -459,7 +463,7 @@ public enum RuntimeModule {
         verifyJavaRuntime(json, info);
         String hostCppSha256 = this == MPV ? readHostCppSha256(json.getJSONObject("hostLibraries")) : null;
         String digest = hash(new ByteArrayInputStream(bytes));
-        if (this == BDJ || this == OCR) verifyPayloadSizes(apk, files);
+        if (this == BDJ || this == OCR || this == SILERO) verifyPayloadSizes(apk, files);
         return new Metadata(info, abi, digest, List.copyOf(files), hostCppSha256);
     }
 
@@ -556,6 +560,8 @@ public enum RuntimeModule {
             if (!payload.path.startsWith(prefix) || !Arrays.asList(libraries()).contains(payload.path.substring(prefix.length()))) throw new IOException("Invalid runtime library path");
         } else if (this == BDJ) {
             if (!"assets/bdj/runtime.zip".equals(payload.path)) throw new IOException("Invalid BD-J archive path");
+        } else if (this == SILERO) {
+            if (!SILERO_ASSETS.contains(payload.path)) throw new IOException("Invalid speech detection asset");
         } else {
             String prefix = switch (this) {
                 case PYTHON -> "assets/chaquopy/";
@@ -574,6 +580,7 @@ public enum RuntimeModule {
         if (this == QUICKJS) for (String name : List.of("net.js", "spider.js")) if (!paths.contains("assets/js/lib/" + name)) throw new IOException("QuickJS asset is missing: " + name);
         if (this == NODEJS && !paths.contains("assets/nodejs/bootstrap.js")) throw new IOException("Node.js bootstrap is missing");
         if (this == OCR && paths.stream().noneMatch(path -> path.startsWith(OCR_MODEL_PREFIX))) throw new IOException("OCR models are missing");
+        if (this == SILERO && !paths.containsAll(SILERO_ASSETS)) throw new IOException("Speech detection assets are missing");
     }
 
     private static final class PluginLoader extends DexClassLoader {
@@ -606,6 +613,7 @@ public enum RuntimeModule {
                 case NODEJS -> name.startsWith("fi.iki.elonen.");
                 case QUICKJS -> name.startsWith("org.jsoup.");
                 case OCR -> name.startsWith("com.fongmi.ocr.") || name.startsWith("kotlin.") || name.startsWith("kotlinx.");
+                case SILERO -> name.startsWith("com.fongmi.silero.") || name.startsWith("ai.onnxruntime.");
                 default -> false;
             };
         }
@@ -725,6 +733,7 @@ public enum RuntimeModule {
         if (this == PYTHON) return new String[]{"libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so", "libcrypto_chaquopy.so", "libssl_chaquopy.so", "libsqlite3_chaquopy.so", "libpython3.10.so", "libpython3.so", "libchaquopy_java.so"};
         if (this == THUNDER) return new String[]{"libxl_stat.so", "libxl_thunder_sdk.so"};
         if (this == MPV) return new String[]{"libmpv.so", "libplayer.so"};
+        if (this == SILERO) return new String[]{"libonnxruntime.so", "libonnxruntime4j_jni.so"};
         return new String[]{library};
     }
 

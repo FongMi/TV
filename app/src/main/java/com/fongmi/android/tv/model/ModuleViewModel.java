@@ -32,6 +32,7 @@ import com.github.catvod.net.Download;
 import com.github.catvod.runtime.OcrRuntime;
 import com.github.catvod.runtime.PythonRuntime;
 import com.github.catvod.runtime.QuickJsRuntime;
+import com.github.catvod.runtime.SileroRuntime;
 import com.github.catvod.runtime.ThunderRuntime;
 import com.github.catvod.utils.RuntimeModule;
 import com.github.catvod.utils.Task;
@@ -156,6 +157,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             case THUNDER -> R.drawable.ic_module_thunder;
             case MPV -> R.drawable.ic_module_mpv;
             case OCR -> R.drawable.ic_module_ocr;
+            case SILERO -> R.drawable.ic_module_silero;
         };
     }
 
@@ -228,6 +230,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             case THUNDER -> module.entry(ThunderRuntime.class).check();
             case MPV -> MpvUtil.loadRuntime();
             case OCR -> module.entry(OcrRuntime.class, module.requireRevision()).check();
+            case SILERO -> module.entry(SileroRuntime.class, module.requireRevision()).check();
         }
         signal.throwIfCanceled();
         return version;

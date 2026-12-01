@@ -1,7 +1,9 @@
 package com.fongmi.android.tv.player.exo;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
+import androidx.media3.common.HlsAdTimeline;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.util.LocalClearKeyLicense;
 import androidx.media3.database.StandaloneDatabaseProvider;
@@ -15,6 +17,8 @@ import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
+import androidx.media3.exoplayer.hls.HlsManifest;
+import androidx.media3.exoplayer.hls.HlsMediaSource;
 import androidx.media3.exoplayer.libass.LibassPlaybackSession;
 import androidx.media3.exoplayer.source.ConcatenatingMediaSource2;
 import androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource;
@@ -42,6 +46,9 @@ import com.github.catvod.utils.UriUtil;
 import java.io.File;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
+
+import okhttp3.Call;
 
 public class ExoMediaSourceFactory implements MediaSource.Factory {
 
@@ -82,7 +89,11 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     static DataSource.Factory createUpstreamDataSourceFactory(Map<String, String> headers, Auth.Context auth) {
-        HttpDataSource.Factory factory = new OkHttpDataSource.Factory(OkHttp.player(auth));
+        return createUpstreamDataSourceFactory(headers, OkHttp.player(auth));
+    }
+
+    private static DataSource.Factory createUpstreamDataSourceFactory(Map<String, String> headers, Call.Factory calls) {
+        HttpDataSource.Factory factory = new OkHttpDataSource.Factory(calls);
         factory.setDefaultRequestProperties(headers == null ? Map.of() : headers);
         return new DefaultDataSource.Factory(App.get(), factory);
     }
@@ -92,13 +103,23 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     public static DataSource.Factory createDataSourceFactory(Map<String, String> headers, Auth.Context auth) {
+        return createCachedDataSourceFactory(createUpstreamDataSourceFactory(headers, auth));
+    }
+
+    private static DataSource.Factory createCachedDataSourceFactory(DataSource.Factory upstream) {
         Cache sharedCache = getCache();
-        CacheDataSource.Factory factory = new CacheDataSource.Factory().setCache(sharedCache).setUpstreamDataSourceFactory(createUpstreamDataSourceFactory(headers, auth)).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
+        CacheDataSource.Factory factory = new CacheDataSource.Factory().setCache(sharedCache).setUpstreamDataSourceFactory(upstream).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
         return ProgressiveIsoCache.withDiskCache(factory, sharedCache);
     }
 
     public static DataSource.Factory createDataSourceFactoryForMediaItem(MediaItem item) {
         return createDataSourceFactory(ExoUtil.extractHeaders(item), ExoUtil.extractAuth(item));
+    }
+
+    public static DataSource.Factory createDataSourceFactoryForMediaItem(MediaItem item, UnaryOperator<Call> track) {
+        Call.Factory client = OkHttp.player(ExoUtil.extractAuth(item));
+        Call.Factory calls = request -> track.apply(client.newCall(request));
+        return createCachedDataSourceFactory(createUpstreamDataSourceFactory(ExoUtil.extractHeaders(item), calls));
     }
 
     public static synchronized Cache getCache() {
@@ -159,17 +180,26 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory().setMp4ClearKeys(
                 LocalClearKeyLicense.parse(mediaItem.localConfiguration.drmConfiguration));
         SubtitleParser.Factory subtitleParserFactory;
+        DefaultMediaSourceFactory.SideloadedSubtitleReplacementListener replacementListener = transcript::replaceExternalSubtitle;
         if (libassPlaybackSession.isAvailable()) {
             LibassPlaybackSession.MediaComponents components = libassPlaybackSession.createMediaComponentsForSource(extractorsFactory, transcript);
             extractorsFactory = components.extractorsFactory;
             subtitleParserFactory = components.subtitleParserFactory;
-        } else subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);
+            replacementListener = components::replaceExternalSubtitle;
+        } else {
+            subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);
+        }
         DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);
-        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).setSubtitleParserFactory(subtitleParserFactory).enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle);
+        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).setSubtitleParserFactory(subtitleParserFactory).enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
     }
 
-    static DefaultExtractorsFactory createDefaultExtractorsFactory() {
+    public static MediaSource.Factory createAudioClipSourceFactory(DataSource.Factory dataSource, @Nullable HlsManifest snapshot, @Nullable HlsAdTimeline adTimeline) {
+        if (snapshot != null || adTimeline != null) return new HlsMediaSource.Factory(dataSource).forPlaybackTimeline(snapshot, adTimeline);
+        return new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, createDefaultExtractorsFactory()), dataSource);
+    }
+
+    private static DefaultExtractorsFactory createDefaultExtractorsFactory() {
         return new DefaultExtractorsFactory().setTsExtractorTimestampSearchBytes(TsExtractor.DEFAULT_TIMESTAMP_SEARCH_BYTES * 10).setMatroskaExtractorFlagsForHttpSources(MatroskaExtractor.FLAG_DEFER_SEEK_FOR_CUES);
     }
 }
