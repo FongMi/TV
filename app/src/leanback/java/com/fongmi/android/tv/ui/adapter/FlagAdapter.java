@@ -44,6 +44,15 @@ public class FlagAdapter extends RecyclerView.Adapter<FlagAdapter.ViewHolder> {
         return mItems.indexOf(item);
     }
 
+    // Patch: remove a single play source (used by the poisoned-source auto-detection).
+    public void remove(Flag item) {
+        int index = mItems.indexOf(item);
+        if (index >= 0) {
+            mItems.remove(index);
+            notifyItemRemoved(index);
+        }
+    }
+
     public int getPosition() {
         for (int i = 0; i < mItems.size(); i++) if (mItems.get(i).isSelected()) return i;
         return 0;

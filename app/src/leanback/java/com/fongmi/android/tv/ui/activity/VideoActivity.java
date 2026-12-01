@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.text.style.ClickableSpan;
 import android.view.KeyEvent;
@@ -43,8 +44,22 @@ import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Parse;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.Response;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Vod;
+
+import com.github.catvod.net.OkHttp;
+import com.github.catvod.utils.Task;
 import com.fongmi.android.tv.databinding.ActivityVideoBinding;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.RefreshEvent;
@@ -110,6 +125,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private VideoViewModel mViewModel;
     private VodPlaybackController mVod;
     private FlagAdapter mFlagAdapter;
+    // Patch: backing list of the current play sources, kept to drop poisoned sources.
+    private List<Flag> mVodFlags;
     private EpisodeAdapter mEpisodeAdapter;
     private QualityAdapter mQualityAdapter;
     private ArrayAdapter mArrayAdapter;
@@ -697,6 +714,95 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     public void renderFlags(List<Flag> items) {
         mBinding.flag.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
         mFlagAdapter.addAll(items);
+        mVodFlags = items;
+        startPoisonScan(items);
+    }
+
+    // Patch: poisoned-source auto-detection. Fully-ad sources (e.g. a hijacked source replaces
+    // the movie with a ~20-second porn/ad loop) have a finite HLS playlist far shorter than any
+    // real episode. A genuine episode lasts >20min, so a playlist with #EXT-X-ENDLIST and total
+    // duration under 60s is removed from the source list. Live streams (no ENDLIST) and sources
+    // whose playlist can't be fetched are never blocked.
+    private static final long MIN_EPISODE_DURATION_MS = 60 * 1000;
+    private final java.util.Set<String> mPoisonScanned = new java.util.HashSet<>();
+
+    private void startPoisonScan(List<Flag> items) {
+        for (Flag flag : new ArrayList<>(items)) {
+            if (flag.getEpisodes().isEmpty()) continue;
+            String url = flag.getEpisodes().get(0).getUrl();
+            if (!url.startsWith("http") || !mPoisonScanned.add(url)) continue;
+            App.post(() -> Task.largeExecutor().submit(() -> {
+                boolean poison = false;
+                try {
+                    OkHttpClient client = OkHttp.client().newBuilder()
+                            .connectTimeout(4, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).callTimeout(8, TimeUnit.SECONDS).followRedirects(true).build();
+                    okhttp3.Headers headers = okhttp3.Headers.of(getSite().getHeader());
+                    String body = fetchBody(client, url, headers);
+                    poison = isPoisonedPlaylist(client, url, body, headers);
+                } catch (Exception ignored) {
+                }
+                final boolean blocked = poison;
+                App.post(() -> {
+                    if (blocked) removePoisoned(flag);
+                });
+            }));
+        }
+    }
+
+    private boolean isPoisonedPlaylist(OkHttpClient client, String url, String body, okhttp3.Headers headers) {
+        try {
+            if (body == null || !body.contains("#EXTM3U")) return false;
+            if (body.contains("#EXT-X-STREAM-INF")) {
+                String next = null;
+                for (String line : body.split("\n")) {
+                    line = line.trim();
+                    if (!line.isEmpty() && !line.startsWith("#")) {
+                        next = line;
+                        break;
+                    }
+                }
+                if (next == null) return false;
+                body = fetchBody(client, resolveUrl(url, next), headers);
+                if (body == null || !body.contains("#EXTM3U")) return false;
+            }
+            if (!body.contains("#EXT-X-ENDLIST")) return false;
+            Matcher matcher = Pattern.compile("#EXTINF:([0-9.]+)").matcher(body);
+            double total = 0;
+            while (matcher.find()) total += Double.parseDouble(matcher.group(1));
+            return total > 0 && total * 1000 < MIN_EPISODE_DURATION_MS;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private String fetchBody(OkHttpClient client, String url, okhttp3.Headers headers) {
+        try {
+            Request.Builder builder = new Request.Builder().url(url);
+            if (headers.size() > 0) builder.headers(headers);
+            try (Response response = client.newCall(builder.build()).execute()) {
+                InputStream in = response.body().byteStream();
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0 && out.size() < 300 * 1024) out.write(buf, 0, n);
+                return out.toString(StandardCharsets.UTF_8);
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String resolveUrl(String base, String link) {
+        okhttp3.HttpUrl parsed = okhttp3.HttpUrl.parse(base);
+        if (parsed == null) return link;
+        okhttp3.HttpUrl resolved = parsed.resolve(link.trim());
+        return resolved == null ? link : resolved.toString();
+    }
+
+    private void removePoisoned(Flag flag) {
+        mFlagAdapter.remove(flag);
+        if (mVodFlags != null) mVodFlags.remove(flag);
+        if (mFlagAdapter.getItemCount() == 0) mBinding.flag.setVisibility(View.GONE);
     }
 
     @Override
