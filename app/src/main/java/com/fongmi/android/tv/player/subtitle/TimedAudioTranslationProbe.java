@@ -8,9 +8,6 @@ import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.List;
 
 public final class TimedAudioTranslationProbe {
@@ -24,7 +21,7 @@ public final class TimedAudioTranslationProbe {
             cancellation.check();
             if (config.validate() != null) return new Result(null, R.string.content_translation_check_settings, 0);
             audio = File.createTempFile("audio-probe-", ".wav", App.get().getCacheDir());
-            Files.write(audio.toPath(), wave(sample, sampleRate));
+            SpeechAudioFile.write(audio, ByteBuffer.wrap(sample), sampleRate, 1);
             long durationMs = sample.length * 1_000L / (sampleRate * 2L);
             var translated = new AudioWindowTranslation(config, null).translate(audio, 0, durationMs, "zh-TW", List.of(), cancellation);
             cancellation.check();
@@ -39,14 +36,5 @@ public final class TimedAudioTranslationProbe {
 
     public void cancel() {
         cancellation.cancel();
-    }
-
-    private static byte[] wave(byte[] sample, int rate) {
-        ByteBuffer output = ByteBuffer.allocate(44 + sample.length).order(ByteOrder.LITTLE_ENDIAN);
-        output.put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + sample.length);
-        output.put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16).putShort((short) 1).putShort((short) 1);
-        output.putInt(rate).putInt(rate * 2).putShort((short) 2).putShort((short) 16);
-        output.put("data".getBytes(StandardCharsets.US_ASCII)).putInt(sample.length).put(sample);
-        return output.array();
     }
 }

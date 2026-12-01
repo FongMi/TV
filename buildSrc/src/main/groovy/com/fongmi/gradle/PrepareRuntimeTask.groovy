@@ -66,6 +66,11 @@ abstract class PrepareRuntimeTask extends DefaultTask {
     @PathSensitive(PathSensitivity.NONE)
     abstract RegularFileProperty getFfmpegAar()
 
+    @Optional
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getSileroAssets()
+
     @OutputDirectory
     abstract DirectoryProperty getOutputDirectory()
 
@@ -96,7 +101,7 @@ abstract class PrepareRuntimeTask extends DefaultTask {
     }
 
     private void preparePayload(File output, String module, String abi) {
-        if (!(module in ['python', 'nodejs', 'thunder', 'ocr'])) jniDirectory.get().asFile.mkdirs()
+        if (AbiApkPackaging.stagesRuntimeJni(module)) jniDirectory.get().asFile.mkdirs()
         assetsDirectory.get().asFile.mkdirs()
         def files = []
         def hostLibraries = module == 'mpv' ? MpvNativeLibraries.hostLibraries(inputArchive.get().asFile, ffmpegAar.get().asFile, abi) : null
@@ -109,6 +114,11 @@ abstract class PrepareRuntimeTask extends DefaultTask {
         else if (module == 'ocr') readOcrPayloads(abi, files)
         else prepareArchive(output, module, abi, files)
         if (module == 'quickjs') readQuickJsHelpers(files)
+        if (module == 'silero') writeSileroAssets(output, files)
+    }
+
+    private void writeSileroAssets(File output, List<Map> files) {
+        for (String name : ['silero.onnx', 'LICENSE.txt']) files.add(writeFile(output, 'assets/speech/' + name, sileroAssets.file(name).get().asFile))
     }
 
     private void readOcrPayloads(String abi, List<Map> files) {
@@ -152,7 +162,7 @@ abstract class PrepareRuntimeTask extends DefaultTask {
         if (entry.directory) return
         def name = runtimePath(entry.name, module, abi)
         if (name == null) return
-        files.add(readPayload(source, entry, module in ['python', 'nodejs', 'thunder'] ? null : output, name))
+        files.add(readPayload(source, entry, AbiApkPackaging.stagesRuntimeJni(module) ? output : null, name))
     }
 
     private static String runtimePath(String name, String module, String abi) {
@@ -168,6 +178,7 @@ abstract class PrepareRuntimeTask extends DefaultTask {
         if (module == 'thunder') return AbiApkPackaging.THUNDER_LIBRARIES
         if (module == 'nodejs') return ['libnode.so', 'libnodebridge.so']
         if (module == 'mpv') return AbiApkPackaging.MPV_LIBRARIES
+        if (module == 'silero') return AbiApkPackaging.SILERO_LIBRARIES
         return [AbiApkPackaging.RUNTIME_PROFILES[module].library]
     }
 

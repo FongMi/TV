@@ -21,6 +21,7 @@ MODULES = {
     "bdj": ("libbluray-1.4.1-openjdk8-zero-v1", None),
     "mpv": ("mpv-jni-ffmpeg-shared-v1", "libplayer.so"),
     "ocr": ("subtitle-ocr-mlkit-v1", "libmlkit_google_ocr_pipeline.so"),
+    "silero": ("speech-silero-v1", "libonnxruntime4j_jni.so"),
 }
 LIBRARIES = {
     "python": ("libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so", "libcrypto_chaquopy.so", "libssl_chaquopy.so", "libsqlite3_chaquopy.so", "libpython3.10.so", "libpython3.so", "libchaquopy_java.so"),
@@ -29,6 +30,7 @@ LIBRARIES = {
     "thunder": ("libxl_stat.so", "libxl_thunder_sdk.so"),
     "mpv": ("libmpv.so", "libplayer.so"),
     "ocr": ("libmlkit_google_ocr_pipeline.so",),
+    "silero": ("libonnxruntime.so", "libonnxruntime4j_jni.so"),
 }
 PYTHON_ASSETS = ("app.imy", "build.json", "bootstrap.imy", "stdlib-common.imy", "stdlib-{abi}.imy", "requirements-common.imy", "requirements-{abi}.imy", "cacert.pem")
 JAVA_ENTRIES = {
@@ -37,8 +39,12 @@ JAVA_ENTRIES = {
     "quickjs": "com.fongmi.quickjs.RuntimeEntry",
     "thunder": "com.xunlei.downloadlib.RuntimeEntry",
     "ocr": "com.fongmi.ocr.RuntimeEntry",
+    "silero": "com.fongmi.silero.RuntimeEntry",
 }
 OCR_ASSET_PREFIX = "assets/mlkit-google-ocr-models/"
+SILERO_ASSET_PREFIX = "assets/speech/"
+SILERO_ASSETS = {SILERO_ASSET_PREFIX + name for name in ("silero.onnx", "LICENSE.txt")}
+EXACT_ASSET_PREFIXES = {"ocr": OCR_ASSET_PREFIX, "silero": SILERO_ASSET_PREFIX}
 BDJ_ARCHIVE = "assets/bdj/runtime.zip"
 BDJ_LIBRARIES = ("libjava.so", "libverify.so", "libzip.so", "libnet.so", "libnio.so", "server/libjvm.so")
 DEFAULT_URL = "https://github.com/FongMi/Release/releases/download/module"
@@ -60,7 +66,7 @@ def read_version(file, metadata):
     return code, name
 
 
-def read_catalog(file, allow_missing_ocr=False):
+def read_catalog(file, allow_missing=()):
     catalog = json.loads(file.read_text(encoding="utf-8"))
     if not isinstance(catalog, dict) or type(catalog.get("schema")) is not int or catalog["schema"] != 1:
         raise ValueError(f"{file.name}: invalid catalog schema")
@@ -70,8 +76,7 @@ def read_catalog(file, allow_missing_ocr=False):
     ids = set()
     for module in modules:
         verify_catalog_module(file, module, ids)
-    missing = MODULES.keys() - ids
-    if missing and not (allow_missing_ocr and missing == {"ocr"}):
+    if MODULES.keys() - ids - set(allow_missing):
         raise ValueError(f"{file.name}: incomplete runtime catalog")
     return catalog
 
@@ -112,13 +117,21 @@ def verify_catalog_artifact(file, artifact, module, version, abis):
     url = urlsplit(address)
     if (url.scheme not in ("https", "http") or not url.netloc or not url.hostname
             or url.query or url.fragment
-            or url.path.rsplit("/", 1)[-1] != f"runtime-{module}-{version}-{abi}.apk"):
+            or url.path.rsplit("/", 1)[-1] != release_apk_name(module, version, abi)):
         raise ValueError(f"{file.name}: invalid catalog artifact URL")
     url.port
 
 
+def finalized_apk_name(module, abi):
+    return f"runtime-{module}-{abi.replace('-', '_')}.apk"
+
+
+def release_apk_name(module, version, abi):
+    return f"runtime-{module}-{version}-{abi}.apk"
+
+
 def input_modules(directory):
-    names = {f"runtime-{module}-{abi.replace('-', '_')}.apk": module for module in MODULES for abi in ABIS}
+    names = {finalized_apk_name(module, abi): module for module in MODULES for abi in ABIS}
     found = {file.name for file in directory.glob("*.apk")}
     unknown = found - names.keys()
     if unknown:
@@ -129,7 +142,7 @@ def input_modules(directory):
         raise ValueError("No finalized runtime APK pairs")
     for module in selected:
         for abi in ABIS:
-            source = directory / f"runtime-{module}-{abi.replace('-', '_')}.apk"
+            source = directory / finalized_apk_name(module, abi)
             if source.name not in found:
                 raise ValueError(f"Missing finalized APK: {source}")
     return selected
@@ -175,6 +188,9 @@ def verify_payload_path(file, path, module, libraries):
     elif path.startswith("lib/"):
         if path not in libraries:
             raise ValueError(f"{file.name}: invalid runtime library path")
+    elif module == "silero":
+        if path not in SILERO_ASSETS:
+            raise ValueError(f"{file.name}: invalid speech detection asset path")
     else:
         prefix = {"python": "assets/chaquopy/", "quickjs": "assets/js/", "nodejs": "assets/nodejs/", "ocr": OCR_ASSET_PREFIX}.get(module)
         if prefix is None or not path.startswith(prefix) or ".." in path or "\\" in path or "//" in path or path.endswith("/"):
@@ -192,6 +208,8 @@ def verify_required_payloads(file, module, abi, libraries, paths):
         raise ValueError(f"{file.name}: QuickJS helpers are missing")
     if module == "ocr" and not any(path.startswith(OCR_ASSET_PREFIX) for path in paths):
         raise ValueError(f"{file.name}: OCR models are missing")
+    if module == "silero" and not SILERO_ASSETS <= paths:
+        raise ValueError(f"{file.name}: speech detection assets are missing")
 
 
 def verify_elf(file, stream, abi):
@@ -313,8 +331,8 @@ def verify_apk_payloads(file, apk, metadata, module, abi):
     if module in JAVA_ENTRIES:
         verify_java_runtime(file, apk, metadata, module)
     payloads = read_payloads(file, metadata, module, abi)
-    if module == "ocr":
-        verify_ocr_payload_paths(file, apk, payloads)
+    if asset_prefix := EXACT_ASSET_PREFIXES.get(module):
+        verify_packaged_payload_paths(file, apk, payloads, module, asset_prefix)
     for payload in payloads:
         if payload["path"].startswith("lib/") and apk.getinfo(payload["path"]).compress_type != ZIP_STORED:
             raise ValueError(f"{file.name}: {module} libraries must be stored uncompressed")
@@ -325,12 +343,12 @@ def verify_apk_payloads(file, apk, metadata, module, abi):
         verify_mpv_runtime(file, apk, metadata, module, abi)
 
 
-def verify_ocr_payload_paths(file, apk, payloads):
+def verify_packaged_payload_paths(file, apk, payloads, module, asset_prefix):
     expected = {payload["path"] for payload in payloads}
     actual = [entry.filename for entry in apk.infolist()
-              if not entry.is_dir() and entry.filename.startswith(("lib/", OCR_ASSET_PREFIX))]
+              if not entry.is_dir() and entry.filename.startswith(("lib/", asset_prefix))]
     if set(actual) != expected or len(actual) != len(expected):
-        raise ValueError(f"{file.name}: OCR assets or libraries differ from the payload manifest")
+        raise ValueError(f"{file.name}: {module.upper()} assets or libraries differ from the payload manifest")
 
 
 def read_manifest(file, module, abi, code, name, aapt2):
@@ -379,7 +397,7 @@ def read_module_pair(directory, output, module, aapt2, url_base):
     copies = []
     current = None
     for abi in ABIS:
-        source = directory / f"runtime-{module}-{abi.replace('-', '_')}.apk"
+        source = directory / finalized_apk_name(module, abi)
         if not source.is_file():
             raise ValueError(f"Missing finalized APK: {source}")
         metadata = read_apk(source, module, abi, aapt2)
@@ -388,7 +406,7 @@ def read_module_pair(directory, output, module, aapt2, url_base):
             current = {**metadata, "artifacts": []}
         elif metadata != {key: value for key, value in current.items() if key != "artifacts"}:
             raise ValueError(f"{module}: versions differ between ABIs")
-        target = output / f"runtime-{module}-{metadata['versionName']}-{abi}.apk"
+        target = output / release_apk_name(module, metadata["versionName"], abi)
         artifact["url"] = f"{url_base}/{target.name}"
         current["artifacts"].append(artifact)
         copies.append((source, target, artifact))
@@ -428,7 +446,8 @@ def publish(directory, output, aapt2="aapt2", url_base=DEFAULT_URL, base_catalog
     if url.scheme not in ("https", "http") or not url.netloc or url.query or url.fragment:
         raise ValueError("URL base must be an HTTP(S) directory without query or fragment")
     selected = input_modules(directory) if base_catalog is not None else MODULES
-    catalog = read_catalog(base_catalog, allow_missing_ocr="ocr" in selected) if base_catalog is not None else {"schema": 1, "modules": []}
+    allow_missing = {"silero"} | ({"ocr"} if "ocr" in selected else set())
+    catalog = read_catalog(base_catalog, allow_missing) if base_catalog is not None else {"schema": 1, "modules": []}
     modules = {module["id"]: module for module in catalog["modules"]}
     copies = []
     for module in selected:

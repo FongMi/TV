@@ -12,6 +12,7 @@ import com.google.gson.stream.JsonToken;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.StringReader;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Base64;
@@ -35,8 +36,11 @@ final class AudioWindowTranslation {
 
     private static final String TRANSCRIPTIONS = "https://api.openai.com/v1/audio/transcriptions";
     private static final String CLOUDFLARE_TRANSCRIPTIONS = "run/@cf/openai/whisper-large-v3-turbo";
-    private static final MediaType AUDIO = MediaType.get("audio/mp4");
+    private static final MediaType AUDIO_MP4 = MediaType.get("audio/mp4");
+    private static final MediaType AUDIO_WAV = MediaType.get("audio/wav");
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
+    private static final double ASR_NO_SPEECH_PROBABILITY = 0.6;
+    private static final double ASR_MIN_LOG_PROBABILITY = -1.0;
     private static final OkHttpClient HTTP = new OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS)
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
 
@@ -58,13 +62,14 @@ final class AudioWindowTranslation {
     }
 
     List<Caption> translate(File audio, long startMs, long endMs, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
-        return translate(transcribe(audio, startMs, endMs, cancellation), language, context, cancellation);
+        List<Caption> source = transcribe(audio, startMs, endMs, null, cancellation, false, null);
+        return translate(source, language, context, cancellation);
     }
 
     List<Caption> translate(List<Caption> source, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
         if (source.isEmpty()) return List.of();
         String translated = SubtitleTranslationServices.translateTimed(calls, config, endpoint, makeDialogue(source, context), language, cancellation);
-        return applyTranslations(source, translated);
+        return readCaptions(source, new JsonReader(new StringReader(translated)), null);
     }
 
     List<Caption> translateOpening(List<Caption> source, String language, List<String> context, TranslationCancellation cancellation,
@@ -73,11 +78,12 @@ final class AudioWindowTranslation {
         cancellation.check();
         Request request = SubtitleTranslationApi.timedRequest(config, endpoint, makeDialogue(source, context), language, true);
         return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, body ->
-                readStreamingCaptions(source, new JsonReader(new CloudflareSubtitleStream(body.source())), progress));
+                readCaptions(source, new JsonReader(new CloudflareSubtitleStream(body.source())), progress));
     }
 
-    private static List<Caption> readStreamingCaptions(List<Caption> source, JsonReader reply, Consumer<Caption> progress) throws IOException {
+    private static List<Caption> readCaptions(List<Caption> source, JsonReader reply, @Nullable Consumer<Caption> progress) throws IOException {
         Caption[] translated = new Caption[source.size()];
+        int parsed = 0;
         int published = 0;
         try {
             reply.beginObject();
@@ -86,10 +92,11 @@ final class AudioWindowTranslation {
                 if (translated[index] != null) throw new IOException("Timed caption IDs changed");
                 if (reply.peek() != JsonToken.STRING) throw new IOException("Missing timed caption translation");
                 translated[index] = translatedCaption(source.get(index), reply.nextString());
-                published = publishReadyCaptions(translated, published, progress);
+                parsed++;
+                if (progress != null) published = publishReadyCaptions(translated, published, progress);
             }
             reply.endObject();
-            if (published != translated.length || reply.peek() != JsonToken.END_DOCUMENT) throw new IOException("Timed caption IDs changed");
+            if (parsed != translated.length || reply.peek() != JsonToken.END_DOCUMENT) throw new IOException("Timed caption IDs changed");
             return List.of(translated);
         } catch (IllegalStateException | NumberFormatException error) {
             throw new IOException("Invalid timed translation response", error);
@@ -118,49 +125,33 @@ final class AudioWindowTranslation {
         return dialogue.toString();
     }
 
-    private static List<Caption> applyTranslations(List<Caption> source, String translated) throws IOException {
-        JsonElement response;
-        try {
-            response = JsonParser.parseString(translated);
-        } catch (RuntimeException error) {
-            throw new IOException("Invalid timed translation response", error);
-        }
-        if (!response.isJsonObject() || response.getAsJsonObject().size() != source.size()) throw new IOException("Timed caption IDs changed");
-        List<Caption> result = new ArrayList<>(source.size());
-        for (int i = 0; i < source.size(); i++) {
-            JsonElement value = response.getAsJsonObject().get(Integer.toString(i + 1));
-            if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) throw new IOException("Missing timed caption translation");
-            result.add(translatedCaption(source.get(i), value.getAsString()));
-        }
-        return result;
-    }
-
     private static Caption translatedCaption(Caption source, String text) throws IOException {
         String stripped = text.strip();
         if (stripped.isEmpty()) throw new IOException("Missing timed caption translation");
         return new Caption(source.startMs(), source.endMs(), stripped);
     }
 
-    List<Caption> transcribe(File audio, long startMs, long endMs, TranslationCancellation cancellation) throws IOException {
-        return transcribe(audio, startMs, endMs, cancellation, false, null);
-    }
-
-    List<Caption> transcribe(File audio, long startMs, long endMs, TranslationCancellation cancellation, boolean opening, @Nullable Runnable uploaded) throws IOException {
+    List<Caption> transcribe(File audio, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment, TranslationCancellation cancellation,
+                             boolean opening, @Nullable Runnable uploaded) throws IOException {
         cancellation.check();
         Request request = makeTranscriptionRequest(audio, opening);
         if (uploaded != null) request = request.newBuilder().post(new TranscriptionBody(Objects.requireNonNull(request.body()), uploaded)).build();
         try (Response response = cancellation.track(calls.newCall(request)).execute()) {
             if (response.code() == 429) throw new SubtitleTranslationProvider.RateLimitedException();
-            if (response.code() == 401 || response.code() == 403) throw new SubtitleTranslationProvider.ConfigurationException();
+            if (response.code() == 401 || response.code() == 403) throw new SubtitleTranslationProvider.ConfigurationException(service());
             ResponseBody payload = response.body();
             if (!response.isSuccessful() || payload == null) throw new IOException("Audio transcription HTTP " + response.code());
-            try {
-                JsonObject transcript = JsonParser.parseString(payload.string()).getAsJsonObject();
-                if (config.service() == SubtitleTranslationSetting.Service.CLOUDFLARE) transcript = cloudflareTranscript(transcript);
-                return parseTranscript(transcript, startMs, endMs);
-            } catch (RuntimeException malformed) {
-                throw new IOException("Invalid audio transcription response", malformed);
-            }
+            return readTranscription(payload, startMs, endMs, alignment);
+        }
+    }
+
+    private List<Caption> readTranscription(ResponseBody payload, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {
+        try {
+            JsonObject transcript = JsonParser.parseString(payload.string()).getAsJsonObject();
+            if (service() == SubtitleTranslationSetting.Service.CLOUDFLARE) transcript = cloudflareTranscript(transcript);
+            return parseTranscript(transcript, startMs, endMs, alignment);
+        } catch (RuntimeException malformed) {
+            throw new IOException("Invalid audio transcription response", malformed);
         }
     }
 
@@ -176,11 +167,13 @@ final class AudioWindowTranslation {
             }
             return request.url(endpoint.newBuilder().addPathSegments(CLOUDFLARE_TRANSCRIPTIONS).build()).post(RequestBody.create(body.toString(), JSON)).build();
         }
+        MediaType audioType = audio.getName().endsWith(".wav") ? AUDIO_WAV : AUDIO_MP4;
         MultipartBody body = new MultipartBody.Builder().setType(MultipartBody.FORM)
-                .addFormDataPart("file", audio.getName(), RequestBody.create(audio, audio.getName().endsWith(".wav") ? MediaType.get("audio/wav") : AUDIO))
+                .addFormDataPart("file", audio.getName(), RequestBody.create(audio, audioType))
                 .addFormDataPart("model", "whisper-1")
                 .addFormDataPart("response_format", "verbose_json")
-                .addFormDataPart("timestamp_granularities[]", "segment").build();
+                .addFormDataPart("timestamp_granularities[]", "segment")
+                .addFormDataPart("timestamp_granularities[]", "word").build();
         return request.url(TRANSCRIPTIONS).post(body).build();
     }
 
@@ -219,17 +212,65 @@ final class AudioWindowTranslation {
         return result.getAsJsonObject();
     }
 
-    private List<Caption> parseTranscript(JsonObject transcript, long startMs, long endMs) throws IOException {
+    private List<Caption> parseTranscript(JsonObject transcript, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {
         JsonElement segments = transcript.get("segments");
         if (service() == SubtitleTranslationSetting.Service.CLOUDFLARE && (segments == null || segments.isJsonNull()) && isSilent(transcript)) return List.of();
         if (segments == null || !segments.isJsonArray()) throw new IOException("Missing timed transcription segments");
         List<Caption> result = new ArrayList<>();
         long durationMs = endMs - startMs;
+        List<AudioTranscriptWords.Word> words = readWords(transcript, startMs, durationMs);
         for (JsonElement value : segments.getAsJsonArray()) {
-            Caption caption = readCaption(value.getAsJsonObject(), startMs, durationMs);
-            if (caption != null) result.add(caption);
+            JsonObject segment = value.getAsJsonObject();
+            List<Caption> captions = readSegment(segment, words, startMs, durationMs);
+            appendCaptions(result, captions, alignment, isSpeechUncertain(segment));
         }
         return result;
+    }
+
+    private static List<Caption> readSegment(JsonObject segment, List<AudioTranscriptWords.Word> words, long startMs, long durationMs) throws IOException {
+        Caption caption = readCaption(segment, startMs, durationMs);
+        if (caption == null) return List.of();
+        List<AudioTranscriptWords.Word> segmentWords = segment.has("words") ? readWords(segment, startMs, durationMs) : words.stream().filter(word -> word.belongsTo(caption)).toList();
+        return AudioTranscriptWords.split(caption, segmentWords);
+    }
+
+    private static void appendCaptions(List<Caption> result, List<Caption> captions, @Nullable SpeechAudioAlignment alignment, boolean uncertain) {
+        for (Caption caption : captions) {
+            Caption aligned = alignment == null ? caption : alignment.align(caption, uncertain);
+            if (aligned != null) result.add(aligned);
+        }
+    }
+
+    private static List<AudioTranscriptWords.Word> readWords(JsonObject source, long startMs, long durationMs) throws IOException {
+        JsonElement words = source.get("words");
+        if (words == null || words.isJsonNull()) return List.of();
+        if (!words.isJsonArray()) throw new IOException("Invalid timed transcription words");
+        JsonArray entries = words.getAsJsonArray();
+        List<AudioTranscriptWords.Word> result = new ArrayList<>(entries.size());
+        for (JsonElement entry : entries) {
+            AudioTranscriptWords.Word word = readWord(entry.getAsJsonObject(), startMs, durationMs);
+            if (word != null) result.add(word);
+        }
+        return result;
+    }
+
+    @Nullable
+    private static AudioTranscriptWords.Word readWord(JsonObject word, long startMs, long durationMs) throws IOException {
+        double start = number(word, "start");
+        double end = number(word, "end");
+        if (!Double.isFinite(start) || !Double.isFinite(end) || start < 0 || end < start) throw new IOException("Invalid transcription word time range");
+        long from = Math.round(start * 1_000);
+        long to = Math.min(durationMs, Math.round(end * 1_000));
+        return from < durationMs && from <= to ? new AudioTranscriptWords.Word(startMs + from, startMs + to, word.get("word").getAsString()) : null;
+    }
+
+    private static boolean isSpeechUncertain(JsonObject segment) {
+        return number(segment, "no_speech_prob") >= ASR_NO_SPEECH_PROBABILITY || number(segment, "avg_logprob") <= ASR_MIN_LOG_PROBABILITY;
+    }
+
+    private static double number(JsonObject object, String name) {
+        JsonElement value = object.get(name);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber() ? value.getAsDouble() : Double.NaN;
     }
 
     private static boolean isSilent(JsonObject transcript) {
