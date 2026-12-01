@@ -1406,7 +1406,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
                 PlaybackActivity.this.onStateChanged(playerState);
             }
             View progress = findViewById(R.id.progress);
-            boolean visible = state.started() && state.buffering();
+            boolean visible = state.started() && state.buffering() && state.mediaError() == 0;
             if (progress != null && (progress.getVisibility() == View.VISIBLE) != visible) onWebProgressChanged(visible);
         }
 
