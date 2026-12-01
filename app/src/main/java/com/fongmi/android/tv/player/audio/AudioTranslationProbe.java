@@ -5,6 +5,7 @@ import android.content.res.Resources;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.audio.AudioProcessor.AudioFormat;
+import androidx.media3.common.audio.TimedPcmBuffer;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.subtitle.TimedAudioTranslationProbe;
@@ -62,7 +63,7 @@ public final class AudioTranslationProbe {
     }
 
     private Result runProbe(AudioTranslationService.Selection selection, byte[] sample) throws InterruptedException {
-        TranslationPcmBuffer buffer = new TranslationPcmBuffer(this);
+        TimedPcmBuffer buffer = new TimedPcmBuffer(this);
         long startNanos = System.nanoTime();
         RealtimeAudioTranslation current = new RealtimeAudioTranslation(socketFactory, selection, buffer, SAMPLE_FORMAT);
         session = current;
@@ -74,7 +75,7 @@ public final class AudioTranslationProbe {
         }
     }
 
-    private Result awaitTranslation(RealtimeAudioTranslation current, TranslationPcmBuffer buffer, byte[] sample, long startNanos) throws InterruptedException {
+    private Result awaitTranslation(RealtimeAudioTranslation current, TimedPcmBuffer buffer, byte[] sample, long startNanos) throws InterruptedException {
         long durationUs = sample.length / SAMPLE_FORMAT.bytesPerFrame * C.MICROS_PER_SECOND / SAMPLE_FORMAT.sampleRate;
         long readyNanos = startNanos;
         int queued = 0;
@@ -98,7 +99,7 @@ public final class AudioTranslationProbe {
         return failed(R.string.audio_translation_test_no_result);
     }
 
-    private static int queueSample(TranslationPcmBuffer buffer, byte[] sample, long positionUs, long durationUs, int queued) {
+    private static int queueSample(TimedPcmBuffer buffer, byte[] sample, long positionUs, long durationUs, int queued) {
         int played = positionUs == durationUs ? sample.length : (int) (positionUs * SAMPLE_FORMAT.sampleRate / C.MICROS_PER_SECOND) * SAMPLE_FORMAT.bytesPerFrame;
         while (queued < played) {
             int length = Math.min(SAMPLE_CHUNK_BYTES, played - queued);

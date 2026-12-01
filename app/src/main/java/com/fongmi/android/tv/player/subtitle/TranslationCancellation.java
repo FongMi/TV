@@ -20,7 +20,11 @@ final class TranslationCancellation {
         if (call != null) call.cancel();
     }
 
+    boolean isCancelled() {
+        return cancelled;
+    }
+
     void check() throws InterruptedIOException {
-        if (cancelled || Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+        if (isCancelled() || Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
     }
 }

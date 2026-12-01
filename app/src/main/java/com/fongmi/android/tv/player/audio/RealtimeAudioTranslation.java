@@ -7,6 +7,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.audio.AudioProcessor.AudioFormat;
+import androidx.media3.common.audio.Pcm16MonoConverter;
+import androidx.media3.common.audio.TimedPcmBuffer;
 
 import com.fongmi.android.tv.R;
 
@@ -49,12 +51,12 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
     private static final CompletableFuture<TraditionalAudioCaption> CONVERTER = CompletableFuture.supplyAsync(TraditionalAudioCaption::new);
 
     private final WebSocket.Factory factory;
-    private final TranslationPcmBuffer queue;
+    private final TimedPcmBuffer queue;
     private final AudioTranslationProtocol protocol;
     private final AudioTranslationService service;
     private final AudioFormat format;
     private final int sessionId = NEXT_SESSION.incrementAndGet();
-    private final TranslationPcmEncoder encoder;
+    private final Pcm16MonoConverter encoder;
     private final UnaryOperator<String> convertCaption;
     @Nullable private final byte[] audioFrame;
     @Nullable private byte[] encodedFragment;
@@ -89,7 +91,7 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
         return CLIENT.newWebSocket(request, listener);
     }
 
-    public RealtimeAudioTranslation(WebSocket.Factory factory, AudioTranslationService.Selection selection, TranslationPcmBuffer queue, AudioFormat format) {
+    public RealtimeAudioTranslation(WebSocket.Factory factory, AudioTranslationService.Selection selection, TimedPcmBuffer queue, AudioFormat format) {
         this(factory, selection, queue, format, captionConverter(selection.targetLanguage()));
     }
 
@@ -102,7 +104,7 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
     }
 
     RealtimeAudioTranslation(WebSocket.Factory factory, AudioTranslationService.Selection selection,
-                             TranslationPcmBuffer queue, AudioFormat format, UnaryOperator<String> convertCaption) {
+                             TimedPcmBuffer queue, AudioFormat format, UnaryOperator<String> convertCaption) {
         this.factory = factory;
         this.convertCaption = convertCaption;
         this.service = selection.service();
@@ -110,7 +112,7 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
         this.captions = new AudioCaptionBuffer();
         this.queue = queue;
         this.format = format;
-        this.encoder = new TranslationPcmEncoder(format, protocol.sampleRate());
+        this.encoder = new Pcm16MonoConverter(format, protocol.sampleRate());
         int frameBytes = protocol.sampleRate() * 2 * protocol.frameDurationMs() / 1000;
         this.audioFrame = frameBytes == 0 ? null : new byte[frameBytes];
         this.openedAtMs = SystemClock.elapsedRealtime();
@@ -286,7 +288,7 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
     private void sendAudio(boolean finishing) throws IOException {
         long positionUs = playbackPositionUs;
         if (positionUs == C.TIME_UNSET) return;
-        TranslationPcmBuffer.Chunk chunk;
+        TimedPcmBuffer.Chunk chunk;
         while (isActive() && flushAudioFrame() && (chunk = queue.peek()) != null) {
             if (!finishing && chunk.endUs() < positionUs - MAX_AUDIO_DELAY_US) {
                 queue.remove();
@@ -306,7 +308,7 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
         return protocol.frameDurationMs() * 1_000L;
     }
 
-    private void updateAudioClock(TranslationPcmBuffer.Chunk chunk) {
+    private void updateAudioClock(TimedPcmBuffer.Chunk chunk) {
         if (!protocol.returnsSourceEndTime()) return;
         AudioClock clock = audioClock;
         long mediaDuration = chunk.endUs() - chunk.startUs();
