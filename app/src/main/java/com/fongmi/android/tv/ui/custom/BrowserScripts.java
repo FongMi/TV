@@ -138,29 +138,123 @@ final class BrowserScripts {
                   if (element.shadowRoot) walkRoots(element.shadowRoot, visitor);
               }
           };
-          const renderedVideos = new WeakSet();
-          const observedVideos = new WeakSet();
-          const trackedVideos = new WeakSet();
-          const observeFirstFrame = element => {
-              if (!trackedVideos.has(element)) {
-                  trackedVideos.add(element);
-                  element.addEventListener('loadstart', () => {
-                      renderedVideos.delete(element);
-                      observedVideos.delete(element);
-                      window.__fongmiPlaybackDirty = true;
-                  });
+          const restorePresentation = () => {
+              for (const entry of window.__fongmiPlaybackStyled || []) {
+                  if (!entry.element || !entry.element.isConnected) continue;
+                  if (entry.style === null) entry.element.removeAttribute('style');
+                  else entry.element.setAttribute('style', entry.style);
               }
-              if (observedVideos.has(element)) return;
-              observedVideos.add(element);
+              window.__fongmiPlaybackStyled = [];
+          };
+          const hideSibling = (sibling, remember) => {
+              remember(sibling);
+              sibling.style.setProperty('visibility', 'hidden', 'important');
+              sibling.style.setProperty('opacity', '0', 'important');
+              sibling.style.setProperty('pointer-events', 'none', 'important');
+          };
+          const isolate = (element, remember) => {
+              let current = element;
+              while (current) {
+                  remember(current);
+                  current.style.setProperty('visibility', 'visible', 'important');
+                  current.style.setProperty('opacity', '1', 'important');
+                  const parent = current.parentElement;
+                  if (parent) {
+                      for (const sibling of parent.children) {
+                          if (sibling === current) continue;
+                          hideSibling(sibling, remember);
+                      }
+                      current = parent;
+                  } else {
+                      const root = current.getRootNode ? current.getRootNode() : null;
+                      current = root && root.host ? root.host : null;
+                  }
+              }
+          };
+          const fillViewport = style => {
+              style.setProperty('position', 'fixed', 'important');
+              style.setProperty('inset', '0', 'important');
+              style.setProperty('width', '100vw', 'important');
+              style.setProperty('height', '100vh', 'important');
+              style.setProperty('max-width', 'none', 'important');
+              style.setProperty('max-height', 'none', 'important');
+              style.setProperty('margin', '0', 'important');
+              style.setProperty('padding', '0', 'important');
+              style.setProperty('z-index', '2147483647', 'important');
+          };
+          const lockOverflow = (element, remember) => {
+              if (!element) return;
+              remember(element);
+              element.style.setProperty('overflow', 'hidden', 'important');
+          };
+          const presentTarget = (target, fullscreen) => {
+              if (target.fullscreen === fullscreen || target.containers.some(element => !element.isConnected)) return;
+              restorePresentation();
+              target.fullscreen = fullscreen;
+              const waiting = target.kind === 'video' && !fullscreen;
+              const containers = [...target.containers];
+              const presentation = waiting ? target.element.parentElement || target.element.getRootNode().host || target.element : target.element;
+              containers[containers.length - 1] = presentation;
+              const styled = window.__fongmiPlaybackStyled;
+              const remember = element => {
+                  if (!styled.some(entry => entry.element === element)) styled.push({element, style: element.getAttribute('style')});
+              };
+              const styleContainer = element => {
+                  isolate(element, remember);
+                  const style = element.style;
+                  fillViewport(style);
+                  if (!waiting || element !== presentation) style.setProperty('background', '#000', 'important');
+                  style.setProperty('transform', 'none', 'important');
+                  if (target.kind === 'video' && element === target.element) {
+                      style.setProperty('display', 'block', 'important');
+                      style.setProperty('object-fit', 'contain', 'important');
+                  }
+              };
+              const documents = new Set();
+              for (const element of containers) {
+                  styleContainer(element);
+                  documents.add(element.ownerDocument);
+              }
+              for (const doc of documents) {
+                  lockOverflow(doc.documentElement, remember);
+                  lockOverflow(doc.body, remember);
+              }
+          };
+          const videoFrames = new WeakMap();
+          const presentVideo = (element, fullscreen) => {
+              const target = window.__fongmiPlaybackTarget;
+              if (target && target.element === element) presentTarget(target, fullscreen);
+          };
+          const videoFrameState = element => {
+              const previous = videoFrames.get(element);
+              if (previous) return previous;
+              const state = {rendered: false, observer: null};
+              videoFrames.set(element, state);
+              element.addEventListener('loadstart', () => {
+                  state.rendered = false;
+                  state.observer = null;
+                  presentVideo(element, false);
+                  window.__fongmiPlaybackDirty = true;
+              });
+              return state;
+          };
+          const observeFirstFrame = (element, state) => {
+              if (state.rendered || state.observer || element.error) return;
               const markRendered = () => {
+                  if (state.observer !== markRendered || element.error) return;
                   if (element.paused && element.currentTime <= 0) {
-                      observedVideos.delete(element);
-                      element.addEventListener('playing', () => observeFirstFrame(element), {once: true});
+                      element.addEventListener('playing', () => {
+                          if (state.observer !== markRendered) return;
+                          state.observer = null;
+                          observeFirstFrame(element, state);
+                      }, {once: true});
                       return;
                   }
-                  renderedVideos.add(element);
-                  window.__fongmiPlaybackDirty = true;
+                  state.observer = null;
+                  state.rendered = true;
+                  presentVideo(element, true);
               };
+              state.observer = markRendered;
               if (typeof element.requestVideoFrameCallback === 'function') element.requestVideoFrameCallback(markRendered);
               else if (element.readyState >= 2 && element.videoWidth > 0) markRendered();
               else element.addEventListener('loadeddata', markRendered, {once: true});
@@ -171,21 +265,25 @@ final class BrowserScripts {
               if (!element || !element.isConnected || (target.containers || []).some(container => !container.isConnected)) return null;
               const rect = element.getBoundingClientRect();
               if (target.kind === 'frame') return [2, false, false, false, Math.round(rect.width), Math.round(rect.height), 0, -1, false];
-              const playing = !element.paused && !element.ended && element.readyState >= 3;
+              const mediaError = element.error ? element.error.code : 0;
+              const ended = mediaError === 0 && element.ended;
+              const playing = mediaError === 0 && !element.paused && !ended && element.readyState >= 3;
               const width = element.videoWidth || Math.round(rect.width);
               const height = element.videoHeight || Math.round(rect.height);
               const position = Number.isFinite(element.currentTime) ? Math.round(element.currentTime * 1000) : 0;
               const duration = Number.isFinite(element.duration) ? Math.round(element.duration * 1000) : -1;
-              observeFirstFrame(element);
-              const started = renderedVideos.has(element);
-              const buffering = !element.ended && (!started || element.readyState < 2 || (!element.paused && element.readyState < 3));
-              return [1, playing, buffering, element.ended, width, height, position, duration, started];
+              const frame = videoFrameState(element);
+              observeFirstFrame(element, frame);
+              const started = frame.rendered;
+              const buffering = !ended && (mediaError !== 0 || !started || element.readyState < 2 || (!element.paused && element.readyState < 3));
+              if (mediaError && started) presentTarget(target, false);
+              return [1, playing, buffering, ended, width, height, position, duration, started, mediaError];
           };
-          return {effectiveArea, shadowHosts, walkRoots, stateOf};
+          return {effectiveArea, shadowHosts, walkRoots, restorePresentation, presentTarget, stateOf};
           })());
       """;
     static final String ACTIVATE = "(() => {" + PLAYBACK_RUNTIME + """
-              const {effectiveArea, shadowHosts, walkRoots, stateOf} = runtime;
+              const {effectiveArea, shadowHosts, walkRoots, restorePresentation, presentTarget, stateOf} = runtime;
               const observe = root => {
                   if (!window.__fongmiPlaybackObserver || !root) return;
                   window.__fongmiPlaybackObserver.observe(root, {childList: true, subtree: true, attributes: true, attributeFilter: ['src', 'hidden', 'class']});
@@ -237,15 +335,7 @@ final class BrowserScripts {
               let hiddenVideo = null;
               let bestFrame = null;
               let bestFrameScore = -1;
-              const restore = () => {
-                  for (const entry of window.__fongmiPlaybackStyled || []) {
-                      if (!entry.element || !entry.element.isConnected) continue;
-                      if (entry.style === null) entry.element.removeAttribute('style');
-                      else entry.element.setAttribute('style', entry.style);
-                  }
-                  window.__fongmiPlaybackStyled = [];
-              };
-              restore();
+              restorePresentation();
               const inspectVideo = (video, containers) => {
                   const ancestors = [...containers, ...shadowHosts(video)];
                   if (!hiddenVideo) hiddenVideo = {kind: 'video', element: video, containers: [...ancestors, video]};
@@ -302,76 +392,7 @@ final class BrowserScripts {
                   if (promise && promise.catch) promise.catch(() => {});
               }
               const state = stateOf(target);
-              const waiting = target.kind === 'video' && !state[8];
-              const containers = [...target.containers];
-              const presentation = waiting ? target.element.parentElement || target.element.getRootNode().host || target.element : target.element;
-              containers[containers.length - 1] = presentation;
-              const styled = window.__fongmiPlaybackStyled;
-              const remember = element => {
-                  if (!styled.some(entry => entry.element === element)) styled.push({element, style: element.getAttribute('style')});
-              };
-              const hideSibling = sibling => {
-                  remember(sibling);
-                  sibling.style.setProperty('visibility', 'hidden', 'important');
-                  sibling.style.setProperty('opacity', '0', 'important');
-                  sibling.style.setProperty('pointer-events', 'none', 'important');
-              };
-              const isolate = element => {
-                  let current = element;
-                  while (current) {
-                      remember(current);
-                      current.style.setProperty('visibility', 'visible', 'important');
-                      current.style.setProperty('opacity', '1', 'important');
-                      const parent = current.parentElement;
-                      if (parent) {
-                          for (const sibling of parent.children) {
-                              if (sibling === current) continue;
-                              hideSibling(sibling);
-                          }
-                          current = parent;
-                      } else {
-                          const root = current.getRootNode ? current.getRootNode() : null;
-                          current = root && root.host ? root.host : null;
-                      }
-                  }
-              };
-              const fillViewport = style => {
-                  style.setProperty('position', 'fixed', 'important');
-                  style.setProperty('inset', '0', 'important');
-                  style.setProperty('width', '100vw', 'important');
-                  style.setProperty('height', '100vh', 'important');
-                  style.setProperty('max-width', 'none', 'important');
-                  style.setProperty('max-height', 'none', 'important');
-                  style.setProperty('margin', '0', 'important');
-                  style.setProperty('padding', '0', 'important');
-                  style.setProperty('z-index', '2147483647', 'important');
-              };
-              const styleContainer = element => {
-                  isolate(element);
-                  remember(element);
-                  const style = element.style;
-                  fillViewport(style);
-                  if (!waiting || element !== presentation) style.setProperty('background', '#000', 'important');
-                  style.setProperty('transform', 'none', 'important');
-                  if (target.kind === 'video' && element === target.element) {
-                      style.setProperty('display', 'block', 'important');
-                      style.setProperty('object-fit', 'contain', 'important');
-                  }
-              };
-              const lockOverflow = element => {
-                  if (!element) return;
-                  remember(element);
-                  element.style.setProperty('overflow', 'hidden', 'important');
-              };
-              const documents = new Set();
-              for (const element of containers) {
-                  styleContainer(element);
-                  documents.add(element.ownerDocument);
-              }
-              for (const doc of documents) {
-                  lockOverflow(doc.documentElement);
-                  lockOverflow(doc.body);
-              }
+              presentTarget(target, state[8] && state[9] === 0);
               return stateOf(target);
           })()
           """;
