@@ -285,7 +285,14 @@
     <string name="setting_on">开</string>
 
     <string name="module_bdj">BD-J</string>
-    <string name="module_version">版本：%1$s</string>
+    <string name="module_description_mpv">可选为播放内核，支持 mpv.conf 自定义设置与 Lua 脚本。</string>
+    <string name="module_description_ocr">识别图片中的文字，适用于图形字幕翻译与文字验证码。</string>
+    <string name="module_description_bdj">开启蓝光 ISO 的 BD-J 互动菜单。</string>
+    <string name="module_description_python">运行 Python 片源。</string>
+    <string name="module_description_nodejs">运行 Node.js 片源。</string>
+    <string name="module_description_quickjs">运行 QuickJS 片源。</string>
+    <string name="module_description_thunder">通过磁力链接、种子文件、迅雷、ED2K 或 FTP 播放视频。</string>
+    <string name="module_description_silero">检测音轨中的语音片段，供翻译使用。</string>
     <string name="module_installing">安装中…</string>
     <string name="module_cancelling">取消中…</string>
     <string name="module_cancelled">已取消</string>
@@ -594,7 +601,6 @@
     <string name="error_mpv_runtime">MPV 无法使用，改用 ExoPlayer：%1$s</string>
     <string name="transfer_paused">已暂停</string>
     <string name="transfer_resume">继续</string>
-    <string name="transfer_detail">%1$s/s · 剩余 %2$s</string>
 
     <string name="auto_resume">继续播放</string>
     <string name="auto_current_episode">当前播放集</string>
