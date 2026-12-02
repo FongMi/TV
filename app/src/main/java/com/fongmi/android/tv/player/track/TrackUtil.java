@@ -3,6 +3,7 @@ package com.fongmi.android.tv.player.track;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
+import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackGroup;
 import androidx.media3.common.TrackSelectionOverride;
@@ -10,6 +11,7 @@ import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 
 import com.fongmi.android.tv.bean.Track;
+import com.fongmi.android.tv.setting.OutputSetting;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,6 +21,12 @@ import java.util.Map;
 import java.util.StringJoiner;
 
 public class TrackUtil {
+
+    public static TrackSelectionParameters buildSelectionParameters(TrackSelectionParameters.Builder builder) {
+        if (OutputSetting.isPreferAAC()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AAC);
+        builder.setPreferredTextLanguages(LangUtil.getPreferredTextLanguages());
+        return builder.setForceHighestSupportedBitrate(true).build();
+    }
 
     public static String describeFormat(Format format) {
         StringJoiner joiner = new StringJoiner(",");
