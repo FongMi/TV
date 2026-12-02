@@ -8,6 +8,9 @@ import androidx.annotation.StringRes;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.api.config.VodConfig;
+import com.fongmi.android.tv.bean.Service.Group;
+import com.fongmi.android.tv.bean.Service.Provider;
 import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
 
@@ -23,7 +26,6 @@ public final class SubtitleTranslationSetting {
 
     private static final String DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate";
     private static final String DEEPL_PRO_URL = "https://api.deepl.com/v2/translate";
-    private static final String SELECTED = "service";
     private static final String PRIORITY = "priority";
     private static final String TARGET_LANGUAGE = "target_language";
 
@@ -93,6 +95,10 @@ public final class SubtitleTranslationSetting {
             model = service.hasModel() ? model.strip() : "";
         }
 
+        boolean hasConnection() {
+            return !endpoint.isEmpty() || !key.isEmpty();
+        }
+
         public String getDefaultEndpoint() {
             return switch (service) {
                 case DEEPL -> key.endsWith(":fx") ? DEEPL_FREE_URL : DEEPL_PRO_URL;
@@ -139,7 +145,7 @@ public final class SubtitleTranslationSetting {
             return endpoint != null && "api.openai.com".equals(endpoint.host());
         }
 
-        public static boolean isCloudflareAccount(String account) {
+        private static boolean isCloudflareAccount(String account) {
             return account.matches("[0-9a-fA-F]{32}");
         }
 
@@ -171,6 +177,7 @@ public final class SubtitleTranslationSetting {
 
     public static String getTargetLanguage() {
         String language = preferences().getString(TARGET_LANGUAGE, "");
+        if (!TARGET_LANGUAGES.contains(language)) language = group().getTargetLanguage();
         return TARGET_LANGUAGES.contains(language) ? language : LangUtil.getDeviceTranslationLanguage(App.get(), TARGET_LANGUAGES);
     }
 
@@ -194,11 +201,12 @@ public final class SubtitleTranslationSetting {
 
     public static List<ServiceOption> getOptions() {
         Map<String, ?> values = preferences().getAll();
-        return getPriority(values).stream().map(service -> getOption(values, service)).toList();
+        Group group = group();
+        return getPriority(values, group).stream().map(service -> getOption(values, service, group.getProvider(service.name()))).toList();
     }
 
     public static ServiceOption getOption(Service service) {
-        return getOption(preferences().getAll(), service);
+        return getOption(preferences().getAll(), service, group().getProvider(service.name()));
     }
 
     public static void putPriority(List<Service> services) {
@@ -214,41 +222,75 @@ public final class SubtitleTranslationSetting {
         return true;
     }
 
-    public static Config getConfig(Service service) {
-        return getConfig(preferences().getAll(), service);
+    static Config getConfig(Service service, Group group) {
+        return resolve(getLocalConfig(service), group.getProvider(service.name()));
+    }
+
+    public static Config getLocalConfig(Service service) {
+        return getLocalConfig(preferences().getAll(), service);
+    }
+
+    public static Config resolve(Config local) {
+        return resolve(local, group().getProvider(local.service().name()));
+    }
+
+    static Config resolve(Config local, Provider provider) {
+        String endpoint = local.service() == Service.CLOUDFLARE ? provider.getAccountId() : provider.getEndpoint();
+        String model = local.model().isEmpty() ? provider.getModel() : local.model();
+        if (!local.hasConnection()) return new Config(local.service(), endpoint, provider.getKey(), model);
+        return endpoint.isEmpty() ? new Config(local.service(), local.endpoint(), local.key(), model) : local;
     }
 
     public static void putConfig(Config config, boolean enabled) {
         String prefix = config.service().name() + "_";
         SharedPreferences.Editor editor = preferences().edit()
                 .putString(prefix + "enabled", Boolean.toString(enabled))
-                .putString(prefix + "endpoint", config.endpoint())
                 .putString(prefix + "model", config.model());
-        if (config.service().hasKey()) editor.putString(prefix + "key", config.key());
+        putConnection(editor, config);
         editor.apply();
     }
 
-    private static Config getConfig(Map<String, ?> values, Service service) {
+    static void putConnection(Config config) {
+        SharedPreferences.Editor editor = preferences().edit();
+        putConnection(editor, config);
+        editor.apply();
+    }
+
+    private static void putConnection(SharedPreferences.Editor editor, Config config) {
+        if (!config.service().hasKey()) return;
+        String prefix = config.service().name() + "_";
+        editor.putString(prefix + "endpoint", config.endpoint()).putString(prefix + "key", config.key());
+    }
+
+    private static Config getLocalConfig(Map<String, ?> values, Service service) {
         String prefix = service.name() + "_";
         String key = service.hasKey() ? getString(values, prefix + "key") : "";
         return new Config(service, getString(values, prefix + "endpoint"), key, getString(values, prefix + "model"));
     }
 
-    private static ServiceOption getOption(Map<String, ?> values, Service service) {
-        return new ServiceOption(getConfig(values, service), isEnabled(values, service));
+    private static ServiceOption getOption(Map<String, ?> values, Service service, Provider provider) {
+        return new ServiceOption(resolve(getLocalConfig(values, service), provider), isEnabled(values, service, provider));
     }
 
-    private static List<Service> getPriority(Map<String, ?> values) {
-        return TranslationServiceOrder.resolve(getString(values, PRIORITY), Service.values(), Service::find, service -> service.label);
+    private static List<Service> getPriority(Map<String, ?> values, Group group) {
+        String saved = getString(values, PRIORITY);
+        List<String> priority = saved.isEmpty() ? group.getPriority() : TranslationServiceOrder.parsePreference(saved);
+        return TranslationServiceOrder.resolve(priority, Service.values(), Service::find, service -> service.label);
     }
 
-    private static boolean isEnabled(Map<String, ?> values, Service service) {
+    private static boolean isEnabled(Map<String, ?> values, Service service, Provider provider) {
         String enabled = getString(values, service.name() + "_enabled");
-        return enabled.isEmpty() ? service.name().equals(getString(values, SELECTED)) : Boolean.parseBoolean(enabled);
+        if (!enabled.isEmpty()) return Boolean.parseBoolean(enabled);
+        if (!service.hasKey()) return service != Service.CHATGPT;
+        return !provider.getKey().isEmpty() || service == Service.OPENAI && !provider.getEndpoint().isEmpty();
     }
 
     private static String getString(Map<String, ?> values, String key) {
         return values.get(key) instanceof String value ? value : "";
+    }
+
+    private static Group group() {
+        return VodConfig.get().getService().getSubtitleTranslation();
     }
 
     private static SharedPreferences preferences() {
