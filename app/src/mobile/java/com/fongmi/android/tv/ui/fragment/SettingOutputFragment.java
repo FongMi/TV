@@ -63,7 +63,6 @@ public class SettingOutputFragment extends BaseFragment {
         mBinding.motion.setVisibility(motionSupported ? View.VISIBLE : View.GONE);
         mBinding.mpvGpuNext.setVisibility(showMpvOptions ? View.VISIBLE : View.GONE);
         mBinding.mpvVulkan.setVisibility(showMpvOptions && vulkan ? View.VISIBLE : View.GONE);
-        mBinding.aac.setVisibility(exo ? View.VISIBLE : View.GONE);
     }
 
     private void refresh() {
