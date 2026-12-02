@@ -288,7 +288,15 @@
     <string name="module_bdj">BD-J</string>
     <string name="module_ocr" translatable="false">OCR</string>
     <string name="module_thunder">Thunder</string>
-    <string name="module_version">Version: %1$s</string>
+    <string name="module_description_mpv">An optional playback engine with support for custom settings via mpv.conf and Lua scripts.</string>
+    <string name="module_description_ocr">Recognizes text in images, including subtitles for translation and text CAPTCHAs.</string>
+    <string name="module_description_bdj">Opens interactive BD-J menus on Blu-ray ISO images.</string>
+    <string name="module_description_python">Runs Python-based sources.</string>
+    <string name="module_description_nodejs">Runs Node.js-based sources.</string>
+    <string name="module_description_quickjs">Runs QuickJS-based sources.</string>
+    <string name="module_description_thunder">Plays videos from magnet links, torrent files, and Thunder, ED2K, or FTP links.</string>
+    <string name="module_description_silero">Detects speech in audio tracks for translation.</string>
+    <string name="module_status_version" translatable="false">%1$s · %2$s</string>
     <string name="module_installing">Installing…</string>
     <string name="module_cancelling">Cancelling…</string>
     <string name="module_cancelled">Cancelled</string>
@@ -621,7 +629,6 @@
     <string name="error_mpv_runtime">MPV is unavailable. Using ExoPlayer: %1$s</string>
     <string name="transfer_paused">Paused</string>
     <string name="transfer_resume">Continue</string>
-    <string name="transfer_detail">%1$s/s · %2$s remaining</string>
 
     <string name="auto_resume">Continue playing</string>
     <string name="auto_current_episode">Current episode</string>

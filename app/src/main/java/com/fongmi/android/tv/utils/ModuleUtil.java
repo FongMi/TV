@@ -61,7 +61,7 @@ public class ModuleUtil {
         return runtime != null && runtime.abi() != null && runtime.installedVersion() != null && !runtime.restartRequired() && !state.isPending() ? R.drawable.ic_action_check : R.drawable.ic_module_info;
     }
 
-    public static void renderProgress(CircularProgressIndicator progress, ModuleViewModel.State state, boolean visible) {
+    private static void renderProgress(CircularProgressIndicator progress, ModuleViewModel.State state, boolean visible) {
         boolean downloading = state.phase() == ModuleViewModel.Phase.INSTALLING && state.total() > 0 && state.downloaded() >= 0 && state.downloaded() < state.total();
         progress.setIndeterminate(!downloading);
         progress.setWaveSpeed(downloading ? progress.getWavelengthDeterminate() : 0);

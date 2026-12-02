@@ -54,7 +54,18 @@ public final class ModuleViewModel extends AndroidViewModel {
     public record Health(HealthPhase phase, String error) {
     }
 
-    public record Status(String abi, String installedVersion, String availableVersion, boolean updateAvailable, boolean restartRequired, boolean removable) {
+    public record Status(String abi, String installedVersion, String availableVersion, boolean updateAvailable, boolean restartRequired, boolean removable, boolean catalogChecked) {
+        public Status(String abi, String installedVersion, String availableVersion, boolean updateAvailable, boolean restartRequired, boolean removable) {
+            this(abi, installedVersion, availableVersion, updateAvailable, restartRequired, removable, true);
+        }
+
+        private boolean isUnavailable() {
+            return catalogChecked && availableVersion == null;
+        }
+    }
+
+    private record CatalogRelease(long code, String version) {
+        private static final CatalogRelease UNAVAILABLE = new CatalogRelease(0, null);
     }
 
     public record State(Phase phase, Status runtime, long downloaded, long total, String error) {
@@ -67,7 +78,8 @@ public final class ModuleViewModel extends AndroidViewModel {
         }
 
         public boolean canInstall() {
-            return runtime != null && runtime.abi() != null && runtime.availableVersion() != null && !runtime.restartRequired() && (runtime.installedVersion() == null || runtime.updateAvailable()) && !isBusy() && !isPending();
+            if (runtime == null || runtime.abi() == null || runtime.isUnavailable() || isBusy() || isPending()) return false;
+            return runtime.installedVersion() == null || runtime.updateAvailable() && !runtime.restartRequired();
         }
 
         public boolean canRemove() {
@@ -79,7 +91,7 @@ public final class ModuleViewModel extends AndroidViewModel {
         }
 
         public boolean canRestart() {
-            return runtime != null && runtime.restartRequired() && !isBusy() && !isPending();
+            return runtime != null && runtime.installedVersion() != null && runtime.restartRequired() && !isBusy() && !isPending();
         }
     }
 
@@ -88,6 +100,7 @@ public final class ModuleViewModel extends AndroidViewModel {
     private BroadcastReceiver receiver;
     private Intent installResult;
     private CancellationSignal cancellation;
+    private volatile CatalogRelease catalogRelease;
     private boolean packageChanged;
     private boolean cleared;
     private final RuntimeModule module;
@@ -137,7 +150,7 @@ public final class ModuleViewModel extends AndroidViewModel {
         if (Intent.ACTION_PACKAGE_REMOVED.equals(intent.getAction()) && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return;
         packageChanged = true;
         health.setValue(new Health(HealthPhase.UNKNOWN, null));
-        check();
+        checkInstalledStatus();
     }
 
     public RuntimeModule getModule() {
@@ -196,7 +209,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             installed = getTestedStatus(runtime, installed, version);
             result = new Health(HealthPhase.PASSED, null);
         } catch (Exception | LinkageError e) {
-            result = signal.isCanceled() ? new Health(HealthPhase.UNKNOWN, null) : new Health(HealthPhase.FAILED, e.getMessage() == null ? e.toString() : e.getMessage());
+            result = signal.isCanceled() ? new Health(HealthPhase.UNKNOWN, null) : new Health(HealthPhase.FAILED, errorMessage(e));
             if (module == RuntimeModule.MPV) {
                 try {
                     installed = mergeInstalledStatus(getInstalledStatus(), runtime);
@@ -216,7 +229,7 @@ public final class ModuleViewModel extends AndroidViewModel {
     private Status getTestedStatus(Status runtime, Status installed, long version) throws IOException {
         if (installed.restartRequired()) throw new IOException(getApplication().getString(R.string.module_restart));
         if (version != module.getVersionCode() || !Objects.equals(runtime.installedVersion(), installed.installedVersion())) throw new IOException(getApplication().getString(R.string.module_test_changed));
-        return new Status(installed.abi(), installed.installedVersion(), runtime.availableVersion(), runtime.updateAvailable(), installed.restartRequired(), installed.removable());
+        return mergeInstalledStatus(installed, runtime);
     }
 
     private long runRuntimeCheck(CancellationSignal signal) throws Exception {
@@ -248,41 +261,73 @@ public final class ModuleViewModel extends AndroidViewModel {
     }
 
     public void check() {
-        State current = state.getValue();
-        if (current.isBusy() || cleared) return;
-        boolean changed = packageChanged;
-        packageChanged = false;
-        state.setValue(new State(Phase.CHECKING, current.runtime(), -1, -1, null));
-        CancellationSignal signal = cancellation = new CancellationSignal();
-        Task.execute(() -> checkStatus(current, changed, signal));
+        check(true);
     }
 
-    private void checkStatus(State current, boolean changed, CancellationSignal signal) {
-        State result;
+    private void checkInstalledStatus() {
+        check(false);
+    }
+
+    private void check(boolean checkCatalog) {
+        State current = state.getValue();
+        if (current.isBusy() || cleared) return;
+        startStatusCheck(current, checkCatalog);
+    }
+
+    private void startStatusCheck(State current, boolean checkCatalog) {
+        boolean changed = packageChanged;
+        packageChanged = false;
+        CancellationSignal signal = cancellation = new CancellationSignal();
+        state.setValue(new State(Phase.CHECKING, current.runtime(), -1, -1, null));
+        Task.execute(() -> checkStatus(current, changed, checkCatalog, signal));
+    }
+
+    private void checkStatus(State current, boolean changed, boolean checkCatalog, CancellationSignal signal) {
+        State checked = readStatus(current, changed, checkCatalog, signal);
+        App.post(() -> finishStatusCheck(checked));
+    }
+
+    private State readStatus(State current, boolean changed, boolean checkCatalog, CancellationSignal signal) {
         Status runtime = current.runtime();
         try {
             signal.throwIfCanceled();
             boolean pending = !changed && RuntimeInstaller.hasPendingInstallation(module);
-            if (!pending) {
+            Phase phase = Phase.IDLE;
+            if (pending) {
+                phase = current.phase() == Phase.REMOVAL_READY ? Phase.REMOVAL_READY : Phase.READY;
+            } else {
                 runtime = getInstalledStatus();
-                runtime = getStatus(runtime, signal);
+                runtime = withCatalogRelease(runtime, catalogRelease);
+                if (checkCatalog) runtime = refreshCatalogStatus(runtime, signal);
             }
-            Phase phase = pending ? current.phase() == Phase.REMOVAL_READY ? Phase.REMOVAL_READY : Phase.READY : Phase.IDLE;
             signal.throwIfCanceled();
-            result = new State(phase, runtime, -1, -1, null);
+            return new State(phase, runtime, -1, -1, null);
         } catch (IOException | RuntimeException e) {
             Phase phase = signal.isCanceled() ? Phase.CANCELLED : Phase.FAILED;
-            String error = phase == Phase.FAILED ? e.getMessage() == null ? e.toString() : e.getMessage() : null;
-            result = new State(phase, runtime, -1, -1, error);
+            String error = phase == Phase.FAILED ? errorMessage(e) : null;
+            return new State(phase, runtime, -1, -1, error);
         }
-        postResult(result, false);
+    }
+
+    private static String errorMessage(Throwable error) {
+        String message = error.getMessage();
+        return message == null ? error.toString() : message;
+    }
+
+    private void finishStatusCheck(State result) {
+        if (!cleared && packageChanged && installResult == null) startStatusCheck(result, false);
+        else finishWork(result, null, false);
     }
 
     public void refresh() {
         State current = state.getValue();
         if (cleared || current.isBusy()) return;
-        if (current.runtime() == null || current.isPending() || packageChanged) {
+        if (current.runtime() == null) {
             check();
+            return;
+        }
+        if (current.isPending() || packageChanged) {
+            checkInstalledStatus();
             return;
         }
         try {
@@ -290,10 +335,10 @@ public final class ModuleViewModel extends AndroidViewModel {
             Status installed = getInstalledStatus();
             if (Objects.equals(runtime.abi(), installed.abi()) && Objects.equals(runtime.installedVersion(), installed.installedVersion()) && runtime.restartRequired() == installed.restartRequired() && runtime.removable() == installed.removable()) return;
             health.setValue(new Health(HealthPhase.UNKNOWN, null));
-            check();
+            checkInstalledStatus();
         } catch (IOException | RuntimeException e) {
             health.setValue(new Health(HealthPhase.UNKNOWN, null));
-            state.setValue(new State(Phase.FAILED, current.runtime(), -1, -1, e.getMessage() == null ? e.toString() : e.getMessage()));
+            state.setValue(new State(Phase.FAILED, current.runtime(), -1, -1, errorMessage(e)));
         }
     }
 
@@ -302,21 +347,29 @@ public final class ModuleViewModel extends AndroidViewModel {
         String installed = module.getVersionName();
         boolean restart = module == RuntimeModule.BDJ ? BdjRuntime.getStatus(getApplication()).restartRequired : module.isRestartRequired();
         boolean removable = installed != null;
-        return new Status(RuntimeInstaller.getAbi(), installed, installed, false, restart, removable);
+        return new Status(RuntimeInstaller.getAbi(), installed, installed, false, restart, removable, false);
     }
 
     private Status mergeInstalledStatus(Status installed, Status cached) {
-        return new Status(installed.abi(), installed.installedVersion(), cached.availableVersion(), cached.updateAvailable() && Objects.equals(cached.installedVersion(), installed.installedVersion()), installed.restartRequired(), installed.removable());
+        return new Status(installed.abi(), installed.installedVersion(), cached.availableVersion(), cached.updateAvailable() && Objects.equals(cached.installedVersion(), installed.installedVersion()), installed.restartRequired(), installed.removable(), cached.catalogChecked());
     }
 
-    private Status getStatus(Status runtime, CancellationSignal signal) throws IOException {
-        String installed = runtime.installedVersion();
-        long code = module.getVersionCode();
+    private void updateCatalogRelease(CancellationSignal signal) throws IOException {
         JSONObject asset = RuntimeInstaller.getAsset(module, signal);
         signal.throwIfCanceled();
-        boolean newer = asset != null && asset.optLong("versionCode") > code;
-        String available = newer ? asset.optString("versionName") : installed;
-        return new Status(runtime.abi(), installed, available, installed != null && newer, runtime.restartRequired(), runtime.removable());
+        catalogRelease = asset == null ? CatalogRelease.UNAVAILABLE : new CatalogRelease(asset.optLong("versionCode"), asset.optString("versionName"));
+    }
+
+    private Status refreshCatalogStatus(Status runtime, CancellationSignal signal) throws IOException {
+        updateCatalogRelease(signal);
+        return withCatalogRelease(runtime, catalogRelease);
+    }
+
+    private Status withCatalogRelease(Status runtime, CatalogRelease release) throws IOException {
+        String installed = runtime.installedVersion();
+        boolean newer = release != null && release.code() > (installed == null ? 0 : module.getVersionCode());
+        String available = newer ? release.version() : installed;
+        return new Status(runtime.abi(), installed, available, installed != null && newer, runtime.restartRequired(), runtime.removable(), release != null);
     }
 
     public int getStatusText(State state) {
@@ -330,7 +383,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             case READY -> R.string.module_confirm_install;
             case REMOVAL_READY -> R.string.module_confirm_remove;
             case CANCELLED -> R.string.module_cancelled;
-            case FAILED -> runtime != null && (runtime.installedVersion() != null || runtime.restartRequired()) ? getRuntimeText(runtime) : R.string.module_failed_title;
+            case FAILED -> runtime != null && runtime.installedVersion() != null ? getRuntimeText(runtime) : R.string.module_failed_title;
             case IDLE -> getRuntimeText(runtime);
         };
     }
@@ -338,8 +391,8 @@ public final class ModuleViewModel extends AndroidViewModel {
     public int getRuntimeText(Status runtime) {
         if (runtime == null) return R.string.module_checking;
         if (runtime.abi() == null) return R.string.module_unsupported;
+        if (runtime.installedVersion() == null) return runtime.isUnavailable() ? R.string.module_unavailable : R.string.module_not_installed;
         if (runtime.restartRequired()) return R.string.module_restart;
-        if (runtime.installedVersion() == null) return runtime.availableVersion() == null ? R.string.module_unavailable : R.string.module_not_installed;
         return runtime.updateAvailable() ? R.string.module_available : R.string.module_current;
     }
 
@@ -368,7 +421,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             else installRuntime(signal);
         } catch (IOException | OperationCanceledException | IllegalArgumentException | SecurityException e) {
             phase = signal.isCanceled() ? Phase.CANCELLED : Phase.FAILED;
-            if (phase == Phase.FAILED) error = e.getMessage() == null ? e.toString() : e.getMessage();
+            if (phase == Phase.FAILED) error = errorMessage(e);
         }
         postResult(new State(phase, runtime, -1, -1, error), true);
     }
@@ -385,7 +438,7 @@ public final class ModuleViewModel extends AndroidViewModel {
         Intent result = installResult;
         installResult = null;
         if (!result.hasExtra(PackageInstaller.EXTRA_STATUS)) {
-            check();
+            checkInstalledStatus();
             return;
         }
         int status = result.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
@@ -403,12 +456,12 @@ public final class ModuleViewModel extends AndroidViewModel {
         try {
             Status installed = getInstalledStatus();
             Status cached = current.runtime();
-            Status runtime = success || cached == null ? installed : mergeInstalledStatus(installed, cached);
+            Status runtime = success || cached == null ? withCatalogRelease(installed, catalogRelease) : mergeInstalledStatus(installed, cached);
             if (changed || !Objects.equals(cached, runtime)) health.setValue(new Health(HealthPhase.UNKNOWN, null));
             state.setValue(new State(phase, runtime, -1, -1, error));
-            if (success) Notify.show(runtime.restartRequired() ? R.string.module_restart : R.string.module_current);
+            if (success && runtime.installedVersion() != null) Notify.show(runtime.restartRequired() ? R.string.module_restart : R.string.module_current);
         } catch (IOException | RuntimeException e) {
-            error = e.getMessage() == null ? e.toString() : e.getMessage();
+            error = errorMessage(e);
             health.setValue(new Health(HealthPhase.UNKNOWN, null));
             state.setValue(new State(Phase.FAILED, current.runtime(), -1, -1, error));
             Notify.show(error);
@@ -427,7 +480,7 @@ public final class ModuleViewModel extends AndroidViewModel {
         else state.setValue(result);
         if (notify && result.error() != null) Notify.show(result.error());
         if (installResult != null) finishInstallation();
-        else if (packageChanged) check();
+        else if (packageChanged) checkInstalledStatus();
     }
 
     private Downloader.ProgressListener getProgressListener(CancellationSignal signal) {
@@ -469,7 +522,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             RuntimeInstaller.cancelInstallation(module);
             finishInstallation(Phase.CANCELLED, null);
         } catch (IOException | RuntimeException e) {
-            String error = e.getMessage() == null ? e.toString() : e.getMessage();
+            String error = errorMessage(e);
             finishInstallation(Phase.FAILED, error);
             Notify.show(error);
         }
