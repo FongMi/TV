@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import com.fongmi.gradle.AbiApkPackaging
+import com.fongmi.gradle.GenerateObfuscationDictionaryTask
 
 plugins {
     alias libs.plugins.android.application
@@ -94,6 +95,14 @@ android {
         sourceCompatibility JavaVersion.VERSION_21
         targetCompatibility JavaVersion.VERSION_21
     }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType('release')) { variant ->
+    def dictionary = tasks.register("generate${variant.name.capitalize()}ObfuscationDictionary", GenerateObfuscationDictionaryTask) { task ->
+        task.versionCode.set(variant.outputs.first().versionCode)
+        task.outputDirectory.set(layout.buildDirectory.dir("generated/obfuscation/${variant.name}"))
+    }
+    variant.proguardFiles.add(dictionary.flatMap { it.outputDirectory.file('dictionary.pro') })
 }
 
 AbiApkPackaging.configure(project, SingleArtifact.APK.INSTANCE)
