@@ -9,6 +9,7 @@ import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Depot;
 import com.fongmi.android.tv.bean.Parse;
 import com.fongmi.android.tv.bean.Rule;
+import com.fongmi.android.tv.bean.Service;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
@@ -78,6 +79,11 @@ public class VodConfig extends BaseConfig {
     public VodConfig config(Config config) {
         this.config = config;
         return this;
+    }
+
+    public Service getService() {
+        Config selected = config;
+        return selected == null ? Service.EMPTY : selected.getService();
     }
 
     public VodConfig clear() {
@@ -174,9 +180,9 @@ public class VodConfig extends BaseConfig {
         initSite(config, object);
         initParse(config, object);
         config.setLogo(Json.safeString(object, "logo"));
-        config.setAssrt(Json.safeString(object, "assrt"));
         config.setNotice(Json.safeString(object, "notice"));
         config.setDanmaku(Json.safeString(object, "danmaku"));
+        config.setService(Service.objectFrom(object.get("service")));
     }
 
     private void initList(JsonObject object) {

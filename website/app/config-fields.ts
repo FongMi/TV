@@ -83,9 +83,65 @@ export const vodTop: Field[] = [
     description: "彈幕搜尋 API；可使用 {name} 與 {episode}。",
   },
   {
-    name: "assrt",
+    name: "service",
+    type: "object",
+    description: "字幕搜尋、字幕翻譯與音軌翻譯的服務設定。",
+  },
+];
+
+export const subtitleServiceFields: Field[] = [
+  { name: "service.subtitle", type: "object", description: "以服務識別碼為欄位、Token 字串為值。" },
+  { name: "service.subtitle.assrt", type: "string", description: "偽射手網（Assrt）的 Token。" },
+  { name: "service.subtitle.subdl", type: "string", description: "SubDL 的 API 金鑰。" },
+  { name: "service.subtitle.opensubtitles", type: "string", description: "OpenSubtitles 的 API 金鑰。" },
+  { name: "service.subtitle.subsource", type: "string", description: "SubSource 的 API 金鑰。" },
+];
+
+export const translationServiceFields: Field[] = [
+  { name: "service.translation", type: "object", description: "分開設定字幕翻譯與音軌翻譯。" },
+  {
+    name: "service.translation.subtitle",
+    type: "object",
+    description: "字幕翻譯群組。在這裡填寫 targetLanguage、priority 與各服務的設定物件。",
+  },
+  {
+    name: "service.translation.audio",
+    type: "object",
+    description: "音軌翻譯群組。在這裡填寫 targetLanguage、priority 與各服務的設定物件。",
+  },
+  {
+    name: "targetLanguage",
     type: "string",
-    description: "字幕搜尋服務使用的存取字串。",
+    description: "翻譯群組的目標語言。字幕翻譯支援 zh-TW、zh-CN、en、ja、ko、es、fr、de、pt、vi、id、th；音軌翻譯支援 zh-TW、zh-CN、en。",
+    default: "依裝置語言，找不到時用 en",
+  },
+  {
+    name: "priority",
+    type: "string[]",
+    description: "翻譯群組的服務識別碼清單，依序嘗試已啟用且可用的服務。未列出的服務依名稱接在後面。",
+    default: "依服務名稱排序",
+  },
+  {
+    name: "key",
+    type: "string",
+    description: "服務物件的 API 金鑰或權杖。豆包音軌翻譯須使用已開通同聲傳譯 2.0 的語音專案金鑰。",
+  },
+  {
+    name: "endpoint",
+    type: "string",
+    description: "字幕翻譯服務的自訂 API 網址。Cloudflare 使用 accountId。僅不帶金鑰的 OpenAI 相容端點可使用 HTTP。",
+    default: "服務內建網址",
+  },
+  {
+    name: "accountId",
+    type: "string",
+    description: "Cloudflare 的 32 碼十六進位帳戶 ID，與同一個服務物件內的 key 搭配使用。",
+  },
+  {
+    name: "model",
+    type: "string",
+    description: "服務物件的模型名稱。OpenAI 相容端點需指定模型。音軌翻譯只有 Cloudflare 讀取此欄位，指定時優先於字幕翻譯的模型。",
+    default: "服務預設模型",
   },
 ];
 
@@ -564,6 +620,8 @@ export const coreFields: Field[] = [
 
 export const configFieldGroups = [
   { label: "VodConfig", href: "/config#vod", fields: vodTop },
+  { label: "字幕服務", href: "/config#service", fields: subtitleServiceFields },
+  { label: "翻譯服務", href: "/config#translation-service", fields: translationServiceFields },
   { label: "Site", href: "/config#site", fields: siteFields },
   { label: "Parse", href: "/config#parse", fields: parseFields },
   { label: "Live", href: "/config#live", fields: liveFields },

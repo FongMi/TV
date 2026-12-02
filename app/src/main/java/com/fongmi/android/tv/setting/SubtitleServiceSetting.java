@@ -14,7 +14,8 @@ public final class SubtitleServiceSetting {
     private static final String ASSRT_TOKEN = "subtitle_search_token";
 
     public static List<Option> getOptions() {
-        return Arrays.stream(Service.values()).map(SubtitleServiceSetting::getOption).toList();
+        var config = VodConfig.get().getService();
+        return Arrays.stream(Service.values()).map(service -> getOption(service, config.getSubtitleToken(service.name()))).toList();
     }
 
     public static List<Option> getReadyOptions() {
@@ -22,11 +23,18 @@ public final class SubtitleServiceSetting {
     }
 
     public static Option getOption(Service service) {
-        return new Option(service, Prefers.getBoolean(service.preference("enabled"), true), getEffectiveToken(service, getToken(service)));
+        return getOption(service, VodConfig.get().getService().getSubtitleToken(service.name()));
+    }
+
+    private static Option getOption(Service service, String configuredToken) {
+        String token = getEffectiveToken(service, getToken(service), configuredToken);
+        boolean enabled = Prefers.getBoolean(service.preference("enabled"), service.isTokenValid(token));
+        return new Option(service, enabled, token);
     }
 
     public static boolean canEnable(Service service, String token) {
-        return service.isTokenValid(getEffectiveToken(service, token.trim()));
+        String configuredToken = VodConfig.get().getService().getSubtitleToken(service.name());
+        return service.isTokenValid(getEffectiveToken(service, token.trim(), configuredToken));
     }
 
     public static void put(Service service, boolean enabled, String token) {
@@ -43,10 +51,9 @@ public final class SubtitleServiceSetting {
         return service == Service.ASSRT ? ASSRT_TOKEN : service.preference("token");
     }
 
-    private static String getEffectiveToken(Service service, String token) {
-        if (service != Service.ASSRT || !token.isEmpty()) return token;
-        token = VodConfig.get().getConfig().getAssrt();
-        return token == null ? "" : token.trim();
+    private static String getEffectiveToken(Service service, String token, String configuredToken) {
+        if (!service.needsToken) return "";
+        return token.isEmpty() ? configuredToken : token;
     }
 
     public enum Service {

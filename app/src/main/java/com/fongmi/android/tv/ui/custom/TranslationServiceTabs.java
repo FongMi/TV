@@ -79,7 +79,7 @@ public final class TranslationServiceTabs {
         selectedPage = position;
         binding.serviceTabs.check(position == 0 ? R.id.subtitleServices : R.id.audioServices);
         onChanged.accept(position == 1);
-        currentAdapter().reloadOrder();
+        refresh();
     }
 
     private void moveIndicator(int position, float offset) {
@@ -96,12 +96,9 @@ public final class TranslationServiceTabs {
         return binding.serviceTabs.getLeft() + tab.getLeft() + tab.getWidth() / 2f;
     }
 
-    public void refreshStatus() {
-        currentAdapter().refreshStatus();
-    }
-
-    private TranslationServiceAdapter<?> currentAdapter() {
-        return (TranslationServiceAdapter<?>) currentList().getAdapter();
+    public void refresh() {
+        TranslationServiceAdapter<?> adapter = (TranslationServiceAdapter<?>) currentList().getAdapter();
+        adapter.reloadOrder();
     }
 
     public void release() {
