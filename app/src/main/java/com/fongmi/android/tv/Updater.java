@@ -1,8 +1,6 @@
 package com.fongmi.android.tv;
 
 import android.os.CancellationSignal;
-import android.text.format.DateUtils;
-import android.text.format.Formatter;
 import android.view.View;
 
 import androidx.fragment.app.FragmentActivity;
@@ -232,12 +230,6 @@ public class Updater {
 
     public boolean isPaused() {
         return paused;
-    }
-
-    public static String transferText(long total, long downloaded, long speed) {
-        if (speed <= 0 || total <= downloaded) return "";
-        long remaining = total - downloaded;
-        return ResUtil.getString(R.string.transfer_detail, Formatter.formatFileSize(App.get(), speed), DateUtils.formatElapsedTime(remaining / speed + (remaining % speed == 0 ? 0 : 1)));
     }
 
     public void paused() {
