@@ -49,8 +49,7 @@ public class Config {
     @SerializedName("danmaku")
     private String danmaku;
     @Ignore
-    @SerializedName("assrt")
-    private String assrt;
+    private transient volatile Service service = Service.EMPTY;
 
     public static List<Config> arrayFrom(String str) {
         Type listType = TypeToken.getParameterized(List.class, Config.class).getType();
@@ -223,12 +222,12 @@ public class Config {
         this.danmaku = danmaku;
     }
 
-    public String getAssrt() {
-        return assrt;
+    public Service getService() {
+        return service;
     }
 
-    public void setAssrt(String assrt) {
-        this.assrt = assrt;
+    public void setService(Service service) {
+        this.service = service;
     }
 
     public Config type(int type) {

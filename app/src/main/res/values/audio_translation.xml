@@ -7,6 +7,7 @@
     <string name="translation_cloudflare_token">API token</string>
     <string name="translation_cloudflare_authorization">Check that the API token has Workers AI Read permission for this Cloudflare account.</string>
     <string name="translation_cloudflare_invalid_account">Enter the 32-character Cloudflare Account ID.</string>
+    <string name="audio_translation_cloudflare_invalid_model">The configured Cloudflare audio translation model is unsupported.</string>
     <string name="audio_translation_mpv_runtime">This mpv build does not expose decoded audio. Update the mpv module to use audio translation.</string>
     <string name="audio_translation_passthrough">Audio translation is unavailable during audio passthrough. Turn off passthrough to use PCM.</string>
     <string name="audio_translation_tunneling">Turn off tunneled playback to translate audio.</string>
