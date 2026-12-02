@@ -24,7 +24,7 @@ import com.fongmi.android.tv.player.subtitle.AndroidFontConfig;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.player.subtitle.SubtitleFileContent;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
-import com.fongmi.android.tv.player.track.LangUtil;
+import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
@@ -119,7 +119,7 @@ public final class MpvUtil {
         MpvDecoderMode mode = MpvDecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_MPV, C.TRACK_TYPE_VIDEO));
         MpvPlayer player = new MpvPlayer.Builder(App.get()).setVideoDecoderMode(mode).setConfig(config).build();
         player.setSubtitleContentLoader(new SubtitleFileContent());
-        setPreferredTextLanguages(player);
+        player.setTrackSelectionParameters(TrackUtil.buildSelectionParameters(player.getTrackSelectionParameters().buildUpon()));
         player.addListener(listener);
         return player;
     }
@@ -188,10 +188,6 @@ public final class MpvUtil {
     }
 
     record VideoOptions(int motionFps, boolean gpuNext, boolean vulkan, boolean vulkanSupported) {}
-
-    static void setPreferredTextLanguages(MpvPlayer player) {
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setPreferredTextLanguages(LangUtil.getPreferredTextLanguages()).build());
-    }
 
     static MpvSubtitleOptions buildSubtitleOptions(@Nullable ExternalFont.Item font) {
         MpvSubtitleOptions.Builder builder = new MpvSubtitleOptions.Builder();

@@ -9,7 +9,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.MediaItem;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory;
 import androidx.media3.exoplayer.DecoderManager;
@@ -31,7 +30,7 @@ import androidx.media3.exoplayer.trackselection.DecodeTrackSelector;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 
 import com.fongmi.android.tv.App;
-import com.fongmi.android.tv.player.track.LangUtil;
+import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.SpeedSetting;
@@ -74,11 +73,8 @@ public final class ExoUtil {
 
     static void configureTrackSelector(DecodeTrackSelector trackSelector) {
         DefaultTrackSelector.Parameters.Builder builder = trackSelector.buildUponParameters();
-        if (OutputSetting.isPreferAAC()) builder.setPreferredAudioMimeType(MimeTypes.AUDIO_AAC);
-        builder.setPreferredTextLanguages(LangUtil.getPreferredTextLanguages());
         builder.setTunnelingEnabled(OutputSetting.isTunnelingEnabled());
-        builder.setForceHighestSupportedBitrate(true);
-        trackSelector.setParameters(builder.build());
+        trackSelector.setParameters(TrackUtil.buildSelectionParameters(builder));
     }
 
     static RenderersFactory buildRenderersFactory() {
