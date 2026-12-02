@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.HlsAdTimeline;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.util.LocalClearKeyLicense;
 import androidx.media3.database.StandaloneDatabaseProvider;
 import androidx.media3.datasource.DataSource;
@@ -190,7 +191,11 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
             subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);
         }
         DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);
-        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory).setSubtitleParserFactory(subtitleParserFactory).enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);
+        boolean live = Integer.valueOf(MediaMetadata.MEDIA_TYPE_TV_CHANNEL).equals(mediaItem.mediaMetadata.mediaType);
+        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+                .setProgressiveLiveEnabled(live)
+                .setSubtitleParserFactory(subtitleParserFactory)
+                .enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
     }
 
