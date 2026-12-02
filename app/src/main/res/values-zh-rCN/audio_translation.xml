@@ -6,6 +6,7 @@
     <string name="translation_cloudflare_token">API 令牌</string>
     <string name="translation_cloudflare_authorization">请确认 API 令牌具备此 Cloudflare 账户的 Workers AI 读取权限。</string>
     <string name="translation_cloudflare_invalid_account">请输入 32 位 Cloudflare 账户 ID。</string>
+    <string name="audio_translation_cloudflare_invalid_model">Cloudflare 音轨翻译当前使用的模型不受支持。</string>
     <string name="audio_translation_mpv_runtime">当前 mpv 模块未提供已解码音频，请更新 mpv 模块后再使用音轨翻译。</string>
     <string name="audio_translation_passthrough">音频直通时无法使用音轨翻译。请关闭直通以改用 PCM。</string>
     <string name="audio_translation_tunneling">请关闭隧道播放以使用音轨翻译。</string>

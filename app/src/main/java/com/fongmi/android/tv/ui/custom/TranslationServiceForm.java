@@ -35,7 +35,7 @@ public final class TranslationServiceForm {
     private final ViewTranslationServiceBinding binding;
     private final Context context;
     private final Service service;
-    private final String configuredEndpoint;
+    private final String localEndpoint;
     @Nullable private final Runnable onChanged;
     private List<ModelOption> modelOptions = List.of();
     @Nullable private ListPopupWindow accountPicker;
@@ -52,9 +52,10 @@ public final class TranslationServiceForm {
         this.onChanged = onChanged;
         context = binding.getRoot().getContext();
         ServiceOption option = SubtitleTranslationSetting.getOption(service);
-        configuredEndpoint = option.config().endpoint();
+        Config local = SubtitleTranslationSetting.getLocalConfig(service);
+        localEndpoint = local.endpoint();
         binding.translationEnabled.setChecked(option.enabled());
-        bindConfig(option.config());
+        bindConfig(local);
         bindEvents();
     }
 
@@ -101,9 +102,7 @@ public final class TranslationServiceForm {
         if (!config.getDefaultModel().isEmpty()) for (String model : service.getModels()) options.add(new ModelOption(model, model));
         String configured = config.getModel();
         if (!configured.isEmpty() && options.stream().noneMatch(option -> configured.equals(option.id()))) options.add(new ModelOption(configured, configured));
-        if (service == Service.DOUBAO || service == Service.OPENAI && !configuredEndpoint.isEmpty() && !Config.isOfficialOpenAi(config.getUrl())) {
-            options.add(new ModelOption(null, context.getString(R.string.translation_custom_model)));
-        }
+        if (service == Service.DOUBAO || service == Service.OPENAI && !config.endpoint().isEmpty() && !Config.isOfficialOpenAi(config.getUrl())) options.add(new ModelOption(null, context.getString(R.string.translation_custom_model)));
         return options;
     }
 
@@ -257,7 +256,7 @@ public final class TranslationServiceForm {
 
     private void updateModelLabel() {
         if (!service.hasModel()) return;
-        Config config = readConfig();
+        Config config = SubtitleTranslationSetting.resolve(readConfig());
         bindModelOptions(config);
         String label = selectedModel == null ? context.getString(R.string.translation_custom_model) : config.getModel();
         binding.translationModelValue.setText(label, false);
@@ -271,7 +270,7 @@ public final class TranslationServiceForm {
 
     private Config readConfig() {
         String model = selectedModel == null ? value(binding.translationCustomModel) : selectedModel;
-        String endpoint = service == Service.CLOUDFLARE ? value(binding.translationAccount) : configuredEndpoint;
+        String endpoint = service == Service.CLOUDFLARE ? value(binding.translationAccount) : localEndpoint;
         return new Config(service, endpoint, value(binding.translationKey), model);
     }
 
@@ -294,7 +293,7 @@ public final class TranslationServiceForm {
         if (signIn != null || signingOut) return false;
         Config config = readConfig();
         boolean enabled = binding.translationEnabled.isChecked();
-        if (enabled && !validate(config)) return false;
+        if (enabled && !validate(SubtitleTranslationSetting.resolve(config))) return false;
         SubtitleTranslationSetting.putConfig(config, enabled);
         notifyChanged();
         return true;
@@ -333,7 +332,7 @@ public final class TranslationServiceForm {
         }
         if (signIn != null || signingOut) return;
         clearTest();
-        Config config = readConfig();
+        Config config = SubtitleTranslationSetting.resolve(readConfig());
         if (!validate(config)) return;
         Util.hideKeyboard(view);
         SubtitleTranslationProbe task = new SubtitleTranslationProbe();
