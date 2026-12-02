@@ -60,7 +60,6 @@ public class ModuleActivity extends BaseActivity {
     private void select(ModuleViewModel model) {
         ModuleViewModel.State state = model.getState().getValue();
         if (state.isPending()) confirmInstallation(model, state);
-        else if (state.canInstall()) model.install();
         else ModuleDialog.create(model.getModule()).show(this);
     }
 
