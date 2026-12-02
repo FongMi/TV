@@ -4,6 +4,8 @@ import { FieldTable } from "../FieldTable";
 import { DocsNav } from "../DocsNav";
 import {
   vodTop,
+  subtitleServiceFields,
+  translationServiceFields,
   siteFields,
   parseFields,
   liveFields,
@@ -79,6 +81,34 @@ const examples = {
       "exclude": [".*preview.*"]
     }
   ]
+}`,
+  subtitleService: `{
+  "service": {
+    "subtitle": {
+      "assrt": "ASSRT_TOKEN"
+    }
+  }
+}`,
+  translationService: `{
+  "service": {
+    "translation": {
+      "subtitle": {
+        "targetLanguage": "zh-TW",
+        "priority": ["openai", "mymemory"],
+        "openai": {
+          "key": "OPENAI_API_KEY"
+        }
+      },
+      "audio": {
+        "targetLanguage": "zh-TW",
+        "priority": ["cloudflare"],
+        "cloudflare": {
+          "key": "CLOUDFLARE_API_TOKEN",
+          "accountId": "00000000000000000000000000000000"
+        }
+      }
+    }
+  }
 }`,
   site: `{
   "key": "js_demo",
@@ -225,6 +255,8 @@ export default function ConfigPage() {
         <DocsNav items={[
           ["examples", "完整範例"],
           ["vod", "Vod 頂層"],
+          ["service", "字幕服務"],
+          ["translation-service", "翻譯服務"],
           ["site", "Site"],
           ["parse", "Parse"],
           ["live", "Live"],
@@ -299,6 +331,44 @@ export default function ConfigPage() {
                 </p>
               </article>
             </div>
+          </section>
+          <section id="service">
+            <h2>字幕服務</h2>
+            <p>
+              在實際載入的點播配置中，透過 <code>service.subtitle</code> 填寫字幕來源的 Token。App 已儲存的 Token 優先。
+            </p>
+            <FieldTable fields={subtitleServiceFields} label="字幕服務" />
+            <h3>字幕服務範例</h3>
+            <CodeBlock label="JSON / Subtitle" path="VodConfig 頂層欄位片段">
+              {examples.subtitleService}
+            </CodeBlock>
+            <p>將 <code>ASSRT_TOKEN</code> 換成偽射手網的 Token。</p>
+          </section>
+          <section id="translation-service">
+            <h2>翻譯服務</h2>
+            <p>
+              在點播配置的 <code>service.translation</code> 設定字幕翻譯與音軌翻譯。同時設定字幕服務時，將 <code>subtitle</code> 與 <code>translation</code> 放在同一個 <code>service</code> 物件內。
+            </p>
+            <FieldTable fields={translationServiceFields} label="翻譯服務" />
+            <h3>翻譯服務識別碼</h3>
+            <p>
+              字幕翻譯支援 <code>deepl</code>、<code>gemini</code>、<code>openai</code>、<code>claude</code>、<code>deepseek</code>、<code>doubao</code> 與 <code>cloudflare</code>。
+              <code>index_translate</code>（Bilibili）、<code>mymemory</code>、<code>google_gtx</code> 與 <code>chatgpt</code>
+              也可列入排序，請在 App 啟用或登入。
+            </p>
+            <p>
+              音軌翻譯會將目前音軌的對白翻成字幕，支援 <code>openai</code>、<code>doubao</code> 與 <code>cloudflare</code>。
+              OpenAI 官方金鑰及 Cloudflare 帳戶與權杖可和字幕翻譯共用。Cloudflare 的音軌翻譯模型可另行指定，預設沿用字幕翻譯的模型。
+            </p>
+            <h3>翻譯服務範例</h3>
+            <CodeBlock label="JSON / Translation" path="VodConfig 頂層欄位片段">
+              {examples.translationService}
+            </CodeBlock>
+            <p>
+              範例的憑證請換成自己的值。App 已儲存的憑證、啟用狀態、目標語言與排序優先採用。
+              在配置的翻譯群組填入金鑰，該服務預設啟用。字幕翻譯的 OpenAI 相容服務也可填免金鑰端點及模型。
+              音軌翻譯若只共用字幕翻譯的憑證，請在 App 啟用該音軌翻譯服務。
+            </p>
           </section>
           <section id="site">
             <h2>Site 點播站點</h2>

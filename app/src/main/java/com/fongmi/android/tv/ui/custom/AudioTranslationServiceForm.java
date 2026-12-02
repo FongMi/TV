@@ -12,8 +12,9 @@ import com.fongmi.android.tv.databinding.ViewTranslationServiceBinding;
 import com.fongmi.android.tv.player.audio.AudioTranslationProbe;
 import com.fongmi.android.tv.player.audio.AudioTranslationService;
 import com.fongmi.android.tv.setting.AudioTranslationSetting;
-import com.fongmi.android.tv.setting.AudioTranslationSetting.CredentialError;
 import com.fongmi.android.tv.setting.AudioTranslationSetting.Credentials;
+import com.fongmi.android.tv.setting.AudioTranslationSetting.ServiceOption;
+import com.fongmi.android.tv.setting.AudioTranslationSetting.ValidationError;
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -24,11 +25,12 @@ public final class AudioTranslationServiceForm {
     private final Credentials original;
     @Nullable private Button testAction;
     @Nullable private AudioTranslationProbe probe;
+    private boolean modelErrorVisible;
 
     public AudioTranslationServiceForm(ViewTranslationServiceBinding binding, AudioTranslationService service) {
         this.binding = binding;
         this.service = service;
-        original = AudioTranslationSetting.getCredentials(service);
+        original = AudioTranslationSetting.getLocalCredentials(service);
         bindEnabled();
         bindCredentials();
         bindEdits();
@@ -37,7 +39,7 @@ public final class AudioTranslationServiceForm {
     private void bindEnabled() {
         binding.translationEnabled.setChecked(AudioTranslationSetting.isEnabled(service));
         binding.translationEnabledRow.setOnClickListener(view -> binding.translationEnabled.performClick());
-        binding.translationEnabled.setOnCheckedChangeListener((button, checked) -> clearCredentialErrors());
+        binding.translationEnabled.setOnCheckedChangeListener((button, checked) -> clearValidationErrors());
     }
 
     private void bindCredentials() {
@@ -50,8 +52,8 @@ public final class AudioTranslationServiceForm {
     }
 
     private void onCredentialsChanged() {
-        clearCredentialErrors();
         clearTest();
+        clearValidationErrors();
     }
 
     private void bindCloudflareCredentials() {
@@ -65,10 +67,10 @@ public final class AudioTranslationServiceForm {
     }
 
     public boolean save() {
-        Credentials config = readCredentials();
+        Credentials draft = readCredentials();
         boolean enabled = binding.translationEnabled.isChecked();
-        if ((enabled || !config.key().isEmpty()) && !validate(config)) return false;
-        if (!config.equals(original)) AudioTranslationSetting.putCredentials(service, config);
+        if ((enabled || !draft.key().isEmpty()) && !validate(AudioTranslationSetting.resolveOption(service, draft), enabled)) return false;
+        if (!draft.equals(original)) AudioTranslationSetting.putCredentials(service, draft);
         AudioTranslationSetting.putEnabled(service, enabled);
         return true;
     }
@@ -83,10 +85,10 @@ public final class AudioTranslationServiceForm {
         boolean running = probe != null;
         clearTest();
         if (running) return;
-        Credentials config = readCredentials();
-        if (!validate(config)) return;
+        ServiceOption option = AudioTranslationSetting.resolveOption(service, readCredentials());
+        if (!validate(option, true)) return;
         Util.hideKeyboard(view);
-        var selection = AudioTranslationSetting.selection(service, config, "en", AudioTranslationSetting.getModel(service));
+        var selection = option.selection("en");
         AudioTranslationProbe task = new AudioTranslationProbe(view.getResources());
         probe = task;
         updateTestAction();
@@ -120,7 +122,7 @@ public final class AudioTranslationServiceForm {
         if (probe != null) probe.cancel();
         probe = null;
         updateTestAction();
-        binding.translationTestResult.setVisibility(View.GONE);
+        hideFeedback();
     }
 
     public void close() {
@@ -128,21 +130,34 @@ public final class AudioTranslationServiceForm {
         testAction = null;
     }
 
-    private boolean validate(Credentials config) {
-        clearCredentialErrors();
-        CredentialError error = AudioTranslationSetting.getCredentialError(service, config);
-        if (error == null) return true;
+    private boolean validate(ServiceOption option, boolean checkModel) {
+        clearValidationErrors();
+        ValidationError error = option.validate();
+        if (error == null || !checkModel && error == ValidationError.MODEL) return true;
         switch (error) {
             case KEY -> TranslationServiceControls.showFieldError(binding.translationKeyInput, R.string.translation_invalid_key);
             case KEY_TYPE -> TranslationServiceControls.showFieldError(binding.translationKeyInput, R.string.audio_translation_doubao_key_required);
             case ACCOUNT -> TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_cloudflare_invalid_account);
+            case MODEL -> showModelError();
         }
         return false;
     }
 
-    private void clearCredentialErrors() {
+    private void showModelError() {
+        clearTest();
+        modelErrorVisible = true;
+        showFeedback(binding.getRoot().getContext().getString(R.string.audio_translation_cloudflare_invalid_model), true);
+    }
+
+    private void clearValidationErrors() {
         binding.translationKeyInput.setError(null);
         binding.translationAccountInput.setError(null);
+        if (modelErrorVisible) hideFeedback();
+    }
+
+    private void hideFeedback() {
+        modelErrorVisible = false;
+        binding.translationTestResult.setVisibility(View.GONE);
     }
 
     private static String value(TextInputEditText field) {

@@ -83,13 +83,13 @@ public final class TranslationServicesActivity extends BaseActivity {
 
     @Override
     protected void initEvent() {
-        getSupportFragmentManager().setFragmentResultListener(TranslationServiceDialog.RESULT, this, (key, result) -> tabs.refreshStatus());
+        getSupportFragmentManager().setFragmentResultListener(TranslationServiceDialog.RESULT, this, (key, result) -> tabs.refresh());
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        tabs.refreshStatus();
+        tabs.refresh();
     }
 
     @Override

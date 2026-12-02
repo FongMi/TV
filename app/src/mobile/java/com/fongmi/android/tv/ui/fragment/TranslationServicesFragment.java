@@ -74,7 +74,7 @@ public final class TranslationServicesFragment extends BaseFragment {
 
     @Override
     protected void initEvent() {
-        getChildFragmentManager().setFragmentResultListener(TranslationServiceDialog.RESULT, getViewLifecycleOwner(), (key, result) -> refreshStatus());
+        getChildFragmentManager().setFragmentResultListener(TranslationServiceDialog.RESULT, getViewLifecycleOwner(), (key, result) -> refreshServices());
     }
 
     private void openService(Service service) {
@@ -148,20 +148,20 @@ public final class TranslationServicesFragment extends BaseFragment {
         }
     }
 
-    private void refreshStatus() {
-        if (tabs != null && !isHidden()) tabs.refreshStatus();
+    private void refreshServices() {
+        if (tabs != null && !isHidden() && dragSorting.dragging == null) tabs.refresh();
     }
 
     @Override
     public void onHiddenChanged(boolean hidden) {
         if (hidden && autoSort != null) autoSort.cancel();
-        else if (!hidden) refreshStatus();
+        else if (!hidden) refreshServices();
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        refreshStatus();
+        refreshServices();
     }
 
     @Override

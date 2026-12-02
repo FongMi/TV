@@ -19,9 +19,13 @@ final class TranslationServiceOrder {
     private TranslationServiceOrder() {
     }
 
-    static <S> List<S> resolve(String priority, S[] services, Function<String, S> find, ToIntFunction<S> label) {
+    static List<String> parsePreference(String priority) {
+        return priority.isEmpty() ? List.of() : List.of(priority.split(","));
+    }
+
+    static <S> List<S> resolve(List<String> priority, S[] services, Function<String, S> find, ToIntFunction<S> label) {
         LinkedHashSet<S> order = new LinkedHashSet<>();
-        for (String name : priority.split(",")) {
+        for (String name : priority) {
             S service = find.apply(name);
             if (service != null) order.add(service);
         }
