@@ -303,7 +303,6 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
             case KeyEvent.KEYCODE_DPAD_LEFT -> "left";
             case KeyEvent.KEYCODE_DPAD_RIGHT -> "right";
             case KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> "select";
-            case KeyEvent.KEYCODE_BACK -> "prev";
             case KeyEvent.KEYCODE_MEDIA_TOP_MENU -> "menu";
             case KeyEvent.KEYCODE_MENU -> "title-menu";
             case KeyEvent.KEYCODE_TV_CONTENTS_MENU -> "popup";
