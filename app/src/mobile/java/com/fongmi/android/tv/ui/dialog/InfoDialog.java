@@ -52,7 +52,7 @@ public class InfoDialog extends BaseAlertDialog {
         binding.title.setText(title);
         binding.url.setText(url = buildUrl());
         binding.header.setText(header = buildHeader());
-        binding.title.setSingleLine(title.contains(url));
+        binding.title.setSingleLine(!TextUtils.isEmpty(url) && title.contains(url));
         binding.url.setVisibility(TextUtils.isEmpty(url) ? View.GONE : View.VISIBLE);
         binding.header.setVisibility(TextUtils.isEmpty(header) ? View.GONE : View.VISIBLE);
     }

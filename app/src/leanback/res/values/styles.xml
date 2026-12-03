@@ -1,5 +1,8 @@
 <resources>
 
+    <dimen name="settings_list_inset">24dp</dimen>
+    <dimen name="translation_service_header_row_height">36dp</dimen>
+
     <style name="SettingsRowProgress" parent="SettingsRowProgress.Base">
         <item name="trackColor">@color/white_20</item>
     </style>
@@ -12,12 +15,58 @@
     <integer name="playback_action_spacing">16</integer>
     <integer name="mpv_script_item_spacing">16</integer>
 
+    <style name="TranslationServiceToolbar">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:gravity">top</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingTop">24dp</item>
+        <item name="android:paddingBottom">16dp</item>
+        <item name="contentInsetStart">24dp</item>
+        <item name="maxButtonHeight">@dimen/translation_service_header_row_height</item>
+        <item name="titleMarginTop">0dp</item>
+        <item name="titleMarginBottom">0dp</item>
+        <item name="titleTextColor">@color/white</item>
+    </style>
+
+    <style name="TranslationServiceText">
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="TranslationServiceTabs" parent="Widget.Material3.TabLayout.OnSurface">
+        <item name="android:layout_height">@dimen/translation_service_header_row_height</item>
+    </style>
+
+    <style name="TranslationServiceItem">
+        <item name="android:background">@drawable/selector_item</item>
+        <item name="android:focusable">true</item>
+    </style>
+
     <style name="Theme.Base" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/white</item>
+        <item name="materialSwitchStyle">@style/Widget.Tv.MaterialSwitch</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowTranslucentStatus">true</item>
         <item name="android:windowTranslucentNavigation">true</item>
         <item name="android:windowAnimationStyle">@style/NoAnim</item>
+    </style>
+
+    <style name="Widget.Tv.MaterialSwitch" parent="Widget.Material3.CompoundButton.MaterialSwitch">
+        <item name="thumbTint">@color/selector_switch_thumb</item>
+        <item name="trackTint">@color/selector_switch_track</item>
+        <item name="trackDecoration">@null</item>
+    </style>
+
+    <style name="DialogButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/selector_button</item>
+        <item name="android:focusable">true</item>
+        <item name="android:focusableInTouchMode">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">14sp</item>
     </style>
 
     <style name="Theme.Splash" parent="Theme.SplashScreen">
@@ -92,7 +141,8 @@
         <item name="strokeWidth">1.5dp</item>
     </style>
 
-    <style name="PlaybackDialogSwitch">
+    <style name="PlaybackDialogSwitch" parent="Widget.Tv.MaterialSwitch">
+        <item name="android:background">@drawable/ripple_switch</item>
         <item name="android:layout_width">52dp</item>
         <item name="android:layout_height">32dp</item>
         <item name="android:layout_gravity">center</item>
@@ -103,7 +153,7 @@
 
     <style name="PlaybackDialogSwitchContainer">
         <item name="android:layout_width">@dimen/playback_dialog_switch_width</item>
-        <item name="android:layout_height">24dp</item>
+        <item name="android:layout_height">32dp</item>
         <item name="android:addStatesFromChildren">true</item>
         <item name="android:clipChildren">false</item>
         <item name="android:clipToPadding">false</item>
