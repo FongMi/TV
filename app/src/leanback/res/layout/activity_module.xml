@@ -50,7 +50,7 @@
             android:paddingStart="24dp"
             android:paddingTop="16dp"
             android:paddingEnd="24dp"
-            android:paddingBottom="24dp">
+            android:paddingBottom="16dp">
 
             <include
                 android:id="@+id/mpv"

@@ -1,5 +1,18 @@
 <resources>
 
+    <style name="ToolbarTextAppearance" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/white</item>
+    </style>
+
+    <style name="ThemeOverlay.TranslationServiceModel" parent="ThemeOverlay.Material3.AutoCompleteTextView.OutlinedBox">
+        <item name="colorSurface">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
+    <style name="TranslationServiceTabs" parent="Widget.Material3.TabLayout.OnSurface">
+        <item name="android:layout_height">wrap_content</item>
+    </style>
+
     <style name="SettingsRowProgress" parent="SettingsRowProgress.Base" />
 
     <style name="SettingsRowProgress.Base" parent="Widget.Material3Expressive.CircularProgressIndicator.Wavy">

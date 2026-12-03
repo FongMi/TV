@@ -300,7 +300,6 @@
     <string name="module_installing">Installing…</string>
     <string name="module_cancelling">Cancelling…</string>
     <string name="module_cancelled">Cancelled</string>
-    <string name="module_complete">Installed</string>
     <string name="module_failed">Failed: %1$s</string>
     <string name="module_cancel">Cancel</string>
     <string name="module_failed_title">Operation failed</string>
@@ -331,7 +330,6 @@
     <string name="module_remove">Remove</string>
     <string name="module_removing">Removing…</string>
     <string name="module_confirm_remove">Confirm removal in the system dialog</string>
-    <string name="module_removed">Removed</string>
 
     <!-- Backup & Restore -->
     <string name="restore_select">Select backup</string>
@@ -656,7 +654,7 @@
     <string name="translation_needs_setup">Setup required</string>
     <string name="translation_sort_active">↑ ↓ Move · OK Save · Back Cancel</string>
     <string name="translation_sorting">Moving</string>
-    <string name="translation_auto_sort">Auto-sort</string>
+    <string name="translation_auto_sort">Sort</string>
     <string name="translation_auto_sort_done">Services sorted by response time.</string>
     <string name="translation_auto_sort_failed">No service passed the test. Order kept.</string>
     <string name="translation_auto_sort_changed">Settings changed. Run auto-sort again.</string>

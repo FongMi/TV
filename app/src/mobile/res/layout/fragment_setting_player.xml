@@ -150,8 +150,6 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
                 android:background="@drawable/shape_item"
-                android:gravity="center_vertical"
-                android:minHeight="@dimen/translation_service_row_height"
                 android:orientation="horizontal">
 
                 <com.google.android.material.textview.MaterialTextView
