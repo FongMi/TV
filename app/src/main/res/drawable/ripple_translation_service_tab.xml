@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/white_20">
+
+    <item
+        android:id="@android:id/mask"
+        android:drawable="@drawable/shape_translation_service_tab"
+        android:gravity="fill_horizontal|center_vertical" />
+
+</ripple>

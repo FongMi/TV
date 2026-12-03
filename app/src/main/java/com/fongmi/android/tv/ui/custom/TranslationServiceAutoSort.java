@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.custom;
 
 import android.view.MenuItem;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
@@ -32,6 +33,7 @@ public final class TranslationServiceAutoSort {
     private final TranslationServiceAdapter<AudioTranslationService> audio;
     private final Supplier<RecyclerView> currentList;
     private final MenuItem action;
+    @Nullable private final TextView actionView;
     @Nullable private Run<?> active;
 
     public TranslationServiceAutoSort(ViewTranslationServicesBinding binding, TranslationServiceAdapter<Service> subtitles, TranslationServiceAdapter<AudioTranslationService> audio, Supplier<RecyclerView> currentList) {
@@ -40,11 +42,14 @@ public final class TranslationServiceAutoSort {
         this.audio = audio;
         this.currentList = currentList;
         action = binding.toolbar.getMenu().findItem(R.id.autoSort);
+        actionView = (TextView) action.getActionView();
+        if (actionView != null) actionView.setOnClickListener(view -> onClick(action));
         binding.toolbar.setOnMenuItemClickListener(this::onClick);
     }
 
     public void setEnabled(boolean enabled) {
         action.setEnabled(enabled);
+        if (actionView != null) actionView.setEnabled(enabled);
     }
 
     private boolean onClick(MenuItem item) {
@@ -140,7 +145,9 @@ public final class TranslationServiceAutoSort {
     }
 
     private void updateAction() {
-        action.setTitle(active == null ? R.string.translation_auto_sort : R.string.translation_stop_test);
+        int title = active == null ? R.string.translation_auto_sort : R.string.translation_stop_test;
+        action.setTitle(title);
+        if (actionView != null) actionView.setText(title);
     }
 
     private static final class Run<T extends Enum<T>> {

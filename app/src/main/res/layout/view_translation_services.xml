@@ -9,57 +9,40 @@
         android:id="@+id/toolbar"
         style="@style/TranslationServiceToolbar"
         android:layout_width="match_parent"
+        android:gravity="center_vertical"
+        app:buttonGravity="center_vertical"
         app:menu="@menu/menu_translation_services"
-        app:title="@string/translation_service" />
+        app:title="@string/translation_service"
+        app:titleTextAppearance="@style/ToolbarTextAppearance">
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/translation_list_inset"
-        android:layout_marginBottom="4dp">
-
-        <com.google.android.material.button.MaterialButtonToggleGroup
+        <com.google.android.material.tabs.TabLayout
             android:id="@+id/serviceTabs"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            app:selectionRequired="true"
-            app:singleSelection="true">
+            style="@style/TranslationServiceTabs"
+            android:layout_width="wrap_content"
+            android:layout_gravity="center"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:background="@color/transparent"
+            android:focusable="false"
+            app:tabGravity="start"
+            app:tabIndicator="@drawable/shape_translation_service_tab"
+            app:tabIndicatorAnimationMode="linear"
+            app:tabIndicatorColor="@color/black_40"
+            app:tabIndicatorFullWidth="true"
+            app:tabIndicatorGravity="center"
+            app:tabMinWidth="48dp"
+            app:tabMode="scrollable"
+            app:tabRippleColor="@null"
+            app:tabTextColor="@color/white" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/subtitleServices"
-                style="@style/TranslationServiceTab"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/translation_subtitle_tab" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/audioServices"
-                style="@style/TranslationServiceTab"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/translation_audio_tab" />
-
-        </com.google.android.material.button.MaterialButtonToggleGroup>
-
-        <View
-            android:id="@+id/tabIndicator"
-            android:layout_width="32dp"
-            android:layout_height="2dp"
-            android:layout_gravity="bottom|center_horizontal"
-            android:layout_marginBottom="10dp"
-            android:background="@color/white"
-            android:importantForAccessibility="no"
-            android:visibility="invisible" />
-
-    </FrameLayout>
+    </com.google.android.material.appbar.MaterialToolbar>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/sortHint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/translation_list_inset"
+        android:layout_marginStart="@dimen/settings_list_inset"
+        android:layout_marginEnd="@dimen/settings_list_inset"
         android:layout_marginBottom="12dp"
         android:accessibilityLiveRegion="polite"
         android:text="@string/translation_sort_active"

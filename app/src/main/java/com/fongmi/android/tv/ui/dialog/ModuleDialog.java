@@ -1,13 +1,16 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.view.ViewCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
@@ -15,6 +18,7 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogModuleBinding;
+import com.fongmi.android.tv.databinding.DialogModuleTitleBinding;
 import com.fongmi.android.tv.model.ModuleViewModel;
 import com.fongmi.android.tv.ui.activity.RestartActivity;
 import com.fongmi.android.tv.utils.Util;
@@ -65,15 +69,22 @@ public class ModuleDialog extends BaseAlertDialog {
 
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
-        MaterialAlertDialogBuilder builder = builder().setView(getBinding().getRoot());
+        model = ModuleViewModel.get(requireActivity(), module);
+        MaterialAlertDialogBuilder builder = builder();
+        builder.setCustomTitle(getTitle(builder.getContext())).setView(getBinding().getRoot());
         return Util.isLeanback() ? builder : builder.setPositiveButton(R.string.module_test, null).setNegativeButton(R.string.module_remove, (dialog, which) -> model.remove());
+    }
+
+    private View getTitle(Context context) {
+        DialogModuleTitleBinding title = DialogModuleTitleBinding.inflate(LayoutInflater.from(context));
+        title.icon.setImageResource(model.getIcon());
+        title.title.setText(model.getTitle());
+        ViewCompat.setAccessibilityHeading(title.title, true);
+        return title.getRoot();
     }
 
     @Override
     protected void initView() {
-        model = ModuleViewModel.get(requireActivity(), module);
-        binding.icon.setImageResource(model.getIcon());
-        binding.title.setText(model.getTitle());
         binding.description.setText(getDescription(module));
         model.getState().observe(this, this::render);
         model.getHealth().observe(this, health -> render(model.getState().getValue()));
@@ -106,6 +117,7 @@ public class ModuleDialog extends BaseAlertDialog {
         if (Util.isLeanback()) {
             getAction().setOnClickListener(this::onAction);
             getRemove().setOnClickListener(this::onRemove);
+            getCancel().setOnClickListener(view -> dismiss());
         }
     }
 
@@ -118,6 +130,10 @@ public class ModuleDialog extends BaseAlertDialog {
         if (Util.isLeanback()) return binding.getRoot().findViewById(R.id.remove);
         if (!(getDialog() instanceof AlertDialog dialog) || !dialog.isShowing()) return null;
         return dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+    }
+
+    private View getCancel() {
+        return binding.getRoot().findViewById(android.R.id.button2);
     }
 
     private TextView getAction() {
@@ -188,8 +204,10 @@ public class ModuleDialog extends BaseAlertDialog {
         action.setText(getActionText(download, installed, restart));
         action.setEnabled(download || state.canTest() || state.canRestart());
         if (Util.isLeanback()) {
+            boolean cancel = showAction && !remove;
+            getCancel().setVisibility(cancel ? View.VISIBLE : View.GONE);
             ((View) action.getParent()).setVisibility(showAction || remove ? View.VISIBLE : View.GONE);
-            binding.getRoot().setFocusable(!action.isEnabled() && !remove);
+            binding.getRoot().setFocusable(!action.isEnabled() && !remove && !cancel);
             if (focused != null && (!focused.isShown() || !focused.isEnabled() || !focused.isFocusable())) focusAction(action, button);
         }
     }
@@ -202,6 +220,7 @@ public class ModuleDialog extends BaseAlertDialog {
     private void focusAction(View action, View remove) {
         if (action.isEnabled()) action.requestFocus();
         else if (remove.getVisibility() == View.VISIBLE) remove.requestFocus();
+        else if (getCancel().getVisibility() == View.VISIBLE) getCancel().requestFocus();
         else binding.getRoot().requestFocus();
     }
 
