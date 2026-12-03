@@ -2,6 +2,7 @@ package com.fongmi.android.tv.service;
 
 import android.app.PendingIntent;
 import android.content.Intent;
+import android.media.session.MediaController;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
@@ -46,6 +47,7 @@ import com.fongmi.android.tv.player.media.ArtworkBitmapLoader;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.setting.SpeedSetting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
+import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Task;
 import com.google.common.collect.ImmutableList;
@@ -211,6 +213,12 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         if (hasExternalPlayback()) dispatch(play ? NavigationCallback::onPlay : NavigationCallback::onPause);
         else if (play) player.play();
         else player.pause();
+    }
+
+    public void playFromSearch(String query) {
+        if (!query.isEmpty()) new MediaController(this, session.getPlatformToken()).getTransportControls().playFromSearch(query, null);
+        else if (player.getCurrentMediaItem() != null) dispatchPlayPause(true);
+        else Notify.show(R.string.error_play_url);
     }
 
     public boolean canRemoteNavigate() {

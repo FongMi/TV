@@ -126,7 +126,6 @@
             android:foregroundServiceType="mediaPlayback">
             <intent-filter>
                 <action android:name="androidx.media3.session.MediaLibraryService" />
-                <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
 
@@ -134,10 +133,6 @@
             android:name=".service.UpdateService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-
-        <meta-data
-            android:name="com.google.android.gms.car.application"
-            android:resource="@xml/automotive_app_desc" />
 
         <meta-data android:name="com.fongmi.runtime.catalog" android:value="${runtimeCatalog}" />
 
