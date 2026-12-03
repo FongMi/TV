@@ -217,6 +217,7 @@
             android:background="@drawable/selector_item"
             android:focusable="true"
             android:focusableInTouchMode="true"
+            android:nextFocusDown="@id/module"
             android:nextFocusUp="@id/wall"
             android:orientation="horizontal">
 
