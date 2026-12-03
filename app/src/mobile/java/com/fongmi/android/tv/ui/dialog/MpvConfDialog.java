@@ -1,8 +1,5 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import static androidx.appcompat.R.attr.colorError;
-import static com.google.android.material.R.attr.colorOnSurfaceVariant;
-
 import android.content.Intent;
 import android.net.Uri;
 import android.text.TextUtils;
@@ -17,14 +14,11 @@ import androidx.viewbinding.ViewBinding;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogMpvConfBinding;
 import com.fongmi.android.tv.player.mpv.MpvConfigFile;
-import com.fongmi.android.tv.ui.custom.CustomTextListener;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.Notify;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.IOException;
-import java.util.List;
 
 public class MpvConfDialog extends BaseAlertDialog {
 
@@ -49,30 +43,11 @@ public class MpvConfDialog extends BaseAlertDialog {
     @Override
     protected void initView() {
         setText(MpvConfigFile.read());
-        updateConflictHint(binding.text.getText());
-    }
-
-    @Override
-    protected void initEvent() {
-        binding.text.addTextChangedListener(new CustomTextListener() {
-            @Override
-            public void onTextChanged(CharSequence s, int start, int before, int count) {
-                updateConflictHint(s);
-            }
-        });
     }
 
     private void setText(String text) {
         binding.text.setText(text);
         binding.text.setSelection(TextUtils.isEmpty(text) ? 0 : text.length());
-    }
-
-    private void updateConflictHint(CharSequence text) {
-        List<String> conflicts = MpvConfigFile.findInterfaceManagedOptions(text);
-        boolean hasConflicts = !conflicts.isEmpty();
-        int color = hasConflicts ? colorError : colorOnSurfaceVariant;
-        binding.hint.setTextColor(MaterialColors.getColor(binding.hint, color));
-        binding.hint.setText(hasConflicts ? getString(R.string.player_mpv_conf_conflict_hint, TextUtils.join(", ", conflicts)) : getString(R.string.player_mpv_conf_priority_hint));
     }
 
     private void onPositive(View view) {
