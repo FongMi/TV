@@ -19,7 +19,6 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ViewTranslationServiceBinding;
 import com.fongmi.android.tv.player.audio.AudioTranslationService;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
-import com.fongmi.android.tv.setting.TranslationModelCatalog;
 import com.fongmi.android.tv.ui.custom.AudioTranslationServiceForm;
 import com.fongmi.android.tv.ui.custom.TranslationServiceForm;
 import com.fongmi.android.tv.utils.Util;
@@ -103,19 +102,7 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
         else audioForm.bindTestAction(dialog.getButton(AlertDialog.BUTTON_NEUTRAL));
         dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(this::save);
         if (Util.isLeanback()) bindTvFocus(dialog);
-        refreshModels();
-    }
-
-    private void refreshModels() {
-        boolean supportsCatalog = service != null ? service.hasModel() : audioService == AudioTranslationService.CLOUDFLARE;
-        if (!supportsCatalog) return;
-        ViewTranslationServiceBinding current = binding;
-        updateModelOptions(current);
-        TranslationModelCatalog.refresh(() -> updateModelOptions(current));
-    }
-
-    private void updateModelOptions(ViewTranslationServiceBinding current) {
-        if (binding == current && form != null) form.refreshModels();
+        if (form != null) form.refreshModels();
     }
 
     private void bindTvFocus(AlertDialog dialog) {
