@@ -6,8 +6,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.view.View;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.PopupWindow;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.ListPopupWindow;
@@ -46,7 +46,7 @@ public final class TranslationServiceForm {
     @Nullable private String selectedModel;
     @Nullable private SignInRequest signIn;
     @Nullable private SubtitleTranslationProbe probe;
-    @Nullable private Button testAction;
+    @Nullable private TextView testAction;
     private boolean signingOut;
     private boolean closed;
 
@@ -331,7 +331,7 @@ public final class TranslationServiceForm {
         return false;
     }
 
-    public void bindTestAction(Button button) {
+    public void bindTestAction(TextView button) {
         testAction = button;
         button.setOnClickListener(this::onTest);
         updateTestAction();

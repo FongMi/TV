@@ -9,7 +9,8 @@
         android:id="@+id/toolbar"
         style="@style/TranslationServiceToolbar"
         android:layout_width="match_parent"
-        app:title="@string/subtitle_service_title" />
+        app:title="@string/subtitle_service_title"
+        app:titleTextAppearance="@style/ToolbarTextAppearance" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/services"
@@ -17,7 +18,8 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:clipToPadding="false"
-        android:paddingHorizontal="@dimen/translation_list_inset"
+        android:paddingStart="@dimen/settings_list_inset"
+        android:paddingEnd="@dimen/settings_list_inset"
         android:paddingBottom="16dp" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

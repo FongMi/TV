@@ -296,7 +296,6 @@
     <string name="module_installing">安装中…</string>
     <string name="module_cancelling">取消中…</string>
     <string name="module_cancelled">已取消</string>
-    <string name="module_complete">已安装</string>
     <string name="module_failed">失败：%1$s</string>
     <string name="module_cancel">取消</string>
     <string name="module_failed_title">操作失败</string>
@@ -327,7 +326,6 @@
     <string name="module_remove">移除</string>
     <string name="module_removing">移除中…</string>
     <string name="module_confirm_remove">请在系统画面确认移除</string>
-    <string name="module_removed">已移除</string>
 
     <!-- Backup & Restore -->
     <string name="restore_select">选择备份</string>
@@ -629,7 +627,7 @@
     <string name="translation_needs_setup">需要设置</string>
     <string name="translation_sort_active">↑ ↓ 移动 · 确定保存 · 返回取消</string>
     <string name="translation_sorting">移动中</string>
-    <string name="translation_auto_sort">自动排序</string>
+    <string name="translation_auto_sort">排序</string>
     <string name="translation_auto_sort_done">已按检测速度排序。</string>
     <string name="translation_auto_sort_failed">没有服务通过检测，保留原顺序。</string>
     <string name="translation_auto_sort_changed">设置已更改，请重新排序。</string>

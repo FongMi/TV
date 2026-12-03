@@ -21,6 +21,7 @@ import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.TranslationServiceAutoSort;
 import com.fongmi.android.tv.ui.custom.TranslationServiceTabs;
 import com.fongmi.android.tv.ui.dialog.TranslationServiceDialog;
+import com.google.android.material.appbar.MaterialToolbar;
 
 public final class TranslationServicesActivity extends BaseActivity {
 
@@ -44,6 +45,8 @@ public final class TranslationServicesActivity extends BaseActivity {
     protected ViewBinding getBinding() {
         binding = ViewTranslationServicesBinding.inflate(getLayoutInflater());
         binding.getRoot().setFitsSystemWindows(true);
+        MaterialToolbar toolbar = binding.toolbar;
+        toolbar.setPaddingRelative(toolbar.getPaddingStart(), toolbar.getPaddingTop(), getResources().getDimensionPixelSize(R.dimen.settings_list_inset), toolbar.getPaddingBottom());
         return binding;
     }
 
@@ -52,6 +55,7 @@ public final class TranslationServicesActivity extends BaseActivity {
         TranslationServiceAdapter<Service> subtitles = TranslationServiceAdapter.subtitles(this::openService, this::startSorting);
         TranslationServiceAdapter<AudioTranslationService> audio = TranslationServiceAdapter.audio(this::openAudioService, this::startSorting);
         tabs = new TranslationServiceTabs(binding, subtitles, audio, selected -> onTabChanged());
+        tabs.disableTabFocus();
         autoSort = new TranslationServiceAutoSort(binding, subtitles, audio, tabs::currentList);
         tabs.show(savedInstanceState == null ? getIntent().getBooleanExtra(AUDIO, false) : savedInstanceState.getBoolean(AUDIO));
         OneShotPreDrawListener.add(binding.pager, this::focusFirstService);
@@ -60,18 +64,12 @@ public final class TranslationServicesActivity extends BaseActivity {
     private void onTabChanged() {
         autoSort.cancel();
         if (moving != null) finishSorting(false);
-        bindPageFocus();
+        bindSortFocus();
     }
 
-    private void bindPageFocus() {
-        int listId = tabs.currentList().getId();
-        binding.subtitleServices.setNextFocusDownId(listId);
-        binding.audioServices.setNextFocusDownId(listId);
+    private void bindSortFocus() {
         View action = binding.toolbar.findViewById(R.id.autoSort);
-        if (action == null) return;
-        action.setNextFocusDownId(listId);
-        binding.subtitleServices.setNextFocusUpId(R.id.autoSort);
-        binding.audioServices.setNextFocusUpId(R.id.autoSort);
+        if (action != null) action.setNextFocusDownId(tabs.currentList().getId());
     }
 
     private void focusFirstService() {
@@ -142,7 +140,7 @@ public final class TranslationServicesActivity extends BaseActivity {
             if (event.getAction() == KeyEvent.ACTION_UP) confirmKey = 0;
             return true;
         }
-        if (moving == null) return super.dispatchKeyEvent(event);
+        if (moving == null) return dispatchBrowseKeyEvent(event);
         switch (key) {
             case KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> {
                 if (event.getAction() == KeyEvent.ACTION_DOWN) moveWithRemote(key);
@@ -163,6 +161,31 @@ public final class TranslationServicesActivity extends BaseActivity {
                 return super.dispatchKeyEvent(event);
             }
         }
+    }
+
+    private boolean dispatchBrowseKeyEvent(KeyEvent event) {
+        int key = event.getKeyCode();
+        if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) switchTab(key);
+            return true;
+        }
+        if (key == KeyEvent.KEYCODE_DPAD_UP && event.getAction() == KeyEvent.ACTION_DOWN && focusSortFromList()) return true;
+        return super.dispatchKeyEvent(event);
+    }
+
+    private void switchTab(int key) {
+        int audioKey = binding.serviceTabs.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
+        boolean audio = key == audioKey;
+        if (tabs.isAudio() != audio) tabs.show(audio, true);
+    }
+
+    private boolean focusSortFromList() {
+        View focused = getCurrentFocus();
+        if (focused == null) return false;
+        RecyclerView.ViewHolder holder = tabs.currentList().findContainingViewHolder(focused);
+        if (holder == null || holder.getBindingAdapterPosition() != 0) return false;
+        View action = binding.toolbar.findViewById(R.id.autoSort);
+        return action != null && action.requestFocus();
     }
 
     private void moveWithRemote(int key) {

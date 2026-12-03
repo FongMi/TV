@@ -6,6 +6,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -77,7 +78,7 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
 
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
-        MaterialAlertDialogBuilder builder = Util.isLeanback() ? new MaterialAlertDialogBuilder(requireActivity(), R.style.ThemeOverlay_TranslationServiceDialog) : builder();
+        MaterialAlertDialogBuilder builder = builder();
         binding = ViewTranslationServiceBinding.inflate(LayoutInflater.from(builder.getContext()));
         if (audioService != null) {
             audioForm = new AudioTranslationServiceForm(binding, audioService);
@@ -87,8 +88,7 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
             form = new TranslationServiceForm(binding, service, () -> notifyChanged(manager));
             builder.setTitle(service.label);
         }
-        return builder.setView(getBinding().getRoot()).setNeutralButton(R.string.module_test, null)
-                .setNegativeButton(R.string.dialog_negative, null).setPositiveButton(R.string.translation_save, null);
+        return ServiceDialogActions.attach(builder, binding.getRoot(), R.string.module_test);
     }
 
     @Override
@@ -98,28 +98,32 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
         AlertDialog dialog = (AlertDialog) requireDialog();
         Window window = dialog.getWindow();
         if (window != null) window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if (form != null) form.bindTestAction(dialog.getButton(AlertDialog.BUTTON_NEUTRAL));
-        else audioForm.bindTestAction(dialog.getButton(AlertDialog.BUTTON_NEUTRAL));
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(this::save);
-        if (Util.isLeanback()) bindTvFocus(dialog);
+        TextView test = ServiceDialogActions.find(dialog, android.R.id.button3);
+        if (form != null) form.bindTestAction(test);
+        else audioForm.bindTestAction(test);
+        ServiceDialogActions.bind(dialog, this::save);
+        if (Util.isLeanback()) bindTvFocus(dialog, test);
         if (form != null) form.refreshModels();
     }
 
-    private void bindTvFocus(AlertDialog dialog) {
+    private void bindTvFocus(AlertDialog dialog, View test) {
         setWidth(0.55f);
         binding.getRoot().setFocusable(false);
         OneShotPreDrawListener.add(binding.getRoot(), binding.translationEnabled::requestFocusFromTouch);
-        dialog.setOnKeyListener((ignored, key, event) -> moveTvFocus(dialog, key, event));
+        dialog.setOnKeyListener((ignored, key, event) -> moveTvFocus(dialog, test, key, event));
     }
 
-    private boolean moveTvFocus(AlertDialog dialog, int key, KeyEvent event) {
+    private boolean moveTvFocus(AlertDialog dialog, View test, int key, KeyEvent event) {
         if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
         boolean vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN;
         if (!vertical && key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
         if (binding.translationModelValue.isPopupShowing() || isKeyboardVisible()) return false;
         View focused = dialog.getCurrentFocus();
         if (focused == null) return false;
-        if (!vertical) return moveKeyFieldFocus(focused, key);
+        return vertical ? moveVerticalFocus(focused, test, key) : moveKeyFieldFocus(focused, key);
+    }
+
+    private boolean moveVerticalFocus(View focused, View test, int key) {
         if (binding.translationKeyInput.hasFocus()) focused = binding.translationKey;
         if (binding.translationModel.hasFocus()) focused = binding.translationModelValue;
         if (focused == binding.chatgptManageUsage) focused = binding.chatgptAction;
@@ -127,11 +131,11 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
                         binding.chatgptAction, binding.translationModelValue, binding.translationCustomModel)
                 .filter(view -> view.isShown() && view.isEnabled()).toList();
         int position = fields.indexOf(focused);
-        if (focused == dialog.getButton(AlertDialog.BUTTON_NEUTRAL) || focused == dialog.getButton(AlertDialog.BUTTON_NEGATIVE) || focused == dialog.getButton(AlertDialog.BUTTON_POSITIVE)) position = fields.size();
+        if (focused.getParent() == test.getParent()) position = fields.size();
         if (position < 0) return false;
         int next = position + (key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
         if (next < 0 || next > fields.size()) return true;
-        View target = next == fields.size() ? dialog.getButton(AlertDialog.BUTTON_NEUTRAL) : fields.get(next);
+        View target = next == fields.size() ? test : fields.get(next);
         return target.requestFocus();
     }
 
