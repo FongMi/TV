@@ -62,7 +62,7 @@ public final class SubtitleTranslationSetting {
         }
 
         public List<String> getModels() {
-            return hasModel() ? TranslationModelCatalog.models(name(), models) : models;
+            return models;
         }
 
         @Nullable
@@ -141,6 +141,12 @@ public final class SubtitleTranslationSetting {
             return service.getModels().get(0);
         }
 
+        public List<String> getModels() {
+            if (getDefaultModel().isEmpty()) return List.of();
+            List<String> available = TranslationModelCatalog.models(this);
+            return available.isEmpty() ? service.getModels() : available;
+        }
+
         public static boolean isOfficialOpenAi(@Nullable HttpUrl endpoint) {
             return endpoint != null && "api.openai.com".equals(endpoint.host());
         }
@@ -158,7 +164,7 @@ public final class SubtitleTranslationSetting {
             if (key.chars().anyMatch(value -> value <= 32 || value >= 127)) return Field.KEY;
             if (service.hasModel() && getModel().isEmpty()) return Field.MODEL;
             if (service == Service.GEMINI && !getModel().matches("[A-Za-z0-9._-]+")) return Field.MODEL;
-            if (service == Service.CLOUDFLARE && !service.getModels().contains(getModel())) return Field.MODEL;
+            if (service == Service.CLOUDFLARE && !TranslationModelSource.isCloudflareModel(getModel())) return Field.MODEL;
             return null;
         }
 

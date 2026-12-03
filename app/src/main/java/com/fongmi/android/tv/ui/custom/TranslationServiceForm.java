@@ -20,6 +20,7 @@ import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.ServiceOption;
+import com.fongmi.android.tv.setting.TranslationModelCatalog;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptSignIn;
 import com.fongmi.android.tv.utils.Notify;
@@ -32,10 +33,13 @@ import java.util.List;
 
 public final class TranslationServiceForm {
 
+    private static final long MODEL_REFRESH_DELAY_MS = 750;
+
     private final ViewTranslationServiceBinding binding;
     private final Context context;
     private final Service service;
     private final String localEndpoint;
+    private final Runnable modelRefresh = this::refreshModels;
     @Nullable private final Runnable onChanged;
     private List<ModelOption> modelOptions = List.of();
     @Nullable private ListPopupWindow accountPicker;
@@ -65,7 +69,13 @@ public final class TranslationServiceForm {
         binding.translationModelValue.setOnItemClickListener((parent, view, position, id) -> selectModel(modelOptions.get(position)));
         binding.chatgptAction.setOnClickListener(this::onChatGptAction);
         binding.chatgptManageUsage.setOnClickListener(view -> openBrowser(ChatGptAccount.USAGE_URL));
-        TranslationServiceControls.watchTextChanges(this::onFormEdited, binding.translationKey, binding.translationAccount, binding.translationCustomModel);
+        TranslationServiceControls.watchTextChanges(this::onCredentialsEdited, binding.translationKey, binding.translationAccount);
+        TranslationServiceControls.watchTextChanges(this::onFormEdited, binding.translationCustomModel);
+    }
+
+    private void onCredentialsEdited() {
+        onFormEdited();
+        if (!closed && service.hasModel()) App.post(modelRefresh, MODEL_REFRESH_DELAY_MS);
     }
 
     private void onFormEdited() {
@@ -99,7 +109,7 @@ public final class TranslationServiceForm {
 
     private List<ModelOption> getModelOptions(Config config) {
         List<ModelOption> options = new ArrayList<>();
-        if (!config.getDefaultModel().isEmpty()) for (String model : service.getModels()) options.add(new ModelOption(model, model));
+        for (String model : config.getModels()) options.add(new ModelOption(model, model));
         String configured = config.getModel();
         if (!configured.isEmpty() && options.stream().noneMatch(option -> configured.equals(option.id()))) options.add(new ModelOption(configured, configured));
         if (service == Service.DOUBAO || service == Service.OPENAI && !config.endpoint().isEmpty() && !Config.isOfficialOpenAi(config.getUrl())) options.add(new ModelOption(null, context.getString(R.string.translation_custom_model)));
@@ -263,6 +273,12 @@ public final class TranslationServiceForm {
     }
 
     public void refreshModels() {
+        if (closed || !service.hasModel()) return;
+        TranslationModelCatalog.refresh(SubtitleTranslationSetting.resolve(readConfig()), this::onModelsUpdated);
+    }
+
+    private void onModelsUpdated() {
+        if (closed) return;
         String previous = binding.translationModelValue.getText().toString();
         updateModelLabel();
         if (!previous.contentEquals(binding.translationModelValue.getText())) clearTest();
@@ -387,6 +403,7 @@ public final class TranslationServiceForm {
 
     public void close() {
         closed = true;
+        App.removeCallbacks(modelRefresh);
         clearTest();
         cancelSignIn();
         testAction = null;
