@@ -5,7 +5,7 @@ import static com.fongmi.android.tv.player.engine.PlayerEngine.Type.MPV;
 
 import androidx.media3.common.Player;
 import androidx.media3.exoplayer.hls.CmgConfiguration;
-import androidx.media3.mpvplayer.media.MpvDrmSupport;
+import androidx.media3.mpvplayer.MpvPlayer;
 
 import com.fongmi.android.tv.player.exo.ExoPlayerEngine;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
@@ -48,7 +48,7 @@ public final class PlayerEngineFactory {
     }
 
     static boolean requiresExo(PlaySpec spec) {
-        return isCmg(spec) || "smb".equals(UriUtil.scheme(spec.getUrl())) || (spec.getDrm() != null && !MpvDrmSupport.supports(MediaItemFactory.from(spec)));
+        return isCmg(spec) || "smb".equals(UriUtil.scheme(spec.getUrl())) || (spec.getDrm() != null && !MpvPlayer.supportsDrm(MediaItemFactory.from(spec)));
     }
 
     private static boolean isCmg(PlaySpec spec) {

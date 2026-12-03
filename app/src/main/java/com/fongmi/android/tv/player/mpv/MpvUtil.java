@@ -154,11 +154,9 @@ public final class MpvUtil {
         AndroidFontConfig.prepare();
         MpvPlayerConfig.Builder builder = new MpvPlayerConfig.Builder().setDataSourceFactory(createDataSourceFactory()).setDefaultFontDirectories(defaultFontsDirectory, defaultFontsDirectory).addConfigDirectory(Path.mpv());
         builder.setSecondarySubtitleAutoSelectionExclusion(subtitle -> SubtitleTranslation.isTranslated(subtitle.id));
-        builder.addPreInitStringOption("config-ignore-options", String.join(",", SUBTITLE_LAYOUT_OPTIONS));
-        builder.addPreInitStringOption("sub-font-size-em", Double.toString(SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION));
-        builder.addPreInitStringOption("sub-margin-y", Integer.toString(SUBTITLE_BOTTOM_MARGIN));
+        builder.setSubtitleLayoutDefaults(SUBTITLE_LAYOUT_OPTIONS, SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION, SUBTITLE_BOTTOM_MARGIN);
         addAndroidOptions(builder, cacheDir, videoOptions);
-        builder.addPreInitStringOption("proxy-url", "http://127.0.0.1:" + Proxy.getPort() + "/proxy?");
+        builder.setProxyUrl("http://127.0.0.1:" + Proxy.getPort() + "/proxy?");
         builder.addTlsCaFileFromAsset(App.get(), ASSET_CA_FILE, Path.files(ASSET_CA_FILE)).addAndroidSubtitleOptions(App.get(), buildSubtitleOptions(font));
         if (PreloadSetting.isEnabled()) builder.addDiskCacheOptions(cacheDir, PreloadSetting.getTimeSeconds());
         return builder.build();
