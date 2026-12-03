@@ -5,6 +5,7 @@ import android.app.SearchManager;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.os.Bundle;
+import android.provider.MediaStore;
 import android.text.TextUtils;
 import android.view.MenuItem;
 import android.view.View;
@@ -39,6 +40,7 @@ import com.fongmi.android.tv.playback.ExternalPlayback;
 import com.fongmi.android.tv.receiver.ShortcutReceiver;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.PlaybackService;
+import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.FragmentStateManager;
 import com.fongmi.android.tv.ui.fragment.ModuleFragment;
@@ -83,6 +85,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        playbackConnection().cancelMediaSearch();
         pendingAction = intent;
         consumeAction();
     }
@@ -124,7 +127,18 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         } else if (Intent.ACTION_SEARCH.equals(intent.getAction())) {
             String keyword = intent.getStringExtra(SearchManager.QUERY);
             if (!TextUtils.isEmpty(keyword)) SearchActivity.start(this, keyword);
+        } else if (MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH.equals(intent.getAction())) {
+            searchAndPlay(intent.getStringExtra(SearchManager.QUERY));
         }
+    }
+
+    private void searchAndPlay(String query) {
+        if (isDestroyed()) return;
+        playbackConnection().playFromSearch(query == null ? "" : query.trim());
+    }
+
+    private PlaybackServiceConnection playbackConnection() {
+        return new ViewModelProvider(this).get(PlaybackServiceConnection.class);
     }
 
     private void consumeAction() {
