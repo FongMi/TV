@@ -2,7 +2,7 @@ package com.fongmi.android.tv.ui.custom;
 
 import android.content.Context;
 import android.view.View;
-import android.widget.Button;
+import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
@@ -23,7 +23,7 @@ public final class AudioTranslationServiceForm {
     private final ViewTranslationServiceBinding binding;
     private final AudioTranslationService service;
     private final Credentials original;
-    @Nullable private Button testAction;
+    @Nullable private TextView testAction;
     @Nullable private AudioTranslationProbe probe;
     private boolean modelErrorVisible;
 
@@ -75,7 +75,7 @@ public final class AudioTranslationServiceForm {
         return true;
     }
 
-    public void bindTestAction(Button button) {
+    public void bindTestAction(TextView button) {
         testAction = button;
         button.setOnClickListener(this::onTest);
         updateTestAction();

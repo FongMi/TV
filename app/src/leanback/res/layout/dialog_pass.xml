@@ -1,37 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="wrap_content"
+    android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:gravity="center"
-    android:orientation="horizontal"
+    android:orientation="vertical"
     android:padding="24dp">
 
     <com.fongmi.android.tv.ui.custom.CustomEditText
         android:id="@+id/pass"
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="16dp"
-        android:layout_weight="1"
+        android:layout_marginBottom="16dp"
         android:background="@null"
         android:hint="@string/live_pass"
         android:imeOptions="actionDone"
         android:inputType="textPassword"
         android:maxLength="20"
-        android:nextFocusRight="@id/positive"
+        android:nextFocusDown="@id/positive"
         android:singleLine="true"
         android:textSize="16sp" />
 
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/positive"
-        android:layout_width="wrap_content"
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/selector_button"
-        android:focusable="true"
-        android:focusableInTouchMode="true"
-        android:gravity="center"
-        android:singleLine="true"
-        android:text="@string/dialog_positive"
-        android:textColor="@color/white"
-        android:textSize="14sp" />
+        android:orientation="horizontal">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/positive"
+            style="@style/DialogButton"
+            android:layout_marginEnd="12dp"
+            android:text="@string/dialog_positive" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/negative"
+            style="@style/DialogButton"
+            android:text="@string/dialog_negative" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
 
 </androidx.appcompat.widget.LinearLayoutCompat>

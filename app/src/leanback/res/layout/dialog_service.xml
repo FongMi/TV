@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:id="@+id/serviceActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingStart="@dimen/playback_dialog_inset"
+        android:paddingEnd="@dimen/playback_dialog_inset"
+        android:paddingBottom="@dimen/playback_dialog_inset">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@android:id/button3"
+            style="@style/DialogButton"
+            android:layout_marginEnd="12dp" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@android:id/button1"
+            style="@style/DialogButton"
+            android:layout_marginEnd="12dp"
+            android:text="@string/translation_save" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@android:id/button2"
+            style="@style/DialogButton"
+            android:text="@string/dialog_negative" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+</androidx.appcompat.widget.LinearLayoutCompat>

@@ -6,14 +6,16 @@ import android.view.ViewGroup;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
+import androidx.annotation.StringRes;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.PagerAdapter;
-import androidx.viewpager.widget.ViewPager;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ViewTranslationServicesBinding;
 import com.fongmi.android.tv.ui.adapter.TranslationServiceAdapter;
+import com.google.android.material.tabs.TabLayout;
 
 import java.util.List;
 import java.util.function.Consumer;
@@ -30,21 +32,27 @@ public final class TranslationServiceTabs {
         this.onChanged = onChanged;
         lists = List.of(newList(R.id.services, subtitles), newList(R.id.audioServiceList, audio));
         binding.pager.setAdapter(new Pages());
-        binding.pager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener() {
-            @Override
-            public void onPageScrolled(int position, float offset, int offsetPixels) {
-                moveIndicator(position, offset);
-            }
+        bindTabs();
+    }
 
+    private void bindTabs() {
+        TabLayout tabs = binding.serviceTabs;
+        addTab(tabs, R.id.subtitleServices, R.string.translation_subtitle_tab);
+        addTab(tabs, R.id.audioServices, R.string.translation_audio_tab);
+        tabs.addOnTabSelectedListener(new TabLayout.ViewPagerOnTabSelectedListener(binding.pager));
+        binding.pager.addOnPageChangeListener(new TabLayout.TabLayoutOnPageChangeListener(tabs) {
             @Override
             public void onPageSelected(int position) {
+                super.onPageSelected(position);
                 selectPage(position);
             }
         });
-        binding.serviceTabs.addOnButtonCheckedListener((group, id, checked) -> onTabChecked(id, checked));
-        binding.tabIndicator.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (left != oldLeft || right != oldRight) moveIndicator(binding.pager.getCurrentItem(), 0);
-        });
+    }
+
+    private void addTab(TabLayout tabs, @IdRes int id, @StringRes int text) {
+        tabs.addTab(tabs.newTab().setId(id).setText(text));
+        View tab = tabs.findViewById(id);
+        tab.setForeground(AppCompatResources.getDrawable(tab.getContext(), R.drawable.ripple_translation_service_tab));
     }
 
     private RecyclerView newList(@IdRes int id, TranslationServiceAdapter<?> adapter) {
@@ -63,37 +71,25 @@ public final class TranslationServiceTabs {
         return binding.pager.getCurrentItem() == 1;
     }
 
-    public void show(boolean audioTab) {
-        binding.pager.setCurrentItem(audioTab ? 1 : 0, false);
-        selectPage(binding.pager.getCurrentItem());
+    public void disableTabFocus() {
+        binding.serviceTabs.findViewById(R.id.subtitleServices).setFocusable(false);
+        binding.serviceTabs.findViewById(R.id.audioServices).setFocusable(false);
     }
 
-    private void onTabChecked(int id, boolean checked) {
-        if (!checked) return;
-        int page = id == R.id.audioServices ? 1 : 0;
-        if (binding.pager.getCurrentItem() != page) binding.pager.setCurrentItem(page);
+    public void show(boolean audioTab) {
+        show(audioTab, false);
+    }
+
+    public void show(boolean audioTab, boolean smoothScroll) {
+        binding.pager.setCurrentItem(audioTab ? 1 : 0, smoothScroll);
+        selectPage(binding.pager.getCurrentItem());
     }
 
     private void selectPage(int position) {
         if (selectedPage == position) return;
         selectedPage = position;
-        binding.serviceTabs.check(position == 0 ? R.id.subtitleServices : R.id.audioServices);
         onChanged.accept(position == 1);
         refresh();
-    }
-
-    private void moveIndicator(int position, float offset) {
-        View indicator = binding.tabIndicator;
-        if (indicator.getWidth() == 0 || binding.subtitleServices.getWidth() == 0 || binding.audioServices.getWidth() == 0) return;
-        float subtitleCenter = tabCenter(binding.subtitleServices);
-        float audioCenter = tabCenter(binding.audioServices);
-        float center = subtitleCenter + (audioCenter - subtitleCenter) * (position + offset);
-        indicator.setTranslationX(center - indicator.getLeft() - indicator.getWidth() / 2f);
-        indicator.setVisibility(View.VISIBLE);
-    }
-
-    private float tabCenter(View tab) {
-        return binding.serviceTabs.getLeft() + tab.getLeft() + tab.getWidth() / 2f;
     }
 
     public void refresh() {
@@ -103,7 +99,7 @@ public final class TranslationServiceTabs {
 
     public void release() {
         binding.pager.clearOnPageChangeListeners();
-        binding.serviceTabs.clearOnButtonCheckedListeners();
+        binding.serviceTabs.clearOnTabSelectedListeners();
         binding.pager.setAdapter(null);
         for (RecyclerView list : lists) list.setAdapter(null);
     }

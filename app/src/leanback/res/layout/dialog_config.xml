@@ -31,62 +31,26 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/phone"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            style="@style/DialogButton"
             android:layout_marginEnd="12dp"
-            android:layout_weight="1"
-            android:background="@drawable/selector_button"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:gravity="center"
-            android:singleLine="true"
-            android:text="@string/phone_input"
-            android:textColor="@color/white"
-            android:textSize="14sp" />
+            android:text="@string/phone_input" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/choose"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            style="@style/DialogButton"
             android:layout_marginEnd="12dp"
-            android:layout_weight="1"
-            android:background="@drawable/selector_button"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:gravity="center"
-            android:singleLine="true"
-            android:text="@string/setting_choose"
-            android:textColor="@color/white"
-            android:textSize="14sp" />
+            android:text="@string/setting_choose" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/positive"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            style="@style/DialogButton"
             android:layout_marginEnd="12dp"
-            android:layout_weight="1"
-            android:background="@drawable/selector_button"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:gravity="center"
-            android:singleLine="true"
-            android:text="@string/dialog_positive"
-            android:textColor="@color/white"
-            android:textSize="14sp" />
+            android:text="@string/dialog_positive" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/negative"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:background="@drawable/selector_button"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:gravity="center"
-            android:singleLine="true"
-            android:text="@string/dialog_negative"
-            android:textColor="@color/white"
-            android:textSize="14sp" />
+            style="@style/DialogButton"
+            android:text="@string/dialog_negative" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 </androidx.appcompat.widget.LinearLayoutCompat>

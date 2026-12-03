@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.os.Bundle;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.Window;
@@ -9,6 +10,8 @@ import android.view.inputmethod.EditorInfo;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.OneShotPreDrawListener;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
@@ -62,11 +65,10 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
 
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
-        MaterialAlertDialogBuilder builder = Util.isLeanback() ? new MaterialAlertDialogBuilder(requireActivity(), R.style.ThemeOverlay_TranslationServiceDialog) : builder();
+        MaterialAlertDialogBuilder builder = builder();
         binding = ViewSubtitleServiceBinding.inflate(LayoutInflater.from(builder.getContext()));
-        if (supportsPhoneInput()) builder.setNeutralButton(R.string.phone_input, null);
-        return builder.setTitle(getService().label).setView(getBinding().getRoot()).setNegativeButton(R.string.dialog_negative, null)
-                .setPositiveButton(R.string.translation_save, null);
+        builder.setTitle(getService().label);
+        return ServiceDialogActions.attach(builder, binding.getRoot(), supportsPhoneInput() ? R.string.phone_input : 0);
     }
 
     @Override
@@ -103,18 +105,40 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     public void onStart() {
         super.onStart();
         AlertDialog dialog = (AlertDialog) requireDialog();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> saveAndDismiss());
+        ServiceDialogActions.bind(dialog, view -> saveAndDismiss());
         Window window = dialog.getWindow();
         if (window != null) window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if (Util.isLeanback()) {
-            setWidth(0.55f);
-            binding.getRoot().setFocusable(false);
-            OneShotPreDrawListener.add(binding.getRoot(), binding.serviceEnabled::requestFocusFromTouch);
+        if (Util.isLeanback()) bindTvFocus(dialog);
+        if (supportsPhoneInput()) bindPhoneInput(dialog);
+    }
+
+    private void bindPhoneInput(AlertDialog dialog) {
+        ServiceDialogActions.find(dialog, android.R.id.button3).setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
+        EventBus.getDefault().register(this);
+    }
+
+    private void bindTvFocus(AlertDialog dialog) {
+        setWidth(0.55f);
+        binding.getRoot().setFocusable(false);
+        boolean hasKey = getService().needsToken;
+        binding.serviceEnabled.setNextFocusDownId(hasKey ? R.id.serviceKey : android.R.id.button1);
+        int previous = hasKey ? R.id.serviceKey : R.id.serviceEnabled;
+        ServiceDialogActions.find(dialog, android.R.id.button1).setNextFocusUpId(previous);
+        ServiceDialogActions.find(dialog, android.R.id.button2).setNextFocusUpId(previous);
+        if (hasKey) {
+            ServiceDialogActions.find(dialog, android.R.id.button3).setNextFocusUpId(previous);
+            dialog.setOnKeyListener((ignored, key, event) -> moveTvKeyFocus(dialog, key, event));
         }
-        if (supportsPhoneInput()) {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
-            EventBus.getDefault().register(this);
-        }
+        OneShotPreDrawListener.add(binding.getRoot(), binding.serviceEnabled::requestFocusFromTouch);
+    }
+
+    private boolean moveTvKeyFocus(AlertDialog dialog, int key, KeyEvent event) {
+        if (event.getAction() != KeyEvent.ACTION_DOWN || !binding.serviceKeyInput.hasFocus()) return false;
+        if (key != KeyEvent.KEYCODE_DPAD_UP && key != KeyEvent.KEYCODE_DPAD_DOWN) return false;
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(binding.getRoot());
+        if (insets != null && insets.isVisible(WindowInsetsCompat.Type.ime())) return false;
+        View target = key == KeyEvent.KEYCODE_DPAD_UP ? binding.serviceEnabled : ServiceDialogActions.find(dialog, android.R.id.button1);
+        return target.requestFocus();
     }
 
     @Override
