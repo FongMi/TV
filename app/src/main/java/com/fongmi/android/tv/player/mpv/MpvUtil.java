@@ -40,7 +40,6 @@ import org.json.JSONException;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
 
 public final class MpvUtil {
@@ -54,12 +53,6 @@ public final class MpvUtil {
             "sub-pos", "sub-offset-y", "secondary-sub-pos", "secondary-sub-offset-y", "secondary-sub-scale",
             "sub-ass", "sub-ass-override", "secondary-sub-ass-override", "sub-ass-style-overrides", "sub-ass-styles", "sub-ass-justify",
             "sub-ass-use-video-data", "sub-ass-video-aspect-override", "sub-ass-vsfilter-color-compat", "sub-vsfilter-bidi-compat", "sub-hinting", "sub-shaper");
-    private static final List<String> CACHE_OPTIONS = List.of("cache", "cache-on-disk", "demuxer-cache-dir", "cache-secs");
-    private static final List<String> MOTION_OPTIONS = List.of("motion-interpolation", "video-sync", "display-fps-override");
-    private static final List<String> PLAYER_OPTIONS = List.of("vo", "gpu-api", "gpu-context", "force-window", "audio-spdif", "android-dolby-vision-output", "demuxer-dovi-profile7");
-    private static final List<String> IMAGE_SUBTITLE_OPTIONS = List.of("image-subs-brightness", "image-subs-override", "image-subs-color");
-    private static final List<String> PLAYBACK_OPTIONS = List.of("pause", "loop-file", "speed", "pitch", "audio-delay", "sub-delay", "secondary-sub-delay", "panscan", "video-scale-x", "video-scale-y", "slang");
-    private static final List<String> VIDEO_EFFECT_OPTIONS = List.of("brightness", "contrast", "saturation", "gamma", "hue", "sharpen");
 
     private static final String ASSET_CA_FILE = "cacert.pem";
     private static final int SUBTITLE_REFERENCE_HEIGHT = 720;
@@ -126,19 +119,6 @@ public final class MpvUtil {
 
     public static void applySubtitleStyle(MpvPlayer player) {
         player.setSubtitleOptions(buildSubtitleOptions(SubtitleSetting.getFont()));
-    }
-
-    static List<String> getManagedOptionNames() {
-        List<String> options = new ArrayList<>(PLAYER_OPTIONS);
-        options.add("hwdec-software-fallback");
-        options.addAll(PLAYBACK_OPTIONS);
-        options.addAll(VIDEO_EFFECT_OPTIONS);
-        options.addAll(SUBTITLE_LAYOUT_OPTIONS);
-        if (PreloadSetting.isEnabled()) options.addAll(CACHE_OPTIONS);
-        if (isMotionEnabled()) options.addAll(MOTION_OPTIONS);
-        options.addAll(IMAGE_SUBTITLE_OPTIONS);
-        if (SubtitleSetting.getSecondaryMode() != SubtitleSetting.SECONDARY_MODE_DEFAULT) options.add("secondary-sid");
-        return options;
     }
 
     private static DataSource.Factory createDataSourceFactory() {
