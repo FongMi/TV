@@ -157,7 +157,6 @@
                 android:background="@drawable/selector_item"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
-                android:gravity="center_vertical"
                 android:nextFocusDown="@id/adblock"
                 android:nextFocusUp="@id/output"
                 android:orientation="horizontal">
@@ -180,8 +179,6 @@
                 android:background="@drawable/selector_item"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
-                android:gravity="center_vertical"
-                android:minHeight="@dimen/translation_service_row_height"
                 android:nextFocusDown="@id/background"
                 android:nextFocusUp="@id/danmaku"
                 android:orientation="horizontal">

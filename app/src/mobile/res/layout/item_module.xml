@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/shape_item"
     android:gravity="center_vertical"
     android:minHeight="48dp"
-    android:orientation="horizontal"
-    android:padding="0dp"
-    android:paddingStart="12dp">
+    android:orientation="horizontal">
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/icon"
@@ -29,17 +26,16 @@
 
     <FrameLayout
         android:id="@+id/indicator"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:layout_marginStart="16dp">
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="12dp">
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/status"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_gravity="center"
-            android:visibility="gone"
-            app:tint="@color/white" />
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:tint="@color/white"
+            android:visibility="gone" />
 
         <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/progress"
