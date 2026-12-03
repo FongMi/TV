@@ -1732,7 +1732,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         } else if (isVisible(mBinding.control.getRoot())) {
             hideControl();
         } else if (handleDiscMenuBack()) {
-            return;
+            mInput.cancelSeek();
         } else if (isVisible(mBinding.widget.center)) {
             mInput.cancelSeek();
             hideCenter();

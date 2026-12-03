@@ -1967,10 +1967,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     protected void onBackInvoked() {
         if (handleWebViewNavigation()) {
             return;
-        } else if (isVisible(mBinding.control.getRoot())) {
+        } else if (handleDiscMenuBack() || isVisible(mBinding.control.getRoot())) {
             hideControl();
-        } else if (handleDiscMenuBack()) {
-            return;
         } else if (isFullscreen() && !isLock()) {
             exitFullscreen();
         } else if (!isLock()) {
