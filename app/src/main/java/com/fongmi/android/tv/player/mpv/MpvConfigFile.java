@@ -12,8 +12,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
-import java.util.Set;
 
 public final class MpvConfigFile {
 
@@ -46,10 +44,5 @@ public final class MpvConfigFile {
         } catch (IOException | SecurityException e) {
             return false;
         }
-    }
-
-    public static List<String> findInterfaceManagedOptions(CharSequence content) {
-        Set<String> configured = new MpvConfigFileInspector(Path.mpv()).getEffectiveOptionNames(content);
-        return MpvUtil.getManagedOptionNames().stream().filter(option -> configured.contains(option) || configured.contains("no-" + option)).toList();
     }
 }
