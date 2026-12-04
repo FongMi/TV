@@ -347,7 +347,7 @@ export default function ConfigPage() {
           <section id="translation-service">
             <h2>翻譯服務</h2>
             <p>
-              在點播配置的 <code>service.translation</code> 設定字幕翻譯與音軌翻譯。同時設定字幕服務時，將 <code>subtitle</code> 與 <code>translation</code> 放在同一個 <code>service</code> 物件內。
+              <code>service.translation</code> 設定字幕與音軌翻譯，與字幕來源的 <code>service.subtitle</code> 並列。<Link className="inline-link" href="/translation#setup">自訂服務配置與 API</Link>。
             </p>
             <FieldTable fields={translationServiceFields} label="翻譯服務" />
             <h3>翻譯服務識別碼</h3>
@@ -365,9 +365,7 @@ export default function ConfigPage() {
               {examples.translationService}
             </CodeBlock>
             <p>
-              範例的憑證請換成自己的值。App 已儲存的憑證、啟用狀態、目標語言與排序優先採用。
-              在配置的翻譯群組填入金鑰，該服務預設啟用。字幕翻譯的 OpenAI 相容服務也可填免金鑰端點及模型。
-              音軌翻譯若只共用字幕翻譯的憑證，請在 App 啟用該音軌翻譯服務。
+              App 優先採用已儲存的憑證、開關與目標語言。配置填入金鑰時，服務預設啟用。音軌若沿用字幕憑證，請在 App 啟用該音軌服務。
             </p>
           </section>
           <section id="site">

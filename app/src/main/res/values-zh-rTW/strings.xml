@@ -616,7 +616,6 @@
     <string name="subtitle_translation_title">字幕翻譯</string>
     <string name="audio_translation_title">音軌翻譯</string>
     <string name="audio_translation_offset">譯文字幕偏移</string>
-    <string name="audio_translation_enable_realtime_service">請設定並啟用支援即時音軌翻譯的服務。</string>
     <string name="audio_translation_start_failed">無法開始音軌翻譯，請檢查服務設定。</string>
     <string name="audio_translation_language_failed">無法變更翻譯語言。</string>
     <string name="content_translation_language">翻譯語言</string>
@@ -624,6 +623,13 @@
     <string name="translation_doubao">豆包</string>
     <string name="translation_service">翻譯服務</string>
     <string name="translation_api_key">API 金鑰</string>
+    <string name="translation_custom_service">自訂服務</string>
+    <string name="translation_base_url">服務網址</string>
+    <string name="translation_optional_token">Token（選填）</string>
+    <string name="translation_custom_invalid_url">請輸入有效的服務網址。使用 Token 須使用 HTTPS。</string>
+    <string name="translation_custom_endpoint_unavailable">自訂翻譯端點無法使用。</string>
+    <string name="translation_custom_language_unsupported">自訂服務不支援這個語言。</string>
+    <string name="translation_custom_config_changed">播放配置已變更，請重新開啟服務設定。</string>
     <string name="translation_model">模型</string>
     <string name="translation_custom_model">自訂模型 ID</string>
     <string name="translation_enable">啟用此服務</string>
