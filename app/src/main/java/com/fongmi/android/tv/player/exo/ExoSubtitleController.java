@@ -63,7 +63,6 @@ final class ExoSubtitleController {
     }
 
     void prepareForNewMedia() {
-        libassSubtitleController.clearPendingTrackSelections();
         applySecondarySubtitleMode();
     }
 

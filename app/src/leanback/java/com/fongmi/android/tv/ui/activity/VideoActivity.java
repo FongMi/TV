@@ -647,6 +647,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    public boolean updatePreloadedStartPosition(VodPlayRequest request, long positionMs) {
+        return isBindingOwner() && player().updatePreloadedStartPosition(request, positionMs);
+    }
+
+    @Override
     public boolean seekToPreloaded(VodPlayRequest request) {
         return isBindingOwner() && player().seekToPreloaded(request);
     }
