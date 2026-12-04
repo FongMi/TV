@@ -52,8 +52,17 @@ public final class TranslationServiceAutoSort {
         if (actionView != null) actionView.setEnabled(enabled);
     }
 
+    public void refreshAvailability() {
+        action.setVisible(canReorder());
+    }
+
+    private boolean canReorder() {
+        return currentList.get().getAdapter() == audio ? audio.canReorder() : subtitles.canReorder();
+    }
+
     private boolean onClick(MenuItem item) {
         if (item.getItemId() != R.id.autoSort) return false;
+        if (!canReorder()) return true;
         if (active != null) cancel();
         else if (currentList.get().getAdapter() == audio) startAudio();
         else startSubtitles();
@@ -69,12 +78,13 @@ public final class TranslationServiceAutoSort {
         }
         Run<Service> run = new Run<>(Service.class, subtitles, timings -> SubtitleTranslationSetting.applyProbeOrder(options, timings));
         activate(run);
-        for (ServiceOption option : ready) startSubtitleProbe(run, option);
+        String language = SubtitleTranslationSetting.getTargetLanguage();
+        for (ServiceOption option : ready) startSubtitleProbe(run, option, language);
     }
 
-    private void startSubtitleProbe(Run<Service> run, ServiceOption option) {
+    private void startSubtitleProbe(Run<Service> run, ServiceOption option, String language) {
         SubtitleTranslationProbe probe = new SubtitleTranslationProbe();
-        startProbe(run, option.service(), () -> probe.run(option.config()).elapsedNanos(), probe::cancel);
+        startProbe(run, option.service(), () -> probe.run(option.config(), language).elapsedNanos(), probe::cancel);
     }
 
     private void startAudio() {
@@ -86,12 +96,13 @@ public final class TranslationServiceAutoSort {
         }
         Run<AudioTranslationService> run = new Run<>(AudioTranslationService.class, audio, timings -> AudioTranslationSetting.applyProbeOrder(options, timings));
         activate(run);
-        for (AudioTranslationSetting.ServiceOption option : ready) startAudioProbe(run, option);
+        String language = AudioTranslationSetting.getTargetLanguage();
+        for (AudioTranslationSetting.ServiceOption option : ready) startAudioProbe(run, option.selection("en").withTargetLanguage(language));
     }
 
-    private void startAudioProbe(Run<AudioTranslationService> run, AudioTranslationSetting.ServiceOption option) {
+    private void startAudioProbe(Run<AudioTranslationService> run, AudioTranslationService.Selection selection) {
         AudioTranslationProbe probe = new AudioTranslationProbe(binding.getRoot().getResources());
-        startProbe(run, option.service(), () -> probe.measureLatency(option.selection("en")), probe::cancel);
+        startProbe(run, selection.service(), () -> probe.measureLatency(selection), probe::cancel);
     }
 
     private void activate(Run<?> run) {

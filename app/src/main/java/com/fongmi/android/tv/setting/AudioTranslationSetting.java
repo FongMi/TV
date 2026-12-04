@@ -12,6 +12,7 @@ import com.fongmi.android.tv.bean.Service.Group;
 import com.fongmi.android.tv.bean.Service.Provider;
 import com.fongmi.android.tv.player.audio.AudioTranslationService;
 import com.fongmi.android.tv.player.track.LangUtil;
+import com.fongmi.android.tv.setting.CustomTranslationSetting.Mode;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 
 import java.util.List;
@@ -50,11 +51,23 @@ public final class AudioTranslationSetting {
             return enabled && validate() == null;
         }
 
+        private boolean canTranslate(boolean canPrefetch, boolean canRealtime) {
+            return service.canTranslate(canPrefetch, canRealtime) && isReady();
+        }
+
         @Nullable
         public ValidationError validate() {
             if (service == AudioTranslationService.CLOUDFLARE) return validateCloudflare();
+            if (service.isCustom()) return validateCustom();
             if (credentials.key().isEmpty() || !credentials.key().chars().allMatch(value -> value > 32 && value < 127)) return ValidationError.KEY;
             return service == AudioTranslationService.DOUBAO && credentials.key().startsWith("ark-") ? ValidationError.KEY_TYPE : null;
+        }
+
+        @Nullable
+        private ValidationError validateCustom() {
+            SubtitleTranslationSetting.Field error = CustomTranslationSetting.config(credentials.account(), credentials.key()).validate();
+            if (error == null) return null;
+            return error == SubtitleTranslationSetting.Field.KEY ? ValidationError.KEY : ValidationError.ENDPOINT;
         }
 
         @Nullable
@@ -69,7 +82,8 @@ public final class AudioTranslationSetting {
         }
 
         public AudioTranslationService.Selection selection(String sourceLanguage) {
-            return new AudioTranslationService.Selection(service, credentials.key(), sourceLanguage, normalizedAccount(), model);
+            String account = service.isCustom() ? credentials.account() : normalizedAccount();
+            return new AudioTranslationService.Selection(service, credentials.key(), sourceLanguage, account, model);
         }
 
         private String normalizedAccount() {
@@ -91,13 +105,11 @@ public final class AudioTranslationSetting {
 
     private static Stream<AudioTranslationService> readyServices(boolean canPrefetch, boolean canRealtime) {
         if (!canPrefetch && !canRealtime) return Stream.empty();
-        SharedPreferences values = preferences();
-        Service config = configuredServices();
-        return getPriority(values, config.getAudioTranslation()).stream().filter(service -> service.canTranslate(canPrefetch, canRealtime))
-                .filter(service -> resolveOption(values, service, config, null).isReady());
+        return options().filter(option -> option.canTranslate(canPrefetch, canRealtime)).map(ServiceOption::service);
     }
 
     public static boolean isEnabled(AudioTranslationService service) {
+        if (service.isCustom()) return CustomTranslationSetting.current().isEnabled(Mode.AUDIO);
         return isEnabled(preferences(), service, configuredServices().getAudioTranslation().getProvider(service.name()));
     }
 
@@ -107,6 +119,10 @@ public final class AudioTranslationSetting {
     }
 
     public static void putEnabled(AudioTranslationService service, boolean enabled) {
+        if (service.isCustom()) {
+            CustomTranslationSetting.current().saveEnabled(Mode.AUDIO, enabled);
+            return;
+        }
         preferences().edit().putString(enabledKey(service), Boolean.toString(enabled)).apply();
     }
 
@@ -115,20 +131,28 @@ public final class AudioTranslationSetting {
     }
 
     public static List<ServiceOption> getOptions() {
+        return options().toList();
+    }
+
+    private static Stream<ServiceOption> options() {
         SharedPreferences values = preferences();
-        Service config = configuredServices();
-        return getPriority(values, config.getAudioTranslation()).stream().map(service -> resolveOption(values, service, config, null)).toList();
+        CustomTranslationSetting custom = CustomTranslationSetting.current();
+        List<String> priority = custom.priority(Mode.AUDIO);
+        List<AudioTranslationService> order = custom.usesConfiguredOrder(Mode.AUDIO) ? TranslationServiceOrder.configured(priority, AudioTranslationService::find) : getPriority(values, priority);
+        return order.stream().filter(service -> custom.allowsService(Mode.AUDIO, service.name())).map(service -> resolveOption(values, service, custom, null));
     }
 
     public static ServiceOption getOption(AudioTranslationService service) {
-        return resolveOption(preferences(), service, configuredServices(), null);
+        return resolveOption(preferences(), service, CustomTranslationSetting.current(), null);
     }
 
     public static ServiceOption resolveOption(AudioTranslationService service, Credentials draft) {
-        return resolveOption(preferences(), service, configuredServices(), draft);
+        return resolveOption(preferences(), service, CustomTranslationSetting.current(), draft);
     }
 
-    private static ServiceOption resolveOption(SharedPreferences values, AudioTranslationService service, Service config, @Nullable Credentials draft) {
+    private static ServiceOption resolveOption(SharedPreferences values, AudioTranslationService service, CustomTranslationSetting custom, @Nullable Credentials draft) {
+        if (service.isCustom()) return resolveCustomOption(custom, draft);
+        Service config = custom.service();
         Provider provider = config.getAudioTranslation().getProvider(service.name());
         boolean enabled = isEnabled(values, service, provider);
         if (service == AudioTranslationService.CLOUDFLARE) return resolveCloudflare(config.getSubtitleTranslation(), provider, draft, enabled);
@@ -139,6 +163,11 @@ public final class AudioTranslationSetting {
         return new ServiceOption(service, credentials, enabled, "");
     }
 
+    private static ServiceOption resolveCustomOption(CustomTranslationSetting custom, @Nullable Credentials draft) {
+        Config connection = draft == null ? custom.connection(Mode.AUDIO) : CustomTranslationSetting.config(draft.account(), draft.key());
+        return new ServiceOption(AudioTranslationService.CUSTOM, credentialsOf(connection), custom.isEnabled(Mode.AUDIO), "");
+    }
+
     private static ServiceOption resolveCloudflare(Group subtitles, Provider provider, @Nullable Credentials draft, boolean enabled) {
         var subtitleService = SubtitleTranslationSetting.Service.CLOUDFLARE;
         Config local = SubtitleTranslationSetting.getLocalConfig(subtitleService);
@@ -146,15 +175,15 @@ public final class AudioTranslationSetting {
         Config shared = SubtitleTranslationSetting.resolve(local, subtitles.getProvider(subtitleService.name()));
         Credentials configured = new Credentials(provider.getKey(), provider.getAccountId());
         boolean hasAudioConnection = !configured.key().isEmpty() || !configured.account().isEmpty();
-        Credentials credentials = !local.hasConnection() && hasAudioConnection ? configured : cloudflareCredentials(shared);
+        Credentials credentials = !local.hasConnection() && hasAudioConnection ? configured : credentialsOf(shared);
         String audioModel = provider.getModel();
         String model = audioModel.isEmpty() ? shared.getModel() : audioModel;
         return new ServiceOption(AudioTranslationService.CLOUDFLARE, credentials, enabled, model);
     }
 
-    private static List<AudioTranslationService> getPriority(SharedPreferences values, Group group) {
+    private static List<AudioTranslationService> getPriority(SharedPreferences values, List<String> defaults) {
         String saved = values.getString(PRIORITY, null);
-        List<String> priority = saved == null ? group.getPriority() : TranslationServiceOrder.parsePreference(saved);
+        List<String> priority = saved == null ? defaults : TranslationServiceOrder.parsePreference(saved);
         return TranslationServiceOrder.resolve(priority, AudioTranslationService.values(), AudioTranslationService::find, service -> service.label);
     }
 
@@ -164,7 +193,7 @@ public final class AudioTranslationSetting {
     }
 
     public static boolean applyProbeOrder(List<ServiceOption> options, Map<AudioTranslationService, Long> timings) {
-        if (timings.isEmpty() || !getOptions().equals(options)) return false;
+        if (usesConfiguredOrder() || timings.isEmpty() || !getOptions().equals(options)) return false;
         List<AudioTranslationService> order = TranslationServiceOrder.byProbeTime(options, ServiceOption::service, ServiceOption::isReady, timings);
         if (order.isEmpty()) return false;
         putPriority(order);
@@ -173,18 +202,21 @@ public final class AudioTranslationSetting {
 
     @Nullable
     public static AudioTranslationService.Selection select(AudioTranslationService service, String sourceLanguage) {
-        ServiceOption option = getOption(service);
+        CustomTranslationSetting custom = CustomTranslationSetting.current();
+        if (!custom.allowsService(Mode.AUDIO, service.name())) return null;
+        ServiceOption option = resolveOption(preferences(), service, custom, null);
         return option.isReady() ? option.selection(sourceLanguage) : null;
     }
 
     public enum ValidationError {
-        KEY, KEY_TYPE, ACCOUNT, MODEL
+        KEY, KEY_TYPE, ACCOUNT, MODEL, ENDPOINT
     }
 
     public static Credentials getLocalCredentials(AudioTranslationService service) {
+        if (service.isCustom()) return credentialsOf(CustomTranslationSetting.current().connection(Mode.AUDIO));
         if (service == AudioTranslationService.CLOUDFLARE) {
             Config local = SubtitleTranslationSetting.getLocalConfig(SubtitleTranslationSetting.Service.CLOUDFLARE);
-            return cloudflareCredentials(local);
+            return credentialsOf(local);
         }
         return getStoredCredentials(preferences(), service);
     }
@@ -193,7 +225,7 @@ public final class AudioTranslationSetting {
         return new Credentials(values.getString(keyFor(service), ""), "");
     }
 
-    private static Credentials cloudflareCredentials(Config config) {
+    private static Credentials credentialsOf(Config config) {
         return new Credentials(config.key(), config.endpoint());
     }
 
@@ -205,6 +237,11 @@ public final class AudioTranslationSetting {
     }
 
     public static void putCredentials(AudioTranslationService service, Credentials credentials) {
+        if (service.isCustom()) {
+            CustomTranslationSetting custom = CustomTranslationSetting.current();
+            custom.save(Mode.AUDIO, CustomTranslationSetting.config(credentials.account(), credentials.key()), custom.isEnabled(Mode.AUDIO));
+            return;
+        }
         if (service == AudioTranslationService.CLOUDFLARE) {
             SubtitleTranslationSetting.putConnection(cloudflareConfig(credentials.account(), credentials.key(), ""));
             return;
@@ -213,8 +250,13 @@ public final class AudioTranslationSetting {
     }
 
     public static Config prefetchConfig(AudioTranslationService.Selection selection) {
+        if (selection.service() == AudioTranslationService.CUSTOM) return CustomTranslationSetting.config(selection.account(), selection.key());
         if (selection.service() == AudioTranslationService.CLOUDFLARE) return cloudflareConfig(selection.account(), selection.key(), selection.model());
         return new Config(SubtitleTranslationSetting.Service.OPENAI, "", selection.key(), "");
+    }
+
+    public static boolean usesConfiguredOrder() {
+        return CustomTranslationSetting.current().usesConfiguredOrder(Mode.AUDIO);
     }
 
     private static Config cloudflareConfig(String account, String key, String model) {

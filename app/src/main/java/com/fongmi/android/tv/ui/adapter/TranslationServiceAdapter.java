@@ -23,6 +23,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -36,6 +37,7 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
     private final EnumSet<T> probing;
     private final Supplier<List<Option<T>>> options;
     private final ToIntFunction<T> label;
+    private final BooleanSupplier configuredOrder;
     @Nullable private final Consumer<List<T>> save;
     private final Consumer<T> open;
     @Nullable private final Consumer<TranslationServiceAdapter<?>> sort;
@@ -45,25 +47,26 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
     public static TranslationServiceAdapter<Service> subtitles(Consumer<Service> open, @Nullable Consumer<TranslationServiceAdapter<?>> sort) {
         return new TranslationServiceAdapter<>(Service.class,
                 () -> SubtitleTranslationSetting.getOptions().stream().map(option -> new Option<>(option.service(), option.enabled(), option.isReady())).toList(),
-                service -> service.label, SubtitleTranslationSetting::putPriority, open, sort);
+                service -> service.label, SubtitleTranslationSetting::usesConfiguredOrder, SubtitleTranslationSetting::putPriority, open, sort);
     }
 
     public static TranslationServiceAdapter<AudioTranslationService> audio(Consumer<AudioTranslationService> open, @Nullable Consumer<TranslationServiceAdapter<?>> sort) {
         return new TranslationServiceAdapter<>(AudioTranslationService.class,
                 () -> AudioTranslationSetting.getOptions().stream().map(option -> new Option<>(option.service(), option.enabled(), option.isReady())).toList(),
-                service -> service.label, AudioTranslationSetting::putPriority, open, sort);
+                service -> service.label, AudioTranslationSetting::usesConfiguredOrder, AudioTranslationSetting::putPriority, open, sort);
     }
 
     public static TranslationServiceAdapter<SubtitleServiceSetting.Service> subtitleSources(Consumer<SubtitleServiceSetting.Service> open) {
         return new TranslationServiceAdapter<>(SubtitleServiceSetting.Service.class,
                 () -> SubtitleServiceSetting.getOptions().stream().map(option -> new Option<>(option.service(), option.enabled(), option.isReady())).toList(),
-                service -> service.label, null, open, null);
+                service -> service.label, () -> false, null, open, null);
     }
 
-    private TranslationServiceAdapter(Class<T> type, Supplier<List<Option<T>>> options, ToIntFunction<T> label, @Nullable Consumer<List<T>> save,
+    private TranslationServiceAdapter(Class<T> type, Supplier<List<Option<T>>> options, ToIntFunction<T> label, BooleanSupplier configuredOrder, @Nullable Consumer<List<T>> save,
                                       Consumer<T> open, @Nullable Consumer<TranslationServiceAdapter<?>> sort) {
         this.options = options;
         this.label = label;
+        this.configuredOrder = configuredOrder;
         this.save = save;
         this.open = open;
         this.sort = sort;
@@ -81,13 +84,41 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
 
     public void setProbing(T service, boolean running) {
         boolean changed = running ? probing.add(service) : probing.remove(service);
-        if (changed) notifyItemChanged(indexOf(service), STATUS);
+        int position = indexOf(service);
+        if (changed && position >= 0) notifyItemChanged(position, STATUS);
     }
 
     public void reloadOrder() {
         List<Option<T>> current = options.get();
-        for (int i = 0; i < current.size(); i++) moveItem(indexOf(current.get(i).service()), i);
+        List<T> order = current.stream().map(Option::service).toList();
+        removeMissingServices(order);
+        for (int i = 0; i < order.size(); i++) putService(order.get(i), i);
         updateStatuses(current);
+    }
+
+    private void removeMissingServices(List<T> order) {
+        for (int i = services.size() - 1; i >= 0; i--) {
+            T service = services.get(i);
+            if (!order.contains(service)) removeService(service, i);
+        }
+    }
+
+    private void removeService(T service, int position) {
+        if (moving == service) moving = null;
+        statuses.remove(service);
+        probing.remove(service);
+        services.remove(position);
+        notifyItemRemoved(position);
+    }
+
+    private void putService(T service, int index) {
+        int previous = indexOf(service);
+        if (previous >= 0) {
+            moveItem(previous, index);
+        } else {
+            services.add(index, service);
+            notifyItemInserted(index);
+        }
     }
 
     private void updateStatuses(List<Option<T>> options) {
@@ -97,7 +128,8 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
     private void updateStatus(Option<T> option) {
         Status status = Status.of(option);
         Status previous = statuses.put(option.service(), status);
-        if (previous != null && previous != status) notifyItemChanged(indexOf(option.service()), STATUS);
+        int position = indexOf(option.service());
+        if (position >= 0 && previous != null && previous != status) notifyItemChanged(position, STATUS);
     }
 
     private int indexOf(T service) {
@@ -113,7 +145,7 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
     }
 
     private boolean startMove(T service) {
-        if (sort != null && moving == null) {
+        if (sort != null && moving == null && canReorder()) {
             originalPosition = indexOf(service);
             setMoving(service);
             sort.accept(this);
@@ -142,7 +174,11 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
     }
 
     public void saveOrder() {
-        if (save != null) save.accept(List.copyOf(services));
+        if (save != null && canReorder()) save.accept(List.copyOf(services));
+    }
+
+    public boolean canReorder() {
+        return save != null && !configuredOrder.getAsBoolean();
     }
 
     @Override

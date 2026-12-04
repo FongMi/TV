@@ -83,7 +83,12 @@ public final class PrefetchedAudioSubtitleTranslation {
 
     public void start(Player player, MediaItem item, DataSource.Factory dataSource, int audioChannels, Config config, String language, BooleanSupplier current,
                       Consumer<String> output, Runnable stopped, IntConsumer failed) {
-        Session next = new Session(player, item, dataSource, audioChannels, new AudioWindowTranslation(config, calls), language, current, output, stopped, failed);
+        start(player, item, dataSource, audioChannels, config, "", language, current, output, stopped, failed);
+    }
+
+    public void start(Player player, MediaItem item, DataSource.Factory dataSource, int audioChannels, Config config, String sourceLanguage,
+                      String language, BooleanSupplier current, Consumer<String> output, Runnable stopped, IntConsumer failed) {
+        Session next = new Session(player, item, dataSource, audioChannels, new AudioWindowTranslation(config, calls, sourceLanguage), language, current, output, stopped, failed);
         cancel();
         session = next;
         player.addListener(next);

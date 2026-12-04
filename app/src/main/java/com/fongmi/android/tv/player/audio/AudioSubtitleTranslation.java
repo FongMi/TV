@@ -237,6 +237,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     }
 
     private void updateFinishingSession() {
+        if (reopenDiscontinuousSession()) return;
         int error = session.getError();
         if (error != 0) {
             fail(error);
@@ -254,6 +255,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
             if (output != 0 && output != OUTPUT_PENDING) failPlayback(output, "output");
             if (output != 0 || !prepareSession()) return;
         }
+        if (reopenDiscontinuousSession()) return;
         int error = session.getError();
         if (error != 0) {
             fail(error);
@@ -261,6 +263,19 @@ public final class AudioSubtitleTranslation implements Player.Listener {
             session.setPlaybackPositionUs(player.getCurrentPosition() * 1_000);
             show(session.getSubtitle());
         }
+    }
+
+    private boolean reopenDiscontinuousSession() {
+        if (!session.hasInputDiscontinuity()) return false;
+        AudioPcmSource.Stream stream = sessionStream;
+        boolean finishing = session.isFinishing();
+        resetSession("pcm_discontinuity");
+        if (stream != null && isCurrentStream(stream) && openSession(stream, stream.queue())) {
+            long positionUs = player.getCurrentPosition() * 1_000;
+            if (finishing) session.finish(positionUs);
+            else if (player.isPlaying()) session.setPlaybackPositionUs(positionUs);
+        }
+        return true;
     }
 
     private boolean prepareSession() {
@@ -283,6 +298,10 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         if (requiresSourceLanguage() && !current.service().sourceLanguages().contains(current.sourceLanguage())) {
             failPlayback(R.string.audio_translation_language_missing, "language");
             return false;
+        }
+        if (current.service().isCustom()) {
+            String language = current.service().trackLanguage(AudioTranslationService.selectedAudioLanguage(player.getCurrentTracks()));
+            current = current.withSourceLanguage(language);
         }
         session = new RealtimeAudioTranslation(factory, current, queue, stream.format());
         session.setSubtitleOffsetMs(subtitleOffsetMs);
