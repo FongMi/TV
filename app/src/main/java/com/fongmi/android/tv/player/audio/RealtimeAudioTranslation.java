@@ -14,6 +14,7 @@ import com.fongmi.android.tv.R;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.StringJoiner;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
@@ -58,6 +59,7 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
     private final int sessionId = NEXT_SESSION.incrementAndGet();
     private final Pcm16MonoConverter encoder;
     private final UnaryOperator<String> convertCaption;
+    @Nullable private final Transcript transcript;
     @Nullable private final byte[] audioFrame;
     @Nullable private byte[] encodedFragment;
     private int audioFrameBytes;
@@ -74,7 +76,7 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
     private volatile long finishSentAtMs = -1;
     private volatile boolean receivingCaption;
     private volatile boolean ready;
-    private volatile String latestTranslation = "";
+    private volatile long firstTranslationAtNanos = C.TIME_UNSET;
     private final AudioCaptionBuffer captions;
     @Nullable private volatile AudioClock audioClock;
     @Nullable private WebSocket socket;
@@ -92,7 +94,11 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
     }
 
     public RealtimeAudioTranslation(WebSocket.Factory factory, AudioTranslationService.Selection selection, TimedPcmBuffer queue, AudioFormat format) {
-        this(factory, selection, queue, format, captionConverter(selection.targetLanguage()));
+        this(factory, selection, queue, format, false);
+    }
+
+    RealtimeAudioTranslation(WebSocket.Factory factory, AudioTranslationService.Selection selection, TimedPcmBuffer queue, AudioFormat format, boolean collectTranscript) {
+        this(factory, selection, queue, format, captionConverter(selection.targetLanguage()), collectTranscript);
     }
 
     private static UnaryOperator<String> captionConverter(String language) {
@@ -105,8 +111,14 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
 
     RealtimeAudioTranslation(WebSocket.Factory factory, AudioTranslationService.Selection selection,
                              TimedPcmBuffer queue, AudioFormat format, UnaryOperator<String> convertCaption) {
+        this(factory, selection, queue, format, convertCaption, false);
+    }
+
+    private RealtimeAudioTranslation(WebSocket.Factory factory, AudioTranslationService.Selection selection,
+                                     TimedPcmBuffer queue, AudioFormat format, UnaryOperator<String> convertCaption, boolean collectTranscript) {
         this.factory = factory;
         this.convertCaption = convertCaption;
+        this.transcript = collectTranscript ? new Transcript() : null;
         this.service = selection.service();
         this.protocol = selection.protocol();
         this.captions = new AudioCaptionBuffer();
@@ -150,8 +162,12 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
         captions.setOffsetMs(offsetMs);
     }
 
-    String getLatestTranslation() {
-        return latestTranslation;
+    long getFirstTranslationAtNanos() {
+        return firstTranslationAtNanos;
+    }
+
+    String getCompletedTranslation() {
+        return transcript == null ? "" : convertCaption.apply(transcript.text());
     }
 
     boolean isReady() {
@@ -171,6 +187,10 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
 
     public boolean isFinished() {
         return isFinishOutcome(sessionState.get()) && !receivingCaption;
+    }
+
+    boolean hasCompleted() {
+        return sessionState.get() == FINISHED;
     }
 
     private static boolean isFinishOutcome(int state) {
@@ -428,12 +448,9 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
             if (event == null) return;
             switch (event.type()) {
                 case READY -> onReady();
-                case NEW_SEGMENT -> finishCaptionSegment();
+                case NEW_SEGMENT -> onNewSegment();
                 case APPEND, FINAL -> appendSubtitle(event);
-                case FINISHED -> {
-                    if (finishSentAtMs >= 0) completeFinish(true, "finished");
-                    else fail(AudioTranslationProtocol.Type.FAILED, "unexpected_finish", 0);
-                }
+                case FINISHED -> onFinished();
                 case FAILED, ACCESS, LIMIT -> fail(event.type(), "provider", event.code());
             }
         } catch (IOException | RuntimeException e) {
@@ -443,6 +460,7 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
 
     private void appendSubtitle(AudioTranslationProtocol.Event event) {
         if (playbackPositionUs == C.TIME_UNSET) return;
+        if (transcript != null) transcript.accept(event);
         if (event.text().isEmpty()) {
             if (event.type() == AudioTranslationProtocol.Type.FINAL) finishCaptionSegment();
             return;
@@ -469,8 +487,10 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
             long positionUs = captionPositionUs(event.sourceEndTimeMs());
             lastCaptionAtMs = SystemClock.elapsedRealtime();
             lastCaptionStreamTimeMs = event.streamTimeMs();
-            if (latestTranslation.isEmpty()) logFirstCaption(positionUs, lastCaptionAtMs - now);
-            latestTranslation = text;
+            if (firstTranslationAtNanos == C.TIME_UNSET && !text.isBlank()) {
+                firstTranslationAtNanos = System.nanoTime();
+                logFirstCaption(positionUs, lastCaptionAtMs - now);
+            }
             captions.update(text, positionUs, lastCaptionAtMs, event.type());
         }
     }
@@ -490,6 +510,49 @@ public final class RealtimeAudioTranslation extends WebSocketListener {
         captionSource = "";
         lastCaptionStreamTimeMs = -1;
         lastCaptionWasFinal = false;
+    }
+
+    private void onNewSegment() {
+        if (transcript != null) transcript.finishSegment();
+        finishCaptionSegment();
+    }
+
+    private void onFinished() {
+        if (finishSentAtMs < 0) {
+            fail(AudioTranslationProtocol.Type.FAILED, "unexpected_finish", 0);
+            return;
+        }
+        if (transcript != null) transcript.finishSegment();
+        completeFinish(true, "finished");
+    }
+
+    private static final class Transcript {
+
+        private final StringJoiner segments = new StringJoiner(" ");
+        private final StringBuilder pending = new StringBuilder();
+
+        void accept(AudioTranslationProtocol.Event event) {
+            String text = event.text();
+            if (event.type() == AudioTranslationProtocol.Type.APPEND) {
+                pending.append(text);
+                return;
+            }
+            if (!text.isBlank()) {
+                pending.setLength(0);
+                pending.append(text);
+            }
+            finishSegment();
+        }
+
+        void finishSegment() {
+            String text = pending.toString().strip();
+            if (!text.isEmpty()) segments.add(text);
+            pending.setLength(0);
+        }
+
+        String text() {
+            return segments.toString();
+        }
     }
 
     private void logFirstCaption(long positionUs, long formatMs) {

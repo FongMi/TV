@@ -2,6 +2,7 @@
 
     <string name="audio_translation_test_result">%1$s\n收到首段译文耗时 %2$.2f 秒</string>
     <string name="audio_translation_test_no_result">未收到样本音频的译文，请检查服务后重试。</string>
+    <string name="audio_translation_test_failed">样本音频检测失败，请检查服务连接后再试。</string>
     <string name="translation_cloudflare_account">账户 ID</string>
     <string name="translation_cloudflare_token">API 令牌</string>
     <string name="translation_cloudflare_authorization">请确认 API 令牌具备此 Cloudflare 账户的 Workers AI 读取权限。</string>
