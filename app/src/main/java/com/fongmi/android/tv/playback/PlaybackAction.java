@@ -93,11 +93,11 @@ public final class PlaybackAction {
     }
 
     private static boolean hasTextTrack(PlayerManager player) {
-        return player != null && (player.haveTrack(C.TRACK_TYPE_TEXT) || player.isVod() || player.isAudioSubtitleTranslationEnabled() || player.getPreferredAudioTranslationService() != null);
+        return player != null && (player.haveTrack(C.TRACK_TYPE_TEXT) || player.isVod());
     }
 
     private static boolean hasAudioTrack(PlayerManager player) {
-        return player != null && (player.haveTrack(C.TRACK_TYPE_AUDIO) || player.getDecoderMode(C.TRACK_TYPE_AUDIO) != null);
+        return player != null && (player.haveTrack(C.TRACK_TYPE_AUDIO) || player.isAudioSubtitleTranslationEnabled() || player.getDecoderMode(C.TRACK_TYPE_AUDIO) != null);
     }
 
     private static boolean hasVideoTrack(PlayerManager player) {
