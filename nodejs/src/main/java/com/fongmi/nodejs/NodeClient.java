@@ -14,6 +14,7 @@ import com.github.catvod.crawler.SpiderDebug;
 import com.github.catvod.runtime.NodeRuntimeApi;
 import com.github.catvod.runtime.NodeRuntimeApi.Callback;
 import com.github.catvod.runtime.NodeRuntimeApi.LoadedConfig;
+import com.github.catvod.utils.CallTimeout;
 import com.github.catvod.utils.Json;
 import com.github.catvod.utils.Path;
 import com.github.catvod.utils.RuntimeModule;
@@ -34,6 +35,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -43,6 +45,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import okhttp3.Call;
+import okhttp3.ConnectionPool;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.OkHttpClient;
@@ -72,7 +75,12 @@ public final class NodeClient implements NodeRuntimeApi.Client {
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder().proxy(Proxy.NO_PROXY).retryOnConnectionFailure(false).connectTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).readTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).writeTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).build();
     private static final OkHttpClient FAST_CLIENT = client(FAST_TIMEOUT_MILLIS);
     private static final OkHttpClient PLAY_CLIENT = client(PLAY_TIMEOUT_MILLIS);
-    private static final OkHttpClient HEALTH_CLIENT = client(TimeUnit.SECONDS.toMillis(5)).newBuilder().callTimeout(5, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).build();
+    private static final OkHttpClient HEALTH_CLIENT = client(TimeUnit.SECONDS.toMillis(5)).newBuilder()
+            .connectionPool(new ConnectionPool(0, 1, TimeUnit.SECONDS))
+            .callTimeout(5, TimeUnit.SECONDS)
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build();
 
     private final Callback callback;
     private final Context context;
@@ -223,7 +231,10 @@ public final class NodeClient implements NodeRuntimeApi.Client {
     }
 
     private void checkHealth() throws IOException {
-        RequestState state = snapshot();
+        checkHealth(snapshot());
+    }
+
+    private void checkHealth(RequestState state) throws IOException {
         Request request = healthRequest(state);
         Call call = registerCall(state, HEALTH_CLIENT, request);
         try (Response response = call.execute()) {
@@ -633,8 +644,8 @@ public final class NodeClient implements NodeRuntimeApi.Client {
         RuntimeModule.NODEJS.require();
         checkCircuit();
         long start = System.currentTimeMillis();
+        if (TextUtils.isEmpty(state.address())) state = recover(state, endpoint, start);
         try {
-            if (TextUtils.isEmpty(state.address())) state = recover(state);
             T result = operation.execute(state);
             recordSuccess(state.session(), endpoint, System.currentTimeMillis() - start);
             return result;
@@ -646,34 +657,78 @@ public final class NodeClient implements NodeRuntimeApi.Client {
 
     private void onRequestError(RequestState state, String endpoint, Exception error, long start) throws InterruptedIOException {
         checkSession(state);
-        if (isTransportFailure(error) && !isInterrupted(error)) {
-            invalidate(state, error);
-            recordTransportFailure(state.session(), endpoint, error, System.currentTimeMillis() - start);
-        } else {
-            recordApplicationError(state.session(), endpoint, error, System.currentTimeMillis() - start);
+        long duration = System.currentTimeMillis() - start;
+        boolean runtimeFailed = isRuntimeFailure(state, error);
+        recordRequestError(state, endpoint, error, duration, runtimeFailed);
+    }
+
+    private synchronized void recordRequestError(RequestState state, String endpoint, Exception error, long duration, boolean runtimeFailed) throws InterruptedIOException {
+        checkSession(state);
+        if (generation != state.generation()) return;
+        if (runtimeFailed) invalidateRuntime(endpoint, error, duration);
+        else recordApplicationError(state.session(), endpoint, error, duration);
+    }
+
+    private boolean isRuntimeFailure(RequestState state, Exception error) {
+        if (!isTransportFailure(error) || isInterrupted(error)) return false;
+        try {
+            checkHealth(state);
+            return false;
+        } catch (IOException healthError) {
+            error.addSuppressed(healthError);
+            return !isInterrupted(healthError);
         }
     }
 
-    public synchronized void initialize(String api, JsonObject body) throws Exception {
-        initialize(session, api, body);
+    public void initialize(String api, JsonObject body) throws Exception {
+        initialize(session(), api, body);
     }
 
-    synchronized void initialize(long session, String api, JsonObject body) throws Exception {
-        post(session, NodeRoute.append(api, "/init"), body);
+    void initialize(long session, String api, JsonObject body) throws Exception {
+        String route = NodeRoute.append(api, "/init");
+        request(session, route, state -> {
+            executePost(state, route, body);
+            rememberInitialization(state, api, body);
+            return null;
+        });
+    }
+
+    private synchronized void rememberInitialization(RequestState state, String api, JsonObject body) throws IOException {
+        checkCurrent(state);
         initializations.put(api, body.toString());
     }
 
     private String executePost(RequestState state, String api, JsonObject body) throws Exception {
+        return executePost(state, api, body, true);
+    }
+
+    private String executePost(RequestState state, String api, JsonObject body, boolean trackCancellation) throws Exception {
         String route = NodeRoute.path(api);
         String base = state.address();
         if (TextUtils.isEmpty(base)) throw new IOException("Node runtime is not running");
         Request request = new Request.Builder().url(base + route).post(jsonBody(body)).build();
         Call call = registerCall(state, clientFor(route), request);
+        CompletableFuture<Void> completion = trackCancellation ? trackPost(call) : null;
         try (Response response = call.execute()) {
             return readResponse(response, state, MAX_JSON_RESPONSE_BYTES);
+        } catch (IOException error) {
+            if (completion == null || !completion.isCancelled()) throw error;
+            InterruptedException cancelled = new InterruptedException("Node request canceled");
+            cancelled.initCause(error);
+            throw cancelled;
         } finally {
+            if (completion != null) completion.complete(null);
             calls.remove(call);
         }
+    }
+
+    private static CompletableFuture<Void> trackPost(Call call) {
+        CompletableFuture<Void> completion = new CompletableFuture<>();
+        completion.whenComplete((value, error) -> {
+            if (completion.isCancelled()) call.cancel();
+        });
+        CallTimeout.trackCurrent(completion);
+        return completion;
     }
 
     private static RequestBody jsonBody(JsonObject body) {
@@ -794,7 +849,7 @@ public final class NodeClient implements NodeRuntimeApi.Client {
         return result;
     }
 
-    private synchronized RequestState recover(RequestState observed) throws Exception {
+    private synchronized RequestState recover(RequestState observed, String endpoint, long start) throws Exception {
         RuntimeModule.NODEJS.require();
         checkSession(observed);
         checkCircuit();
@@ -805,7 +860,7 @@ public final class NodeClient implements NodeRuntimeApi.Client {
             start(current);
             replayInitializations();
         } catch (Exception e) {
-            invalidate(snapshot(), e);
+            invalidateRuntime(endpoint, e, System.currentTimeMillis() - start);
             throw e;
         }
         restartCount++;
@@ -815,17 +870,18 @@ public final class NodeClient implements NodeRuntimeApi.Client {
     private void replayInitializations() throws Exception {
         for (Map.Entry<String, String> entry : initializations.entrySet()) {
             JsonObject body = JsonParser.parseString(entry.getValue()).getAsJsonObject();
-            executePost(snapshot(), NodeRoute.append(entry.getKey(), "/init"), body);
+            executePost(snapshot(), NodeRoute.append(entry.getKey(), "/init"), body, false);
         }
     }
 
-    private synchronized void invalidate(RequestState observed, Exception error) {
-        if (session != observed.session() || generation != observed.generation()) return;
+    private void invalidateRuntime(String endpoint, Exception error, long duration) {
+        boolean transportFailure = isTransportFailure(error) && !isInterrupted(error);
         cancelRequests();
         stopService();
         address = null;
         generation++;
-        lastError = message(error);
+        if (transportFailure) recordTransportFailure(session, endpoint, error, duration);
+        else recordApplicationError(session, endpoint, error, duration);
     }
 
     private synchronized RequestState snapshot() {
