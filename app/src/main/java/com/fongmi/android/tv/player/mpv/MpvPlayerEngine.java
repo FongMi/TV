@@ -18,7 +18,10 @@ import androidx.media3.common.audio.BufferedPlaybackPcmCapture;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
+import androidx.media3.common.util.Consumer;
+import androidx.media3.common.util.NullableType;
 import androidx.media3.mpvplayer.MpvDecoderMode;
+import androidx.media3.mpvplayer.MpvEdl;
 import androidx.media3.mpvplayer.MpvPlayer;
 import androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption;
 import androidx.media3.mpvplayer.MpvPlayerConfig;
@@ -318,19 +321,34 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public boolean canAddTranslatedSubtitle() {
         int state = player.getPlaybackState();
-        return player.getCurrentMediaItem() != null && (state == Player.STATE_READY || state == Player.STATE_BUFFERING);
+        return (state == Player.STATE_READY || state == Player.STATE_BUFFERING) && player.canAddSubtitle();
     }
 
     @Override
-    public SubtitleAddition addTranslatedSubtitle(PlaySpec spec, MediaItem.SubtitleConfiguration subtitle) {
-        return player.addSubtitleUnselected(subtitle) ? SubtitleAddition.ADDED : SubtitleAddition.REJECTED;
+    public boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
+        return player.addSubtitleUnselected(subtitle, onCompleted);
     }
 
     @Override
-    public boolean addSubtitle(Sub sub) {
-        if (sub == null || sub.isEmpty() || player.getCurrentMediaItem() == null) return false;
-        if (player.getPlaybackState() == Player.STATE_IDLE || player.getPlaybackState() == Player.STATE_ENDED) return false;
-        return player.addSubtitle(MediaItemFactory.buildSubConfig(sub));
+    public void setEnding(long endingMs) {
+        player.setEndTrimDurationMs(endingMs);
+    }
+
+    @Override
+    public boolean isEndingManaged() {
+        return player.isEndTrimManaged();
+    }
+
+    @Override
+    public long getOriginalDurationMs() {
+        return player.getUntrimmedDurationMs();
+    }
+
+    @Override
+    public SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted) {
+        int state = player.getPlaybackState();
+        if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) return SubtitleAddition.REJECTED;
+        return player.addSubtitle(MediaItemFactory.buildSubConfig(sub), selection -> onCompleted.accept(selection != null)) ? SubtitleAddition.SUBMITTED : SubtitleAddition.REJECTED;
     }
 
     @Override
@@ -356,15 +374,22 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         effect.applyVideoEffect();
     }
 
+    private MediaItem createMediaItem(PlaySpec spec) {
+        MediaItem item = MediaItemFactory.from(spec);
+        List<ConcatenatingUrl.Segment> segments = ConcatenatingUrl.parse(item.localConfiguration.uri.toString());
+        if (segments.isEmpty()) return item;
+        MpvEdl.Builder edl = new MpvEdl.Builder();
+        for (ConcatenatingUrl.Segment segment : segments) edl.addSegment(Uri.parse(segment.url()), segment.durationMs());
+        return item.buildUpon().setUri(edl.build()).build();
+    }
+
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
         effect.applyVideoEffect();
         effect.clearAudioEffect();
         player.setDiscDataSourceFactory(ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
-        MediaItem item = MediaItemFactory.from(spec);
-        String url = item.localConfiguration.uri.toString();
-        if (ConcatenatingUrl.matches(url)) item = item.buildUpon().setUri(ConcatenatingUrl.toEdl(url)).build();
-        player.setMediaItem(item, startPositionMs);
+        player.setMediaItem(createMediaItem(spec), startPositionMs);
+        setEnding(spec.getEnding());
         return true;
     }
 

@@ -370,7 +370,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     private void stopAndClear() {
         stopPlayback();
         browsePlayback = null;
-        player.clearPreload();
         player.clearMediaItems();
     }
 

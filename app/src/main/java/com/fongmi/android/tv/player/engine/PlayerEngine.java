@@ -14,6 +14,8 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
+import androidx.media3.common.util.Consumer;
+import androidx.media3.common.util.NullableType;
 import androidx.media3.ui.PlayerView;
 
 import com.fongmi.android.tv.R;
@@ -26,10 +28,6 @@ import com.google.gson.JsonObject;
 import java.util.List;
 
 public interface PlayerEngine {
-
-    enum SubtitleAddition {
-        ADDED, SOURCE_REPLACED, REJECTED
-    }
 
     @Nullable
     default DiscMenuController getDiscMenuController() {
@@ -107,10 +105,6 @@ public interface PlayerEngine {
         return C.TIME_UNSET;
     }
 
-    default boolean preload(PlaySpec spec, long startPositionMs) {
-        return preload(spec, startPositionMs, () -> {});
-    }
-
     default boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {
         return false;
     }
@@ -163,17 +157,11 @@ public interface PlayerEngine {
         return false;
     }
 
-    default SubtitleOffsets getSubtitleOffsets() {
-        long offset = getPlayer().isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? getPlayer().getTextOffsetMs() : 0;
-        return new SubtitleOffsets(offset, offset);
-    }
+    SubtitleOffsets getSubtitleOffsets();
 
-    default void setSubtitleOffsets(SubtitleOffsets offsets) {
-    }
+    void setSubtitleOffsets(SubtitleOffsets offsets);
 
-    default boolean supportsSubtitleOffsets() {
-        return false;
-    }
+    boolean supportsSubtitleOffsets();
 
     void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection);
 
@@ -200,11 +188,15 @@ public interface PlayerEngine {
         return false;
     }
 
-    default SubtitleAddition addTranslatedSubtitle(PlaySpec spec, MediaItem.SubtitleConfiguration subtitle) {
-        return SubtitleAddition.REJECTED;
-    }
+    boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted);
 
-    boolean addSubtitle(Sub sub);
+    SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted);
+
+    enum SubtitleAddition {
+        SUBMITTED,
+        MEDIA_ITEM_CONFIGURATION,
+        REJECTED
+    }
 
     default void cancelPendingSubtitleSelection() {
     }

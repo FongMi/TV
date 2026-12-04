@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.audio.AudioProcessor;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory;
 import androidx.media3.exoplayer.DecoderManager;
@@ -43,8 +44,8 @@ import java.util.stream.Collectors;
 
 public final class ExoUtil {
 
-    public static ExoPlayer buildPlayer(DefaultPreloadManager.Builder preloadManagerBuilder) {
-        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(App.get()).setSkipSilenceEnabled(SpeedSetting.isSkipSilence());
+    public static ExoPlayer buildPlayer(DefaultPreloadManager.Builder preloadManagerBuilder, PriorityTaskManager priorityTaskManager) {
+        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(App.get()).setSkipSilenceEnabled(SpeedSetting.isSkipSilence()).setPriorityTaskManager(priorityTaskManager);
         ExoPlayer player = preloadManagerBuilder.buildExoPlayer(playerBuilder);
         player.setAudioAttributes(AudioAttributes.DEFAULT, true);
         player.setHandleAudioBecomingNoisy(true);

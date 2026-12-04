@@ -14,12 +14,15 @@ import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
+import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.audio.BufferedPlaybackPcmCapture;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
+import androidx.media3.common.util.Consumer;
+import androidx.media3.common.util.NullableType;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
@@ -27,9 +30,9 @@ import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.CapturingAudioProcessor;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
 import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
-import androidx.media3.exoplayer.source.DefaultPositionMediaSource;
 import androidx.media3.exoplayer.source.EndTrimMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.preload.PreloadedMediaItemQueue;
 import androidx.media3.exoplayer.util.EventLogger;
 import androidx.media3.ui.PlayerView;
 
@@ -40,7 +43,6 @@ import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
-import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.server.LogSession;
@@ -59,6 +61,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private final ExoPlayerEffect effect;
     private final ExoDiskPreload preload;
     private final ExoPlayer player;
+    private final PreloadedMediaItemQueue preloadQueue;
     private final AudioSubtitleTranslation audioTranslation;
     private final CapturingAudioProcessor translationTap;
     private final IsoNavigationPlayerController navigation;
@@ -67,12 +70,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private final Runnable logListener = () -> App.post(updateLog);
     @Nullable private Runnable audioOutputListener;
     private EventLogger eventLogger;
-    private PlaySpec spec;
     private PlaySpec preloadSpec;
-    private MediaItem preloadItem;
-    private boolean preloadAttached;
     private EndTrimMediaSource endingSource;
-    private EndTrimMediaSource preloadEndingSource;
 
     public ExoPlayerEngine(Player.Listener listener) {
         this(listener, RealtimeAudioTranslation::openSocket);
@@ -80,11 +79,13 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     ExoPlayerEngine(Player.Listener listener, WebSocket.Factory translationSocket) {
         this.effect = new ExoPlayerEffect();
-        this.preload = new ExoDiskPreload();
+        PriorityTaskManager priorityTaskManager = new PriorityTaskManager();
+        this.preload = new ExoDiskPreload(priorityTaskManager);
         this.provider = new ExoErrorMessageProvider();
         this.translationTap = new CapturingAudioProcessor(effect.getAudioProcessor());
-        this.session = new ExoPlayerSession(translationTap);
+        this.session = new ExoPlayerSession(translationTap, priorityTaskManager);
         this.player = session.player();
+        this.preloadQueue = new PreloadedMediaItemQueue(player);
         this.translationTap.bindToPlayer(player);
         this.audioTranslation = new AudioSubtitleTranslation(player, new BufferedPlaybackPcmCapture(translationTap), translationSocket, this::getAudioTranslationOutputError);
         this.navigation = new IsoNavigationPlayerController(player);
@@ -261,7 +262,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
-        clearPreload();
         session.setDecoderMode(trackType, androidx.media3.exoplayer.DecoderMode.fromCommonDecoderMode(mode));
     }
 
@@ -273,14 +273,12 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
         cancelPendingSubtitleSelection();
-        this.spec = spec;
-        session.libassSubtitleController().clearPendingTrackSelections();
         clearPreloadQueue();
-        MediaItem item = MediaItemFactory.from(this.spec);
+        MediaItem item = MediaItemFactory.from(spec);
         MediaSource source = navigation.prepareMediaSource(App.get(),
-                session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(this.spec.getHeaders(), this.spec.getAuth()));
+                session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
         if (source == null) return false;
-        endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, this.spec.getEnding());
+        endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, spec.getEnding());
         if (endingSource != null) source = endingSource;
         effect.clearAudioEffect();
         player.setMediaSource(source, startPositionMs);
@@ -312,12 +310,19 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     @Override
-    public boolean addSubtitle(Sub sub) {
-        if (endingSource == null || navigation.isStarted() || player.isCurrentMediaItemLive()) return false;
+    public SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted) {
         int state = player.getPlaybackState();
-        if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) return false;
+        if (navigation.isStarted() || (state != Player.STATE_READY && state != Player.STATE_BUFFERING)) return SubtitleAddition.REJECTED;
+        return switch (player.getSideloadedSubtitleSupport()) {
+            case DYNAMIC_ADDITION -> addSideloadedSubtitle(sub, onCompleted);
+            case MEDIA_ITEM_CONFIGURATION -> SubtitleAddition.MEDIA_ITEM_CONFIGURATION;
+            case UNAVAILABLE -> SubtitleAddition.REJECTED;
+        };
+    }
+
+    private SubtitleAddition addSideloadedSubtitle(Sub sub, Consumer<Boolean> onCompleted) {
         MediaItem.SubtitleConfiguration subtitle = MediaItemFactory.buildSubConfig(sub, C.SELECTION_FLAG_AUTOSELECT);
-        return player.addSideloadedSubtitle(subtitle, true, true, null);
+        return player.addSideloadedSubtitle(subtitle, true, true, group -> onCompleted.accept(group != null)) ? SubtitleAddition.SUBMITTED : SubtitleAddition.REJECTED;
     }
 
     @Override
@@ -328,24 +333,18 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public boolean canAddTranslatedSubtitle() {
         int state = player.getPlaybackState();
-        return spec != null && !navigation.isStarted() && (state == Player.STATE_READY || state == Player.STATE_BUFFERING) && player.isCurrentMediaItemSeekable() && !player.isCurrentMediaItemLive() && ConcatenatingUrl.parse(spec.getUrl()).isEmpty();
+        return !navigation.isStarted() && (state == Player.STATE_READY || state == Player.STATE_BUFFERING) && player.isCurrentMediaItemSeekable() && !player.isCurrentMediaItemLive() && player.canAddSideloadedSubtitle();
     }
 
     @Override
-    public SubtitleAddition addTranslatedSubtitle(PlaySpec spec, MediaItem.SubtitleConfiguration subtitle) {
-        if (player.addSideloadedSubtitle(subtitle, false, null)) return SubtitleAddition.ADDED;
-        long positionMs = player.getCurrentPosition();
-        if (!session.libassSubtitleController().replaceSourcePreservingTrackSelections(() -> setMediaItem(spec, positionMs))) return SubtitleAddition.REJECTED;
-        player.prepare();
-        return SubtitleAddition.SOURCE_REPLACED;
+    public boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
+        return player.addSideloadedSubtitle(subtitle, false, group -> onCompleted.accept(group == null ? null : new TrackSelectionOverride(group, 0)));
     }
 
     @Override
     public void setEnding(long endingMs) {
-        if (spec != null) spec.setEnding(endingMs);
-        if (preloadSpec != null) preloadSpec.setEnding(endingMs);
         if (endingSource != null) endingSource.setEndTrimDurationMs(endingMs);
-        if (preloadEndingSource != null) preloadEndingSource.setEndTrimDurationMs(endingMs);
+        preloadQueue.setEndTrimDurationMs(endingMs);
     }
 
     @Override
@@ -363,45 +362,40 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         if (navigation.isStarted() || player.getMediaItemCount() == 0 || player.getPlaybackState() == Player.STATE_IDLE || player.isCurrentMediaItemLive()) return false;
         MediaItem item = MediaItemFactory.from(spec);
         if (IsoDiscPreparation.isIso(item)) return false;
-        clearPreload();
+        preloadQueue.expect(item);
         preloadSpec = spec;
-        preloadItem = item;
-        session.preload(item, startPositionMs, () -> onPreloadReady(item, spec, startPositionMs), () -> onPreloadError(item, onError));
+        session.preload(item, startPositionMs, source -> onPreloadReady(item, source, startPositionMs), () -> onPreloadError(item, onError));
         return true;
     }
 
-    private void onPreloadReady(MediaItem item, PlaySpec spec, long startPositionMs) {
-        if (preloadItem != item || preloadAttached || player.getPlaybackState() == Player.STATE_IDLE || player.getPlaybackState() == Player.STATE_ENDED) return;
-        preloadAttached = true;
-        preloadEndingSource = new EndTrimMediaSource(session.createMediaSource(item), spec.getEnding());
-        player.addMediaSource(new DefaultPositionMediaSource(preloadEndingSource, startPositionMs));
+    private void onPreloadReady(MediaItem item, MediaSource source, long startPositionMs) {
+        if (preloadQueue.isExpected(item)) preloadQueue.enqueue(item, source, startPositionMs, preloadSpec.getEnding());
     }
 
     private void onPreloadError(MediaItem item, Runnable onError) {
-        if (preloadItem != item) return;
+        if (!preloadQueue.isExpected(item)) return;
         clearPreload();
         onError.run();
     }
 
     @Override
     public boolean seekToNext() {
-        int index = player.getCurrentMediaItemIndex() + 1;
-        if (!preloadAttached || preloadItem == null || index >= player.getMediaItemCount() || !preloadItem.equals(player.getMediaItemAt(index))) return false;
-        player.seekToPreloadedMediaItem(index, session.getPreloadStartPositionMs());
-        return true;
+        return preloadQueue.seekToNext();
+    }
+
+    public boolean updatePreloadedStartPosition(long positionMs) {
+        return preloadQueue.setDefaultPositionMs(positionMs);
     }
 
     @Override
     @Nullable
     public PlaySpec consumePreload(MediaItem item) {
-        if (!preloadAttached || player.getCurrentMediaItemIndex() <= 0 || preloadItem == null || !preloadItem.equals(item)) return null;
-        spec = preloadSpec;
+        EndTrimMediaSource consumed = preloadQueue.consume(item);
+        if (consumed == null) return null;
+        PlaySpec spec = preloadSpec;
         cancelPendingSubtitleSelection();
-        endingSource = preloadEndingSource;
-        preloadEndingSource = null;
+        endingSource = consumed;
         preloadSpec = null;
-        preloadItem = null;
-        preloadAttached = false;
         session.detachPreload();
         prepareForNewMedia();
         effect.applyAudioEffect();
@@ -423,12 +417,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     private void clearPreloadQueue() {
-        preloadEndingSource = null;
         preloadSpec = null;
-        preloadItem = null;
-        preloadAttached = false;
-        int index = player.getCurrentMediaItemIndex() + 1;
-        if (index < player.getMediaItemCount()) player.removeMediaItems(index, player.getMediaItemCount());
+        preloadQueue.clear();
     }
 
     @Override
@@ -505,7 +495,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public void stop() {
         cancelPendingSubtitleSelection();
-        clearPreloadQueue();
+        clearPreload();
         preload.stop();
         if (navigation.isStarted()) navigation.close();
         player.stop();
