@@ -9,8 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="@dimen/playback_dialog_spacing"
-        android:paddingBottom="16dp">
+        android:paddingTop="@dimen/playback_dialog_spacing">
 
         <FrameLayout
             android:id="@+id/translationEnabledRow"

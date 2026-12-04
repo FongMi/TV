@@ -8,6 +8,7 @@
         android:id="@+id/serviceActions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
         android:orientation="horizontal"
         android:paddingStart="@dimen/playback_dialog_inset"
         android:paddingEnd="@dimen/playback_dialog_inset"
