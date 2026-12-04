@@ -93,6 +93,10 @@ public interface VodPlaybackHost {
 
     boolean preloadPlayback(Result result, long startPositionMs, MediaMetadata metadata, VodPlayRequest request);
 
+    default boolean updatePreloadedStartPosition(VodPlayRequest request, long positionMs) {
+        return false;
+    }
+
     default boolean seekToPreloaded(VodPlayRequest request) {
         return false;
     }
