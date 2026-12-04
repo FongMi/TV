@@ -3,6 +3,7 @@ package com.fongmi.android.tv.player.extractor;
 import android.content.ContentResolver;
 import android.net.Uri;
 
+import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Result;
@@ -25,7 +26,10 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.regex.Pattern;
 
 import okhttp3.Headers;
@@ -34,8 +38,11 @@ import okhttp3.Request;
 public class Thunder implements Source.Extractor {
 
     private static final List<String> SCHEMES = List.of("magnet", "thunder", "ed2k", "ftp");
+    private static final int SDK_TASK_CAPACITY = 20;
+    private static final int PLAYBACK_TASK_CAPACITY = 2;
     private ThunderRuntime runtime;
-    private ThunderRuntime.Task taskId;
+    private PlaybackTask playing;
+    private PlaybackTask pending;
 
     private ThunderRuntime runtime() {
         if (runtime == null) runtime = RuntimeModule.THUNDER.entry(ThunderRuntime.class);
@@ -116,34 +123,46 @@ public class Thunder implements Source.Extractor {
         if (Thread.currentThread().isInterrupted()) throw new CancellationException();
         Uri uri = UriUtil.uri(url);
         Selection selection = "magnet".equals(UriUtil.scheme(uri)) ? getSelection(uri) : null;
-        ThunderRuntime.Task task = createTask(url, selection);
+        PlaybackTask task = createTask(url, selection);
         try {
             if (selection != null) return waitTorrentTask(task, selection);
-            synchronized (this) {
-                if (taskId != task || Thread.currentThread().isInterrupted()) throw new CancellationException();
-                return runtime().getLocalUrl(task.getSaveFile());
-            }
-        } catch (Exception e) {
+            return publish(task, task.handle().getSaveFile());
+        } catch (Exception | Error e) {
             stopFailedTask(task, e);
             throw e;
         }
     }
 
-    private synchronized void stopFailedTask(ThunderRuntime.Task task, Exception error) {
-        if (taskId == task) {
-            try {
-                stop();
-            } catch (Exception cleanup) {
-                error.addSuppressed(cleanup);
-            }
+    private synchronized void stopFailedTask(PlaybackTask task, Throwable error) {
+        if (pending != task) return;
+        try {
+            cancelPending();
+        } catch (RuntimeException | Error cleanup) {
+            error.addSuppressed(cleanup);
         }
     }
 
-    private synchronized ThunderRuntime.Task createTask(String url, Selection selection) {
+    private synchronized PlaybackTask createTask(String url, Selection selection) throws IOException {
         if (Thread.currentThread().isInterrupted()) throw new CancellationException();
-        stop();
-        if (selection != null) return taskId = runtime().addTorrentTask(selection.torrent(), selection.torrent().getParentFile(), selection.index());
-        return taskId = runtime().addThunderTask(url, Path.thunder(Crypto.md5(url)));
+        File directory = selection == null ? Path.thunder(Crypto.md5(url)).getCanonicalFile() : selection.torrent().getParentFile();
+        cancelPending();
+        if (playing != null && playing.directory().equals(directory)) stopPlaying(false);
+        ThunderRuntime.Task task = selection == null ? runtime().addThunderTask(url, directory) : runtime().addTorrentTask(selection.torrent(), directory, selection.index());
+        return pending = new PlaybackTask(task, directory);
+    }
+
+    private void requirePending(PlaybackTask task) {
+        if (pending != task || Thread.currentThread().isInterrupted()) throw new CancellationException();
+    }
+
+    private synchronized String publish(PlaybackTask task, File file) {
+        requirePending(task);
+        String url = runtime().getLocalUrl(file);
+        requirePending(task);
+        stopPlaying(true);
+        playing = task;
+        pending = null;
+        return url;
     }
 
     private Selection getSelection(Uri uri) throws IOException {
@@ -160,16 +179,29 @@ public class Thunder implements Source.Extractor {
         return new Selection(torrent, media, index);
     }
 
-    private String waitTorrentTask(ThunderRuntime.Task task, Selection selection) throws Exception {
-        for (int i = 0; i < 100; i++) {
-            synchronized (this) {
-                if (taskId != task || Thread.currentThread().isInterrupted()) throw new CancellationException();
-                ThunderRuntime.Status info = runtime().getTaskInfo(task);
-                if (info.taskStatus() == 3) throw new ExtractException(info.errorMessage());
-                info = runtime().getBtSubTaskInfo(task, selection.index());
-                if (info.taskStatus() == 3) throw new ExtractException(info.errorMessage());
-                if (info.taskStatus() != 0) return runtime().getLocalUrl(selection.media());
-            }
+    private String waitTorrentTask(PlaybackTask task, Selection selection) throws Exception {
+        return awaitTask(() -> pollTorrentTask(task, selection));
+    }
+
+    private synchronized String pollTorrentTask(PlaybackTask task, Selection selection) throws ExtractException {
+        requirePending(task);
+        ThunderRuntime runtime = runtime();
+        taskStatus(runtime.getTaskInfo(task.handle()));
+        return taskStatus(runtime.getBtSubTaskInfo(task.handle(), selection.index())) == 0 ? null : publish(task, selection.media());
+    }
+
+    private static int taskStatus(ThunderRuntime.Status status) throws ExtractException {
+        if (status.taskStatus() == 3) throw new ExtractException(status.errorMessage());
+        return status.taskStatus();
+    }
+
+    private static <T> T awaitTask(Callable<T> poll) throws Exception {
+        long start = System.nanoTime();
+        long timeout = TimeUnit.MILLISECONDS.toNanos(Constant.TIMEOUT_VOD);
+        while (System.nanoTime() - start < timeout) {
+            if (Thread.currentThread().isInterrupted()) throw new InterruptedException();
+            T value = poll.call();
+            if (value != null) return value;
             Thread.sleep(100);
         }
         throw new ExtractException(ResUtil.getString(R.string.error_play_timeout));
@@ -177,10 +209,32 @@ public class Thunder implements Source.Extractor {
 
     @Override
     public synchronized void stop() {
-        if (taskId == null) return;
-        ThunderRuntime.Task task = taskId;
-        taskId = null;
-        runtime.deleteTask(task);
+        try {
+            cancelPending();
+        } catch (RuntimeException | Error error) {
+            try {
+                stopPlaying(true);
+            } catch (RuntimeException | Error cleanup) {
+                error.addSuppressed(cleanup);
+            }
+            throw error;
+        }
+        stopPlaying(true);
+    }
+
+    synchronized void cancelPending() {
+        if (pending == null) return;
+        PlaybackTask task = pending;
+        pending = null;
+        runtime.deleteTask(task.handle());
+    }
+
+    private void stopPlaying(boolean delete) {
+        if (playing == null) return;
+        PlaybackTask task = playing;
+        playing = null;
+        if (delete) runtime.deleteTask(task.handle());
+        else runtime.stopTask(task.handle());
     }
 
     @Override
@@ -211,11 +265,15 @@ public class Thunder implements Source.Extractor {
     private record Selection(File torrent, File media, int index) {
     }
 
+    private record PlaybackTask(ThunderRuntime.Task handle, File directory) {
+    }
+
     public record Parser(String url, Result result) implements Callable<List<Episode>> {
 
         private static final Pattern PATTERN = Pattern.compile("^(magnet|thunder|ed2k):.*", Pattern.CASE_INSENSITIVE);
         private static final Pattern MAGNET = Pattern.compile("^magnet:/*\\?", Pattern.CASE_INSENSITIVE);
-        private static final Semaphore PARSE_LOCK = new Semaphore(1, true);
+        private static final ConcurrentHashMap<File, ParseLock> PARSE_LOCKS = new ConcurrentHashMap<>();
+        private static final Semaphore METADATA_TASKS = new Semaphore(SDK_TASK_CAPACITY - PLAYBACK_TASK_CAPACITY, true);
 
         private static boolean isRawMagnet(String url) {
             return MAGNET.matcher(url).find();
@@ -251,24 +309,50 @@ public class Thunder implements Source.Extractor {
         @Override
         public List<Episode> call() throws Exception {
             if (Thread.interrupted()) throw new InterruptedException();
-            if (!isRawMagnet(url) && !"thunder".equals(UriUtil.scheme(url))) return parseEpisodes();
-            PARSE_LOCK.acquire();
+            File directory = Path.thunder(Crypto.md5(url)).getCanonicalFile();
+            ParseLock lock = retainParseLock(directory);
             try {
-                return parseEpisodes();
+                return parseLocked(directory, lock);
             } finally {
-                PARSE_LOCK.release();
+                PARSE_LOCKS.computeIfPresent(directory, (path, current) -> --current.users == 0 ? null : current);
             }
         }
 
-        private List<Episode> parseEpisodes() throws Exception {
+        private static ParseLock retainParseLock(File directory) {
+            return PARSE_LOCKS.compute(directory, (path, lock) -> {
+                if (lock == null) lock = new ParseLock();
+                lock.users++;
+                return lock;
+            });
+        }
+
+        private List<Episode> parseLocked(File directory, ParseLock lock) throws Exception {
+            lock.mutex.lockInterruptibly();
+            try {
+                return parseWithCapacity(directory);
+            } finally {
+                lock.mutex.unlock();
+            }
+        }
+
+        private List<Episode> parseWithCapacity(File directory) throws Exception {
+            if (!isRawMagnet(url) && !"thunder".equals(UriUtil.scheme(url))) return parseEpisodes(directory);
+            METADATA_TASKS.acquire();
+            try {
+                return parseEpisodes(directory);
+            } finally {
+                METADATA_TASKS.release();
+            }
+        }
+
+        private List<Episode> parseEpisodes(File directory) throws Exception {
             ThunderRuntime runtime = RuntimeModule.THUNDER.entry(ThunderRuntime.class);
-            File directory = Path.thunder(Crypto.md5(url));
             if (ContentResolver.SCHEME_CONTENT.equals(UriUtil.scheme(url))) return readEpisodes(runtime, importTorrent(directory));
             ThunderRuntime.Task taskId = runtime.parse(url, directory);
-            Exception failure = null;
+            Throwable failure = null;
             try {
                 return readTaskEpisodes(runtime, taskId);
-            } catch (Exception e) {
+            } catch (Exception | Error e) {
                 failure = e;
                 throw e;
             } finally {
@@ -283,10 +367,10 @@ public class Thunder implements Source.Extractor {
             return readEpisodes(runtime, resolveTorrent(runtime, taskId, torrent));
         }
 
-        private void stopParseTask(ThunderRuntime runtime, ThunderRuntime.Task taskId, Exception failure) throws Exception {
+        private void stopParseTask(ThunderRuntime runtime, ThunderRuntime.Task taskId, Throwable failure) {
             try {
                 runtime.stopTask(taskId);
-            } catch (Exception e) {
+            } catch (RuntimeException | Error e) {
                 if (failure == null) throw e;
                 failure.addSuppressed(e);
             }
@@ -299,8 +383,8 @@ public class Thunder implements Source.Extractor {
         }
 
         private File resolveTorrent(ThunderRuntime runtime, ThunderRuntime.Task taskId, boolean torrent) throws Exception {
-            if (torrent && taskId.getRealUrl().startsWith("http")) downloadTorrent(taskId);
-            if (!torrent) waitDone(runtime, taskId);
+            if (!torrent) return awaitTask(() -> taskStatus(runtime.getTaskInfo(taskId)) == 2 ? taskId.getSaveFile() : null);
+            if (taskId.getRealUrl().startsWith("http")) downloadTorrent(taskId);
             return taskId.getSaveFile();
         }
 
@@ -317,14 +401,10 @@ public class Thunder implements Source.Extractor {
             return runtime.getTorrentInfo(torrent).stream().map(this::create).toList();
         }
 
-        private void waitDone(ThunderRuntime runtime, ThunderRuntime.Task taskId) throws Exception {
-            for (int i = 0; i < 100; i++) {
-                ThunderRuntime.Status info = runtime.getTaskInfo(taskId);
-                if (info.taskStatus() == 3) throw new ExtractException(info.errorMessage());
-                if (info.taskStatus() == 2) return;
-                Thread.sleep(100);
-            }
-            throw new ExtractException(ResUtil.getString(R.string.error_play_timeout));
+        private static final class ParseLock {
+
+            private final ReentrantLock mutex = new ReentrantLock(true);
+            private int users;
         }
     }
 }
