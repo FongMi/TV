@@ -675,12 +675,12 @@ public class PlayerManager implements ParseCallback {
         stopAudioSubtitleTranslation();
     }
 
-    public boolean hasActiveSubtitleTranslation() {
-        return getSubtitleTranslationProgress() != null || isLiveSubtitleTranslationRunning() || isAudioSubtitleTranslationEnabled() || isTranslatedTrackSelected();
+    public boolean hasActiveTextSubtitleTranslation() {
+        return getSubtitleTranslationProgress() != null || isLiveSubtitleTranslationRunning() || isTranslatedTrackSelected();
     }
 
-    public void stopPlaybackTranslation() {
-        cancelSubtitleTranslation();
+    public void stopTextSubtitleTranslation() {
+        cancelTextSubtitleTranslation();
         restoreSelectedTranslatedTracks();
     }
 
@@ -976,7 +976,7 @@ public class PlayerManager implements ParseCallback {
         return engine == null ? null : engine.getAudioSubtitleTranslation();
     }
 
-    private void stopAudioSubtitleTranslation() {
+    public void stopAudioSubtitleTranslation() {
         boolean active = isAudioSubtitleTranslationEnabled();
         audioEpisodeTranslation = null;
         audioTranslationRun = null;
