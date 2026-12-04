@@ -1,15 +1,12 @@
 package com.fongmi.android.tv.player.subtitle;
 
-import static java.util.concurrent.TimeUnit.MICROSECONDS;
-import static java.util.concurrent.TimeUnit.MILLISECONDS;
-
 import androidx.media3.common.text.SubtitleContent;
+import androidx.media3.common.text.WebvttWriter;
 
 import java.io.IOException;
 import java.io.Writer;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -24,11 +21,11 @@ final class TranslatedSubtitleWriter {
         if (source.state != SubtitleContent.State.COMPLETE || source.entries.isEmpty()) throw new IOException("No complete subtitle source");
         Set<String> unique = collectTexts(source, cancellation);
         Map<String, String> translations = translate(unique, language, provider, cancellation, progress);
-        output.write("WEBVTT\n\n");
+        WebvttWriter writer = new WebvttWriter(output);
         for (SubtitleContent.Entry entry : source.entries) {
             cancellation.check();
             String text = translations.get(entry.text.strip());
-            if (text != null) writeCue(output, entry, text);
+            if (text != null) writer.writeCue(entry.startTimeUs, entry.endTimeUs, text);
         }
     }
 
@@ -52,21 +49,5 @@ final class TranslatedSubtitleWriter {
             progress.update(translations.size(), unique.size());
         }
         return translations;
-    }
-
-    private static void writeCue(Writer output, SubtitleContent.Entry entry, String text) throws IOException {
-        long startMs = MICROSECONDS.toMillis(entry.startTimeUs);
-        long endMs = Math.max(startMs + 1, MICROSECONDS.toMillis(entry.endTimeUs));
-        output.write(timestamp(startMs) + " --> " + timestamp(endMs) + "\n");
-        for (String line : text.split("\\R")) if (!line.isBlank()) output.write(line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;") + "\n");
-        output.write("\n");
-    }
-
-    private static String timestamp(long timeMs) {
-        long hours = MILLISECONDS.toHours(timeMs);
-        long minutes = MILLISECONDS.toMinutes(timeMs) % 60;
-        long seconds = MILLISECONDS.toSeconds(timeMs) % 60;
-        long millis = timeMs % 1000;
-        return String.format(Locale.ROOT, "%02d:%02d:%02d.%03d", hours, minutes, seconds, millis);
     }
 }

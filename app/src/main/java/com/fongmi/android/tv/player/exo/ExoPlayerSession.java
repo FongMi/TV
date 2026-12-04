@@ -8,9 +8,11 @@ import androidx.media3.common.C;
 import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.util.Consumer;
 import androidx.media3.common.util.NullableType;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.DecoderManager;
@@ -33,7 +35,6 @@ import androidx.media3.exoplayer.trackselection.TrackSelector;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.Track;
-import com.fongmi.android.tv.player.subtitle.AndroidFontConfig;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.player.subtitle.SubtitleFileContent;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
@@ -75,7 +76,7 @@ final class ExoPlayerSession {
     @Nullable
     private PreloadRequest preloadRequest;
 
-    ExoPlayerSession(AudioProcessor audioProcessor) {
+    ExoPlayerSession(AudioProcessor audioProcessor, PriorityTaskManager priorityTaskManager) {
         this.audioPassThrough = OutputSetting.isAudioPassThrough();
         this.dolbyVisionOutputPolicy = OutputSetting.getDolbyVisionOutputPolicy();
         this.initialMotionFps = OutputSetting.getMotionFps();
@@ -92,7 +93,7 @@ final class ExoPlayerSession {
         DefaultPreloadManager.Builder builder = createPreloadManagerBuilder(audioProcessor, secondaryTextTrackSelectorFactory, secondaryTextOutput);
         this.preloadManager = builder.build();
         this.preloadManager.addListener(new PreloadListener());
-        this.player = ExoUtil.buildPlayer(builder);
+        this.player = ExoUtil.buildPlayer(builder, priorityTaskManager);
         this.motionController = new FfmpegMotionInterpolationController(player);
         this.subtitleTranscriptSession.setPlayer(player);
         this.decoderManager.attach(player);
@@ -177,13 +178,11 @@ final class ExoPlayerSession {
     }
 
     void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
-        if (trackType != C.TRACK_TYPE_AUDIO && trackType != C.TRACK_TYPE_VIDEO) return;
-        clearPreload();
         if (trackType == C.TRACK_TYPE_AUDIO) decoderManager.selectAudioDecoder(mode);
-        else decoderManager.selectVideoDecoder(mode);
+        else if (trackType == C.TRACK_TYPE_VIDEO) decoderManager.selectVideoDecoder(mode);
     }
 
-    void preload(MediaItem mediaItem, long startPositionMs, Runnable onReady, Runnable onError) {
+    void preload(MediaItem mediaItem, long startPositionMs, Consumer<MediaSource> onReady, Runnable onError) {
         PreloadRequest request = new PreloadRequest(mediaItem, Math.max(0, startPositionMs), onReady, onError);
         clearPreload();
         preloadAudioSelection.set(mediaItem, findAudioPreference(mediaItem));
@@ -196,9 +195,7 @@ final class ExoPlayerSession {
 
     void updatePreloadAudioPreference() {
         PreloadRequest request = preloadRequest;
-        if (request == null) return;
-        preloadAudioSelection.update(request.mediaItem(), findAudioPreference(request.mediaItem()));
-        preloadManager.invalidate();
+        if (request != null) preloadAudioSelection.update(request.mediaItem(), findAudioPreference(request.mediaItem()));
     }
 
     @Nullable
@@ -252,7 +249,7 @@ final class ExoPlayerSession {
         libassPlaybackSession.close();
     }
 
-    long getPreloadStartPositionMs() {
+    private long getPreloadStartPositionMs() {
         return preloadRequest == null ? 0 : preloadRequest.startPositionMs();
     }
 
@@ -261,7 +258,7 @@ final class ExoPlayerSession {
     }
 
     private static LibassPlaybackSession createLibassPlaybackSession() {
-        File fontConfig = AndroidFontConfig.prepare();
+        File fontConfig = ExternalFont.prepareAndroidFontConfig();
         String fontConfigPath = fontConfig != null && fontConfig.length() > 0 ? fontConfig.getAbsolutePath() : null;
         ExternalFont.Item font = SubtitleSetting.getFont();
         String fontFamily = font == null ? null : font.familyName();
@@ -285,8 +282,10 @@ final class ExoPlayerSession {
         private void onPreloadReady(MediaItem mediaItem) {
             PreloadRequest request = preloadRequest;
             if (request == null || !mediaItem.equals(request.mediaItem())) return;
+            MediaSource source = preloadManager.getMediaSource(request.mediaItem());
+            if (source == null) return;
             Log.d(TAG, "Preload ready");
-            request.onReady().run();
+            request.onReady().accept(source);
         }
 
         @Override
@@ -299,7 +298,7 @@ final class ExoPlayerSession {
         }
     }
 
-    private record PreloadRequest(MediaItem mediaItem, long startPositionMs, Runnable onReady, Runnable onError) {
+    private record PreloadRequest(MediaItem mediaItem, long startPositionMs, Consumer<MediaSource> onReady, Runnable onError) {
     }
 
 }
