@@ -23,6 +23,7 @@ public final class AudioTranslationServiceForm {
     private final ViewTranslationServiceBinding binding;
     private final AudioTranslationService service;
     private final Credentials original;
+    private final Credentials displayed;
     @Nullable private TextView testAction;
     @Nullable private AudioTranslationProbe probe;
     private boolean modelErrorVisible;
@@ -30,20 +31,22 @@ public final class AudioTranslationServiceForm {
     public AudioTranslationServiceForm(ViewTranslationServiceBinding binding, AudioTranslationService service) {
         this.binding = binding;
         this.service = service;
+        ServiceOption option = AudioTranslationSetting.getOption(service);
         original = AudioTranslationSetting.getLocalCredentials(service);
-        bindEnabled();
+        displayed = option.credentials();
+        bindEnabled(option.enabled());
         bindCredentials();
         bindEdits();
     }
 
-    private void bindEnabled() {
-        binding.translationEnabled.setChecked(AudioTranslationSetting.isEnabled(service));
+    private void bindEnabled(boolean enabled) {
+        binding.translationEnabled.setChecked(enabled);
         binding.translationEnabledRow.setOnClickListener(view -> binding.translationEnabled.performClick());
         binding.translationEnabled.setOnCheckedChangeListener((button, checked) -> clearValidationErrors());
     }
 
     private void bindCredentials() {
-        binding.translationKey.setText(original.key());
+        binding.translationKey.setText(displayed.key());
         if (service == AudioTranslationService.CLOUDFLARE) bindCloudflareCredentials();
     }
 
@@ -59,11 +62,12 @@ public final class AudioTranslationServiceForm {
     private void bindCloudflareCredentials() {
         binding.translationKeyInput.setHint(R.string.translation_cloudflare_token);
         binding.translationAccountInput.setVisibility(View.VISIBLE);
-        binding.translationAccount.setText(original.account());
+        binding.translationAccount.setText(displayed.account());
     }
 
     private Credentials readCredentials() {
-        return new Credentials(value(binding.translationKey), value(binding.translationAccount));
+        Credentials draft = new Credentials(value(binding.translationKey), value(binding.translationAccount));
+        return draft.equals(displayed) ? original : draft;
     }
 
     public boolean save() {
