@@ -38,7 +38,8 @@ public final class TranslationServiceForm {
     private final ViewTranslationServiceBinding binding;
     private final Context context;
     private final Service service;
-    private final String localEndpoint;
+    private final Config original;
+    private final Config displayed;
     private final Runnable modelRefresh = this::refreshModels;
     @Nullable private final Runnable onChanged;
     private List<ModelOption> modelOptions = List.of();
@@ -56,10 +57,10 @@ public final class TranslationServiceForm {
         this.onChanged = onChanged;
         context = binding.getRoot().getContext();
         ServiceOption option = SubtitleTranslationSetting.getOption(service);
-        Config local = SubtitleTranslationSetting.getLocalConfig(service);
-        localEndpoint = local.endpoint();
+        original = SubtitleTranslationSetting.getLocalConfig(service);
+        displayed = option.config();
         binding.translationEnabled.setChecked(option.enabled());
-        bindConfig(local);
+        bindConfig();
         bindEvents();
     }
 
@@ -83,16 +84,16 @@ public final class TranslationServiceForm {
         onConfigChanged();
     }
 
-    private void bindConfig(Config config) {
-        selectedModel = config.model();
-        binding.translationKey.setText(config.key());
+    private void bindConfig() {
+        selectedModel = original.model();
+        binding.translationKey.setText(displayed.key());
         boolean showDetails = service.hasKey() || service.hasModel() || service == Service.CHATGPT;
         binding.translationCredentials.setVisibility(showDetails ? View.VISIBLE : View.GONE);
         binding.translationKeyInput.setVisibility(service.hasKey() ? View.VISIBLE : View.GONE);
         binding.translationModel.setVisibility(service.hasModel() ? View.VISIBLE : View.GONE);
         if (service == Service.CLOUDFLARE) {
             binding.translationKeyInput.setHint(context.getString(R.string.translation_cloudflare_token));
-            binding.translationAccount.setText(config.endpoint());
+            binding.translationAccount.setText(displayed.endpoint());
             binding.translationAccountInput.setVisibility(View.VISIBLE);
         }
         updateModelLabel();
@@ -286,8 +287,10 @@ public final class TranslationServiceForm {
 
     private Config readConfig() {
         String model = selectedModel == null ? value(binding.translationCustomModel) : selectedModel;
-        String endpoint = service == Service.CLOUDFLARE ? value(binding.translationAccount) : localEndpoint;
-        return new Config(service, endpoint, value(binding.translationKey), model);
+        String endpoint = service == Service.CLOUDFLARE ? value(binding.translationAccount) : original.endpoint();
+        Config draft = new Config(service, endpoint, value(binding.translationKey), model);
+        boolean connectionUnchanged = draft.key().equals(displayed.key()) && (service != Service.CLOUDFLARE || draft.endpoint().equals(displayed.endpoint()));
+        return connectionUnchanged ? new Config(service, original.endpoint(), original.key(), model) : draft;
     }
 
     private static String value(TextInputEditText field) {
