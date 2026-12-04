@@ -51,7 +51,6 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     private DialogTrackBinding binding;
     private PlayerManager player;
     @Nullable private Player translationSource;
-    @Nullable private Runnable stopObservingAudioOutput;
     private Uri pendingSubtitle;
     private int type;
 
@@ -116,6 +115,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         binding.setting.setVisibility(hasSetting() ? View.VISIBLE : View.GONE);
         binding.setting.setContentDescription(getString(getSettingText()));
         binding.content.setVisibility(type == C.TRACK_TYPE_TEXT ? View.VISIBLE : View.GONE);
+        binding.translate.setContentDescription(getText(type == C.TRACK_TYPE_AUDIO ? R.string.translation_current_audio : R.string.translation_current_subtitles));
         binding.title.setText(ResUtil.getStringArray(R.array.select_track)[type - 1]);
         updateTranslationVisibility();
         observeTranslationAvailability();
@@ -123,27 +123,24 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void observeTranslationAvailability() {
-        if (type != C.TRACK_TYPE_TEXT || player.isReleased()) return;
+        if ((type != C.TRACK_TYPE_TEXT && type != C.TRACK_TYPE_AUDIO) || player.isReleased()) return;
         translationSource = player.getPlayer();
         translationSource.addListener(this);
-        stopObservingAudioOutput = player.observeAudioOutput(() -> App.post(this::updateTranslationVisibility));
     }
 
     private void stopObservingTranslationAvailability() {
         if (translationSource != null) translationSource.removeListener(this);
-        if (stopObservingAudioOutput != null) stopObservingAudioOutput.run();
         translationSource = null;
-        stopObservingAudioOutput = null;
     }
 
     @Override
     public void onEvents(Player source, Player.Events events) {
-        if (source == translationSource && events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED)) updateTranslationVisibility();
+        if (source == translationSource && events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) updateTranslationVisibility();
     }
 
     private void updateTranslationVisibility() {
         if (binding == null || player == null) return;
-        boolean visible = type == C.TRACK_TYPE_TEXT && SubtitleTranslationDialog.canShow(player);
+        boolean visible = TrackTranslationDialog.canShow(player, type);
         boolean restoreFocus = !visible && binding.translate.hasFocus();
         binding.translate.setVisibility(visible ? View.VISIBLE : View.GONE);
         if (restoreFocus) binding.setting.requestFocus();
@@ -203,7 +200,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
 
     private void onTranslate(View view) {
         if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
-        if (SubtitleTranslationDialog.show((PlaybackActivity) requireActivity(), player)) dismissNow();
+        if (TrackTranslationDialog.show((PlaybackActivity) requireActivity(), player, type)) dismissNow();
         else updateTranslationVisibility();
     }
 
