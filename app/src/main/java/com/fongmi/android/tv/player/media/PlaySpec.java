@@ -115,7 +115,8 @@ public class PlaySpec {
     }
 
     public Uri getUri() {
-        return UriUtil.uri(auth == null ? url : auth.getUrl(url, headers == null ? Map.of() : headers));
+        String source = auth == null ? url : auth.getUrl(url, headers == null ? Map.of() : headers);
+        return ConcatenatingUrl.matches(source) ? Uri.parse(source) : UriUtil.uri(source);
     }
 
     public Auth.Context getAuth() {
@@ -183,11 +184,6 @@ public class PlaySpec {
 
     public void addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle) {
         translatedSubtitles.add(subtitle);
-    }
-
-    public void removeTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle) {
-        translatedSubtitles.remove(subtitle);
-        subtitleTranslations.values().removeIf(subtitle::equals);
     }
 
     public void rememberSubtitleTranslation(SubtitleTranslation.Source source, String language, MediaItem.SubtitleConfiguration subtitle) {
