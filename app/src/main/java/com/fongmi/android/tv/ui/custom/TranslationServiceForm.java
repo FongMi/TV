@@ -16,6 +16,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ViewTranslationServiceBinding;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslationProbe;
+import com.fongmi.android.tv.setting.CustomTranslationSetting.Mode;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
@@ -40,6 +41,7 @@ public final class TranslationServiceForm {
     private final Service service;
     private final Config original;
     private final Config displayed;
+    @Nullable private final CustomTranslationServiceForm custom;
     private final Runnable modelRefresh = this::refreshModels;
     @Nullable private final Runnable onChanged;
     private List<ModelOption> modelOptions = List.of();
@@ -59,7 +61,8 @@ public final class TranslationServiceForm {
         ServiceOption option = SubtitleTranslationSetting.getOption(service);
         original = SubtitleTranslationSetting.getLocalConfig(service);
         displayed = option.config();
-        binding.translationEnabled.setChecked(option.enabled());
+        custom = service == Service.CUSTOM ? new CustomTranslationServiceForm(binding, Mode.SUBTITLE) : null;
+        if (custom == null) binding.translationEnabled.setChecked(option.enabled());
         bindConfig();
         bindEvents();
     }
@@ -86,7 +89,7 @@ public final class TranslationServiceForm {
 
     private void bindConfig() {
         selectedModel = original.model();
-        binding.translationKey.setText(displayed.key());
+        if (custom == null) binding.translationKey.setText(displayed.key());
         boolean showDetails = service.hasKey() || service.hasModel() || service == Service.CHATGPT;
         binding.translationCredentials.setVisibility(showDetails ? View.VISIBLE : View.GONE);
         binding.translationKeyInput.setVisibility(service.hasKey() ? View.VISIBLE : View.GONE);
@@ -286,10 +289,12 @@ public final class TranslationServiceForm {
     }
 
     private Config readConfig() {
+        if (custom != null) return custom.readConfig();
         String model = selectedModel == null ? value(binding.translationCustomModel) : selectedModel;
-        String endpoint = service == Service.CLOUDFLARE ? value(binding.translationAccount) : original.endpoint();
+        boolean editableEndpoint = service == Service.CLOUDFLARE;
+        String endpoint = editableEndpoint ? value(binding.translationAccount) : original.endpoint();
         Config draft = new Config(service, endpoint, value(binding.translationKey), model);
-        boolean connectionUnchanged = draft.key().equals(displayed.key()) && (service != Service.CLOUDFLARE || draft.endpoint().equals(displayed.endpoint()));
+        boolean connectionUnchanged = draft.key().equals(displayed.key()) && (!editableEndpoint || draft.endpoint().equals(displayed.endpoint()));
         return connectionUnchanged ? new Config(service, original.endpoint(), original.key(), model) : draft;
     }
 
@@ -310,10 +315,14 @@ public final class TranslationServiceForm {
 
     public boolean save() {
         if (signIn != null || signingOut) return false;
-        Config config = readConfig();
         boolean enabled = binding.translationEnabled.isChecked();
-        if (enabled && !validate(SubtitleTranslationSetting.resolve(config))) return false;
-        SubtitleTranslationSetting.putConfig(config, enabled);
+        if (custom != null) {
+            if (!custom.save(enabled)) return false;
+        } else {
+            Config config = readConfig();
+            if (enabled && !validate(SubtitleTranslationSetting.resolve(config))) return false;
+            SubtitleTranslationSetting.putConfig(config, enabled);
+        }
         notifyChanged();
         return true;
     }
@@ -351,27 +360,29 @@ public final class TranslationServiceForm {
         }
         if (signIn != null || signingOut) return;
         clearTest();
+        if (custom != null && !custom.checkCurrent()) return;
         Config config = SubtitleTranslationSetting.resolve(readConfig());
         if (!validate(config)) return;
+        String language = SubtitleTranslationSetting.getTargetLanguage();
         Util.hideKeyboard(view);
         SubtitleTranslationProbe task = new SubtitleTranslationProbe();
         probe = task;
         updateTestAction();
         showFeedback(context.getString(R.string.module_testing), false);
-        new Thread(() -> runTest(task, config), "Subtitle translation test").start();
+        new Thread(() -> runTest(task, config, language), "Subtitle translation test").start();
     }
 
-    private void runTest(SubtitleTranslationProbe task, Config config) {
-        SubtitleTranslationProbe.Result result = task.run(config);
-        App.post(() -> showTestResult(task, result));
+    private void runTest(SubtitleTranslationProbe task, Config config, String language) {
+        SubtitleTranslationProbe.Result result = task.run(config, language);
+        App.post(() -> showTestResult(task, result, language));
     }
 
-    private void showTestResult(SubtitleTranslationProbe task, SubtitleTranslationProbe.Result result) {
+    private void showTestResult(SubtitleTranslationProbe task, SubtitleTranslationProbe.Result result, String language) {
         if (probe != task) return;
         probe = null;
         updateTestAction();
         if (result.error() != 0) showFeedback(context.getString(result.error()), true);
-        else showFeedback(context.getString(R.string.translation_test_result, SubtitleTranslationProbe.SAMPLE, result.translation()), false);
+        else showFeedback(context.getString(R.string.translation_test_result, SubtitleTranslationProbe.sample(language), result.translation()), false);
     }
 
     private void showFeedback(CharSequence text, boolean error) {
@@ -387,10 +398,7 @@ public final class TranslationServiceForm {
 
     private void showError(SubtitleTranslationSetting.Field error) {
         switch (error) {
-            case ENDPOINT -> {
-                if (service == Service.CLOUDFLARE) TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_cloudflare_invalid_account);
-                else showFeedback(context.getString(R.string.content_translation_check_settings), true);
-            }
+            case ENDPOINT -> showEndpointError();
             case KEY -> TranslationServiceControls.showFieldError(binding.translationKeyInput, R.string.translation_invalid_key);
             case MODEL -> {
                 if (selectedModel == null) {
@@ -402,6 +410,12 @@ public final class TranslationServiceForm {
                 }
             }
         }
+    }
+
+    private void showEndpointError() {
+        if (service == Service.CUSTOM) TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_custom_invalid_url);
+        else if (service == Service.CLOUDFLARE) TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_cloudflare_invalid_account);
+        else showFeedback(context.getString(R.string.content_translation_check_settings), true);
     }
 
     public void close() {

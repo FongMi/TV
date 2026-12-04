@@ -28,6 +28,7 @@ import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.TrackSelectionRestorer;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.extractor.mkv.MatroskaSubtitleReader;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
@@ -98,6 +99,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.function.IntConsumer;
 
 public class PlayerManager implements ParseCallback {
@@ -804,6 +806,7 @@ public class PlayerManager implements ParseCallback {
     @Nullable
     private TrackSelectionOverride getPrefetchAudioTrack(@Nullable Player source) {
         if (source == null || spec == null || !source.isCurrentMediaItemSeekable() || source.isCurrentMediaItemLive() || source.getDuration() <= 0) return null;
+        if (source == player && timeshift.isActive()) return null;
         MediaItem item = source.getCurrentMediaItem();
         if (item == null || !AudioClipReader.supports(item) || ConcatenatingUrl.matches(item.localConfiguration.uri.toString())) return null;
         if (!HlsPlaybackTimeline.canRead(source, item)) return null;
@@ -821,9 +824,10 @@ public class PlayerManager implements ParseCallback {
     public List<Route> getAudioTranslationRoutes(AudioTranslationService first, String sourceLanguage, String targetLanguage) {
         if (!hasAudioSubtitleSource()) return List.of();
         boolean canPrefetch = canPrefetchAudioTranslation();
-        List<AudioTranslationService> services = AudioTranslationSetting.getReadyServices(canPrefetch, getAudioSubtitleTranslationError() == 0);
+        boolean canRealtime = getAudioSubtitleTranslationError() == 0;
+        List<AudioTranslationService> services = AudioTranslationSetting.getReadyServices(canPrefetch, canRealtime);
         if (services.isEmpty() || services.get(0) != first) return List.of();
-        return Route.forPlayback(services, canPrefetch, sourceLanguage, AudioTranslationService.selectedAudioLanguage(player.getCurrentTracks()), targetLanguage);
+        return Route.forPlayback(services, canPrefetch, canRealtime, sourceLanguage, AudioTranslationService.selectedAudioLanguage(player.getCurrentTracks()), targetLanguage);
     }
 
     public boolean startAudioTranslation(List<Route> routes, String language) {
@@ -882,8 +886,9 @@ public class PlayerManager implements ParseCallback {
         MediaItem item = source.item();
         TrackSelectionOverride track = source.track();
         int channels = track.mediaTrackGroup.getFormat(track.trackIndices.get(0)).channelCount;
-        prefetchedAudioTranslation.start(source.player(), item, ExoMediaSourceFactory.createDataSourceFactoryForMediaItem(item), channels, config, language,
-                () -> spec == sourceSpec && source.equals(getAudioTranslationSource()), liveSubtitleOverlay::show, stopped, failed);
+        DataSource.Factory dataSource = ExoMediaSourceFactory.createDataSourceFactoryForMediaItem(item);
+        BooleanSupplier current = () -> spec == sourceSpec && source.equals(getAudioTranslationSource());
+        prefetchedAudioTranslation.start(source.player(), item, dataSource, channels, config, selection.sourceLanguage(), language, current, liveSubtitleOverlay::show, stopped, failed);
         AudioSubtitleTranslation realtime = getAudioSubtitleTranslation();
         if (realtime != null) realtime.stop();
         return true;

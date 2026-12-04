@@ -17,7 +17,8 @@ public enum AudioTranslationService {
 
     OPENAI(R.string.translation_openai),
     DOUBAO(R.string.translation_doubao),
-    CLOUDFLARE(R.string.translation_cloudflare);
+    CLOUDFLARE(R.string.translation_cloudflare),
+    CUSTOM(R.string.translation_custom_service);
 
     public static final List<String> TARGET_LANGUAGES = List.of("en", "zh-CN", "zh-TW");
     public static final List<String> DOUBAO_SOURCE_LANGUAGES = List.of(
@@ -34,11 +35,15 @@ public enum AudioTranslationService {
     }
 
     public boolean supportsPrefetch() {
-        return this == OPENAI || this == CLOUDFLARE;
+        return this == OPENAI || this == CLOUDFLARE || this == CUSTOM;
     }
 
     public boolean supportsRealtime() {
         return this != CLOUDFLARE;
+    }
+
+    public boolean isCustom() {
+        return this == CUSTOM;
     }
 
     public boolean canTranslate(boolean canPrefetch, boolean canRealtime) {
@@ -57,28 +62,40 @@ public enum AudioTranslationService {
 
     public record Route(AudioTranslationService service, boolean prefetch, String sourceLanguage) {
 
-        public static List<Route> forPlayback(List<AudioTranslationService> services, boolean canPrefetch, String sourceLanguage, @Nullable String trackLanguage, String targetLanguage) {
+        public static List<Route> forPlayback(List<AudioTranslationService> services, boolean canPrefetch, boolean canRealtime, String sourceLanguage, @Nullable String trackLanguage, String targetLanguage) {
             AudioTranslationService first = services.get(0);
             boolean prefetchFirst = canPrefetch && first.supportsPrefetch();
             Route primary = sourceLanguage.isEmpty() ? resolve(first, prefetchFirst, trackLanguage) : new Route(first, prefetchFirst, sourceLanguage);
-            boolean allowRealtime = TARGET_LANGUAGES.contains(targetLanguage);
+            boolean allowRealtime = canRealtime && TARGET_LANGUAGES.contains(targetLanguage);
             if (!primary.prefetch() && !allowRealtime) return List.of();
             String language = sourceLanguage.isEmpty() || "auto".equals(sourceLanguage) ? trackLanguage : sourceLanguage;
             List<Route> routes = new ArrayList<>();
-            routes.add(primary);
+            addRoute(routes, primary, allowRealtime);
             for (AudioTranslationService service : services.subList(1, services.size())) {
                 boolean prefetch = canPrefetch && service.supportsPrefetch();
                 if (!prefetch && !allowRealtime) continue;
-                routes.add(resolve(service, prefetch, language));
+                addRoute(routes, resolve(service, prefetch, language), allowRealtime);
             }
             return List.copyOf(routes);
         }
 
+        private static void addRoute(List<Route> routes, Route route, boolean allowRealtime) {
+            routes.add(route);
+            if (route.service().isCustom() && route.prefetch() && allowRealtime) routes.add(new Route(route.service(), false, route.sourceLanguage()));
+        }
+
         public static Route resolve(AudioTranslationService service, boolean prefetch, @Nullable String language) {
+            if (service.isCustom()) return new Route(service, prefetch, languageTag(language));
             if (prefetch || service.sourceLanguages().isEmpty()) return new Route(service, prefetch, "");
             String source = service.trackLanguage(language);
             return new Route(service, false, source.isEmpty() ? "auto" : source);
         }
+    }
+
+    private static String languageTag(@Nullable String language) {
+        if (language == null || language.isBlank() || language.equals("auto")) return "";
+        String tag = Locale.forLanguageTag(language).toLanguageTag();
+        return tag.equals("und") ? "" : tag;
     }
 
     public record Selection(AudioTranslationService service, String key, String sourceLanguage, String account, String model, String targetLanguage) {
@@ -95,12 +112,17 @@ public enum AudioTranslationService {
             return new Selection(service, key, sourceLanguage, account, model, language);
         }
 
+        Selection withSourceLanguage(String language) {
+            return new Selection(service, key, language, account, model, targetLanguage);
+        }
+
         AudioTranslationProtocol protocol() {
             String language = Locale.forLanguageTag(targetLanguage).getLanguage();
             return switch (service) {
                 case OPENAI -> new OpenAiAudioTranslation(key, language);
                 case DOUBAO -> new DoubaoAudioTranslation(key, sourceLanguage, language);
-                case CLOUDFLARE -> throw new IllegalStateException("Workers AI uses timed audio windows");
+                case CUSTOM -> new CustomRealtimeAudioTranslation(account, key, sourceLanguage, targetLanguage);
+                case CLOUDFLARE -> throw new IllegalStateException("Service uses timed audio windows");
             };
         }
 
@@ -126,6 +148,7 @@ public enum AudioTranslationService {
     }
 
     public String trackLanguage(@Nullable String languageTag) {
+        if (isCustom()) return languageTag(languageTag);
         if (languageTag == null) return "";
         List<String> languages = sourceLanguages();
         for (String code : languages) if (code.equalsIgnoreCase(languageTag)) return code;
