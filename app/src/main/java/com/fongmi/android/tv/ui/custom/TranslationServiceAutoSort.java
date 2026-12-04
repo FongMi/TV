@@ -91,7 +91,7 @@ public final class TranslationServiceAutoSort {
 
     private void startAudioProbe(Run<AudioTranslationService> run, AudioTranslationSetting.ServiceOption option) {
         AudioTranslationProbe probe = new AudioTranslationProbe(binding.getRoot().getResources());
-        startProbe(run, option.service(), () -> probe.run(option.selection("en")).elapsedNanos(), probe::cancel);
+        startProbe(run, option.service(), () -> probe.measureLatency(option.selection("en")), probe::cancel);
     }
 
     private void activate(Run<?> run) {
