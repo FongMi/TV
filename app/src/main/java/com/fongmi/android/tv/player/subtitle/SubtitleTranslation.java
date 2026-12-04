@@ -80,7 +80,7 @@ public final class SubtitleTranslation {
     }
 
     public enum PublishResult {
-        ADDED, ALREADY_PRESENT, REJECTED
+        ALREADY_PRESENT, REJECTED, PENDING
     }
 
     public static boolean isTranslated(@Nullable String id) {
@@ -244,17 +244,14 @@ public final class SubtitleTranslation {
         try {
             result = publish.apply(track);
         } finally {
-            if (retained && result == PublishResult.REJECTED) {
-                synchronized (PLAYBACK_FILES) {
-                    if (publications.remove(file)) releasePublication(file);
-                }
-            }
+            if (retained && result == PublishResult.REJECTED) releasePlaybackPublication(file);
         }
-        Notify.show(switch (result) {
-            case ADDED -> R.string.content_translation_ready;
-            case ALREADY_PRESENT -> R.string.content_translation_exists;
-            case REJECTED -> R.string.content_translation_failed;
-        });
+        if (result == PublishResult.ALREADY_PRESENT) Notify.show(R.string.content_translation_exists);
+        if (result == PublishResult.REJECTED) onPlaybackPublicationCompleted(false);
+    }
+
+    public void onPlaybackPublicationCompleted(boolean added) {
+        Notify.show(added ? R.string.content_translation_ready : R.string.content_translation_failed);
     }
 
     private boolean retainPublication(File temporary, File file) throws IOException {
@@ -263,6 +260,17 @@ public final class SubtitleTranslation {
             if (!publications.add(file)) return false;
             PLAYBACK_FILES.merge(file, 1, Integer::sum);
             return true;
+        }
+    }
+
+    public void releasePlaybackPublication(Uri uri) {
+        String path = uri.getPath();
+        if (path != null) releasePlaybackPublication(new File(path));
+    }
+
+    private void releasePlaybackPublication(File file) {
+        synchronized (PLAYBACK_FILES) {
+            if (publications.remove(file)) releasePublication(file);
         }
     }
 

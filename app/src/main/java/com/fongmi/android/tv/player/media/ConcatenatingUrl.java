@@ -1,9 +1,7 @@
 package com.fongmi.android.tv.player.media;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 public final class ConcatenatingUrl {
 
@@ -30,21 +28,6 @@ public final class ConcatenatingUrl {
         long lengthMs = Long.parseLong(entry.substring(separator + 3).trim());
         if (source.isEmpty() || lengthMs <= 0 || lengthMs > Long.MAX_VALUE / 1000 - durationMs) throw new IllegalArgumentException("Invalid segment URL or duration");
         return new Segment(source, lengthMs);
-    }
-
-    public static String toEdl(String url) {
-        List<Segment> segments = parse(url);
-        if (segments.isEmpty()) return url;
-        StringBuilder edl = new StringBuilder();
-        for (Segment segment : segments) appendSegment(edl, segment);
-        return "edl://" + edl;
-    }
-
-    private static void appendSegment(StringBuilder edl, Segment segment) {
-        if (edl.length() > 0) edl.append(';');
-        String source = segment.url();
-        edl.append('%').append(source.getBytes(StandardCharsets.UTF_8).length).append('%').append(source);
-        edl.append(String.format(Locale.ROOT, ",0,%d.%03d", segment.durationMs() / 1000, segment.durationMs() % 1000));
     }
 
     public record Segment(String url, long durationMs) {

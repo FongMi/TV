@@ -8,6 +8,7 @@ import android.util.LruCache;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.text.SubtitleFontFile;
+import androidx.media3.common.util.AndroidFontConfig;
 import androidx.media3.exoplayer.libass.LibassFontFile;
 
 import com.fongmi.android.tv.utils.FileUtil;
@@ -45,6 +46,15 @@ public final class ExternalFont {
     private static final Object IMPORT_LOCK = new Object();
     private static final Map<String, CachedItem> ITEM_CACHE = new HashMap<>();
     private static final LruCache<String, Typeface> TYPEFACE_CACHE = new LruCache<>(TYPEFACE_CACHE_SIZE);
+
+    @Nullable
+    public static File prepareAndroidFontConfig() {
+        try {
+            return AndroidFontConfig.writeForNative(Path.mpv("fonts.conf"), Path.mpvCache(), getDirectories(null));
+        } catch (IOException | SecurityException e) {
+            return null;
+        }
+    }
 
     public static File getDirectory() {
         return Path.font();
