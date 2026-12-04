@@ -640,6 +640,12 @@
     <string name="dialog_max_choices">Select at most %1$d options</string>
 
     <string name="content_translate">Translate</string>
+    <string name="subtitle_translation_title">Subtitle translation</string>
+    <string name="audio_translation_title">Audio track translation</string>
+    <string name="audio_translation_offset">Translated subtitle offset</string>
+    <string name="audio_translation_enable_realtime_service">Set up and enable a service that supports real-time audio translation for this stream.</string>
+    <string name="audio_translation_start_failed">Could not start audio translation. Check the service settings.</string>
+    <string name="audio_translation_language_failed">Could not change the translation language.</string>
     <string name="content_translation_language">Translation language</string>
     <string name="content_translation_check_settings">Check the translation service settings.</string>
     <string name="translation_service">Translation service</string>

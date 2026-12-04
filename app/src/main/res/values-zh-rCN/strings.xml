@@ -612,6 +612,12 @@
     <string name="dialog_max_choices">请选择最多 %1$d 个选项</string>
 
     <string name="content_translate">翻译</string>
+    <string name="subtitle_translation_title">字幕翻译</string>
+    <string name="audio_translation_title">音轨翻译</string>
+    <string name="audio_translation_offset">译文字幕偏移</string>
+    <string name="audio_translation_enable_realtime_service">请设置并启用支持实时音轨翻译的服务。</string>
+    <string name="audio_translation_start_failed">无法开始音轨翻译，请检查服务设置。</string>
+    <string name="audio_translation_language_failed">无法更改翻译语言。</string>
     <string name="content_translation_language">翻译语言</string>
     <string name="content_translation_check_settings">请检查翻译服务设置。</string>
     <string name="translation_doubao">豆包</string>
