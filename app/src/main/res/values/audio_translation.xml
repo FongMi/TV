@@ -33,10 +33,8 @@
     <string name="translation_current_subtitles">Translate subtitles</string>
     <string name="translation_current_audio">Translate audio track</string>
     <string name="translation_target_language">Translation language · %1$s</string>
-    <string name="audio_translation_target_language">Audio translation language · %1$s</string>
     <string name="translation_track_details">Subtitle track options</string>
     <string name="translation_active_source">%1$s · Translating</string>
-    <string name="audio_translation_active">Translating audio track</string>
     <string name="translation_stop">Stop translation</string>
     <string name="translation_showing_translated_track">Showing translated subtitles</string>
     <string name="audio_translation_enable_service">Set up and enable an audio translation service.</string>
