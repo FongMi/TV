@@ -1,9 +1,12 @@
 package com.xunlei.downloadlib;
 
 import android.net.Uri;
+import android.os.SystemClock;
+import android.util.Log;
 
 import com.github.catvod.utils.Path;
 import com.github.catvod.utils.RuntimeModule;
+import com.github.catvod.utils.Task;
 import com.xunlei.downloadlib.parameter.BtSubTaskDetail;
 import com.xunlei.downloadlib.parameter.GetTaskId;
 import com.xunlei.downloadlib.parameter.TorrentFileInfo;
@@ -15,8 +18,11 @@ import java.io.File;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 public class XLTaskHelper {
+
+    private static final String TAG = "ThunderDownload";
 
     private final Set<GetTaskId> tasks = new HashSet<>();
     private XLTaskFactory factory;
@@ -45,13 +51,37 @@ public class XLTaskHelper {
         try {
             XLDownloadManager manager = requireManager(taskId);
             configure.run();
-            manager.setTaskGsState(taskId.getTaskId(), index, 2);
-            manager.startTask(taskId.getTaskId());
+            boolean diagnostics = Log.isLoggable(TAG, Log.DEBUG);
+            long startedAt = diagnostics ? SystemClock.elapsedRealtime() : 0;
+            long id = taskId.getTaskId();
+            manager.startTask(id);
+            int channelResult = manager.setTaskGsState(id, index, 2);
+            if (diagnostics) {
+                Log.d(TAG, "task=" + id + " index=" + index + " channelResult=" + channelResult);
+                Task.schedule(() -> logProgress(taskId, startedAt), 0, TimeUnit.SECONDS);
+            }
             return taskId;
         } catch (RuntimeException e) {
             stopTask(taskId, e);
             throw e;
         }
+    }
+
+    private synchronized void logProgress(GetTaskId taskId, long startedAt) {
+        if (!tasks.contains(taskId) || !Log.isLoggable(TAG, Log.DEBUG)) return;
+        XLTaskInfo info;
+        try {
+            info = getTaskInfo(taskId);
+        } catch (RuntimeException e) {
+            Log.d(TAG, "task=" + taskId.getTaskId() + " sampleError=" + e.getMessage());
+            return;
+        }
+        Log.d(TAG, "task=" + taskId.getTaskId() + " elapsedMs=" + (SystemClock.elapsedRealtime() - startedAt)
+                + " status=" + info.mTaskStatus + " error=" + info.mErrorCode + " downloadedBytes=" + info.mDownloadSize
+                + " originBytes=" + info.mOriginRecvBytes + " p2pBytes=" + info.mP2PRecvBytes + " p2sBytes=" + info.mP2SRecvBytes
+                + " scdnBytes=" + info.mScdnRecvBytes + " dcdnBytes=" + info.mAdditionalResDCDNBytes
+                + " additionalPeerBytes=" + info.mAdditionalResPeerBytes + " vipBytes=" + info.mAdditionalResVipRecvBytes);
+        if (info.mTaskStatus == 0 || info.mTaskStatus == 1) Task.schedule(() -> logProgress(taskId, startedAt), 1, TimeUnit.SECONDS);
     }
 
     private void deleteFile(File file) {

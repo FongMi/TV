@@ -212,7 +212,7 @@ public class SiteApi {
     @NonNull
     public static Result playerContent(@NonNull String key, @NonNull String flag, @NonNull String id, boolean builtin, int qualityPosition) throws Exception {
         SpiderDebug.log("player", "key=%s,flag=%s,id=%s", key, flag, id);
-        Source.get().stop();
+        Source.get().prepareVodPlayback();
         Result result = loadPlayerContent(key, flag, id, builtin);
         if (qualityPosition >= 0 && !result.getUrl().getValues().isEmpty()) result.getUrl().set(qualityPosition);
         return resolvePlayerContent(key, id, result);
