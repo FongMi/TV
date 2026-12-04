@@ -12,6 +12,7 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.databinding.ViewTranslationServicesBinding;
+import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.player.audio.AudioTranslationService;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.ui.activity.TranslationServicesActivity;
@@ -20,6 +21,10 @@ import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.custom.TranslationServiceAutoSort;
 import com.fongmi.android.tv.ui.custom.TranslationServiceTabs;
 import com.fongmi.android.tv.ui.dialog.TranslationServiceDialog;
+
+import org.greenrobot.eventbus.EventBus;
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
 
 public final class TranslationServicesFragment extends BaseFragment {
 
@@ -74,6 +79,7 @@ public final class TranslationServicesFragment extends BaseFragment {
 
     @Override
     protected void initEvent() {
+        EventBus.getDefault().register(this);
         getChildFragmentManager().setFragmentResultListener(TranslationServiceDialog.RESULT, getViewLifecycleOwner(), (key, result) -> refreshServices());
     }
 
@@ -98,6 +104,7 @@ public final class TranslationServicesFragment extends BaseFragment {
         autoSort.cancel();
         dragSorting.finishDrag();
         touchHelper.attachToRecyclerView(tabs.currentList());
+        autoSort.refreshAvailability();
     }
 
     private final class ServiceDrag extends ItemTouchHelper.SimpleCallback {
@@ -107,6 +114,12 @@ public final class TranslationServicesFragment extends BaseFragment {
 
         private ServiceDrag() {
             super(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0);
+        }
+
+        @Override
+        public int getMovementFlags(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder holder) {
+            if (holder.getBindingAdapter() instanceof TranslationServiceAdapter<?> adapter && !adapter.canReorder()) return 0;
+            return super.getMovementFlags(recyclerView, holder);
         }
 
         @Override
@@ -146,10 +159,17 @@ public final class TranslationServicesFragment extends BaseFragment {
             binding.pager.requestDisallowInterceptTouchEvent(false);
             autoSort.setEnabled(true);
         }
+
+        private void cancelDrag() {
+            moved = false;
+            finishDrag();
+        }
     }
 
     private void refreshServices() {
-        if (tabs != null && !isHidden() && dragSorting.dragging == null) tabs.refresh();
+        if (tabs == null || isHidden() || dragSorting.dragging != null) return;
+        tabs.refresh();
+        autoSort.refreshAvailability();
     }
 
     @Override
@@ -164,6 +184,14 @@ public final class TranslationServicesFragment extends BaseFragment {
         refreshServices();
     }
 
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onConfigEvent(ConfigEvent event) {
+        if (!event.isVod() || tabs == null) return;
+        autoSort.cancel();
+        dragSorting.cancelDrag();
+        refreshServices();
+    }
+
     @Override
     public void onStop() {
         if (autoSort != null) autoSort.cancel();
@@ -172,6 +200,7 @@ public final class TranslationServicesFragment extends BaseFragment {
 
     @Override
     public void onDestroyView() {
+        EventBus.getDefault().unregister(this);
         if (autoSort != null) autoSort.cancel();
         if (dragSorting != null) dragSorting.finishDrag();
         if (touchHelper != null) touchHelper.attachToRecyclerView(null);

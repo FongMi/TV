@@ -12,11 +12,13 @@ import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Service.Group;
 import com.fongmi.android.tv.bean.Service.Provider;
 import com.fongmi.android.tv.player.track.LangUtil;
+import com.fongmi.android.tv.setting.CustomTranslationSetting.Mode;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
 
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import okhttp3.HttpUrl;
 
@@ -40,7 +42,8 @@ public final class SubtitleTranslationSetting {
         CLOUDFLARE(R.string.translation_cloudflare, "@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3.8-27b"),
         INDEX_TRANSLATE(R.string.translation_index, "Index-Translate-35B-A3B"),
         MYMEMORY(R.string.translation_mymemory),
-        GOOGLE_GTX(R.string.translation_google_gtx);
+        GOOGLE_GTX(R.string.translation_google_gtx),
+        CUSTOM(R.string.translation_custom_service);
 
         @StringRes public final int label;
         private final List<String> models;
@@ -111,6 +114,7 @@ public final class SubtitleTranslationSetting {
                 case INDEX_TRANSLATE -> "https://index-translate.bilibili.com/v1";
                 case MYMEMORY -> "https://api.mymemory.translated.net/get";
                 case GOOGLE_GTX -> "https://translate.googleapis.com/translate_a/single";
+                case CUSTOM -> "";
             };
         }
 
@@ -159,7 +163,7 @@ public final class SubtitleTranslationSetting {
         public Field validate() {
             HttpUrl url = getUrl();
             if (url == null || !url.encodedUsername().isEmpty() || !url.encodedPassword().isEmpty() || url.query() != null || url.fragment() != null) return Field.ENDPOINT;
-            if (!url.isHttps() && (service != Service.OPENAI || !key.isEmpty())) return Field.ENDPOINT;
+            if (!url.isHttps() && (!key.isEmpty() || service != Service.OPENAI && service != Service.CUSTOM)) return Field.ENDPOINT;
             if (requiresKey(url) && key.isEmpty()) return Field.KEY;
             if (key.chars().anyMatch(value -> value <= 32 || value >= 127)) return Field.KEY;
             if (service.hasModel() && getModel().isEmpty()) return Field.MODEL;
@@ -169,7 +173,7 @@ public final class SubtitleTranslationSetting {
         }
 
         private boolean requiresKey(HttpUrl url) {
-            return service.hasKey() && (service != Service.OPENAI || isOfficialOpenAi(url));
+            return service.hasKey() && service != Service.CUSTOM && (service != Service.OPENAI || isOfficialOpenAi(url));
         }
 
         @Override
@@ -193,12 +197,19 @@ public final class SubtitleTranslationSetting {
 
     @Nullable
     public static Config getPreferredConfig() {
-        List<Config> ready = getReadyConfigs();
-        return ready.isEmpty() ? null : ready.get(0);
+        return readyConfigs().findFirst().orElse(null);
     }
 
     public static List<Config> getReadyConfigs() {
-        return getOptions().stream().filter(ServiceOption::isReady).map(ServiceOption::config).toList();
+        return readyConfigs().toList();
+    }
+
+    private static Stream<Config> readyConfigs() {
+        return options().filter(ServiceOption::isReady).map(ServiceOption::config);
+    }
+
+    public static boolean usesConfiguredOrder() {
+        return CustomTranslationSetting.current().usesConfiguredOrder(Mode.SUBTITLE);
     }
 
     public static boolean isReady(Config config) {
@@ -206,13 +217,19 @@ public final class SubtitleTranslationSetting {
     }
 
     public static List<ServiceOption> getOptions() {
+        return options().toList();
+    }
+
+    private static Stream<ServiceOption> options() {
         Map<String, ?> values = preferences().getAll();
-        Group group = group();
-        return getPriority(values, group).stream().map(service -> getOption(values, service, group.getProvider(service.name()))).toList();
+        CustomTranslationSetting custom = CustomTranslationSetting.current();
+        List<String> priority = custom.priority(Mode.SUBTITLE);
+        List<Service> order = custom.usesConfiguredOrder(Mode.SUBTITLE) ? TranslationServiceOrder.configured(priority, Service::find) : getPriority(values, priority);
+        return order.stream().filter(service -> custom.allowsService(Mode.SUBTITLE, service.name())).map(service -> getOption(values, custom, service));
     }
 
     public static ServiceOption getOption(Service service) {
-        return getOption(preferences().getAll(), service, group().getProvider(service.name()));
+        return getOption(preferences().getAll(), CustomTranslationSetting.current(), service);
     }
 
     public static void putPriority(List<Service> services) {
@@ -221,7 +238,7 @@ public final class SubtitleTranslationSetting {
     }
 
     public static boolean applyProbeOrder(List<ServiceOption> options, Map<Service, Long> timings) {
-        if (timings.isEmpty() || !getOptions().equals(options)) return false;
+        if (usesConfiguredOrder() || timings.isEmpty() || !getOptions().equals(options)) return false;
         List<Service> order = TranslationServiceOrder.byProbeTime(options, ServiceOption::service, ServiceOption::isReady, timings);
         if (order.isEmpty()) return false;
         putPriority(order);
@@ -233,6 +250,7 @@ public final class SubtitleTranslationSetting {
     }
 
     public static Config getLocalConfig(Service service) {
+        if (service == Service.CUSTOM) return CustomTranslationSetting.current().connection(Mode.SUBTITLE);
         return getLocalConfig(preferences().getAll(), service);
     }
 
@@ -241,6 +259,7 @@ public final class SubtitleTranslationSetting {
     }
 
     static Config resolve(Config local, Provider provider) {
+        if (local.service() == Service.CUSTOM) return local;
         String endpoint = local.service() == Service.CLOUDFLARE ? provider.getAccountId() : provider.getEndpoint();
         String model = local.model().isEmpty() ? provider.getModel() : local.model();
         if (!local.hasConnection()) return new Config(local.service(), endpoint, provider.getKey(), model);
@@ -248,6 +267,10 @@ public final class SubtitleTranslationSetting {
     }
 
     public static void putConfig(Config config, boolean enabled) {
+        if (config.service() == Service.CUSTOM) {
+            CustomTranslationSetting.current().save(Mode.SUBTITLE, config, enabled);
+            return;
+        }
         String prefix = config.service().name() + "_";
         SharedPreferences.Editor editor = preferences().edit()
                 .putString(prefix + "enabled", Boolean.toString(enabled))
@@ -274,13 +297,15 @@ public final class SubtitleTranslationSetting {
         return new Config(service, getString(values, prefix + "endpoint"), key, getString(values, prefix + "model"));
     }
 
-    private static ServiceOption getOption(Map<String, ?> values, Service service, Provider provider) {
+    private static ServiceOption getOption(Map<String, ?> values, CustomTranslationSetting custom, Service service) {
+        if (service == Service.CUSTOM) return new ServiceOption(custom.connection(Mode.SUBTITLE), custom.isEnabled(Mode.SUBTITLE));
+        Provider provider = custom.service().getSubtitleTranslation().getProvider(service.name());
         return new ServiceOption(resolve(getLocalConfig(values, service), provider), isEnabled(values, service, provider));
     }
 
-    private static List<Service> getPriority(Map<String, ?> values, Group group) {
+    private static List<Service> getPriority(Map<String, ?> values, List<String> defaults) {
         String saved = getString(values, PRIORITY);
-        List<String> priority = saved.isEmpty() ? group.getPriority() : TranslationServiceOrder.parsePreference(saved);
+        List<String> priority = saved.isEmpty() ? defaults : TranslationServiceOrder.parsePreference(saved);
         return TranslationServiceOrder.resolve(priority, Service.values(), Service::find, service -> service.label);
     }
 

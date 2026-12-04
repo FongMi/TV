@@ -69,6 +69,10 @@ public final class Service {
         public Provider getProvider(String name) {
             return providers.getOrDefault(name, Provider.EMPTY);
         }
+
+        public boolean hasProvider(String name) {
+            return providers.containsKey(name);
+        }
     }
 
     public static final class Provider {

@@ -22,6 +22,9 @@ export default function FeaturesPage() {
               <h2>{title}</h2>
               <p className="feature-meta">{meta}</p>
               <p className="feature-copy">{copy}</p>
+              {id === "subtitles" && (
+                <Link className="inline-link" href="/translation#setup">設定自訂翻譯服務</Link>
+              )}
             </article>
           ))}
         </section>

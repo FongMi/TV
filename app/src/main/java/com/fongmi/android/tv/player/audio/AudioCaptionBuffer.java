@@ -75,7 +75,7 @@ final class AudioCaptionBuffer {
     synchronized String getSubtitle(long positionUs, long nowMs, boolean finishing, boolean finished) {
         rescheduleVisiblePage(positionUs, nowMs, finishing);
         boolean settled = shouldShowDraft(nowMs);
-        enqueuePages(finished || updateType == AudioTranslationProtocol.Type.FINAL);
+        if (updateType != AudioTranslationProtocol.Type.UPDATE) enqueuePages(finished || updateType == AudioTranslationProtocol.Type.FINAL);
         Page draft = settled ? draftPage() : null;
         updateVisibleDraft(draft, positionUs, nowMs, finishing);
         if (visible != null && nowMs - visibleSinceMs < visible.readingTimeMs()) return visible.text();

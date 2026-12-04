@@ -110,6 +110,11 @@ export const translationServiceFields: Field[] = [
     description: "音軌翻譯群組。在這裡填寫 targetLanguage、priority 與各服務的設定物件。",
   },
   {
+    name: "custom",
+    type: "object",
+    description: "加入 subtitle 或 audio 群組，App 會顯示自訂服務。endpoint 必填，key 選填。",
+  },
+  {
     name: "targetLanguage",
     type: "string",
     description: "翻譯群組的目標語言。字幕翻譯支援 zh-TW、zh-CN、en、ja、ko、es、fr、de、pt、vi、id、th；音軌翻譯支援 zh-TW、zh-CN、en。",
@@ -118,18 +123,18 @@ export const translationServiceFields: Field[] = [
   {
     name: "priority",
     type: "string[]",
-    description: "翻譯群組的服務識別碼清單，依序嘗試已啟用且可用的服務。未列出的服務依名稱接在後面。",
-    default: "依服務名稱排序",
+    description: "依序嘗試已啟用且可用的服務。含自訂服務時以清單為準，未列的 custom 排最後。省略清單時，已宣告的服務可在 App 排序。一般群組依名稱補齊未列服務。",
+    default: "沿用 App 排序",
   },
   {
     name: "key",
     type: "string",
-    description: "服務物件的 API 金鑰或權杖。豆包音軌翻譯須使用已開通同聲傳譯 2.0 的語音專案金鑰。",
+    description: "服務的 API 金鑰或 Token。custom 填 key 時須用 HTTPS。豆包音軌需使用已開通同聲傳譯 2.0 的語音專案金鑰。",
   },
   {
     name: "endpoint",
     type: "string",
-    description: "字幕翻譯服務的自訂 API 網址。Cloudflare 使用 accountId。僅不帶金鑰的 OpenAI 相容端點可使用 HTTP。",
+    description: "服務網址。custom 由 App 接上 /v1/...。免金鑰的 custom 與 OpenAI 相容端點可用 HTTP。Cloudflare 使用 accountId。",
     default: "服務內建網址",
   },
   {

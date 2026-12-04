@@ -15,6 +15,7 @@ import com.fongmi.android.tv.setting.AudioTranslationSetting;
 import com.fongmi.android.tv.setting.AudioTranslationSetting.Credentials;
 import com.fongmi.android.tv.setting.AudioTranslationSetting.ServiceOption;
 import com.fongmi.android.tv.setting.AudioTranslationSetting.ValidationError;
+import com.fongmi.android.tv.setting.CustomTranslationSetting.Mode;
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -24,6 +25,7 @@ public final class AudioTranslationServiceForm {
     private final AudioTranslationService service;
     private final Credentials original;
     private final Credentials displayed;
+    @Nullable private final CustomTranslationServiceForm custom;
     @Nullable private TextView testAction;
     @Nullable private AudioTranslationProbe probe;
     private boolean modelErrorVisible;
@@ -34,19 +36,20 @@ public final class AudioTranslationServiceForm {
         ServiceOption option = AudioTranslationSetting.getOption(service);
         original = AudioTranslationSetting.getLocalCredentials(service);
         displayed = option.credentials();
+        custom = service.isCustom() ? new CustomTranslationServiceForm(binding, Mode.AUDIO) : null;
         bindEnabled(option.enabled());
         bindCredentials();
         bindEdits();
     }
 
     private void bindEnabled(boolean enabled) {
-        binding.translationEnabled.setChecked(enabled);
+        if (custom == null) binding.translationEnabled.setChecked(enabled);
         binding.translationEnabledRow.setOnClickListener(view -> binding.translationEnabled.performClick());
         binding.translationEnabled.setOnCheckedChangeListener((button, checked) -> clearValidationErrors());
     }
 
     private void bindCredentials() {
-        binding.translationKey.setText(displayed.key());
+        if (custom == null) binding.translationKey.setText(displayed.key());
         if (service == AudioTranslationService.CLOUDFLARE) bindCloudflareCredentials();
     }
 
@@ -67,12 +70,13 @@ public final class AudioTranslationServiceForm {
 
     private Credentials readCredentials() {
         Credentials draft = new Credentials(value(binding.translationKey), value(binding.translationAccount));
-        return draft.equals(displayed) ? original : draft;
+        return custom == null && draft.equals(displayed) ? original : draft;
     }
 
     public boolean save() {
-        Credentials draft = readCredentials();
         boolean enabled = binding.translationEnabled.isChecked();
+        if (custom != null) return custom.save(enabled);
+        Credentials draft = readCredentials();
         if ((enabled || !draft.key().isEmpty()) && !validate(AudioTranslationSetting.resolveOption(service, draft), enabled)) return false;
         if (!draft.equals(original)) AudioTranslationSetting.putCredentials(service, draft);
         AudioTranslationSetting.putEnabled(service, enabled);
@@ -89,10 +93,11 @@ public final class AudioTranslationServiceForm {
         boolean running = probe != null;
         clearTest();
         if (running) return;
+        if (custom != null && !custom.checkCurrent()) return;
         ServiceOption option = AudioTranslationSetting.resolveOption(service, readCredentials());
         if (!validate(option, true)) return;
         Util.hideKeyboard(view);
-        var selection = option.selection("en");
+        var selection = option.selection("en").withTargetLanguage(AudioTranslationSetting.getTargetLanguage());
         AudioTranslationProbe task = new AudioTranslationProbe(view.getResources());
         probe = task;
         updateTestAction();
@@ -143,6 +148,7 @@ public final class AudioTranslationServiceForm {
             case KEY_TYPE -> TranslationServiceControls.showFieldError(binding.translationKeyInput, R.string.audio_translation_doubao_key_required);
             case ACCOUNT -> TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_cloudflare_invalid_account);
             case MODEL -> showModelError();
+            case ENDPOINT -> TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_custom_invalid_url);
         }
         return false;
     }

@@ -14,6 +14,7 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ViewTranslationServicesBinding;
+import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.player.audio.AudioTranslationService;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.ui.adapter.TranslationServiceAdapter;
@@ -22,6 +23,9 @@ import com.fongmi.android.tv.ui.custom.TranslationServiceAutoSort;
 import com.fongmi.android.tv.ui.custom.TranslationServiceTabs;
 import com.fongmi.android.tv.ui.dialog.TranslationServiceDialog;
 import com.google.android.material.appbar.MaterialToolbar;
+
+import org.greenrobot.eventbus.Subscribe;
+import org.greenrobot.eventbus.ThreadMode;
 
 public final class TranslationServicesActivity extends BaseActivity {
 
@@ -64,6 +68,7 @@ public final class TranslationServicesActivity extends BaseActivity {
     private void onTabChanged() {
         autoSort.cancel();
         if (moving != null) finishSorting(false);
+        autoSort.refreshAvailability();
         bindSortFocus();
     }
 
@@ -88,6 +93,16 @@ public final class TranslationServicesActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         tabs.refresh();
+        autoSort.refreshAvailability();
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onConfigEvent(ConfigEvent event) {
+        if (!event.isVod() || tabs == null) return;
+        autoSort.cancel();
+        if (moving != null) finishSorting(false);
+        tabs.refresh();
+        autoSort.refreshAvailability();
     }
 
     @Override

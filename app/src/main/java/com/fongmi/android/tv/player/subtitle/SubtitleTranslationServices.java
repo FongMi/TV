@@ -10,6 +10,7 @@ import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
 import com.fongmi.android.tv.utils.SubtitleTranslationHttp;
+import com.fongmi.android.tv.utils.TranslationRetryAfter;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -114,10 +115,12 @@ final class SubtitleTranslationServices {
         if (resolved.service() == Service.CHATGPT || resolved.validate() != null) return null;
         HttpUrl url = Objects.requireNonNull(resolved.getUrl());
         String cacheId = cacheId(resolved, url);
+        if (resolved.service() == Service.CUSTOM) return new Selection(new CustomSubtitleTranslation(calls, resolved), cacheId);
         return new Selection((text, language, cancellation) -> translate(calls, resolved, url, text, language, cancellation), cacheId);
     }
 
     static int errorMessage(Exception error) {
+        if (error instanceof CustomServiceException custom) return custom.status == 422 ? R.string.translation_custom_language_unsupported : R.string.translation_custom_endpoint_unavailable;
         if (error instanceof ChatGptSubtitleTranslation.UsageLimitException) return R.string.chatgpt_rate_limit;
         if (error instanceof ChatGptSubtitleTranslation.PlanUnavailableException) return R.string.chatgpt_plan_unavailable;
         if (error instanceof SubtitleTranslationProvider.RateLimitedException) return R.string.content_translation_rate_limited;
@@ -150,13 +153,30 @@ final class SubtitleTranslationServices {
     }
 
     static <T> T readResponse(Call.Factory calls, Service service, Request request, TranslationCancellation cancellation, ResponseReader<T> reader) throws IOException {
+        if (service == Service.CUSTOM && TranslationRetryAfter.isWaiting(request.url())) throw new SubtitleTranslationProvider.RateLimitedException();
         try (Response response = cancellation.track(calls.newCall(request)).execute()) {
             int status = response.code();
+            if (service == Service.CUSTOM) checkCustomResponse(request.url(), response);
             if (isRateLimited(service, response)) throw new SubtitleTranslationProvider.RateLimitedException();
             if (service.hasKey() && (status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN)) throw new SubtitleTranslationProvider.ConfigurationException(service);
             ResponseBody body = response.body();
             if (!response.isSuccessful() || body == null) throw new IOException("Translation HTTP " + status);
             return reader.read(body);
+        }
+    }
+
+    private static void checkCustomResponse(HttpUrl url, Response response) throws CustomServiceException {
+        int status = response.code();
+        if (status == 404 || status == 422) throw new CustomServiceException(status);
+        if (status == 429) TranslationRetryAfter.record(url, response.headers());
+    }
+
+    private static final class CustomServiceException extends IOException {
+
+        private final int status;
+
+        private CustomServiceException(int status) {
+            this.status = status;
         }
     }
 
