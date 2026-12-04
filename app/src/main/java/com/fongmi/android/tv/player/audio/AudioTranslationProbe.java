@@ -58,11 +58,7 @@ public final class AudioTranslationProbe {
             byte[] bytes = ByteStreams.toByteArray(input);
             if (cancelled) return failed(R.string.audio_translation_test_no_result);
             if (bytes.length == 0 || bytes.length % SAMPLE_FORMAT.bytesPerFrame != 0) return failed(R.string.audio_translation_test_failed);
-            if (!selection.service().supportsRealtime()) {
-                var result = timed.run(AudioTranslationSetting.prefetchConfig(selection), bytes, SAMPLE_FORMAT.sampleRate);
-                return result.error() == 0 ? new Result(result.translation(), result.elapsedNanos(), 0) : failed(result.error());
-            }
-            return runProbe(selection, bytes, completeSample);
+            return probeSample(selection, bytes, completeSample);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return failed(R.string.audio_translation_test_no_result);
@@ -71,7 +67,23 @@ public final class AudioTranslationProbe {
         }
     }
 
-    private Result runProbe(AudioTranslationService.Selection selection, byte[] sample, boolean completeSample) throws InterruptedException {
+    private Result probeSample(AudioTranslationService.Selection selection, byte[] sample, boolean completeSample) throws InterruptedException {
+        AudioTranslationService service = selection.service();
+        if (!service.supportsRealtime()) return runTimedProbe(selection, sample);
+        if (service.isCustom()) {
+            Result result = runTimedProbe(selection, sample);
+            if (cancelled || result.error() != R.string.translation_custom_endpoint_unavailable) return result;
+        }
+        return runRealtimeProbe(selection, sample, completeSample);
+    }
+
+    private Result runTimedProbe(AudioTranslationService.Selection selection, byte[] sample) {
+        var config = AudioTranslationSetting.prefetchConfig(selection);
+        var result = timed.run(config, selection.sourceLanguage(), selection.targetLanguage(), sample, SAMPLE_FORMAT.sampleRate);
+        return result.error() == 0 ? new Result(result.translation(), result.elapsedNanos(), 0) : failed(result.error());
+    }
+
+    private Result runRealtimeProbe(AudioTranslationService.Selection selection, byte[] sample, boolean completeSample) throws InterruptedException {
         TimedPcmBuffer buffer = new TimedPcmBuffer(this);
         long startNanos = System.nanoTime();
         RealtimeAudioTranslation current = new RealtimeAudioTranslation(socketFactory, selection, buffer, SAMPLE_FORMAT, completeSample);
@@ -129,6 +141,7 @@ public final class AudioTranslationProbe {
 
     private static int testError(int error) {
         if (error == R.string.audio_translation_access) return error;
+        if (error == R.string.translation_custom_endpoint_unavailable || error == R.string.translation_custom_language_unsupported) return error;
         if (error == R.string.audio_translation_limit) return R.string.content_translation_rate_limited;
         return R.string.audio_translation_test_failed;
     }

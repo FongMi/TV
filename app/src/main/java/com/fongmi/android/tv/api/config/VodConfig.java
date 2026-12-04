@@ -2,6 +2,8 @@ package com.fongmi.android.tv.api.config;
 
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
+
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.loader.BaseLoader;
 import com.fongmi.android.tv.api.node.NodeRuntime;
@@ -81,8 +83,13 @@ public class VodConfig extends BaseConfig {
         return this;
     }
 
+    @Nullable
+    public Config getSelectedConfig() {
+        return config;
+    }
+
     public Service getService() {
-        Config selected = config;
+        Config selected = getSelectedConfig();
         return selected == null ? Service.EMPTY : selected.getService();
     }
 

@@ -14,7 +14,7 @@ public final class TimedAudioTranslationProbe {
 
     private final TranslationCancellation cancellation = new TranslationCancellation();
 
-    public Result run(Config config, byte[] sample, int sampleRate) {
+    public Result run(Config config, String sourceLanguage, String targetLanguage, byte[] sample, int sampleRate) {
         long start = System.nanoTime();
         File audio = null;
         try {
@@ -23,7 +23,9 @@ public final class TimedAudioTranslationProbe {
             audio = File.createTempFile("audio-probe-", ".wav", App.get().getCacheDir());
             SpeechAudioFile.write(audio, ByteBuffer.wrap(sample), sampleRate, 1);
             long durationMs = sample.length * 1_000L / (sampleRate * 2L);
-            var translated = new AudioWindowTranslation(config, null).translate(audio, 0, durationMs, "zh-TW", List.of(), cancellation);
+            var translator = new AudioWindowTranslation(config, null, sourceLanguage);
+            var source = translator.transcribe(audio, 0, durationMs, null, cancellation, false, null);
+            var translated = translator.translate(source, targetLanguage, List.of(), cancellation);
             cancellation.check();
             String text = String.join(" ", translated.stream().map(AudioWindowTranslation.Caption::text).toList());
             return text.isBlank() ? new Result(null, R.string.audio_translation_test_no_result, 0) : new Result(text, 0, System.nanoTime() - start);
