@@ -5,8 +5,10 @@ import androidx.media3.common.text.WebvttWriter;
 
 import java.io.IOException;
 import java.io.Writer;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -43,11 +45,20 @@ final class TranslatedSubtitleWriter {
     static Map<String, String> translate(Set<String> unique, String language, SubtitleTranslationProvider provider, TranslationCancellation cancellation, Progress progress) throws IOException {
         Map<String, String> translations = new HashMap<>();
         progress.update(0, unique.size());
-        for (String text : unique) {
-            cancellation.check();
-            translations.put(text, provider.translate(text, language, cancellation));
-            progress.update(translations.size(), unique.size());
+        List<String> texts = new ArrayList<>(unique);
+        for (int start = 0; start < texts.size();) {
+            int end = Math.min(start + provider.batchSize(), texts.size());
+            translateBatch(texts.subList(start, end), language, provider, cancellation, translations);
+            progress.update(end, texts.size());
+            start = end;
         }
         return translations;
+    }
+
+    private static void translateBatch(List<String> batch, String language, SubtitleTranslationProvider provider, TranslationCancellation cancellation, Map<String, String> translations) throws IOException {
+        cancellation.check();
+        List<String> results = provider.translateSegments(batch, language, List.of(), cancellation);
+        if (results.size() != batch.size()) throw new IOException("Incomplete subtitle translation");
+        for (int index = 0; index < batch.size(); index++) translations.put(batch.get(index), results.get(index));
     }
 }

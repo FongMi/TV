@@ -28,8 +28,6 @@ import okhttp3.MultipartBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
-import okhttp3.Response;
-import okhttp3.ResponseBody;
 import okio.BufferedSink;
 
 final class AudioWindowTranslation {
@@ -50,11 +48,19 @@ final class AudioWindowTranslation {
     private final SubtitleTranslationSetting.Config config;
     private final HttpUrl endpoint;
     private final Call.Factory calls;
+    private final String sourceLanguage;
+    @Nullable private final CustomSubtitleTranslation customTranslation;
 
     AudioWindowTranslation(SubtitleTranslationSetting.Config config, @Nullable Call.Factory calls) {
+        this(config, calls, "");
+    }
+
+    AudioWindowTranslation(SubtitleTranslationSetting.Config config, @Nullable Call.Factory calls, String sourceLanguage) {
         this.config = config.withResolvedModel();
         endpoint = Objects.requireNonNull(config.getUrl());
         this.calls = calls == null ? HTTP : calls;
+        this.sourceLanguage = sourceLanguage;
+        customTranslation = service() == SubtitleTranslationSetting.Service.CUSTOM ? new CustomSubtitleTranslation(this.calls, this.config, sourceLanguage) : null;
     }
 
     SubtitleTranslationSetting.Service service() {
@@ -68,8 +74,16 @@ final class AudioWindowTranslation {
 
     List<Caption> translate(List<Caption> source, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
         if (source.isEmpty()) return List.of();
+        if (customTranslation != null) return translateCustom(customTranslation, source, language, context, cancellation);
         String translated = SubtitleTranslationServices.translateTimed(calls, config, endpoint, makeDialogue(source, context), language, cancellation);
         return readCaptions(source, new JsonReader(new StringReader(translated)), null);
+    }
+
+    private static List<Caption> translateCustom(CustomSubtitleTranslation provider, List<Caption> source, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
+        List<String> texts = provider.translateSegments(source.stream().map(Caption::text).toList(), language, context, cancellation);
+        List<Caption> translated = new ArrayList<>(source.size());
+        for (int index = 0; index < source.size(); index++) translated.add(translatedCaption(source.get(index), texts.get(index)));
+        return translated;
     }
 
     List<Caption> translateOpening(List<Caption> source, String language, List<String> context, TranslationCancellation cancellation,
@@ -136,18 +150,13 @@ final class AudioWindowTranslation {
         cancellation.check();
         Request request = makeTranscriptionRequest(audio, opening);
         if (uploaded != null) request = request.newBuilder().post(new TranscriptionBody(Objects.requireNonNull(request.body()), uploaded)).build();
-        try (Response response = cancellation.track(calls.newCall(request)).execute()) {
-            if (response.code() == 429) throw new SubtitleTranslationProvider.RateLimitedException();
-            if (response.code() == 401 || response.code() == 403) throw new SubtitleTranslationProvider.ConfigurationException(service());
-            ResponseBody payload = response.body();
-            if (!response.isSuccessful() || payload == null) throw new IOException("Audio transcription HTTP " + response.code());
-            return readTranscription(payload, startMs, endMs, alignment);
-        }
+        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, body -> readTranscription(body.string(), startMs, endMs, alignment));
     }
 
-    private List<Caption> readTranscription(ResponseBody payload, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {
+    private List<Caption> readTranscription(String response, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {
         try {
-            JsonObject transcript = JsonParser.parseString(payload.string()).getAsJsonObject();
+            JsonObject transcript = JsonParser.parseString(response).getAsJsonObject();
+            if (service() == SubtitleTranslationSetting.Service.CUSTOM) return readCustomCaptions(transcript.getAsJsonArray("segments"), startMs, endMs, alignment);
             if (service() == SubtitleTranslationSetting.Service.CLOUDFLARE) transcript = cloudflareTranscript(transcript);
             return parseTranscript(transcript, startMs, endMs, alignment);
         } catch (RuntimeException malformed) {
@@ -156,6 +165,7 @@ final class AudioWindowTranslation {
     }
 
     private Request makeTranscriptionRequest(File audio, boolean opening) throws IOException {
+        if (service() == SubtitleTranslationSetting.Service.CUSTOM) return customTranscriptionRequest(audio);
         Request.Builder request = new Request.Builder().header("Authorization", "Bearer " + config.key());
         if (config.service() == SubtitleTranslationSetting.Service.CLOUDFLARE) {
             JsonObject body = new JsonObject();
@@ -175,6 +185,39 @@ final class AudioWindowTranslation {
                 .addFormDataPart("timestamp_granularities[]", "segment")
                 .addFormDataPart("timestamp_granularities[]", "word").build();
         return request.url(TRANSCRIPTIONS).post(body).build();
+    }
+
+    private Request customTranscriptionRequest(File audio) {
+        MediaType type = audio.getName().endsWith(".wav") ? AUDIO_WAV : AUDIO_MP4;
+        MultipartBody.Builder body = new MultipartBody.Builder().setType(MultipartBody.FORM)
+                .addFormDataPart("file", audio.getName(), RequestBody.create(audio, type));
+        if (!sourceLanguage.isEmpty() && !sourceLanguage.equals("auto")) body.addFormDataPart("source_language", sourceLanguage);
+        return CustomSubtitleTranslation.request(config, "transcribe").post(body.build()).build();
+    }
+
+    private static List<Caption> readCustomCaptions(@Nullable JsonArray segments, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {
+        if (segments == null) throw new IOException("Missing custom transcription segments");
+        List<Caption> captions = new ArrayList<>(segments.size());
+        long previous = 0;
+        for (JsonElement value : segments) {
+            Caption caption = readCustomCaption(value.getAsJsonObject(), startMs, endMs, previous);
+            previous = caption.startMs() - startMs;
+            appendCaption(captions, caption, alignment, false);
+        }
+        return captions;
+    }
+
+    private static Caption readCustomCaption(JsonObject segment, long startMs, long endMs, long previous) throws IOException {
+        long start = milliseconds(segment, "start_ms");
+        long end = milliseconds(segment, "end_ms");
+        if (start < previous || end <= start || end > endMs - startMs) throw new IOException("Invalid custom transcription time range");
+        return new Caption(startMs + start, startMs + end, CustomSubtitleTranslation.text(segment, "text").strip());
+    }
+
+    private static long milliseconds(JsonObject segment, String name) throws IOException {
+        JsonElement value = segment.get(name);
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) throw new IOException("Invalid " + name);
+        return value.getAsBigDecimal().longValueExact();
     }
 
     private static final class TranscriptionBody extends RequestBody {
@@ -235,10 +278,12 @@ final class AudioWindowTranslation {
     }
 
     private static void appendCaptions(List<Caption> result, List<Caption> captions, @Nullable SpeechAudioAlignment alignment, boolean uncertain) {
-        for (Caption caption : captions) {
-            Caption aligned = alignment == null ? caption : alignment.align(caption, uncertain);
-            if (aligned != null) result.add(aligned);
-        }
+        for (Caption caption : captions) appendCaption(result, caption, alignment, uncertain);
+    }
+
+    private static void appendCaption(List<Caption> result, Caption caption, @Nullable SpeechAudioAlignment alignment, boolean uncertain) {
+        Caption aligned = alignment == null ? caption : alignment.align(caption, uncertain);
+        if (aligned != null) result.add(aligned);
     }
 
     private static List<AudioTranscriptWords.Word> readWords(JsonObject source, long startMs, long durationMs) throws IOException {

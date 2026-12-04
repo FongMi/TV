@@ -15,14 +15,24 @@ final class FallbackSubtitleTranslation implements SubtitleTranslationProvider {
     }
 
     @Override
+    public int batchSize() {
+        return providers.get(activeIndex.get()).batchSize();
+    }
+
+    @Override
     public String translate(String text, String language, TranslationCancellation cancellation) throws IOException {
+        return translateSegments(List.of(text), language, List.of(), cancellation).get(0);
+    }
+
+    @Override
+    public List<String> translateSegments(List<String> texts, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
         IOException failure = null;
         int start = activeIndex.get();
         for (int attempt = 0; attempt < providers.size(); attempt++) {
             cancellation.check();
             int index = (start + attempt) % providers.size();
             try {
-                String result = translateWith(index, text, language, cancellation);
+                List<String> result = translateWith(index, texts, language, context, cancellation);
                 cancellation.check();
                 if (index != 0) usedFallback = true;
                 if (index != start) activeIndex.compareAndSet(start, index);
@@ -36,9 +46,9 @@ final class FallbackSubtitleTranslation implements SubtitleTranslationProvider {
         throw failure;
     }
 
-    private String translateWith(int index, String text, String language, TranslationCancellation cancellation) throws IOException {
-        String result = providers.get(index).translate(text, language, cancellation);
-        if (result == null || result.isBlank()) throw new IOException("Empty translation response");
+    private List<String> translateWith(int index, List<String> texts, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
+        List<String> result = providers.get(index).translateSegments(texts, language, context, cancellation);
+        if (result.size() != texts.size() || result.stream().anyMatch(text -> text == null || text.isBlank())) throw new IOException("Invalid translation response");
         return result;
     }
 

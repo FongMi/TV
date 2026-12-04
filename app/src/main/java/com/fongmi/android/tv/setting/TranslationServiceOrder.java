@@ -10,6 +10,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
@@ -31,6 +32,10 @@ final class TranslationServiceOrder {
         }
         if (order.size() < services.length) order.addAll(byName(services, label));
         return List.copyOf(order);
+    }
+
+    static <S> List<S> configured(List<String> priority, Function<String, S> find) {
+        return priority.stream().map(find).filter(Objects::nonNull).distinct().toList();
     }
 
     private static <S> List<S> byName(S[] services, ToIntFunction<S> label) {

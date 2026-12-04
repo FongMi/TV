@@ -11,10 +11,21 @@ import okio.ByteString;
 interface AudioTranslationProtocol {
 
     enum Type {
-        READY, NEW_SEGMENT, APPEND, FINAL, FINISHED, FAILED, ACCESS, LIMIT
+        READY, NEW_SEGMENT, APPEND, UPDATE, FINAL, CAPTION, FINISHED, FAILED, ACCESS, LIMIT
     }
 
-    record Event(Type type, String text, int code, int sourceEndTimeMs, int streamTimeMs) {
+    record TimedCaption(String id, int startMs, int endMs, String text, boolean complete) {
+    }
+
+    record Event(Type type, String text, int code, int sourceEndTimeMs, int streamTimeMs, @Nullable TimedCaption caption) {
+
+        Event(Type type, String text, int code, int sourceEndTimeMs, int streamTimeMs) {
+            this(type, text, code, sourceEndTimeMs, streamTimeMs, null);
+        }
+
+        Event(TimedCaption caption) {
+            this(Type.CAPTION, caption.text(), 0, caption.endMs(), -1, caption);
+        }
 
         Event(Type type, String text, int code, int sourceEndTimeMs) {
             this(type, text, code, sourceEndTimeMs, -1);

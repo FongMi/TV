@@ -127,9 +127,7 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
         if (binding.translationKeyInput.hasFocus()) focused = binding.translationKey;
         if (binding.translationModel.hasFocus()) focused = binding.translationModelValue;
         if (focused == binding.chatgptManageUsage) focused = binding.chatgptAction;
-        List<View> fields = Stream.<View>of(binding.translationEnabled, binding.translationKey, binding.translationAccount,
-                        binding.chatgptAction, binding.translationModelValue, binding.translationCustomModel)
-                .filter(view -> view.isShown() && view.isEnabled()).toList();
+        List<View> fields = focusableFields();
         int position = fields.indexOf(focused);
         if (focused.getParent() == test.getParent()) position = fields.size();
         if (position < 0) return false;
@@ -137,6 +135,15 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
         if (next < 0 || next > fields.size()) return true;
         View target = next == fields.size() ? test : fields.get(next);
         return target.requestFocus();
+    }
+
+    private List<View> focusableFields() {
+        var credentials = binding.translationCredentials;
+        boolean endpointFirst = credentials.indexOfChild(binding.translationAccountInput) < credentials.indexOfChild(binding.translationKeyInput);
+        View first = endpointFirst ? binding.translationAccount : binding.translationKey;
+        View second = endpointFirst ? binding.translationKey : binding.translationAccount;
+        return Stream.of(binding.translationEnabled, first, second, binding.chatgptAction, binding.translationModelValue, binding.translationCustomModel)
+                .filter(view -> view.isShown() && view.isEnabled()).toList();
     }
 
     private boolean moveKeyFieldFocus(View focused, int key) {

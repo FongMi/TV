@@ -587,7 +587,6 @@ public final class TrackTranslationDialog {
         if (!player.canPrefetchAudioTranslation()) {
             int error = player.getAudioSubtitleTranslationError();
             if (error != 0) return error;
-            return R.string.audio_translation_enable_realtime_service;
         }
         return R.string.audio_translation_enable_service;
     }
