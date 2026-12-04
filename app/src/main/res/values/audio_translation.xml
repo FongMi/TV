@@ -2,6 +2,7 @@
 
     <string name="audio_translation_test_result">%1$s\nFirst translated text in %2$.2f s</string>
     <string name="audio_translation_test_no_result">No translation received for the sample audio. Check the service and try again.</string>
+    <string name="audio_translation_test_failed">Could not test the sample audio. Check the service connection and try again.</string>
     <string name="translation_cloudflare" translatable="false">Cloudflare</string>
     <string name="translation_cloudflare_account">Account ID</string>
     <string name="translation_cloudflare_token">API token</string>

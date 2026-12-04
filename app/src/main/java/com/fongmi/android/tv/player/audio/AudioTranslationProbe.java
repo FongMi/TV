@@ -45,46 +45,57 @@ public final class AudioTranslationProbe {
     }
 
     public Result run(AudioTranslationService.Selection selection) {
+        return run(selection, true);
+    }
+
+    public long measureLatency(AudioTranslationService.Selection selection) {
+        return run(selection, false).elapsedNanos();
+    }
+
+    private Result run(AudioTranslationService.Selection selection, boolean completeSample) {
         if (cancelled) return failed(R.string.audio_translation_test_no_result);
         try (InputStream input = resources.openRawResource(R.raw.audio_translation_probe)) {
             byte[] bytes = ByteStreams.toByteArray(input);
+            if (cancelled) return failed(R.string.audio_translation_test_no_result);
+            if (bytes.length == 0 || bytes.length % SAMPLE_FORMAT.bytesPerFrame != 0) return failed(R.string.audio_translation_test_failed);
             if (!selection.service().supportsRealtime()) {
                 var result = timed.run(AudioTranslationSetting.prefetchConfig(selection), bytes, SAMPLE_FORMAT.sampleRate);
                 return result.error() == 0 ? new Result(result.translation(), result.elapsedNanos(), 0) : failed(result.error());
             }
-            if (cancelled || bytes.length == 0 || bytes.length % SAMPLE_FORMAT.bytesPerFrame != 0) return failed(R.string.audio_translation_test_no_result);
-            return runProbe(selection, bytes);
+            return runProbe(selection, bytes, completeSample);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return failed(R.string.audio_translation_test_no_result);
         } catch (IOException | RuntimeException e) {
-            return failed(R.string.audio_translation_test_no_result);
+            return failed(R.string.audio_translation_test_failed);
         }
     }
 
-    private Result runProbe(AudioTranslationService.Selection selection, byte[] sample) throws InterruptedException {
+    private Result runProbe(AudioTranslationService.Selection selection, byte[] sample, boolean completeSample) throws InterruptedException {
         TimedPcmBuffer buffer = new TimedPcmBuffer(this);
         long startNanos = System.nanoTime();
-        RealtimeAudioTranslation current = new RealtimeAudioTranslation(socketFactory, selection, buffer, SAMPLE_FORMAT);
+        RealtimeAudioTranslation current = new RealtimeAudioTranslation(socketFactory, selection, buffer, SAMPLE_FORMAT, completeSample);
         session = current;
         try {
-            return awaitTranslation(current, buffer, sample, startNanos);
+            return awaitTranslation(current, buffer, sample, startNanos, completeSample);
         } finally {
             current.close("probe");
             session = null;
         }
     }
 
-    private Result awaitTranslation(RealtimeAudioTranslation current, TimedPcmBuffer buffer, byte[] sample, long startNanos) throws InterruptedException {
+    private Result awaitTranslation(RealtimeAudioTranslation current, TimedPcmBuffer buffer, byte[] sample, long startNanos, boolean completeSample) throws InterruptedException {
         long durationUs = sample.length / SAMPLE_FORMAT.bytesPerFrame * C.MICROS_PER_SECOND / SAMPLE_FORMAT.sampleRate;
         long readyNanos = startNanos;
         int queued = 0;
         while (!cancelled && System.nanoTime() - startNanos < TIMEOUT_NANOS) {
             int error = current.getError();
             if (error != 0) return failed(testError(error));
-            String translation = current.getLatestTranslation();
-            if (!translation.isBlank()) return new Result(translation, System.nanoTime() - startNanos, 0);
-            if (current.isFinished()) break;
+            boolean finished = current.isFinished();
+            long firstTranslationAtNanos = current.getFirstTranslationAtNanos();
+            long elapsedNanos = firstTranslationAtNanos == C.TIME_UNSET ? 0 : firstTranslationAtNanos - startNanos;
+            if (!completeSample && elapsedNanos > 0) return new Result("", elapsedNanos, 0);
+            if (finished) return completedResult(current, elapsedNanos);
             long nowNanos = System.nanoTime();
             if (!current.isReady()) {
                 readyNanos = nowNanos;
@@ -96,7 +107,14 @@ public final class AudioTranslationProbe {
             }
             Thread.sleep(SAMPLE_INTERVAL_MS);
         }
-        return failed(R.string.audio_translation_test_no_result);
+        return failed(cancelled ? R.string.audio_translation_test_no_result : R.string.audio_translation_test_failed);
+    }
+
+    private Result completedResult(RealtimeAudioTranslation current, long elapsedNanos) {
+        if (!current.hasCompleted()) return failed(R.string.audio_translation_test_failed);
+        if (elapsedNanos == 0) return failed(R.string.audio_translation_test_no_result);
+        String translation = current.getCompletedTranslation();
+        return translation.isBlank() ? failed(R.string.audio_translation_test_no_result) : new Result(translation, elapsedNanos, 0);
     }
 
     private static int queueSample(TimedPcmBuffer buffer, byte[] sample, long positionUs, long durationUs, int queued) {
@@ -112,7 +130,7 @@ public final class AudioTranslationProbe {
     private static int testError(int error) {
         if (error == R.string.audio_translation_access) return error;
         if (error == R.string.audio_translation_limit) return R.string.content_translation_rate_limited;
-        return R.string.audio_translation_test_no_result;
+        return R.string.audio_translation_test_failed;
     }
 
     private static Result failed(int error) {
