@@ -1,8 +1,11 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -129,9 +132,7 @@ public final class SpiderDialog implements LifecycleEventObserver {
     }
 
     private void bindContent(MaterialAlertDialogBuilder builder, JSONObject options) throws JSONException {
-        LinearLayout content = new LinearLayout(builder.getContext());
-        content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(ResUtil.dp2px(24), ResUtil.dp2px(8), ResUtil.dp2px(24), ResUtil.dp2px(8));
+        LinearLayout content = createContent(builder.getContext());
         bindMessage(content, flag(options, "copyable", false));
         setMessage(options.optString("message"));
         qrcodeSize = readQRCodeSize(options);
@@ -146,12 +147,25 @@ public final class SpiderDialog implements LifecycleEventObserver {
         builder.setView(scroll);
     }
 
+    private static LinearLayout createContent(Context context) {
+        int inset = ResUtil.dp2px(context, 24);
+        int spacing = ResUtil.dp2px(context, 8);
+        LinearLayout content = new LinearLayout(context);
+        content.setOrientation(LinearLayout.VERTICAL);
+        content.setPadding(inset, spacing, inset, 0);
+        GradientDrawable divider = new GradientDrawable();
+        divider.setColor(Color.TRANSPARENT);
+        divider.setSize(0, spacing);
+        content.setDividerDrawable(divider);
+        content.setShowDividers(LinearLayout.SHOW_DIVIDER_MIDDLE);
+        return content;
+    }
+
     private void bindMessage(LinearLayout content, boolean copyable) {
         message = new MaterialTextView(content.getContext());
         message.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyLarge);
         message.setTextIsSelectable(copyable);
         message.setOnKeyListener(this::onFocusKey);
-        message.setPadding(0, 0, 0, ResUtil.dp2px(8));
         content.addView(message, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (!copyable) return;
         copy = new MaterialButton(content.getContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
@@ -203,7 +217,6 @@ public final class SpiderDialog implements LifecycleEventObserver {
         view.setVisibility(View.GONE);
         LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) view.getLayoutParams();
         params.gravity = Gravity.CENTER_HORIZONTAL;
-        params.topMargin = params.bottomMargin = ResUtil.dp2px(8);
         content.addView(view, params);
         return view;
     }
@@ -220,7 +233,6 @@ public final class SpiderDialog implements LifecycleEventObserver {
         view.setVisibility(View.GONE);
         view.setScaleType(ImageView.ScaleType.FIT_CENTER);
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ResUtil.dp2px(220));
-        params.topMargin = params.bottomMargin = ResUtil.dp2px(8);
         content.addView(view, params);
         return view;
     }
@@ -281,9 +293,7 @@ public final class SpiderDialog implements LifecycleEventObserver {
         EditText input = createInput(layout, type);
         input.setOnKeyListener(this::onFocusKey);
         layout.addView(input, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.bottomMargin = ResUtil.dp2px(8);
-        content.addView(layout, params);
+        content.addView(layout, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         int min = inputLimit(field, multiple ? "minItems" : "minLength", 0);
         int max = inputLimit(field, multiple ? "maxItems" : "maxLength", Integer.MAX_VALUE);
         if (max < min) throw new IllegalArgumentException("Invalid dialog input limits");
