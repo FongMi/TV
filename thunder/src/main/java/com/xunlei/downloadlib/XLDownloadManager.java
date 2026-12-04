@@ -110,8 +110,8 @@ public class XLDownloadManager {
         loader.setDownloadTaskOrigin(taskId, str);
     }
 
-    public void setTaskGsState(long j, int i, int i2) {
-        loader.setTaskGsState(j, i, i2);
+    public int setTaskGsState(long taskId, int index, int state) {
+        return loader.setTaskGsState(taskId, index, state);
     }
 
     public int createP2spTask(P2spTaskParam param, GetTaskId taskId) {
