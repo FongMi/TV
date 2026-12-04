@@ -50,6 +50,16 @@ public class Task {
     }
 
     public static <T> ListenableFuture<T> submit(Callable<T> callable, long timeoutMillis) {
+        return submit(executor, callable, timeoutMillis);
+    }
+
+    public static <T> ListenableFuture<T> submitLarge(Callable<T> callable, long timeoutMillis) {
+        if (timeoutMillis < 0) throw new IllegalArgumentException("Timeout must be nonnegative");
+        ListenableFuture<T> task = submit(largeExecutor, callable, 0);
+        return timeoutMillis == 0 ? task : Futures.withTimeout(task, timeoutMillis, TimeUnit.MILLISECONDS, scheduler);
+    }
+
+    private static <T> ListenableFuture<T> submit(ListeningExecutorService executor, Callable<T> callable, long timeoutMillis) {
         SettableFuture<T> result = SettableFuture.create();
         CallTimeout timeout = new CallTimeout(timeoutMillis);
         ListenableFutureTask<T> task = ListenableFutureTask.create(() -> {
