@@ -35,9 +35,7 @@ final class BitmapSubtitleOcr {
 
     static SubtitleContent load(Uri uri, SubtitleTranslation.EmbeddedSource source, OcrRuntime.Model model, String revision, TranslationCancellation cancellation, IntConsumer progress) throws IOException {
         cancellation.check();
-        if (!model.isAvailable()) throw new IOException("OCR model is not available");
-        OcrRuntime runtime = RuntimeModule.OCR.entry(OcrRuntime.class, revision);
-        try (OcrRuntime.Session recognizer = runtime.open(model)) {
+        try (OcrRuntime.Session recognizer = open(model, revision)) {
             BitmapSubtitleOcr ocr = new BitmapSubtitleOcr(recognizer, cancellation, progress);
             switch (source.mimeType()) {
                 case MimeTypes.APPLICATION_DVBSUBS -> MatroskaSubtitleFileReader.readDvb(uri, source.trackNumber(), ocr::addPresentation);
@@ -48,6 +46,11 @@ final class BitmapSubtitleOcr {
         } catch (LinkageError e) {
             throw new IOException("Unable to run subtitle OCR", e);
         }
+    }
+
+    static OcrRuntime.Session open(OcrRuntime.Model model, String revision) throws IOException {
+        if (!model.isAvailable()) throw new IOException("OCR model is not available");
+        return RuntimeModule.OCR.entry(OcrRuntime.class, revision).open(model);
     }
 
     private void addPresentation(List<Cue> cues, long startUs, long endUs) throws IOException {
@@ -61,10 +64,14 @@ final class BitmapSubtitleOcr {
 
     private String recognize(Bitmap bitmap) throws IOException {
         cancellation.check();
-        if ((long) bitmap.getWidth() * bitmap.getHeight() > MAX_BITMAP_PIXELS) throw new IOException("Subtitle bitmap is too large");
-        String text = recognizer.recognize(bitmap);
+        String text = recognize(recognizer, bitmap);
         cancellation.check();
         if (text.isEmpty()) throw new IOException("No subtitle text was recognized");
         return text;
+    }
+
+    static String recognize(OcrRuntime.Session recognizer, Bitmap bitmap) throws IOException {
+        if ((long) bitmap.getWidth() * bitmap.getHeight() > MAX_BITMAP_PIXELS) throw new IOException("Subtitle bitmap is too large");
+        return recognizer.recognize(bitmap);
     }
 }
