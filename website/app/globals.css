@@ -131,6 +131,22 @@ h3 {
   color: var(--quiet);
   font-size: 0.875rem;
 }
+.site-search {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-inline-start: auto;
+  padding-inline: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.site-search .search-icon {
+  color: currentColor;
+}
 .header-inner nav {
   display: flex;
   align-items: center;
@@ -148,6 +164,7 @@ h3 {
     color 0.15s,
     background 0.15s;
 }
+.site-search:hover,
 .header-inner nav a:hover {
   color: var(--text);
   background: var(--panel);
@@ -164,14 +181,10 @@ h3 {
   padding-block: 88px 72px;
 }
 .hero-brand {
+  display: block;
   color: var(--accent);
-  font-size: 2.625rem;
-  line-height: 1.2;
-  font-weight: 700;
-  letter-spacing: -0.03em;
 }
 .hero h1 {
-  margin-top: 16px;
   font-size: clamp(2.25rem, 4vw, 3rem);
   line-height: 1.35;
   letter-spacing: -0.035em;
@@ -213,11 +226,6 @@ h3 {
 }
 .button.primary:hover {
   background: var(--accent-soft);
-}
-.hero-note {
-  margin-top: 24px;
-  color: var(--quiet);
-  font-size: 0.875rem;
 }
 .hero-identity {
   display: grid;
@@ -293,17 +301,8 @@ h3 {
   padding-block: 64px 80px;
   border-top: 1px solid var(--line);
 }
-.section-label {
-  display: block;
-  color: var(--accent);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-  line-height: 1.6;
-}
 .search-section h2,
 .contract-section h2 {
-  margin-top: 14px;
   font-size: 1.75rem;
   line-height: 1.5;
   letter-spacing: -0.02em;
@@ -518,19 +517,24 @@ input::placeholder {
   margin-top: 20px;
   color: var(--muted);
 }
-.docs-content > section > ol {
+.docs-content > section > :is(ol, ul) {
   margin-top: 20px;
   padding-left: 24px;
-  list-style: decimal;
   color: var(--muted);
 }
-.docs-content > section > ol > li + li {
+.docs-content > section > ol {
+  list-style: decimal;
+}
+.docs-content > section > ul {
+  list-style: disc;
+}
+.docs-content > section > :is(ol, ul) > li + li {
   margin-top: 8px;
 }
 .docs-content > section > h3 {
   margin-top: 36px;
 }
-.docs-content p code,
+.docs-content :is(p, li) code,
 .callout code {
   color: var(--accent-soft);
   font-size: 0.9em;
@@ -936,12 +940,7 @@ input::placeholder {
   padding-top: 40px;
   border-top: 1px solid var(--line);
 }
-.start-label {
-  color: var(--accent);
-  font-size: 0.8125rem;
-}
 .start-panel h2 {
-  margin-top: 12px;
   font-size: 1.6875rem;
   line-height: 1.5;
 }
@@ -987,6 +986,9 @@ footer {
     width: min(100% - 48px, 800px);
   }
   .brand-caption {
+    display: none;
+  }
+  .site-search span {
     display: none;
   }
   .hero {
@@ -1070,6 +1072,9 @@ footer {
   .header-inner .brand {
     min-height: 36px;
   }
+  .site-search span {
+    display: inline;
+  }
   .header-inner nav {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1087,9 +1092,6 @@ footer {
     grid-template-columns: minmax(0, 1fr);
     gap: 28px;
     padding-block: 44px;
-  }
-  .hero-brand {
-    font-size: 2rem;
   }
   .hero h1 {
     font-size: 2.125rem;

@@ -3,7 +3,7 @@ import type { Field } from "./config-fields";
 export const networkMethods = [
   ["req", "取得 code、headers、content 與 error；QuickJS 使用 await。HTTP 非 2xx 需自行判斷，body 支援文字或位元組陣列。"],
   ["json", "取得 JSON；連線失敗、HTTP 非 2xx 或無效 JSON 會拋出例外。"],
-  ["get / post", "Java 取得文字正文；HTTP 非 2xx 仍保留正文。"],
+  ["get / post", "Java 取得文字回應。HTTP 非 2xx 時仍保留回應內容。"],
   ["getUserAgent", "Python／QuickJS 取得 App 的 User-Agent，按需放入 headers。"],
   ["getCookie / setCookie", "讀寫 WebView Cookie；Session 使用隔離 Cookie。"],
   ["session", "建立隔離 Cookie 的請求流程，用完關閉。"],
@@ -12,7 +12,7 @@ export const networkMethods = [
   ["download", "直接下載至檔案，由共用下載器管理暫存、續傳與分段。"],
   ["openStream", "Python／QuickJS 分塊讀取，用完關閉 reader。"],
   ["requestStreamAsync", "Java 傳入 NetOptions，Future 回傳 Net.StreamResult。"],
-  ["stream", "Python／QuickJS 原樣轉送網址，或由產生器提供 proxy 正文。"],
+  ["stream", "Python／QuickJS 原樣轉送網址，或由產生器提供 proxy 回應內容。"],
   ["ws", "一次 WebSocket 訊息交換，取得首個完整訊息後關閉。"],
   ["connect", "持續 WebSocket 連線，可設定斷線恢復與接收逾時。"],
   ["cached / peek / refresh", "TTL 快取、讀取已有值與背景更新。"],

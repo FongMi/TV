@@ -6,6 +6,7 @@ import {
   vodTop,
   subtitleServiceFields,
   translationServiceFields,
+  danmakuFields,
   siteFields,
   parseFields,
   liveFields,
@@ -253,16 +254,17 @@ export default function ConfigPage() {
     >
       <div className="docs-layout wrap">
         <DocsNav items={[
-          ["examples", "完整範例"],
-          ["vod", "Vod 頂層"],
+          ["examples", "複製配置範例"],
+          ["vod", "VodConfig 頂層欄位"],
           ["service", "字幕服務"],
           ["translation-service", "翻譯服務"],
-          ["site", "Site"],
-          ["parse", "Parse"],
-          ["live", "Live"],
-          ["channel", "Group / Channel"],
-          ["formats", "直播格式"],
-          ["core", "Core"],
+          ["danmaku", "彈幕配置"],
+          ["site", "Site 點播站點"],
+          ["parse", "Parse URL 處理規則"],
+          ["live", "LiveConfig 與直播來源"],
+          ["channel", "分組與頻道欄位"],
+          ["formats", "直播列表格式"],
+          ["core", "特殊播放核心欄位"],
           ["common", "共用物件"],
         ]} />
         <div className="docs-content">
@@ -307,6 +309,7 @@ export default function ConfigPage() {
               <code>headers</code>、<code>proxy</code>、<code>rules</code> 與 <code>doh</code>
               支援物件陣列、外部 JSON 陣列網址，或兩者混用。
             </p>
+            <p><code>danmaku</code> 的網址和站點開關請見 <a className="inline-link" href="#danmaku">彈幕配置</a>。</p>
             <FieldTable fields={vodTop} label="VodConfig" />
             <div className="schema-grid">
               <article>
@@ -335,7 +338,7 @@ export default function ConfigPage() {
           <section id="service">
             <h2>字幕服務</h2>
             <p>
-              在實際載入的點播配置中，透過 <code>service.subtitle</code> 填寫字幕來源的 Token。App 已儲存的 Token 優先。
+              在實際載入的點播配置中，透過 <code>service.subtitle</code> 填寫各字幕來源的 API 金鑰或 Token。App 已儲存的金鑰或 Token 優先。
             </p>
             <FieldTable fields={subtitleServiceFields} label="字幕服務" />
             <h3>字幕服務範例</h3>
@@ -347,7 +350,8 @@ export default function ConfigPage() {
           <section id="translation-service">
             <h2>翻譯服務</h2>
             <p>
-              <code>service.translation</code> 設定字幕與音軌翻譯，與字幕來源的 <code>service.subtitle</code> 並列。<Link className="inline-link" href="/translation#setup">自訂服務配置與 API</Link>。
+              <code>service.translation</code> 設定字幕與音軌翻譯，與字幕來源的 <code>service.subtitle</code> 並列。
+              接法與範例請見 <Link className="inline-link" href="/translation">自訂翻譯服務</Link>。
             </p>
             <FieldTable fields={translationServiceFields} label="翻譯服務" />
             <h3>翻譯服務識別碼</h3>
@@ -367,6 +371,19 @@ export default function ConfigPage() {
             <p>
               App 優先採用已儲存的憑證、開關與目標語言。配置填入金鑰時，服務預設啟用。音軌若沿用字幕憑證，請在 App 啟用該音軌服務。
             </p>
+          </section>
+          <section id="danmaku">
+            <h2>彈幕配置</h2>
+            <p>
+              在點播配置頂層填入搜尋網址。App 已儲存的「搜尋接口」優先，清空後沿用配置。
+              請求參數和回應範例見 <Link className="inline-link" href="/danmaku">彈幕搜尋接口</Link>。
+            </p>
+            <FieldTable fields={danmakuFields} label="彈幕配置" />
+            <h3>彈幕範例</h3>
+            <CodeBlock label="JSON / 配置" path="VodConfig 頂層欄位片段">{`{
+  "danmaku": "https://example.com/danmaku/search?name={name}&episode={episode}"
+}`}</CodeBlock>
+            <p>重新載入配置後，在「彈幕設定」開啟「彈幕載入」。要播放時自動查找，再開啟「自動搜尋」。</p>
           </section>
           <section id="site">
             <h2>Site 點播站點</h2>
@@ -395,11 +412,12 @@ export default function ConfigPage() {
               <code>ext</code> 與 <code>jar</code>。
             </p>
             <p>
-              Python、QuickJS 與 Node.js 需先完成{" "}
+              Python 與 QuickJS 需先完成{" "}
               <Link className="inline-link" href="/spider#modules">模組安裝</Link>
               ，再用{" "}
               <Link className="inline-link" href="/spider#testing">爬蟲測試頁</Link>
-              檢查回傳結果。
+              檢查回傳結果。Node.js 使用獨立配置，請見{" "}
+              <Link className="inline-link" href="/spider#node">Node.js 載入</Link>。
             </p>
           </section>
           <section id="parse">
@@ -471,7 +489,7 @@ export default function ConfigPage() {
             </p>
           </section>
           <section id="formats">
-            <h2>直播列表的三種完整輸入</h2>
+            <h2>直播列表格式</h2>
             <div className="schema-grid">
               <article>
                 <h3>JSON</h3>
