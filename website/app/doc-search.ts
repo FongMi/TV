@@ -39,7 +39,7 @@ const quickLinks: Entry[] = [
   },
   {
     title: "自訂翻譯服務",
-    description: "字幕與音軌的 JSON 配置、服務網址、Token 與檢測",
+    description: "設定字幕與音軌的自訂服務網址，並在 App 驗證連線",
     href: "/translation",
     names: ["自訂服務", "自訂翻譯", "service.translation.subtitle.custom", "service.translation.audio.custom"],
     keywords: "字幕翻譯 音軌翻譯 播放配置 custom.endpoint custom.key targetLanguage priority",
@@ -181,10 +181,10 @@ const entries: Entry[] = [
   },
   {
     title: "搭配電腦上的 Qwen",
-    description: "OpenAI 相容端點的網址與模型 ID 配置範例",
+    description: "用 Ollama 翻譯字幕，以及用自訂服務辨識並翻譯音軌",
     href: "/translation#qwen",
     names: ["Qwen", "Qwen 2.5", "qwen2.5", "/v1/chat/completions", "service.translation.subtitle.openai"],
-    keywords: "本機模型 區網 字幕翻譯 音軌翻譯 OpenAI 相容 API",
+    keywords: "本機模型 區網 字幕翻譯 音軌翻譯 Ollama Whisper OpenAI 相容 API",
   },
   {
     title: "方法與呼叫時機",
