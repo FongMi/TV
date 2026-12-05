@@ -11,6 +11,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
@@ -174,6 +175,10 @@ public interface PlayerEngine {
     default String getCurrentSubtitleText(TrackSelectionOverride selection) {
         return "";
     }
+
+    boolean supportsBitmapSubtitleOutput();
+
+    Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener);
 
     @Nullable
     default Uri getExternalSubtitleUri(TrackSelectionOverride selection) {

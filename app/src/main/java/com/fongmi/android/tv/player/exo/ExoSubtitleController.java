@@ -37,7 +37,7 @@ final class ExoSubtitleController {
 
     void applySubtitleStyle() {
         libassPlaybackSession.setBottomPositionFraction(SubtitleSetting.getPosition() / 100.0f);
-        libassPlaybackSession.setSecondaryBottomPositionFraction(getSecondaryBottomPositionFraction());
+        libassPlaybackSession.setSecondaryBottomPositionFraction(SubtitleSetting.getBottomPosition(true));
         libassPlaybackSession.setFontScale(SubtitleSetting.getAppliedScale(), true);
         ExternalFont.Item font = SubtitleSetting.getFont();
         playerViewController.setStyleOverride(SubtitleSetting.isStyleForced() ? SubtitleSetting.getStyle(font) : null, font == null ? null : font.familyName(), font == null ? null : font.subtitleFontFile());
@@ -72,10 +72,6 @@ final class ExoSubtitleController {
 
     private void applySecondarySubtitleStyle(SubtitleView subtitleView) {
         SubtitleSetting.applyStyle(subtitleView);
-        subtitleView.setBottomPosition(getSecondaryBottomPositionFraction());
-    }
-
-    private static float getSecondaryBottomPositionFraction() {
-        return (100.0f - SubtitleSetting.getSecondaryPosition()) / 100.0f;
+        subtitleView.setBottomPosition(SubtitleSetting.getBottomPosition(true));
     }
 }

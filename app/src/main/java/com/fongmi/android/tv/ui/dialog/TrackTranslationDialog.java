@@ -188,11 +188,11 @@ public final class TrackTranslationDialog {
 
     private void translateQuickTarget(SubtitleTranslationScope current, SubtitleTranslationTarget target, String language) {
         SubtitleTranslationTrack track = target.track();
-        if (track != null && track.live()) {
-            if (player.startLiveSubtitleTranslation(current, track, language)) sheet.dismiss();
-        } else if (track != null && track.isBitmap()) {
+        if (track != null && track.isBitmap()) {
             String label = bitmapLabel(track);
             chooseOcrModel(model -> startQuickWholeTranslation(current, target, model, language, label));
+        } else if (track != null && track.live()) {
+            startLiveTranslation(current, track, language);
         } else {
             String label = target.source() == null ? embeddedLabel(track) : sourceName(target.source(), 0);
             startQuickWholeTranslation(current, target, null, language, label);
@@ -323,7 +323,7 @@ public final class TrackTranslationDialog {
             String label = embeddedLabel(track);
             choices.add(new Choice(label, () -> chooseEmbeddedLanguage(scope, track, null, label)));
         }
-        if (showLive && track.live()) {
+        if (track.live() && (showLive || track.isBitmap())) {
             String label = activity.getString(track.secondary() ? R.string.content_translation_secondary_live : R.string.content_translation_live);
             choices.add(new Choice(label, () -> chooseLiveLanguage(scope, track)));
         }
@@ -376,7 +376,12 @@ public final class TrackTranslationDialog {
     }
 
     private void startLiveTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, String language) {
-        if (!player.startLiveSubtitleTranslation(scope, track, language)) return;
+        if (track.isLiveBitmap()) chooseOcrModel(model -> onLiveTranslationStarted(player.startLiveBitmapSubtitleTranslation(scope, track, model, language), language));
+        else onLiveTranslationStarted(player.startLiveSubtitleTranslation(scope, track, language), language);
+    }
+
+    private void onLiveTranslationStarted(boolean started, String language) {
+        if (!started) return;
         SubtitleTranslationSetting.putTargetLanguage(language);
         sheet.dismiss();
     }
