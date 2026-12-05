@@ -2,6 +2,24 @@
 
 import { useState } from "react";
 
+function copyFromSelection(text: string) {
+  const previousFocus = document.activeElement;
+  const field = document.createElement("textarea");
+  field.value = text;
+  field.readOnly = true;
+  field.tabIndex = -1;
+  field.style.cssText = "position:fixed;inset:0 auto auto 0;width:1px;height:1px;opacity:0";
+  document.body.append(field);
+  try {
+    field.focus({ preventScroll: true });
+    field.select();
+    return document.execCommand("copy");
+  } finally {
+    field.remove();
+    if (previousFocus instanceof HTMLElement) previousFocus.focus({ preventScroll: true });
+  }
+}
+
 export function CopyButton({ text, label }: { text: string; label: string }) {
   const [status, setStatus] = useState<"idle" | "copying" | "copied" | "error">(
     "idle",
@@ -10,7 +28,11 @@ export function CopyButton({ text, label }: { text: string; label: string }) {
   async function copy() {
     setStatus("copying");
     try {
-      await navigator.clipboard.writeText(text);
+      if (navigator.clipboard) await navigator.clipboard.writeText(text);
+      else if (!copyFromSelection(text)) {
+        setStatus("error");
+        return;
+      }
       setStatus("copied");
     } catch {
       setStatus("error");
