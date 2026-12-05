@@ -81,8 +81,11 @@ final class SubtitleTranslationApi {
     }
 
     private static Request gemini(Config config, HttpUrl url, String text, String instruction) {
-        HttpUrl target = "generativelanguage.googleapis.com".equals(url.host()) ? withPath(url, "/v1/interactions") : endpoint(url, "v1", "interactions");
-        Map<String, ?> body = Map.of("model", config.getModel(), "input", text, "system_instruction", instruction, "store", false);
+        boolean official = "generativelanguage.googleapis.com".equals(url.host());
+        HttpUrl target = official ? withPath(url, "/v1/interactions") : endpoint(url, "v1", "interactions");
+        String model = config.getModel();
+        Map<String, Object> body = new HashMap<>(Map.of("model", model, "input", text, "system_instruction", instruction, "store", false));
+        if (official && "gemini-3.8-flash".equals(model)) body.put("generation_config", Map.of("thinking_level", "low"));
         return post(target, body).header("x-goog-api-key", config.key()).build();
     }
 
@@ -132,16 +135,16 @@ final class SubtitleTranslationApi {
     }
 
     private static Request cloudflareCompletions(Config config, HttpUrl url, String text, String instruction, boolean json, boolean stream) {
+        String model = config.getModel();
+        boolean qwen = "@cf/qwen/qwen3.8-27b".equals(model);
         Map<String, Object> body = new HashMap<>();
-        body.put("model", config.getModel());
+        body.put("model", model);
         body.put("messages", messages(text, instruction));
         body.put("store", false);
-        if (json) {
-            body.put("response_format", Map.of("type", "json_object"));
-            if ("@cf/google/gemma-4-26b-a4b-it".equals(config.getModel())) body.put("chat_template_kwargs", Map.of("enable_thinking", false));
-        }
+        if (json) body.put("response_format", Map.of("type", "json_object"));
         if (stream) body.put("stream", true);
-        if ("@cf/qwen/qwen3.8-27b".equals(config.getModel())) body.put("reasoning_effort", "low");
+        if (qwen && json) body.put("reasoning_effort", "low");
+        else if (qwen || "@cf/google/gemma-4-26b-a4b-it".equals(model)) body.put("chat_template_kwargs", Map.of("enable_thinking", false));
         return bearer(post(append(url, "v1/chat/completions"), body), config.key());
     }
 
