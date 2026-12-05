@@ -3,6 +3,7 @@ package com.fongmi.android.tv.setting;
 import android.content.res.Resources;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.setting.CustomTranslationSetting.Mode;
 
 import java.text.Collator;
 import java.util.Arrays;
@@ -10,32 +11,24 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
+import java.util.stream.Stream;
 
 final class TranslationServiceOrder {
 
     private TranslationServiceOrder() {
     }
 
-    static List<String> parsePreference(String priority) {
-        return priority.isEmpty() ? List.of() : List.of(priority.split(","));
-    }
-
-    static <S> List<S> resolve(List<String> priority, S[] services, Function<String, S> find, ToIntFunction<S> label) {
+    static <S extends Enum<S>> Stream<S> visibleServices(CustomTranslationSetting custom, Mode mode, String saved, S[] services, Function<String, S> find, ToIntFunction<S> label) {
         LinkedHashSet<S> order = new LinkedHashSet<>();
-        for (String name : priority) {
+        for (String name : custom.priority(mode, saved)) {
             S service = find.apply(name);
             if (service != null) order.add(service);
         }
         if (order.size() < services.length) order.addAll(byName(services, label));
-        return List.copyOf(order);
-    }
-
-    static <S> List<S> configured(List<String> priority, Function<String, S> find) {
-        return priority.stream().map(find).filter(Objects::nonNull).distinct().toList();
+        return order.stream().filter(service -> custom.allowsService(mode, service.name()));
     }
 
     private static <S> List<S> byName(S[] services, ToIntFunction<S> label) {

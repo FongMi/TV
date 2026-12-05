@@ -58,15 +58,11 @@ public final class CustomTranslationSetting {
     }
 
     boolean allowsService(Mode mode, String name) {
-        boolean hasCustom = has(mode);
-        if (CUSTOM.equals(name)) return hasCustom;
-        if (!hasCustom) return true;
-        Group group = mode.group(service);
-        List<String> priority = group.getPriority();
-        return priority.isEmpty() ? group.hasProvider(name) : priority.contains(name);
+        return !CUSTOM.equals(name) || has(mode);
     }
 
-    List<String> priority(Mode mode) {
+    List<String> priority(Mode mode, String saved) {
+        if (!saved.isEmpty() && !usesConfiguredOrder(mode)) return List.of(saved.split(","));
         List<String> priority = mode.group(service).getPriority();
         if (!has(mode) || priority.contains(CUSTOM)) return priority;
         List<String> order = new ArrayList<>(priority);

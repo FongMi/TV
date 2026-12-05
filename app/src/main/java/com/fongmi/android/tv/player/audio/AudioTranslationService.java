@@ -18,6 +18,7 @@ public enum AudioTranslationService {
     OPENAI(R.string.translation_openai),
     DOUBAO(R.string.translation_doubao),
     CLOUDFLARE(R.string.translation_cloudflare),
+    GEMINI(R.string.translation_gemini),
     CUSTOM(R.string.translation_custom_service);
 
     public static final List<String> TARGET_LANGUAGES = List.of("en", "zh-CN", "zh-TW");
@@ -35,7 +36,7 @@ public enum AudioTranslationService {
     }
 
     public boolean supportsPrefetch() {
-        return this == OPENAI || this == CLOUDFLARE || this == CUSTOM;
+        return this == OPENAI || this == CLOUDFLARE || this == GEMINI || this == CUSTOM;
     }
 
     public boolean supportsRealtime() {
@@ -121,6 +122,7 @@ public enum AudioTranslationService {
             return switch (service) {
                 case OPENAI -> new OpenAiAudioTranslation(key, language);
                 case DOUBAO -> new DoubaoAudioTranslation(key, sourceLanguage, language);
+                case GEMINI -> new GeminiAudioTranslation(key, targetLanguage);
                 case CUSTOM -> new CustomRealtimeAudioTranslation(account, key, sourceLanguage, targetLanguage);
                 case CLOUDFLARE -> throw new IllegalStateException("Service uses timed audio windows");
             };
