@@ -19,7 +19,7 @@ const tracks = [
   },
   {
     title: "使用影視TV",
-    copy: "了解搜尋、播放、字幕與個人記錄。",
+    copy: "了解搜尋、播放、字幕與個人紀錄。",
     href: "/features",
     action: "App 功能",
   },
@@ -32,24 +32,21 @@ export default function Home() {
       <main id="main-content">
         <section className="hero wrap">
           <div className="hero-copy">
-            <p className="hero-brand">影視TV</p>
             <h1>
-              你的影音體驗，
-              <br />
-              從這裡開始。
+              <span className="hero-brand">影視TV</span>
+              使用與開發指南
             </h1>
             <p className="hero-lead">
-              認識功能、設定來源，開始開發自己的爬蟲。
+              查閱 Android TV 與手機的 App 功能、配置格式和爬蟲開發範例。
             </p>
             <div className="hero-actions">
               <Link className="button primary" href="/config#examples">
                 開始配置 <span aria-hidden="true">→</span>
               </Link>
               <Link className="button" href="/features">
-                認識 App
+                App 功能
               </Link>
             </div>
-            <p className="hero-note">Android TV · Android 手機</p>
           </div>
           <div className="hero-identity" aria-hidden="true">
             <Image
@@ -60,6 +57,13 @@ export default function Home() {
               priority
             />
           </div>
+        </section>
+        <section className="search-section wrap" id="search" tabIndex={-1}>
+          <div>
+            <h2>搜尋文件</h2>
+            <p>搜尋 API、配置欄位或 App 功能。</p>
+          </div>
+          <QuickSearch />
         </section>
         <section className="track-section wrap" aria-label="文件入口">
           <div className="track-grid">
@@ -75,18 +79,9 @@ export default function Home() {
             ))}
           </div>
         </section>
-        <section className="search-section wrap">
-          <div>
-            <p className="section-label">查找文件</p>
-            <h2>快速找到需要的說明</h2>
-            <p>搜尋 API、配置欄位或 App 功能。</p>
-          </div>
-          <QuickSearch />
-        </section>
         <section className="contract-section wrap">
           <div>
-            <p className="section-label">開發者起點</p>
-            <h2>三種語言，共用一份資料格式。</h2>
+            <h2>Result 回傳格式</h2>
             <p>
               爬蟲取得資料，App 負責呈現。依 Result 格式回傳分類、列表與播放資訊。
             </p>
@@ -114,7 +109,7 @@ export default function Home() {
             <p>複製範例，替換成你的配置。</p>
           </div>
           <Link className="button" href="/config">
-            查看配置指南 →
+            查看配置字典 <span aria-hidden="true">→</span>
           </Link>
         </section>
       </main>

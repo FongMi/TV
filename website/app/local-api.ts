@@ -3,21 +3,22 @@ import type { Field } from "./config-fields";
 export const localSections = [
   ["connection", "連線與回應"],
   ["action", "動作指令"],
+  ["danmaku", "本地彈幕 API"],
   ["sync", "裝置同步"],
   ["remote", "網頁播放與遙控器"],
   ["logs", "日誌下載與分享"],
   ["ocr", "圖片辨識（OCR）"],
   ["media", "播放狀態"],
   ["device", "裝置資訊"],
-  ["files", "檔案管理"],
+  ["files", "檔案與目錄管理"],
   ["transfers", "續傳與裝置下載"],
   ["cache", "鍵值快取"],
-  ["internal", "代理與內部端點"],
+  ["internal", "代理與 App 內部端點"],
 ] as const;
 
 export const localActions = [
   ["control", "type", "控制目前播放器；可用指令見下表。"],
-  ["danmaku", "text", "送出一條即時彈幕；需要有效的播放服務與非空文字。"],
+  ["danmaku", "text", "送出一條即時彈幕，可帶顯示模式、字級與顏色。"],
   [
     "refresh",
     "type；字幕、彈幕另加 path",
@@ -49,7 +50,7 @@ export const localControls = [
   ["stop", "停止"],
   ["prev", "上一項"],
   ["next", "下一項"],
-  ["repeat", "切換循環模式"],
+  ["repeat", "切換循環播放"],
   ["replay", "重新播放"],
 ] as const;
 
@@ -59,8 +60,8 @@ export const localRemoteControls = [
   ["stop", "停止播放。"],
   ["prev", "上一集／上一台；須支援切換項目。"],
   ["next", "下一集／下一台；須支援切換項目。"],
-  ["repeat_on", "開啟目前影片的單集循環；重複請求仍為開啟。"],
-  ["repeat_off", "關閉單集循環；重複請求仍為關閉。"],
+  ["repeat_on", "開啟循環播放，播完會重播目前影片。重複請求維持開啟。"],
+  ["repeat_off", "關閉循環播放。重複請求維持關閉。"],
   ["seek", "跳到 position 指定的毫秒位置；須支援跳轉，不改變播放／暫停狀態。"],
   ["speed", "以 speed 設定 0.1–5.0 倍速；須支援倍速，直播不可用。"],
 ] as const;
@@ -109,12 +110,12 @@ export const localRemoteFields: Field[] = [
   {
     name: "repeatOne",
     type: "boolean",
-    description: "目前是否開啟單集循環，播完會重新播放同一部影片。",
+    description: "目前是否開啟循環播放。開啟後，播完會重播目前影片。",
   },
   {
     name: "live",
     type: "boolean",
-    description: "是否為直播；網頁隱藏循環開關，API 拒絕循環指令。",
+    description: "是否為直播。直播時網頁隱藏循環播放開關，API 拒絕此操作。",
   },
   {
     name: "canNavigate",
@@ -154,7 +155,7 @@ export const localRefresh = [
   ["player", "—", "播放器"],
   ["category", "—", "分類"],
   ["subtitle", "path", "字幕檔位置"],
-  ["danmaku", "path", "彈幕檔位置"],
+  ["danmaku", "path", "彈幕檔路徑或網址"],
 ] as const;
 
 export const localFileEndpoints = [

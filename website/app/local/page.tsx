@@ -64,14 +64,14 @@ function ReferenceTable({
 export default function LocalPage() {
   return (
     <DocsLayout
-      title="本地 HTTP API"
-      lead="透過 App 的本地服務控制播放、辨識圖片、管理檔案與同步資料。"
+      title="本地 API"
+      lead="透過 App 的本地 HTTP 服務控制播放、辨識圖片、管理檔案與同步資料。"
     >
       <div className="docs-layout wrap">
         <DocsNav items={localSections} />
         <div className="docs-content">
           <section id="connection">
-            <h2>先確認連線位址</h2>
+            <h2>連線與回應</h2>
             <p>
               啟動 App，使用畫面顯示的服務位址。埠號從 <code>9978</code> 到 <code>9998</code>，
               取第一個可用的埠。
@@ -105,16 +105,17 @@ export default function LocalPage() {
           </section>
 
           <section id="action">
-            <h2>/action：動作指令</h2>
+            <h2>動作指令</h2>
             <p>
-              使用 GET 或表單 POST，以 <code>do</code> 選擇操作。
+              <code>/action</code> 使用 GET 或表單 POST，以 <code>do</code> 選擇操作。
+              文字格式與檔案套用請見 <a className="inline-link" href="#danmaku">本地彈幕 API</a>。
             </p>
             <ReferenceTable
               label="動作參數"
               columns={["do", "參數", "用途"]}
               rows={localActions}
             />
-            <h3>播放控制與即時彈幕</h3>
+            <h3>播放控制</h3>
             <ReferenceTable
               label="播放控制指令"
               columns={["type", "用途"]}
@@ -123,25 +124,23 @@ export default function LocalPage() {
             <CodeBlock
               label="HTTP"
               path="播放控制"
-            >{`curl -G "http://127.0.0.1:9978/action" --data-urlencode "do=control" --data-urlencode "type=pause"
-
-curl -G "http://127.0.0.1:9978/action" --data-urlencode "do=danmaku" --data-urlencode "text=範例彈幕"`}</CodeBlock>
+            >{`curl -G "http://127.0.0.1:9978/action" --data-urlencode "do=control" --data-urlencode "type=pause"`}</CodeBlock>
             <h3>重新整理與推送資料</h3>
             <ReferenceTable
-              label="刷新類型"
+              label="重新整理類型"
               columns={["type", "額外參數", "用途"]}
               rows={localRefresh}
             />
             <CodeBlock
               label="HTTP"
-              path="刷新範例"
+              path="重新整理範例"
             >{`curl -G "http://127.0.0.1:9978/action" --data-urlencode "do=refresh" --data-urlencode "type=category"
 
 curl -G "http://127.0.0.1:9978/action" --data-urlencode "do=refresh" --data-urlencode "type=subtitle" --data-urlencode "path=https://example.com/subtitle.srt"`}</CodeBlock>
             <h3 id="vod-refresh">播放詳情更新</h3>
             <p>
               播放詳情使用 <code>playerContent</code>／<code>play</code> 回傳結果的 <code>list[0]</code>。
-              格式與套用時機見 <Link className="inline-link" href="/spider#playback-details">爬蟲詳情更新</Link>。
+              格式與套用時機見 <Link className="inline-link" href="/spider#playback-details">播放詳情更新</Link>。
             </p>
             <h3>播放、搜尋、配置與檔案</h3>
             <CodeBlock
@@ -172,10 +171,30 @@ curl -G "http://127.0.0.1:9978/action" --data-urlencode "do=file" --data-urlenco
             >{`curl "http://127.0.0.1:9978/action?do=cast" --data-urlencode 'config={"type":0,"url":"https://example.com/vod.json","name":"示意配置"}' --data-urlencode 'device={"uuid":"demo-android-id","name":"示意電視","ip":"http://192.0.2.10:9978","type":0}' --data-urlencode 'history={"key":"demo@@@demo-1@@@7","vodName":"範例項目","vodFlag":"Demo","vodRemarks":"第 1 集","episodeUrl":"demo://episode/1","position":120000}'`}</CodeBlock>
           </section>
 
+          <section id="danmaku">
+            <h2>本地彈幕 API</h2>
+            <h3>發送即時彈幕</h3>
+            <p>以 GET 或表單 POST 呼叫 <code>/action</code>，傳入 <code>do=danmaku</code> 和一條非空的 <code>text</code>。中文和特殊字元請用 URL 編碼。</p>
+            <ul>
+              <li>純文字使用預設滾動樣式，例如 <code>範例彈幕</code>。</li>
+              <li>帶樣式的單行文字使用 <code>[秒數,模式,字級,十進位 RGB]文字</code>。即時發送在目前播放位置顯示，秒數可填 <code>0</code>。常用模式 <code>1</code> 為滾動、<code>4</code> 為底部、<code>5</code> 為頂部。</li>
+            </ul>
+            <CodeBlock label="HTTP" path="發送純文字與黃色頂部彈幕">{`curl -G "http://127.0.0.1:9978/action" --data-urlencode "do=danmaku" --data-urlencode "text=範例彈幕"
+
+curl "http://127.0.0.1:9978/action" --data-urlencode "do=danmaku" --data-urlencode "text=[0,5,25,16776960]黃色頂部彈幕"`}</CodeBlock>
+            <p>回傳純文字 <code>OK</code> 表示已收到請求。請在目前的播放畫面確認顯示結果。</p>
+
+            <h3>套用彈幕來源</h3>
+            <p>先用 GET <code>/remote</code> 取得 <code>mediaKey</code>，再以 POST 表單向 <code>/remote/danmaku</code> 傳入 <code>key</code> 和 <code>path</code>。<code>path</code> 可填 HTTP(S) 網址或裝置共用儲存區內既有檔案的絕對路徑。</p>
+            <CodeBlock label="HTTP" path="將 MEDIA_KEY 替換成目前的 mediaKey">{`curl --data-urlencode "key=MEDIA_KEY" --data-urlencode "path=https://example.com/danmaku.xml" "http://127.0.0.1:9978/remote/danmaku"`}</CodeBlock>
+            <p>成功回傳與 GET <code>/remote</code> 相同的播放狀態 JSON。也可用 <code>/action</code> 的 <code>do=refresh&amp;type=danmaku&amp;path=...</code> 推送來源，回傳純文字 <code>OK</code>。</p>
+            <p>可載入 Bilibili XML、逐行 TXT、特定平台 JSON 與愛奇藝 Protobuf。格式依檔案內容辨識，詳見 <Link className="inline-link" href="/danmaku#file">彈幕檔格式</Link>。</p>
+          </section>
+
           <section id="sync">
-            <h2>/action?do=sync：裝置同步</h2>
+            <h2>裝置同步</h2>
             <p>
-              以表單 POST 傳送 JSON 字串。mode 的方向以收到請求的 App 為準；
+              <code>/action?do=sync</code> 以表單 POST 傳送 JSON 字串。mode 的方向以收到請求的 App 為準。
               HTTP OK 不代表資料已合併完成。
             </p>
             <ReferenceTable
@@ -233,7 +252,7 @@ curl -G "http://127.0.0.1:9978/action" --data-urlencode "do=file" --data-urlenco
             <h2>網頁播放與遙控器</h2>
             <p>
               在瀏覽器開啟 App 的服務網址。「播放」頁顯示封面、標題與進度，
-              可控制播放、切換集數或頻道、單集循環、跳轉與倍速。
+              可控制播放、切換集數或頻道、循環播放、跳轉與調整倍速。
               預設開啟「搜尋」頁，搜尋與網址推送各自保留輸入內容及瀏覽器紀錄。
             </p>
             <p>
@@ -287,7 +306,7 @@ curl --data-urlencode "type=speed" --data-urlencode "speed=1.5" "http://127.0.0.
               缺少或格式不正確的 key 為 400；載入逾時為 503，載入或編碼失敗為 500。
             </p>
             <p>
-              既有 <code>/action?do=control&amp;type=repeat</code> 仍為切換循環。
+              既有 <code>/action?do=control&amp;type=repeat</code> 仍可切換循環播放。
               上一項、下一項及停止可能先派送至播放介面，應以後續 GET 確認結果。
             </p>
             <p>
@@ -331,12 +350,11 @@ curl --data-urlencode "type=speed" --data-urlencode "speed=1.5" "http://127.0.0.
             <p>
               先以 GET <code>/remote</code> 取得目前 <code>mediaKey</code>，
               再以 POST 表單的 <code>key</code> 與 <code>path</code> 套用來源。
-              字幕須先上傳到裝置共用儲存區，支援 SRT／SSA／ASS；
-              彈幕可使用同範圍內的既有檔案，或 HTTP(S) 網址。
+              字幕須先上傳到裝置共用儲存區，支援 SRT／SSA／ASS。
+              <code>/remote/danmaku</code> 的範例與檔案格式請見 <a className="inline-link" href="#danmaku">本地彈幕 API</a>。
             </p>
             <CodeBlock label="HTTP" path="將 MEDIA_KEY 替換成剛查到的 mediaKey">
-              {`curl --data-urlencode "key=MEDIA_KEY" --data-urlencode "path=/TV/subtitle.srt" "http://127.0.0.1:9978/remote/subtitle"
-curl --data-urlencode "key=MEDIA_KEY" --data-urlencode "path=https://example.com/danmaku.xml" "http://127.0.0.1:9978/remote/danmaku"`}
+              {`curl --data-urlencode "key=MEDIA_KEY" --data-urlencode "path=/TV/subtitle.srt" "http://127.0.0.1:9978/remote/subtitle"`}
             </CodeBlock>
             <p>
               沒有可控制的本機播放、直播或已換成另一個播放來源時回傳 409；
@@ -427,7 +445,7 @@ curl "http://127.0.0.1:9978/ocr?model=chinese" -H "Content-Type: image/png" -H "
           </section>
 
           <section id="media">
-            <h2>/media：播放狀態</h2>
+            <h2>播放狀態</h2>
             <CodeBlock
               label="HTTP"
               path="查詢播放狀態"
@@ -444,7 +462,7 @@ curl "http://127.0.0.1:9978/ocr?model=chinese" -H "Content-Type: image/png" -H "
           </section>
 
           <section id="device">
-            <h2>/device：裝置資訊</h2>
+            <h2>裝置資訊</h2>
             <CodeBlock label="JSON / Device" path="/device 回應">
               {JSON.stringify(localExamples.device, null, 2)}
             </CodeBlock>
@@ -547,7 +565,7 @@ curl --data-urlencode "path=/TV/demo.srt" --data-urlencode "target=/TV/subtitles
           </section>
 
           <section id="transfers">
-            <h2>可續傳上傳與裝置下載</h2>
+            <h2>續傳與裝置下載</h2>
             <p>
               上傳中斷後，重新選取相同檔案即可續傳。「裝置下載」會將網址內容存入 App 裝置。
             </p>
@@ -594,9 +612,9 @@ curl -X POST "http://127.0.0.1:9978/download/status"`}
           </section>
 
           <section id="cache">
-            <h2>/cache：鍵值快取</h2>
+            <h2>鍵值快取</h2>
             <p>
-              使用 GET 或表單 POST。實際儲存鍵為{" "}
+              <code>/cache</code> 使用 GET 或表單 POST。實際儲存鍵為{" "}
               <code>{'"cache_" + (rule 為空 ? "" : rule + "_") + key'}</code>
               ；rule 可用來隔離不同爬蟲的名稱空間。
             </p>
