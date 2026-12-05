@@ -133,7 +133,9 @@ android {
 
 dependencies {
     compileOnly project(':catvod')
-    if (engine != null) implementation project(":${engine}")
+    if (engine != null) implementation(project(":${engine}")) {
+        if (module == 'python') exclude group: 'org.jetbrains', module: 'annotations'
+    }
     if (hasCode) coreLibraryDesugaring libs.desugar
     if (module == 'ocr') {
         implementation libs.mlkit.text.recognition
