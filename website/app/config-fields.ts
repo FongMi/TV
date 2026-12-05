@@ -15,6 +15,24 @@ export function filterFields(fields: Field[], query: string) {
   );
 }
 
+const danmakuSearchField: Field = {
+  name: "danmaku",
+  type: "string",
+  description: "彈幕搜尋接口網址。含 {name} 或 {episode} 時使用 GET，其餘使用 POST 表單。",
+};
+
+const siteDanmakuField: Field = {
+  name: "danmaku",
+  type: "integer",
+  description: "設為 0 可停用這個站點的自動搜尋，仍可載入爬蟲提供的彈幕。",
+  default: "1",
+};
+
+export const danmakuFields: Field[] = [
+  danmakuSearchField,
+  { ...siteDanmakuField, name: "sites[].danmaku" },
+];
+
 export const vodTop: Field[] = [
   {
     name: "urls",
@@ -41,8 +59,7 @@ export const vodTop: Field[] = [
   {
     name: "sites",
     type: "Site[]",
-    required: true,
-    description: "點播站點清單。",
+    description: "點播站點清單。省略時點播站點為空。",
   },
   {
     name: "parses",
@@ -77,11 +94,7 @@ export const vodTop: Field[] = [
     description: "提供給 playerContent 的全域平台旗標。",
   },
   { name: "ads", type: "string[]", description: "要攔截的主機名稱清單。" },
-  {
-    name: "danmaku",
-    type: "string",
-    description: "彈幕搜尋 API；可使用 {name} 與 {episode}。",
-  },
+  danmakuSearchField,
   {
     name: "service",
     type: "object",
@@ -90,7 +103,7 @@ export const vodTop: Field[] = [
 ];
 
 export const subtitleServiceFields: Field[] = [
-  { name: "service.subtitle", type: "object", description: "以服務識別碼為欄位、Token 字串為值。" },
+  { name: "service.subtitle", type: "object", description: "以服務識別碼為欄位，填入對應的 API 金鑰或 Token 字串。" },
   { name: "service.subtitle.assrt", type: "string", description: "偽射手網（Assrt）的 Token。" },
   { name: "service.subtitle.subdl", type: "string", description: "SubDL 的 API 金鑰。" },
   { name: "service.subtitle.opensubtitles", type: "string", description: "OpenSubtitles 的 API 金鑰。" },
@@ -226,13 +239,7 @@ export const siteFields: Field[] = [
     description:
       "搜尋關鍵字轉換語系，支援繁簡中文標籤；非空的其他值保留原文，空值使用既有轉換。",
   },
-  {
-    name: "danmaku",
-    type: "integer",
-    description:
-      "0 停用此站點透過全域彈幕 API 自動搜尋，不影響 Spider 自帶彈幕。",
-    default: "1",
-  },
+  siteDanmakuField,
   {
     name: "quickSearch",
     type: "integer",
@@ -624,13 +631,14 @@ export const coreFields: Field[] = [
 ];
 
 export const configFieldGroups = [
-  { label: "VodConfig", href: "/config#vod", fields: vodTop },
+  { label: "VodConfig 頂層欄位", href: "/config#vod", fields: vodTop },
   { label: "字幕服務", href: "/config#service", fields: subtitleServiceFields },
   { label: "翻譯服務", href: "/config#translation-service", fields: translationServiceFields },
-  { label: "Site", href: "/config#site", fields: siteFields },
-  { label: "Parse", href: "/config#parse", fields: parseFields },
-  { label: "Live", href: "/config#live", fields: liveFields },
-  { label: "Group / Channel", href: "/config#channel", fields: channelFields },
+  { label: "彈幕配置", href: "/config#danmaku", fields: danmakuFields },
+  { label: "Site 點播站點", href: "/config#site", fields: siteFields },
+  { label: "Parse URL 處理規則", href: "/config#parse", fields: parseFields },
+  { label: "LiveConfig 與直播來源", href: "/config#live", fields: liveFields },
+  { label: "分組與頻道欄位", href: "/config#channel", fields: channelFields },
   { label: "共用物件", href: "/config#common", fields: commonFields },
-  { label: "Core", href: "/config#core", fields: coreFields },
+  { label: "特殊播放核心欄位", href: "/config#core", fields: coreFields },
 ];

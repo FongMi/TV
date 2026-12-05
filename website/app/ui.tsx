@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { SearchIcon } from "./icons";
 import { SiteNav } from "./SiteNav";
 import { assetPath } from "./site-config";
 export { CodeBlock } from "./CodeBlock";
@@ -22,6 +23,10 @@ export function Header() {
             />
             <b>影視TV</b>
             <span className="brand-caption">使用與開發指南</span>
+          </Link>
+          <Link className="site-search" href="/#search" aria-label="搜尋文件">
+            <SearchIcon />
+            <span>搜尋文件</span>
           </Link>
           <SiteNav />
         </div>

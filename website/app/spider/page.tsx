@@ -269,7 +269,7 @@ return [response.code, response.contentType, response.stream, response.headers];
 export default function SpiderPage() {
   return (
     <DocsLayout
-      title="爬蟲介接指南"
+      title="爬蟲介接"
       lead="從 Java、Python、QuickJS 範例開始，了解載入、共用接口與回傳格式。"
     >
       <div className="docs-layout wrap">
@@ -354,9 +354,9 @@ export default function SpiderPage() {
                 </p>
               </article>
               <article>
-                <strong>測試與重啟</strong>
+                <strong>檢測與重新啟動</strong>
                 <p>
-                  安裝後執行模組測試，確認能初始化。
+                  安裝後按「檢測」，確認模組能初始化。
                   若提示重新啟動，重開 App 後再載入爬蟲。
                 </p>
               </article>
@@ -390,7 +390,7 @@ export default function SpiderPage() {
             </p>
             <div className="callout">
               <b>先確認回傳，再確認播放</b>
-              模組測試與正確的 URL 不代表播放成功，仍需在 App 確認畫面、聲音、字幕與彈幕。
+              模組通過檢測且網址正確後，仍需在 App 確認畫面、聲音、字幕與彈幕。
             </div>
           </section>
           <section id="demo">
@@ -526,7 +526,7 @@ export default function SpiderPage() {
             <h3>HTTP</h3>
             <p>
               只取 JSON 用 <code>net.json(url, options)</code>；連線失敗、HTTP 非 2xx 或無效 JSON 會拋出例外。
-              需要狀態碼、錯誤正文或 bytes 時用 <code>net.req</code>，QuickJS 用 <code>await net.req</code>。
+              需要狀態碼、錯誤回應內容或位元組時用 <code>net.req</code>，QuickJS 用 <code>await net.req</code>。
               Java 的 options 除特別標示外使用 JSON 字串，json／req 也回傳 JSON 字串。
             </p>
             <p>
@@ -573,7 +573,7 @@ export default function SpiderPage() {
               QuickJS handle 只供當次 proxy 使用一次，不存入 Local／快取；Java 需引入 Net 與 NetOptions。
             </p>
             <CodeTabs samples={streamSamples} />
-            <h3>自訂串流正文</h3>
+            <h3>自訂串流內容</h3>
             <p>
               Python 用 <code>self.net.stream(generator())</code>，yield bytes／bytearray／連續 memoryview；
               QuickJS 用 <code>await net.stream(asyncGenerator())</code>，yield ArrayBuffer／TypedArray。
@@ -688,7 +688,7 @@ export default function SpiderPage() {
               三語言 Demo 的 dialog 示範欄位更新與驗證，qrcode 示範 QR Code 更新與複製，dialog_steps 示範圖片更新與連續對話框。
               以下以 QuickJS 展示共用參數；範例不記錄或保存輸入內容。
             </p>
-            <CodeBlock>{`let version = 1;
+            <CodeBlock label="QuickJS" path="QR Code 更新與複製">{`let version = 1;
 const initial = "https://example.com/?v=" + version;
 await this.dialog({
   title: "QR Code 範例",
@@ -708,7 +708,7 @@ await this.dialog({
               callback 更新 message 後複製的是最新全文，保留換行與前導零。
               要複製 QR Code 原始內容，可將相同字串填入 message；省略 qrcode 即可顯示純文字。
             </p>
-            <CodeBlock>{`const result = await this.dialog({
+            <CodeBlock label="QuickJS" path="表單與欄位驗證">{`const result = await this.dialog({
   title: "表單範例",
   cancelable: true,
   inputs: [
@@ -773,7 +773,7 @@ const text = result.values.text;`}</CodeBlock>
             <p>
               等待輸入暫停目前呼叫及 App 工作的期限，callback 執行及 QuickJS 等待 Promise 時恢復計時；網路期限照常生效。
             </p>
-            <CodeBlock>{`const first = await this.dialog({
+            <CodeBlock label="QuickJS" path="連續對話框">{`const first = await this.dialog({
   title: "第一步",
   image: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAAAwCAIAAABhdOiYAAAAbklEQVR4nO3QwQkAIAwEQUuzdDvTDgQJRtE59hsIU1qtmlSOf3B5gAABAvQlUF8ZIECAAAHKFUm7BQQIECBAgAABAgToKaDIAAECBAjQZqC0W0CAAAECBAgQIECAAAECBAgQIAECBAjQLQECFGsAofuPsjrQFugAAAAASUVORK5CYII=",
   inputs: [{name: "text", label: "內容", helperText: "確認後進入下一步", required: true}]
