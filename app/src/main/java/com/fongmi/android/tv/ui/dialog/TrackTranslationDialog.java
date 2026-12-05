@@ -517,7 +517,21 @@ public final class TrackTranslationDialog {
         offset.slider.addOnChangeListener((slider, value, fromUser) -> {
             if (fromUser) setAudioOffset(offset, Math.round(value));
         });
-        PlaybackDialog.addActionRow(binding.options, activity.getText(R.string.subtitle_offset_reset), view -> setAudioOffset(offset, 0));
+        View reset = PlaybackDialog.addActionRow(binding.options, activity.getText(R.string.subtitle_offset_reset), view -> setAudioOffset(offset, 0));
+        alignAudioOffset(offset, reset);
+    }
+
+    private static void alignAudioOffset(ViewSettingSliderBinding offset, View reset) {
+        int start = reset.getPaddingStart();
+        int end = reset.getPaddingEnd();
+        View labels = (View) offset.title.getParent();
+        labels.setPaddingRelative(start, labels.getPaddingTop(), end, labels.getPaddingBottom());
+
+        int trackInset = offset.slider.getTrackSidePadding() - offset.slider.getTrackCornerSize();
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) offset.slider.getLayoutParams();
+        margins.setMarginStart(start - trackInset);
+        margins.setMarginEnd(end - trackInset);
+        offset.slider.setLayoutParams(margins);
     }
 
     private void setAudioOffset(ViewSettingSliderBinding offset, long valueMs) {
