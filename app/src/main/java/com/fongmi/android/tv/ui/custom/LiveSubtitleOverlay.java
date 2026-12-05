@@ -17,6 +17,7 @@ public final class LiveSubtitleOverlay {
     private WeakReference<PlayerView> host = new WeakReference<>(null);
     private WeakReference<SubtitleView> captions = new WeakReference<>(null);
     private String text = "";
+    private boolean secondary;
 
     public void bind(@Nullable PlayerView view) {
         PlayerView previous = host.get();
@@ -33,13 +34,24 @@ public final class LiveSubtitleOverlay {
     }
 
     public void show(String text) {
-        if (this.text.equals(text)) return;
+        show(text, false);
+    }
+
+    public void show(String text, boolean secondary) {
+        if (this.text.equals(text) && this.secondary == secondary) return;
         this.text = text;
+        this.secondary = secondary;
         render();
     }
 
+    public boolean hasText() {
+        return !text.isEmpty();
+    }
+
     public void applyStyle() {
-        SubtitleSetting.applyStyle(captions.get());
+        SubtitleView view = captions.get();
+        SubtitleSetting.applyStyle(view);
+        if (view != null) view.setBottomPosition(SubtitleSetting.getBottomPosition(secondary));
     }
 
     private void render() {
@@ -51,6 +63,7 @@ public final class LiveSubtitleOverlay {
             current = createCaptions(view);
             captions = new WeakReference<>(current);
         }
+        current.setBottomPosition(SubtitleSetting.getBottomPosition(secondary));
         current.setCues(text.isEmpty() ? List.of() : List.of(new Cue.Builder().setText(text).build()));
     }
 

@@ -49,23 +49,49 @@ public final class LiveSubtitleTranslation {
         Session current = session;
         if (current == null || !current.isCurrent.getAsBoolean()) return false;
         if (current.language.equals(language)) return true;
-        return start(language, current.isCurrent, current.input, current.output, current.onReady, current.onStopped);
+        SubtitleTranslationProvider provider = resolveProvider();
+        if (provider == null) return false;
+        App.removeCallbacks(sampler);
+        clearCue();
+        Session next = new Session(provider, language, current.isCurrent, current.input, current.output, current.onStopped, current.pollInput);
+        session = next;
+        readInput(next);
+        return true;
     }
 
     public boolean start(String language, BooleanSupplier isCurrent, Supplier<String> input, Consumer<String> output, Runnable onReady, Runnable onStopped) {
-        SubtitleTranslationProvider provider;
+        return start(language, isCurrent, input, output, onReady, onStopped, true);
+    }
+
+    public boolean startObserved(String language, BooleanSupplier isCurrent, Supplier<String> input, Consumer<String> output, Runnable onReady, Runnable onStopped) {
+        return start(language, isCurrent, input, output, onReady, onStopped, false);
+    }
+
+    private boolean start(String language, BooleanSupplier isCurrent, Supplier<String> input, Consumer<String> output, Runnable onReady, Runnable onStopped, boolean pollInput) {
+        SubtitleTranslationProvider provider = resolveProvider();
+        if (provider == null) return false;
+        cancel();
+        Session next = new Session(provider, language, isCurrent, input, output, onStopped, pollInput);
+        session = next;
+        onReady.run();
+        readInput(next);
+        return true;
+    }
+
+    @Nullable
+    private SubtitleTranslationProvider resolveProvider() {
         try {
-            provider = service.resolve().provider();
+            return service.resolve().provider();
         } catch (IOException e) {
             Notify.show(SubtitleTranslationServices.errorMessage(e));
-            return false;
+            return null;
         }
-        App.removeCallbacks(sampler);
-        clearCue();
-        session = new Session(provider, language, isCurrent, input, output, onReady, onStopped);
-        onReady.run();
-        sample();
-        return true;
+    }
+
+    private void readInput(Session current) {
+        if (session != current) return;
+        if (current.pollInput) sample();
+        else onInputChanged();
     }
 
     public void cancelIfStale() {
@@ -89,12 +115,17 @@ public final class LiveSubtitleTranslation {
     }
 
     private void sample() {
+        Session current = session;
+        onInputChanged();
+        if (current != null && session == current) App.post(sampler, SAMPLE_INTERVAL_MS);
+    }
+
+    public void onInputChanged() {
         cancelIfStale();
         Session current = session;
         if (current == null) return;
         String text = current.readCue();
         if (text != null) updateCue(current, text);
-        if (session == current) App.post(sampler, SAMPLE_INTERVAL_MS);
     }
 
     private void updateCue(Session current, String text) {
@@ -168,19 +199,19 @@ public final class LiveSubtitleTranslation {
         private final BooleanSupplier isCurrent;
         private final Supplier<String> input;
         private final Consumer<String> output;
-        private final Runnable onReady;
         private final Runnable onStopped;
+        private final boolean pollInput;
         private final LruCache<String, String> cache = new LruCache<>(128);
         private String cue = "";
 
-        Session(SubtitleTranslationProvider provider, String language, BooleanSupplier isCurrent, Supplier<String> input, Consumer<String> output, Runnable onReady, Runnable onStopped) {
+        Session(SubtitleTranslationProvider provider, String language, BooleanSupplier isCurrent, Supplier<String> input, Consumer<String> output, Runnable onStopped, boolean pollInput) {
             this.provider = provider;
             this.language = language;
             this.isCurrent = isCurrent;
             this.input = input;
             this.output = output;
-            this.onReady = onReady;
             this.onStopped = onStopped;
+            this.pollInput = pollInput;
         }
 
         @Nullable

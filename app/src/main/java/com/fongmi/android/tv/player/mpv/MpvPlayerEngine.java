@@ -14,6 +14,7 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
+import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
@@ -305,6 +306,16 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public String getCurrentSubtitleText(TrackSelectionOverride selection) {
         return player.getCurrentSubtitleText(selection);
+    }
+
+    @Override
+    public boolean supportsBitmapSubtitleOutput() {
+        return player.supportsBitmapSubtitleOutput();
+    }
+
+    @Override
+    public Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener) {
+        return player.observeBitmapSubtitleOutput(selection, listener);
     }
 
     @Nullable

@@ -17,6 +17,7 @@ import androidx.media3.common.Player;
 import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
+import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
@@ -32,6 +33,7 @@ import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
 import androidx.media3.exoplayer.source.EndTrimMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.preload.PreloadedMediaItemQueue;
+import androidx.media3.exoplayer.text.SecondaryTextOutput;
 import androidx.media3.exoplayer.util.EventLogger;
 import androidx.media3.ui.PlayerView;
 
@@ -295,6 +297,31 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public String getCurrentSubtitleText(TrackSelectionOverride selection) {
         return session.libassSubtitleController().getCurrentSubtitleText(selection, session.subtitleTranscriptSession());
+    }
+
+    @Override
+    public boolean supportsBitmapSubtitleOutput() {
+        return true;
+    }
+
+    @Override
+    public Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener) {
+        if (getSubtitleSelectionState().isActiveSecondary(selection)) {
+            SecondaryTextOutput output = session.secondaryTextOutput();
+            SecondaryTextOutput.Listener observer = listener::accept;
+            output.addListener(observer);
+            return () -> output.removeListener(observer);
+        }
+        ExoPlayer player = session.player();
+        Player.Listener observer = new Player.Listener() {
+            @Override
+            public void onCues(@NonNull CueGroup cueGroup) {
+                listener.accept(cueGroup);
+            }
+        };
+        player.addListener(observer);
+        listener.accept(player.getCurrentCues());
+        return () -> player.removeListener(observer);
     }
 
     @Nullable

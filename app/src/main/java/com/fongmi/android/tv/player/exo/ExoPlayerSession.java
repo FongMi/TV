@@ -62,6 +62,7 @@ final class ExoPlayerSession {
     private final DecoderManager decoderManager;
     private final LibassSubtitleController libassSubtitleController;
     private final LibassPlaybackSession libassPlaybackSession;
+    private final SecondaryTextOutput secondaryTextOutput;
     private final SubtitleTranscriptSession subtitleTranscriptSession;
     private final DefaultPreloadManager preloadManager;
     private final AtomicReference<AudioPreloadPreference> preloadAudioPreference = new AtomicReference<>();
@@ -86,7 +87,7 @@ final class ExoPlayerSession {
         this.decoderManager = new DecoderManager(audioMode, videoMode);
         TrackSelector.Factory decodeTrackSelectorFactory = context -> createTrackSelector();
         SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory = new SecondaryTextTrackSelector.Factory(decodeTrackSelectorFactory);
-        SecondaryTextOutput secondaryTextOutput = new SecondaryTextOutput();
+        this.secondaryTextOutput = new SecondaryTextOutput();
         this.libassPlaybackSession = createLibassPlaybackSession();
         this.subtitleTranscriptSession = new SubtitleTranscriptSession();
         this.subtitleTranscriptSession.setLoader(new SubtitleFileContent());
@@ -119,6 +120,10 @@ final class ExoPlayerSession {
 
     SubtitleTranscriptSession subtitleTranscriptSession() {
         return subtitleTranscriptSession;
+    }
+
+    SecondaryTextOutput secondaryTextOutput() {
+        return secondaryTextOutput;
     }
 
     LibassSubtitleController libassSubtitleController() {
