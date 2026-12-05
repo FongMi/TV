@@ -57,6 +57,17 @@ final class SpeechAudioAlignment {
         return probability <= CONFIRMED_QUIET_PROBABILITY;
     }
 
+    List<Span> speechSegments() {
+        List<Span> result = new ArrayList<>();
+        for (Span span : speech) {
+            int last = result.size() - 1;
+            Span previous = last < 0 ? null : result.get(last);
+            if (previous == null || span.startMs() - previous.endMs() >= QUIET_MS) result.add(span);
+            else result.set(last, new Span(previous.startMs(), span.endMs()));
+        }
+        return result;
+    }
+
     private static void addSpan(List<Span> spans, long originMs, int start, int end, long minimumMs) {
         if ((long) (end - start) * FRAME_MS >= minimumMs) spans.add(new Span(originMs + (long) start * FRAME_MS, originMs + (long) end * FRAME_MS));
     }
@@ -93,5 +104,5 @@ final class SpeechAudioAlignment {
         return Math.min(span.endMs(), caption.endMs()) - Math.max(span.startMs(), caption.startMs());
     }
 
-    private record Span(long startMs, long endMs) {}
+    record Span(long startMs, long endMs) {}
 }

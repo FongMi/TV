@@ -9,6 +9,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.common.Timeline;
+import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
@@ -20,6 +21,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.github.catvod.utils.RuntimeModule;
 
 import java.io.File;
@@ -70,8 +72,16 @@ public final class PrefetchedAudioSubtitleTranslation {
         return session != null;
     }
 
+    public boolean isSpeechDetectorAvailable() {
+        return speechModuleAvailable != null && speechModuleAvailable.getAsBoolean();
+    }
+
     public boolean isSpeechModuleMissing() {
-        return session != null && session.supportsSpeechBoundaries() && !session.scanSpeech;
+        return session != null && supportsSpeechBoundaries(session.translator.service(), session.audioChannels) && !session.scanSpeech;
+    }
+
+    private boolean supportsSpeechBoundaries(Service service, int audioChannels) {
+        return speechModuleAvailable != null && (service == Service.OPENAI || audioChannels == 1 || audioChannels == 2);
     }
 
     public void setSubtitleOffsetMs(long offsetMs) {
@@ -80,18 +90,20 @@ public final class PrefetchedAudioSubtitleTranslation {
         if (session != null) session.onSubtitleOffsetChanged();
     }
 
-    public void start(Player player, MediaItem item, DataSource.Factory dataSource, int audioChannels, Config config, String language, BooleanSupplier current,
-                      Consumer<String> output, Runnable stopped, IntConsumer failed) {
-        start(player, item, dataSource, audioChannels, config, "", language, current, output, stopped, failed);
-    }
-
-    public void start(Player player, MediaItem item, DataSource.Factory dataSource, int audioChannels, Config config, String sourceLanguage,
-                      String language, BooleanSupplier current, Consumer<String> output, Runnable stopped, IntConsumer failed) {
-        Session next = new Session(player, item, dataSource, audioChannels, new AudioWindowTranslation(config, calls, sourceLanguage), language, current, output, stopped, failed);
+    public boolean start(Player player, MediaItem item, DataSource.Factory dataSource, TrackSelectionOverride audioTrack, Config config, String sourceLanguage,
+                         String language, BooleanSupplier current, Consumer<String> output, Runnable stopped, IntConsumer failed) {
+        int audioChannels = audioTrack.mediaTrackGroup.getFormat(audioTrack.trackIndices.get(0)).channelCount;
+        boolean scanSpeech = supportsSpeechBoundaries(config.service(), audioChannels) && isSpeechDetectorAvailable();
+        if (config.service() == Service.OPENAI && !scanSpeech) {
+            failed.accept(R.string.audio_translation_install_silero);
+            return false;
+        }
+        Session next = new Session(player, item, dataSource, audioTrack, audioChannels, new AudioWindowTranslation(config, calls, sourceLanguage), language, current, output, stopped, failed, scanSpeech);
         cancel();
         session = next;
         player.addListener(next);
         next.scheduleUpdate(0);
+        return true;
     }
 
     public void cancel() {
@@ -107,6 +119,8 @@ public final class PrefetchedAudioSubtitleTranslation {
         private final MediaItem item;
         private final DataSource.Factory dataSource;
         private final HlsPlaybackTimeline hlsTimeline;
+        @Nullable private final File speechCacheDir;
+        private final TrackSelectionOverride audioTrack;
         private final int audioChannels;
         private final boolean scanSpeech;
         private final AudioWindowTranslation translator;
@@ -130,14 +144,16 @@ public final class PrefetchedAudioSubtitleTranslation {
         private boolean offsetChanged;
         private String displayed = "";
 
-        private Session(Player player, MediaItem item, DataSource.Factory dataSource, int audioChannels, AudioWindowTranslation translator, String language,
-                        BooleanSupplier current, Consumer<String> output, Runnable stopped, IntConsumer failed) {
+        private Session(Player player, MediaItem item, DataSource.Factory dataSource, TrackSelectionOverride audioTrack, int audioChannels, AudioWindowTranslation translator, String language,
+                        BooleanSupplier current, Consumer<String> output, Runnable stopped, IntConsumer failed, boolean scanSpeech) {
             this.player = player;
             this.item = item;
             this.dataSource = dataSource;
             hlsTimeline = new HlsPlaybackTimeline(player, item);
+            this.speechCacheDir = scanSpeech ? App.get().getCacheDir() : null;
+            this.audioTrack = audioTrack;
             this.audioChannels = audioChannels;
-            scanSpeech = supportsSpeechBoundaries() && speechModuleAvailable.getAsBoolean();
+            this.scanSpeech = scanSpeech;
             this.translator = translator;
             this.language = language;
             this.current = current;
@@ -147,10 +163,6 @@ public final class PrefetchedAudioSubtitleTranslation {
             handler = new Handler(player.getApplicationLooper());
             nextMs = Math.max(0, subtitlePositionMs(player.getCurrentPosition()));
             scannedThroughMs = nextMs;
-        }
-
-        private boolean supportsSpeechBoundaries() {
-            return speechModuleAvailable != null && (audioChannels == 1 || audioChannels == 2);
         }
 
         @Override
@@ -254,7 +266,7 @@ public final class PrefetchedAudioSubtitleTranslation {
             if (scanSpeech) scanAhead(positionMs, durationMs);
             if (session != this || !prefetch || job == null || job.task == null) return;
             if (prepared == null) prepareFollowingWindow(positionMs, durationMs);
-            if (job.uploaded && prepared != null && prepared.audio != null && prepared.task == null && !prepared.hasExpired(positionMs)) transcribe(prepared);
+            if (job.uploaded && prepared != null && prepared.hasAudio() && prepared.task == null && !prepared.hasExpired(positionMs)) transcribe(prepared);
         }
 
         private long subtitlePositionMs(long playbackPositionMs) {
@@ -305,7 +317,6 @@ public final class PrefetchedAudioSubtitleTranslation {
             SpeechAudioWindows.Window window = scanned.get(nextMs);
             if (window == null || window.clipEndMs() > positionMs) return false;
             scanned.remove(nextMs);
-            window.deleteAudio();
             skipSpeechWindow(window.endMs());
             return true;
         }
@@ -347,7 +358,7 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private void readSpeechWindows(SpeechScan source, long clipStartMs, long startMs, long endMs, long startedAt) {
             Consumer<Exception> onError = error -> handler.post(() -> onScanFailure(source, startedAt, error));
-            SpeechAudioWindows windows = new SpeechAudioWindows(App.get().getCacheDir(), clipStartMs, startMs, endMs, scanClipEndMs, first && startMs == nextMs,
+            SpeechAudioWindows windows = new SpeechAudioWindows(clipStartMs, startMs, endMs, scanClipEndMs, first && startMs == nextMs,
                     FIRST_WINDOW_MS, WINDOW_MS, CONTEXT_MS, source.detector(), window -> handler.post(() -> onSpeechWindow(source, window, startedAt)), onError);
             source.reader().readPcm(item, clipStartMs, scanClipEndMs, windows, () -> finishSpeechScan(source, windows, onError), onError::accept);
         }
@@ -362,10 +373,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void onSpeechWindow(SpeechScan source, SpeechAudioWindows.Window window, long scanStartedAt) {
-            if (source != scan || !usable()) {
-                window.deleteAudio();
-                return;
-            }
+            if (source != scan || !usable()) return;
             scannedThroughMs = window.endMs();
             boolean silent = window.isSilent();
             if (silent) cacheWindow(window.startMs(), CachedWindow.silence(window.endMs()));
@@ -395,7 +403,7 @@ public final class PrefetchedAudioSubtitleTranslation {
                 job = window;
                 if (window.failure != null) return;
                 if (window.transcript != null) translate(window);
-                else if (window.audio != null && window.task == null) transcribe(window);
+                else if (window.hasAudio() && window.task == null) transcribe(window);
                 return;
             }
             discardPreparedWindow();
@@ -428,8 +436,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private Job takeSpeechWindow(long startMs, boolean opening) {
             SpeechAudioWindows.Window ready = scanned.remove(startMs);
             if (ready == null) return null;
-            Job window = new Job(ready.startMs(), ready.endMs(), ready.clipStartMs(), ready.clipEndMs(), opening, ready.alignment());
-            window.audio = Objects.requireNonNull(ready.audio());
+            Job window = new Job(ready.startMs(), ready.endMs(), ready.clipStartMs(), ready.clipEndMs(), opening, ready);
             window.extractedAt = window.startedAt;
             return window;
         }
@@ -457,7 +464,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private AudioClipReader createClipReader() throws IOException {
             int bitrate = audioChannels == 1 || audioChannels == 2 ? 64_000 : C.LENGTH_UNSET;
             MediaSource.Factory factory = hlsTimeline.createMediaSourceFactory(dataSource, () -> ExoMediaSourceFactory.createAudioClipSourceFactory(dataSource));
-            return new AudioClipReader(App.get(), factory, 16_000, bitrate);
+            return new AudioClipReader(App.get(), factory, SpeechAudioWindows.SAMPLE_RATE, bitrate, audioTrack);
         }
 
         private void extract(Job window) {
@@ -482,20 +489,26 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void transcribe(Job window) {
-            File audio = Objects.requireNonNull(window.audio);
-            submit(window, () -> transcribeWindow(window, audio));
+            submit(window, () -> transcribeWindow(window));
         }
 
-        private void transcribeWindow(Job window, File audio) {
+        private void transcribeWindow(Job window) {
             long startedAt = SystemClock.elapsedRealtime();
             try {
-                List<AudioWindowTranslation.Caption> source = translator.transcribe(audio, window.clipStartMs, window.clipEndMs, window.alignment, window.cancellation, window.opening,
-                        () -> handler.post(() -> onUploadComplete(window)));
+                List<AudioWindowTranslation.Caption> source = readTranscript(window);
                 long elapsedMs = SystemClock.elapsedRealtime() - startedAt;
                 handler.post(() -> onTranscribed(window, source, elapsedMs));
             } catch (IOException | RuntimeException error) {
                 postFailure(window, "transcribe", startedAt, error);
             }
+        }
+
+        private List<AudioWindowTranslation.Caption> readTranscript(Job window) throws IOException {
+            Runnable uploaded = () -> handler.post(() -> onUploadComplete(window));
+            var speech = window.speech;
+            if (speech == null) return translator.transcribe(Objects.requireNonNull(window.audio), window.clipStartMs, window.clipEndMs, window.cancellation, window.opening, uploaded);
+            return translator.transcribe(Objects.requireNonNull(speech.audio()), Objects.requireNonNull(speechCacheDir), window.clipStartMs, window.clipEndMs,
+                    Objects.requireNonNull(speech.alignment()), window.cancellation, window.opening, uploaded);
         }
 
         private void onUploadComplete(Job window) {
@@ -668,7 +681,6 @@ public final class PrefetchedAudioSubtitleTranslation {
         private void discardSpeechWindows() {
             closeScan();
             scanFailure = null;
-            for (SpeechAudioWindows.Window window : scanned.values()) window.deleteAudio();
             scanned.clear();
             scanClipEndMs = 0;
         }
@@ -731,7 +743,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private final long clipStartMs;
         private final long clipEndMs;
         private final boolean opening;
-        @Nullable private final SpeechAudioAlignment alignment;
+        @Nullable private final SpeechAudioWindows.Window speech;
         private final List<AudioWindowTranslation.Caption> translated = new ArrayList<>();
         private final TranslationCancellation cancellation = new TranslationCancellation();
         private final long startedAt = SystemClock.elapsedRealtime();
@@ -745,13 +757,17 @@ public final class PrefetchedAudioSubtitleTranslation {
         @Nullable private WindowFailure failure;
         @Nullable private FutureTask<Void> task;
 
-        private Job(long startMs, long endMs, long clipStartMs, long clipEndMs, boolean opening, @Nullable SpeechAudioAlignment alignment) {
+        private Job(long startMs, long endMs, long clipStartMs, long clipEndMs, boolean opening, @Nullable SpeechAudioWindows.Window speech) {
             this.startMs = startMs;
             this.endMs = endMs;
             this.clipStartMs = clipStartMs;
             this.clipEndMs = clipEndMs;
             this.opening = opening;
-            this.alignment = alignment;
+            this.speech = speech;
+        }
+
+        private boolean hasAudio() {
+            return speech != null || audio != null;
         }
 
         private boolean hasExpired(long positionMs) {
@@ -762,7 +778,6 @@ public final class PrefetchedAudioSubtitleTranslation {
             cancellation.cancel();
             if (task != null) task.cancel(true);
             if (clip != null) clip.close();
-            else if (audio != null) audio.delete();
         }
     }
 }

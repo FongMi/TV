@@ -38,5 +38,6 @@
     <string name="translation_stop">停止翻译</string>
     <string name="translation_showing_translated_track">正在显示译文字幕</string>
     <string name="audio_translation_enable_service">请先设置并启用音轨翻译服务。</string>
+    <string name="audio_translation_install_silero">请在模块管理中安装 Silero，以使用 OpenAI 音轨预取。</string>
 
 </resources>

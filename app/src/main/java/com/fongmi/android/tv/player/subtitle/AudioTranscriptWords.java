@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.player.subtitle.AudioWindowTranslation.Caption;
 
+import java.io.IOException;
 import java.text.BreakIterator;
 import java.util.ArrayList;
 import java.util.List;
@@ -33,6 +34,17 @@ final class AudioTranscriptWords {
         if (matched.isEmpty()) return List.of(segment);
         List<Caption> captions = makeCaptions(segment.text(), matched);
         return captions.isEmpty() ? List.of(segment) : captions;
+    }
+
+    static String textBefore(String text, List<Word> words, long endMs) throws IOException {
+        List<MatchedWord> matched = matchWords(text, words);
+        if (matched.isEmpty()) throw new IOException("Transcription text does not match word timestamps");
+        MatchedWord previous = null;
+        for (MatchedWord word : matched) {
+            if (word.word().startMs() >= endMs) return previous == null ? "" : text.substring(0, pauseBoundary(text, previous, word)).stripTrailing();
+            previous = word;
+        }
+        return text;
     }
 
     private static List<MatchedWord> matchWords(String text, List<Word> words) {

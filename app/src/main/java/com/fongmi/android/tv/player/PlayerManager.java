@@ -812,22 +812,32 @@ public class PlayerManager implements ParseCallback {
         MediaItem item = source.getCurrentMediaItem();
         if (item == null || !AudioClipReader.supports(item) || ConcatenatingUrl.matches(item.localConfiguration.uri.toString())) return null;
         if (!HlsPlaybackTimeline.canRead(source, item)) return null;
-        Tracks tracks = source.getCurrentTracks();
-        int audioTracks = tracks.getGroups().stream().filter(group -> group.getType() == C.TRACK_TYPE_AUDIO).mapToInt(group -> group.length).sum();
-        return audioTracks == 1 ? AudioTranslationService.selectedAudioTrack(tracks) : null;
+        TrackSelectionOverride track = AudioTranslationService.selectedAudioTrack(source.getCurrentTracks());
+        return track != null && source instanceof MpvPlayer mpv && mpv.isExternalAudioTrack(track) ? null : track;
     }
 
     @Nullable
     public AudioTranslationService getPreferredAudioTranslationService() {
         if (!hasAudioSubtitleSource()) return null;
-        return AudioTranslationSetting.getPreferredService(canPrefetchAudioTranslation(), getAudioSubtitleTranslationError() == 0);
+        List<AudioTranslationService> services = getAudioTranslationServices(canPrefetchAudioTranslation(), getAudioSubtitleTranslationError() == 0);
+        return services.isEmpty() ? null : services.get(0);
+    }
+
+    public boolean isOpenAiPrefetchMissingSilero() {
+        return canPrefetchAudioTranslation() && !prefetchedAudioTranslation.isSpeechDetectorAvailable() && AudioTranslationSetting.getOption(AudioTranslationService.OPENAI).isReady();
+    }
+
+    private List<AudioTranslationService> getAudioTranslationServices(boolean canPrefetch, boolean canRealtime) {
+        List<AudioTranslationService> services = AudioTranslationSetting.getReadyServices(canPrefetch, canRealtime);
+        if (!canPrefetch || prefetchedAudioTranslation.isSpeechDetectorAvailable()) return services;
+        return services.stream().filter(service -> service != AudioTranslationService.OPENAI).toList();
     }
 
     public List<Route> getAudioTranslationRoutes(AudioTranslationService first, String sourceLanguage, String targetLanguage) {
         if (!hasAudioSubtitleSource()) return List.of();
         boolean canPrefetch = canPrefetchAudioTranslation();
         boolean canRealtime = getAudioSubtitleTranslationError() == 0;
-        List<AudioTranslationService> services = AudioTranslationSetting.getReadyServices(canPrefetch, canRealtime);
+        List<AudioTranslationService> services = getAudioTranslationServices(canPrefetch, canRealtime);
         if (services.isEmpty() || services.get(0) != first) return List.of();
         return Route.forPlayback(services, canPrefetch, canRealtime, sourceLanguage, AudioTranslationService.selectedAudioLanguage(player.getCurrentTracks()), targetLanguage);
     }
@@ -837,8 +847,9 @@ public class PlayerManager implements ParseCallback {
         AudioTranslationSource source = getAudioTranslationSource();
         if (source == null || !startAudioTranslation(source, routes, language)) return false;
         audioEpisodeTranslation = null;
-        rememberAudioSourceLanguage(routes.get(0), source.track());
-        if (prefetchedAudioTranslation.isSpeechModuleMissing()) Notify.show(Notify.getMissingModuleMessage(RuntimeModule.SILERO));
+        AudioTranslationRun run = Objects.requireNonNull(audioTranslationRun);
+        rememberAudioSourceLanguage(run.routes.get(run.routeIndex), source.track());
+        if (prefetchedAudioTranslation.isSpeechModuleMissing() && !isOpenAiPrefetchMissingSilero()) Notify.show(Notify.getMissingModuleMessage(RuntimeModule.SILERO));
         return true;
     }
 
@@ -887,10 +898,9 @@ public class PlayerManager implements ParseCallback {
         PlaySpec sourceSpec = spec;
         MediaItem item = source.item();
         TrackSelectionOverride track = source.track();
-        int channels = track.mediaTrackGroup.getFormat(track.trackIndices.get(0)).channelCount;
         DataSource.Factory dataSource = ExoMediaSourceFactory.createDataSourceFactoryForMediaItem(item);
         BooleanSupplier current = () -> spec == sourceSpec && source.equals(getAudioTranslationSource());
-        prefetchedAudioTranslation.start(source.player(), item, dataSource, channels, config, selection.sourceLanguage(), language, current, liveSubtitleOverlay::show, stopped, failed);
+        if (!prefetchedAudioTranslation.start(source.player(), item, dataSource, track, config, selection.sourceLanguage(), language, current, liveSubtitleOverlay::show, stopped, failed)) return false;
         AudioSubtitleTranslation realtime = getAudioSubtitleTranslation();
         if (realtime != null) realtime.stop();
         return true;
@@ -944,6 +954,10 @@ public class PlayerManager implements ParseCallback {
             String language = track.mediaTrackGroup.getFormat(track.trackIndices.get(0)).language;
             return Route.resolve(route.service(), route.prefetch(), language);
         }
+
+        private boolean isTrackChangeOf(AudioTranslationSource previous) {
+            return player == previous.player && attempt == previous.attempt && item.equals(previous.item) && !track.equals(previous.track);
+        }
     }
 
     private static final class AudioTranslationRun {
@@ -996,6 +1010,15 @@ public class PlayerManager implements ParseCallback {
         AudioSubtitleTranslation translation = getAudioSubtitleTranslation();
         if (translation != null) translation.stop();
         if (active) updateSubtitleOutputVisibility();
+    }
+
+    private void onAudioTranslationTrackChanged() {
+        AudioTranslationRun run = audioTranslationRun;
+        if (run == null || !run.routes.get(run.routeIndex).prefetch()) return;
+        AudioTranslationSource source = getAudioTranslationSource();
+        if (source == null || !source.isTrackChangeOf(run.initialSource)) return;
+        List<Route> routes = run.routes.subList(run.routeIndex, run.routes.size()).stream().map(source::resolveRoute).toList();
+        if (!startAudioTranslation(source, routes, run.language)) stopAudioSubtitleTranslation();
     }
 
     private void cancelAudioTranslationForSourceChange() {
@@ -2110,6 +2133,7 @@ public class PlayerManager implements ParseCallback {
             } else {
                 trackSelectionRestorer.onTracksChanged(player, tracks, engine::restoreSecondarySubtitleSelection);
             }
+            onAudioTranslationTrackChanged();
             if (initialize) callback.onTracksChanged();
         }
 

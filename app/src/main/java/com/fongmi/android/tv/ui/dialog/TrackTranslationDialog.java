@@ -603,6 +603,7 @@ public final class TrackTranslationDialog {
 
     @StringRes
     private int audioTranslationHelp() {
+        if (player.isOpenAiPrefetchMissingSilero()) return R.string.audio_translation_install_silero;
         if (!player.canPrefetchAudioTranslation()) {
             int error = player.getAudioSubtitleTranslationError();
             if (error != 0) return error;

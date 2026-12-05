@@ -28,4 +28,22 @@ final class SpeechAudioFile {
             throw new IOException(error);
         }
     }
+
+    record Pcm(ByteBuffer data, int sampleRate, int channels) {
+
+        void write(File file) throws IOException {
+            SpeechAudioFile.write(file, data.duplicate(), sampleRate, channels);
+        }
+
+        void write(File file, long startMs, long endMs) throws IOException {
+            int stride = channels * Short.BYTES;
+            int start = Math.toIntExact(startMs * sampleRate / 1000 * stride);
+            int end = (int) Math.min(data.limit(), endMs * sampleRate / 1000 * stride);
+            if (start < 0 || start >= end) throw new IOException("Missing samples for speech segment");
+            ByteBuffer samples = data.duplicate();
+            samples.limit(end);
+            samples.position(start);
+            SpeechAudioFile.write(file, samples.slice(), sampleRate, channels);
+        }
+    }
 }

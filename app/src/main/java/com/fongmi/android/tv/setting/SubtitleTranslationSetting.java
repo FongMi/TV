@@ -223,9 +223,8 @@ public final class SubtitleTranslationSetting {
     private static Stream<ServiceOption> options() {
         Map<String, ?> values = preferences().getAll();
         CustomTranslationSetting custom = CustomTranslationSetting.current();
-        List<String> priority = custom.priority(Mode.SUBTITLE);
-        List<Service> order = custom.usesConfiguredOrder(Mode.SUBTITLE) ? TranslationServiceOrder.configured(priority, Service::find) : getPriority(values, priority);
-        return order.stream().filter(service -> custom.allowsService(Mode.SUBTITLE, service.name())).map(service -> getOption(values, custom, service));
+        return TranslationServiceOrder.visibleServices(custom, Mode.SUBTITLE, getString(values, PRIORITY), Service.values(), Service::find, service -> service.label)
+                .map(service -> getOption(values, custom, service));
     }
 
     public static ServiceOption getOption(Service service) {
@@ -301,12 +300,6 @@ public final class SubtitleTranslationSetting {
         if (service == Service.CUSTOM) return new ServiceOption(custom.connection(Mode.SUBTITLE), custom.isEnabled(Mode.SUBTITLE));
         Provider provider = custom.service().getSubtitleTranslation().getProvider(service.name());
         return new ServiceOption(resolve(getLocalConfig(values, service), provider), isEnabled(values, service, provider));
-    }
-
-    private static List<Service> getPriority(Map<String, ?> values, List<String> defaults) {
-        String saved = getString(values, PRIORITY);
-        List<String> priority = saved.isEmpty() ? defaults : TranslationServiceOrder.parsePreference(saved);
-        return TranslationServiceOrder.resolve(priority, Service.values(), Service::find, service -> service.label);
     }
 
     private static boolean isEnabled(Map<String, ?> values, Service service, Provider provider) {

@@ -33,6 +33,7 @@ import okio.BufferedSink;
 final class AudioWindowTranslation {
 
     private static final String TRANSCRIPTIONS = "https://api.openai.com/v1/audio/transcriptions";
+    private static final long TRANSCRIPTION_PADDING_MS = 96;
     private static final String CLOUDFLARE_TRANSCRIPTIONS = "run/@cf/openai/whisper-large-v3-turbo";
     private static final MediaType AUDIO_MP4 = MediaType.get("audio/mp4");
     private static final MediaType AUDIO_WAV = MediaType.get("audio/wav");
@@ -68,14 +69,14 @@ final class AudioWindowTranslation {
     }
 
     List<Caption> translate(File audio, long startMs, long endMs, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
-        List<Caption> source = transcribe(audio, startMs, endMs, null, cancellation, false, null);
+        List<Caption> source = transcribe(audio, startMs, endMs, cancellation, false, null);
         return translate(source, language, context, cancellation);
     }
 
     List<Caption> translate(List<Caption> source, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
         if (source.isEmpty()) return List.of();
         if (customTranslation != null) return translateCustom(customTranslation, source, language, context, cancellation);
-        String translated = SubtitleTranslationServices.translateTimed(calls, config, endpoint, makeDialogue(source, context), language, cancellation);
+        String translated = SubtitleTranslationServices.translateTimed(calls, config, endpoint, makeDialogue(source, context), language, source.size(), cancellation);
         return readCaptions(source, new JsonReader(new StringReader(translated)), null);
     }
 
@@ -90,7 +91,7 @@ final class AudioWindowTranslation {
                             Consumer<Caption> progress) throws IOException {
         if (source.isEmpty() || service() != SubtitleTranslationSetting.Service.CLOUDFLARE) return translate(source, language, context, cancellation);
         cancellation.check();
-        Request request = SubtitleTranslationApi.timedRequest(config, endpoint, makeDialogue(source, context), language, true);
+        Request request = SubtitleTranslationApi.timedRequest(config, endpoint, makeDialogue(source, context), language, source.size(), true);
         return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, body ->
                 readCaptions(source, new JsonReader(new CloudflareSubtitleStream(body.source())), progress));
     }
@@ -145,8 +146,54 @@ final class AudioWindowTranslation {
         return new Caption(source.startMs(), source.endMs(), stripped);
     }
 
-    List<Caption> transcribe(File audio, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment, TranslationCancellation cancellation,
+    List<Caption> transcribe(File audio, long startMs, long endMs, TranslationCancellation cancellation,
                              boolean opening, @Nullable Runnable uploaded) throws IOException {
+        if (service() == SubtitleTranslationSetting.Service.OPENAI) throw new IOException("Missing OpenAI speech boundaries");
+        return transcribeClip(audio, startMs, endMs, null, cancellation, opening, uploaded);
+    }
+
+    List<Caption> transcribe(SpeechAudioFile.Pcm pcm, File directory, long startMs, long endMs, SpeechAudioAlignment alignment,
+                             TranslationCancellation cancellation, boolean opening, @Nullable Runnable uploaded) throws IOException {
+        List<SpeechAudioAlignment.Span> segments = service() == SubtitleTranslationSetting.Service.OPENAI ? alignment.speechSegments() : null;
+        if (segments != null && segments.isEmpty()) return List.of();
+        cancellation.check();
+        File audio = File.createTempFile("audio-transcription-", ".wav", directory);
+        try {
+            if (segments != null) return transcribeSpeech(pcm, audio, segments, startMs, endMs, cancellation, uploaded);
+            pcm.write(audio);
+            return transcribeClip(audio, startMs, endMs, alignment, cancellation, opening, uploaded);
+        } finally {
+            audio.delete();
+        }
+    }
+
+    List<Caption> transcribeSample(File audio, long durationMs, TranslationCancellation cancellation) throws IOException {
+        return transcribeClip(audio, 0, durationMs, null, cancellation, false, null);
+    }
+
+    private List<Caption> transcribeSpeech(SpeechAudioFile.Pcm pcm, File clip, List<SpeechAudioAlignment.Span> segments,
+                                           long startMs, long endMs, TranslationCancellation cancellation, @Nullable Runnable uploaded) throws IOException {
+        List<Caption> result = new ArrayList<>(segments.size());
+        for (int index = 0; index < segments.size(); index++) {
+            cancellation.check();
+            var segment = segments.get(index);
+            writeSpeechClip(pcm, clip, segments, index, startMs, endMs);
+            result.addAll(transcribeClip(clip, segment.startMs(), segment.endMs(), null, cancellation, false, index == 0 ? uploaded : null));
+        }
+        return result;
+    }
+
+    private static void writeSpeechClip(SpeechAudioFile.Pcm pcm, File clip, List<SpeechAudioAlignment.Span> segments, int index, long startMs, long endMs) throws IOException {
+        var segment = segments.get(index);
+        long from = Math.max(startMs, segment.startMs() - TRANSCRIPTION_PADDING_MS);
+        long to = Math.min(endMs, segment.endMs() + TRANSCRIPTION_PADDING_MS);
+        if (index > 0) from = Math.max(from, segments.get(index - 1).endMs());
+        if (index + 1 < segments.size()) to = Math.min(to, segments.get(index + 1).startMs());
+        pcm.write(clip, from - startMs, to - startMs);
+    }
+
+    private List<Caption> transcribeClip(File audio, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment, TranslationCancellation cancellation,
+                                        boolean opening, @Nullable Runnable uploaded) throws IOException {
         cancellation.check();
         Request request = makeTranscriptionRequest(audio, opening);
         if (uploaded != null) request = request.newBuilder().post(new TranscriptionBody(Objects.requireNonNull(request.body()), uploaded)).build();
@@ -157,6 +204,8 @@ final class AudioWindowTranslation {
         try {
             JsonObject transcript = JsonParser.parseString(response).getAsJsonObject();
             if (service() == SubtitleTranslationSetting.Service.CUSTOM) return readCustomCaptions(transcript.getAsJsonArray("segments"), startMs, endMs, alignment);
+            if (service() == SubtitleTranslationSetting.Service.GEMINI) return alignGeminiCaptions(transcript, startMs, endMs, alignment);
+            if (service() == SubtitleTranslationSetting.Service.OPENAI) return readOpenAiCaption(transcript, startMs, endMs);
             if (service() == SubtitleTranslationSetting.Service.CLOUDFLARE) transcript = cloudflareTranscript(transcript);
             return parseTranscript(transcript, startMs, endMs, alignment);
         } catch (RuntimeException malformed) {
@@ -164,27 +213,50 @@ final class AudioWindowTranslation {
         }
     }
 
+    private static List<Caption> readOpenAiCaption(JsonObject transcript, long startMs, long endMs) throws IOException {
+        JsonElement value = transcript.get("text");
+        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) throw new IOException("Missing OpenAI transcription text");
+        String text = value.getAsString().strip().replaceAll("\\s+", " ");
+        return text.isEmpty() ? List.of() : List.of(new Caption(startMs, endMs, text));
+    }
+
+    private static List<Caption> alignGeminiCaptions(JsonObject response, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {
+        List<Caption> captions = GeminiAudioTranscription.read(response, startMs, endMs);
+        if (alignment == null) return captions;
+        List<Caption> result = new ArrayList<>(captions.size());
+        appendCaptions(result, captions, alignment, false);
+        return result;
+    }
+
     private Request makeTranscriptionRequest(File audio, boolean opening) throws IOException {
-        if (service() == SubtitleTranslationSetting.Service.CUSTOM) return customTranscriptionRequest(audio);
-        Request.Builder request = new Request.Builder().header("Authorization", "Bearer " + config.key());
-        if (config.service() == SubtitleTranslationSetting.Service.CLOUDFLARE) {
-            JsonObject body = new JsonObject();
-            body.addProperty("audio", Base64.getEncoder().encodeToString(Files.readAllBytes(audio.toPath())));
-            body.addProperty("task", "transcribe");
-            if (opening) {
-                body.addProperty("vad_filter", true);
-                body.addProperty("beam_size", 1);
-            }
-            return request.url(endpoint.newBuilder().addPathSegments(CLOUDFLARE_TRANSCRIPTIONS).build()).post(RequestBody.create(body.toString(), JSON)).build();
+        return switch (service()) {
+            case CUSTOM -> customTranscriptionRequest(audio);
+            case GEMINI -> GeminiAudioTranscription.request(config.key(), audio);
+            case CLOUDFLARE -> cloudflareTranscriptionRequest(audio, opening);
+            case OPENAI -> openAiTranscriptionRequest(audio);
+            default -> throw new IOException("Unsupported audio transcription service");
+        };
+    }
+
+    private Request cloudflareTranscriptionRequest(File audio, boolean opening) throws IOException {
+        JsonObject body = new JsonObject();
+        body.addProperty("audio", Base64.getEncoder().encodeToString(Files.readAllBytes(audio.toPath())));
+        body.addProperty("task", "transcribe");
+        if (opening) {
+            body.addProperty("vad_filter", true);
+            body.addProperty("beam_size", 1);
         }
+        return new Request.Builder().url(endpoint.newBuilder().addPathSegments(CLOUDFLARE_TRANSCRIPTIONS).build())
+                .header("Authorization", "Bearer " + config.key()).post(RequestBody.create(body.toString(), JSON)).build();
+    }
+
+    private Request openAiTranscriptionRequest(File audio) {
         MediaType audioType = audio.getName().endsWith(".wav") ? AUDIO_WAV : AUDIO_MP4;
         MultipartBody body = new MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("file", audio.getName(), RequestBody.create(audio, audioType))
-                .addFormDataPart("model", "whisper-1")
-                .addFormDataPart("response_format", "verbose_json")
-                .addFormDataPart("timestamp_granularities[]", "segment")
-                .addFormDataPart("timestamp_granularities[]", "word").build();
-        return request.url(TRANSCRIPTIONS).post(body).build();
+                .addFormDataPart("model", "gpt-transcribe")
+                .addFormDataPart("response_format", "json").build();
+        return new Request.Builder().url(TRANSCRIPTIONS).header("Authorization", "Bearer " + config.key()).post(body).build();
     }
 
     private Request customTranscriptionRequest(File audio) {

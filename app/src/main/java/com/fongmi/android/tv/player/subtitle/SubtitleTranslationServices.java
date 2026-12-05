@@ -138,9 +138,9 @@ final class SubtitleTranslationServices {
         return execute(calls, config, endpoint, SubtitleTranslationApi.request(config, endpoint, text, language), cancellation);
     }
 
-    static String translateTimed(Call.Factory calls, Config config, HttpUrl endpoint, String dialogue, String language, TranslationCancellation cancellation) throws IOException {
+    static String translateTimed(Call.Factory calls, Config config, HttpUrl endpoint, String dialogue, String language, int segmentCount, TranslationCancellation cancellation) throws IOException {
         cancellation.check();
-        return execute(calls, config, endpoint, SubtitleTranslationApi.timedRequest(config, endpoint, dialogue, language, false), cancellation);
+        return execute(calls, config, endpoint, SubtitleTranslationApi.timedRequest(config, endpoint, dialogue, language, segmentCount, false), cancellation);
     }
 
     private static String execute(Call.Factory calls, Config config, HttpUrl endpoint, Request request, TranslationCancellation cancellation) throws IOException {
