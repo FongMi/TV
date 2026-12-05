@@ -57,6 +57,7 @@ public final class SubtitleServiceSetting {
     }
 
     public enum Service {
+        XUNLEI(R.string.subtitle_service_xunlei, "xunlei", false),
         SHOOTER(R.string.subtitle_service_shooter, "shooter", false),
         ASSRT(R.string.subtitle_service_assrt, "assrt", true),
         SUBTITLEDB(R.string.subtitle_service_subtitledb, "subtitledb", false),
@@ -78,7 +79,7 @@ public final class SubtitleServiceSetting {
 
         public boolean supportsEpisodes() {
             return switch (this) {
-                case SUBTITLEDB, GESTDOWN, SUBDL, OPENSUBTITLES, SUBSOURCE -> true;
+                case XUNLEI, SUBTITLEDB, GESTDOWN, SUBDL, OPENSUBTITLES, SUBSOURCE -> true;
                 case SHOOTER, ASSRT, SUBTIS -> false;
             };
         }

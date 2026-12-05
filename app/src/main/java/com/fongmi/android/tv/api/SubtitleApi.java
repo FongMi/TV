@@ -71,6 +71,7 @@ public final class SubtitleApi {
         switch (service) {
             case ASSRT -> enqueueAssrt(id, AssrtSource.search(option, query.title(), pos), AssrtMirrorSource.search(query.title(), pos), success, error);
             case SHOOTER -> enqueue(id, SubtitleServiceSource.shooterSearch(query.title()), success, error);
+            case XUNLEI -> enqueue(id, SubtitleServiceSource.xunleiSearch(query), success, error);
             case SUBDL -> enqueue(id, SubtitleServiceSource.subdlSearch(option, query), success, error);
             case SUBTITLEDB -> enqueue(id, SubtitleServiceSource.subtitleDbSearch(query, pos, ""), success, error);
             case GESTDOWN -> lookupTitle(id, SubtitleServiceSource.gestdownLookup(query), success, error);
