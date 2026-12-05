@@ -133,7 +133,6 @@ dependencies {
     implementation libs.jsoup
     implementation libs.nanohttpd
     implementation libs.newpipeextractor
-    implementation libs.opencc4j
     implementation libs.permissionx
     implementation libs.protobuf.javalite
     implementation libs.simple.xml
