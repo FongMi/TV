@@ -105,7 +105,7 @@ public final class SubtitleTranslationSetting {
         public String getDefaultEndpoint() {
             return switch (service) {
                 case DEEPL -> key.endsWith(":fx") ? DEEPL_FREE_URL : DEEPL_PRO_URL;
-                case GEMINI -> "https://generativelanguage.googleapis.com/v1beta";
+                case GEMINI -> "https://generativelanguage.googleapis.com/v1";
                 case OPENAI, CHATGPT -> "https://api.openai.com/v1";
                 case CLAUDE -> "https://api.anthropic.com/v1";
                 case DEEPSEEK -> "https://api.deepseek.com";
