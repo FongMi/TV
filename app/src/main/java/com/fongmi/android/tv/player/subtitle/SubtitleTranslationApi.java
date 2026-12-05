@@ -81,11 +81,9 @@ final class SubtitleTranslationApi {
     }
 
     private static Request gemini(Config config, HttpUrl url, String text, String instruction) {
-        String path = url.encodedPath();
-        int modelPath = path.indexOf("/models/");
-        if ("generativelanguage.googleapis.com".equals(url.host()) && modelPath >= 0 && path.endsWith(":generateContent")) url = withPath(url, path.substring(0, modelPath));
+        HttpUrl target = "generativelanguage.googleapis.com".equals(url.host()) ? withPath(url, "/v1/interactions") : endpoint(url, "v1", "interactions");
         Map<String, ?> body = Map.of("model", config.getModel(), "input", text, "system_instruction", instruction, "store", false);
-        return post(endpoint(url, "v1beta", "interactions"), body).header("x-goog-api-key", config.key()).header("Api-Revision", "2026-05-20").build();
+        return post(target, body).header("x-goog-api-key", config.key()).build();
     }
 
     private static Request claude(Config config, HttpUrl url, String text, String instruction) {
