@@ -3,6 +3,7 @@
     <string name="subtitle_service_title">字幕服务</string>
     <string name="subtitle_service_assrt">伪射手网</string>
     <string name="subtitle_service_shooter">射手网</string>
+    <string name="subtitle_service_xunlei">迅雷</string>
     <string name="subtitle_service_no_ready">请先设置并启用字幕服务。</string>
     <string name="subtitle_service_invalid_token">请输入有效的 Token。</string>
     <string name="subtitle_source_title">搜索来源</string>

@@ -19,6 +19,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.StringJoiner;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
@@ -33,6 +34,8 @@ import okhttp3.Response;
 final class SubtitleServiceSource {
 
     private static final String SHOOTER_URL = "https://www.shooter.cn/api/subapi.php";
+    private static final HttpUrl XUNLEI_URL = HttpUrl.get("https://api-shoulei-ssl.xunlei.com/oracle/subtitle");
+    private static final HttpUrl XUNLEI_DOWNLOAD = HttpUrl.get("https://subtitle.v.geilijiasu.com/");
     private static final HttpUrl SUBDL_URL = HttpUrl.get("https://api.subdl.com/api/v1/subtitles");
     private static final HttpUrl SUBDL_DOWNLOAD = HttpUrl.get("https://dl.subdl.com/");
     private static final HttpUrl SUBTITLE_DB = HttpUrl.get("https://api.thesubtitledb.org/");
@@ -72,6 +75,43 @@ final class SubtitleServiceSource {
         String title = description.isEmpty() ? keyword + " " + (items.size() + 1) : description;
         String name = title + "." + extension;
         if (SubtitleArchive.isSupported(name, "")) items.add(SubtitleSearchItem.result(Service.SHOOTER, 0, name, url.toString(), "zh"));
+    }
+
+    static SubtitleRequest<SubtitleSearchPage> xunleiSearch(SubtitleQuery query) {
+        String keyword = xunleiKeyword(query);
+        Request request = get(XUNLEI_URL.newBuilder().addQueryParameter("name", keyword));
+        return new SubtitleRequest<>(request, response -> readXunlei(response, keyword));
+    }
+
+    private static String xunleiKeyword(SubtitleQuery query) {
+        String title = Trans.t2s(false, query.title());
+        if (!query.isEpisode()) return title;
+        int season = Integer.parseInt(query.season());
+        int episode = Integer.parseInt(query.episode());
+        return String.format(Locale.ROOT, "%s S%02dE%02d", title, season, episode);
+    }
+
+    private static SubtitleSearchPage readXunlei(Response response, String keyword) throws IOException {
+        JsonObject root = readObject(response, Service.XUNLEI);
+        JsonElement data = root.get("data");
+        if (!"0".equals(Json.safeString(root, "code")) || data == null || !data.isJsonArray()) throw new IOException("Invalid Xunlei response");
+        return mapPage(data.getAsJsonArray(), row -> xunleiItem(keyword, row));
+    }
+
+    private static SubtitleSearchItem xunleiItem(String keyword, JsonObject row) {
+        String name = filename(first(row, "name", keyword), Json.safeString(row, "ext"));
+        HttpUrl url = link(XUNLEI_DOWNLOAD, Json.safeString(row, "url"), "/");
+        return direct(Service.XUNLEI, name, url, xunleiLanguages(array(row, "languages")));
+    }
+
+    private static String xunleiLanguages(JsonArray values) {
+        StringJoiner languages = new StringJoiner(" / ");
+        for (JsonElement value : values) {
+            if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) continue;
+            String language = value.getAsString().trim();
+            if (!language.isEmpty()) languages.add(language);
+        }
+        return languages.toString();
     }
 
     static SubtitleRequest<SubtitleSearchPage> subdlSearch(Option option, SubtitleQuery query) {

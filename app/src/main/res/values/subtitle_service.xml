@@ -3,6 +3,7 @@
     <string name="subtitle_service_title">Subtitle services</string>
     <string name="subtitle_service_assrt">ASSRT</string>
     <string name="subtitle_service_shooter">Shooter.cn</string>
+    <string name="subtitle_service_xunlei">Xunlei</string>
     <string name="subtitle_service_subdl" translatable="false">SubDL</string>
     <string name="subtitle_service_subtitledb" translatable="false">SubtitleDB</string>
     <string name="subtitle_service_gestdown" translatable="false">Gestdown</string>
