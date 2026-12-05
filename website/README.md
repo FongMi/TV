@@ -1,6 +1,6 @@
 # 影視TV 使用與開發指南
 
-靜態文件站包含首頁、爬蟲介接、配置字典、本地 API、App 功能、播放指令及自訂翻譯服務。Next.js 在建置時產生 HTML、CSS、JavaScript；正式網站不需要 Node.js、Worker、資料庫或 ChatGPT 登入。搜尋、篩選、三語言 Demo 切換與複製均在瀏覽器執行。
+靜態文件站包含首頁、爬蟲介接、配置字典、本地 API、App 功能、播放指令、自訂翻譯服務與彈幕搜尋接口。Next.js 在建置時產生 HTML、CSS、JavaScript；正式網站不需要 Node.js、Worker、資料庫或 ChatGPT 登入。搜尋、篩選、三語言 Demo 切換與複製均在瀏覽器執行。
 
 ## 本機使用
 
@@ -21,6 +21,8 @@ npm start
 ```
 
 `npm run build` 會建置靜態網站並執行 TypeScript 型別檢查。`npm start` 依 `.next/routes-manifest.json` 的建置路徑提供 `out/` 內的檔案，預設網址為 `http://localhost:3000/`；它不是正式部署所需的伺服器。請透過 HTTP 預覽，不要直接雙擊 HTML。
+
+同一區域網路內預覽時，可在執行 `npm start` 前把 `TV_WEBSITE_PREVIEW_HOST` 設為這台電腦的區域網路 IP。
 
 不需要完整建置時，可選擇執行 `npm run typecheck` 快速檢查型別；此指令執行 `next typegen` 與 `tsc --noEmit`，不產生靜態網站輸出。
 
@@ -57,7 +59,8 @@ npm start
 - `public/`：SVG Logo、品牌預覽圖及 `.nojekyll`。
 - `../.github/workflows/pages.yml`：儲存庫根目錄的 GitHub Pages 建置與發布。
 - `app/local/page.tsx`、`app/local-api.ts`：由舊 `docs/LOCAL.md` 整合、核對原始碼後的本地 HTTP API 文件與範例。
-- `app/commands/page.tsx`、`app/playback-commands.ts`：給使用者的 Exo 播放指令、按鈕設定與範例；依 `ExoCommand` 核對支援語法、數值範圍與限制。
+- `app/commands/page.tsx`、`app/playback-commands.ts`：Exo 與 mpv 的播放指令、按鈕設定與範例。Exo 的語法、數值範圍與限制依 `ExoCommand` 核對，mpv 依原生規則。
 - `app/translation/page.tsx`：自訂字幕與音軌翻譯的配置、App 設定、HTTP／WebSocket 接法及 Qwen 範例。
+- `app/danmaku/page.tsx`：點播彈幕搜尋接口的配置、GET／POST 請求、JSON 回應與彈幕檔範例。
 
 參考：[Next.js 靜態輸出](https://nextjs.org/docs/app/guides/static-exports)、[GitHub Pages 自訂流程](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)。
