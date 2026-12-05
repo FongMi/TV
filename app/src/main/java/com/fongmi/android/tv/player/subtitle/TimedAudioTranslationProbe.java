@@ -24,7 +24,7 @@ public final class TimedAudioTranslationProbe {
             SpeechAudioFile.write(audio, ByteBuffer.wrap(sample), sampleRate, 1);
             long durationMs = sample.length * 1_000L / (sampleRate * 2L);
             var translator = new AudioWindowTranslation(config, null, sourceLanguage);
-            var source = translator.transcribe(audio, 0, durationMs, null, cancellation, false, null);
+            var source = translator.transcribeSample(audio, durationMs, cancellation);
             var translated = translator.translate(source, targetLanguage, List.of(), cancellation);
             cancellation.check();
             String text = String.join(" ", translated.stream().map(AudioWindowTranslation.Caption::text).toList());

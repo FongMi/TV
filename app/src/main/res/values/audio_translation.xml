@@ -39,5 +39,6 @@
     <string name="translation_stop">Stop translation</string>
     <string name="translation_showing_translated_track">Showing translated subtitles</string>
     <string name="audio_translation_enable_service">Set up and enable an audio translation service.</string>
+    <string name="audio_translation_install_silero">Install Silero in Module management to use OpenAI audio prefetch.</string>
 
 </resources>
