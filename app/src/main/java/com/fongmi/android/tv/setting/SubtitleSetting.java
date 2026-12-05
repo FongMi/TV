@@ -217,6 +217,10 @@ public class SubtitleSetting {
         return Math.clamp(Prefers.getFloat("subtitle_secondary_position", DEFAULT_SECONDARY_POSITION), MIN_SECONDARY_POSITION, MAX_SECONDARY_POSITION);
     }
 
+    public static float getBottomPosition(boolean secondary) {
+        return (secondary ? 100.0f - getSecondaryPosition() : getPosition()) / 100.0f;
+    }
+
     public static void putSecondaryPosition(float value) {
         Prefers.put("subtitle_secondary_position", Math.clamp(value, MIN_SECONDARY_POSITION, MAX_SECONDARY_POSITION));
     }
@@ -294,7 +298,7 @@ public class SubtitleSetting {
         subtitleView.setBitmapSubtitleBrightness(getBitmapBrightness());
         subtitleView.setBottomPaddingFraction(DEFAULT_BOTTOM_PADDING);
         subtitleView.setTextSizeScale(getAppliedScale(), (float) DEFAULT_TEXT_SIZE_FRACTION);
-        subtitleView.setBottomPosition(getPosition() / 100.0f);
+        subtitleView.setBottomPosition(getBottomPosition(false));
     }
 
     public static void resetAdjust() {
