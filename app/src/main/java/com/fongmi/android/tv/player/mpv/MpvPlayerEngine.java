@@ -21,6 +21,7 @@ import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Consumer;
 import androidx.media3.common.util.NullableType;
+import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.mpvplayer.MpvEdl;
 import androidx.media3.mpvplayer.MpvPlayer;
@@ -303,14 +304,20 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         applySecondarySubtitleMode(SubtitleSetting.getSecondaryMode());
     }
 
+    @Nullable
     @Override
-    public String getCurrentSubtitleText(TrackSelectionOverride selection) {
-        return player.getCurrentSubtitleText(selection);
+    public SubtitleTrackInfo getSubtitleTrackInfo(TrackSelectionOverride selection) {
+        return player.getSubtitleTrackInfo(selection);
     }
 
     @Override
-    public boolean supportsBitmapSubtitleOutput() {
-        return player.supportsBitmapSubtitleOutput();
+    public SubtitleTrackInfo.LiveOutput getSubtitleLiveOutput(TrackSelectionOverride selection) {
+        return player.getSubtitleLiveOutput(selection);
+    }
+
+    @Override
+    public Runnable observeSubtitleText(TrackSelectionOverride selection, Consumer<String> listener) {
+        return player.observeSubtitleText(selection, listener);
     }
 
     @Override
@@ -322,11 +329,6 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public Uri getExternalSubtitleUri(TrackSelectionOverride selection) {
         return player.getExternalSubtitleUri(selection);
-    }
-
-    @Override
-    public int getMatroskaSubtitleTrackNumber(TrackSelectionOverride selection) {
-        return player.getCurrentMatroskaSubtitleTrackNumber(selection);
     }
 
     @Override

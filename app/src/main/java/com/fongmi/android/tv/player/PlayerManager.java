@@ -16,7 +16,6 @@ import androidx.media3.common.MediaChapter;
 import androidx.media3.common.MediaEdition;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
@@ -28,11 +27,12 @@ import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.TrackSelectionRestorer;
-import androidx.media3.datasource.DataSource;
-import androidx.media3.extractor.mkv.MatroskaSubtitleReader;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
+import androidx.media3.exoplayer.text.SubtitleTrackInfo;
+import androidx.media3.exoplayer.text.SubtitleTrackInfo.LiveOutput;
 import androidx.media3.mpvplayer.MpvPlayer;
 import androidx.media3.mpvplayer.MpvPlayer.AudioPassthroughChange;
 import androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption;
@@ -610,22 +610,23 @@ public class PlayerManager implements ParseCallback {
         if (canAddTrack) sources.addAll(MediaItemFactory.getOriginalSubtitleConfigs(spec.getSubs()).stream().filter(SubtitleTranslation::supports).distinct().toList());
         List<MediaItem.SubtitleConfiguration> translated = List.copyOf(spec.getTranslatedSubtitles());
         List<SubtitleTranslationTrack> tracks = new ArrayList<>(2);
-        addSubtitleTranslationTrack(tracks, sources, translated, item.localConfiguration.uri, selection.primarySelection, false, canAddTrack);
-        addSubtitleTranslationTrack(tracks, sources, translated, item.localConfiguration.uri, selection.activeSecondarySelection, true, canAddTrack);
+        addSubtitleTranslationTrack(tracks, sources, translated, selection.primarySelection, false, canAddTrack);
+        addSubtitleTranslationTrack(tracks, sources, translated, selection.activeSecondarySelection, true, canAddTrack);
         if (sources.isEmpty() && tracks.isEmpty() && translated.isEmpty()) return null;
         return new SubtitleTranslationScope(item, spec, player, playbackId, playbackAttempt, subtitleSelectionRevision, List.copyOf(sources), List.copyOf(tracks), translated);
     }
 
-    private void addSubtitleTranslationTrack(List<SubtitleTranslationTrack> tracks, List<MediaItem.SubtitleConfiguration> sources, List<MediaItem.SubtitleConfiguration> translated, Uri mediaUri, @Nullable TrackSelectionOverride selection, boolean secondary, boolean canAddTrack) {
+    private void addSubtitleTranslationTrack(List<SubtitleTranslationTrack> tracks, List<MediaItem.SubtitleConfiguration> sources, List<MediaItem.SubtitleConfiguration> translated, @Nullable TrackSelectionOverride selection, boolean secondary, boolean canAddTrack) {
         if (selection == null || selection.trackIndices.size() != 1) return;
-        Uri sidecar = engine.getExternalSubtitleUri(selection);
+        SubtitleTrackInfo info = engine.getSubtitleTrackInfo(selection);
+        if (info == null) return;
+        Uri sidecar = info.externalUri;
         if (sidecar != null && translated.stream().anyMatch(source -> source.uri.equals(sidecar))) return;
         Format format = selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
         if (canAddTrack && sidecar != null) addSelectedLocalSubtitle(sources, sidecar, format);
-        SubtitleTranslation.EmbeddedSource embedded = canAddTrack && sidecar == null ? getEmbeddedSubtitleSource(mediaUri, selection, format) : null;
-        boolean live = supportsLiveSubtitleTranslation(selection, format);
+        SubtitleTranslation.EmbeddedSource embedded = canAddTrack && info.embeddedMimeType != null ? new SubtitleTranslation.EmbeddedSource(info.matroskaTrackNumber, info.embeddedMimeType) : null;
         boolean wholeSidecar = sidecar != null && sources.stream().anyMatch(source -> source.uri.equals(sidecar));
-        if (embedded != null || live || wholeSidecar) tracks.add(new SubtitleTranslationTrack(selection, secondary, sidecar, embedded, live));
+        if (embedded != null || info.liveOutput != LiveOutput.NONE || wholeSidecar) tracks.add(new SubtitleTranslationTrack(selection, secondary, sidecar, embedded, info.liveOutput));
     }
 
     private void addSelectedLocalSubtitle(List<MediaItem.SubtitleConfiguration> sources, Uri uri, Format format) {
@@ -644,15 +645,6 @@ public class PlayerManager implements ParseCallback {
         SubtitleTranslation.Source origin = new SubtitleTranslation.Source(source.uri, null);
         boolean started = subtitleTranslation.start(scope.item(), source, language, label, () -> isCurrentTranslationScope(scope), track -> publishTranslatedSubtitle(scope, origin, source, track, language, role));
         if (started) onWholeTrackTranslationStarted();
-    }
-
-    @Nullable
-    private SubtitleTranslation.EmbeddedSource getEmbeddedSubtitleSource(Uri uri, TrackSelectionOverride selection, Format format) {
-        if (!"file".equals(uri.getScheme()) || uri.getPath() == null) return null;
-        String mime = MatroskaSubtitleReader.getSupportedMimeType(format);
-        if (mime == null) return null;
-        int trackNumber = engine.getMatroskaSubtitleTrackNumber(selection);
-        return trackNumber == C.INDEX_UNSET ? null : new SubtitleTranslation.EmbeddedSource(trackNumber, mime);
     }
 
     public void startEmbeddedSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, @Nullable OcrRuntime.Model model, String language, String label) {
@@ -1060,27 +1052,22 @@ public class PlayerManager implements ParseCallback {
 
     public boolean startLiveSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, String language) {
         if (!track.live() || track.isLiveBitmap() || !scope.tracks().contains(track) || !isCurrentLiveTranslationTrack(scope, track)) return false;
-        TrackSelectionOverride selection = track.selection();
-        return liveSubtitleTranslation.start(language, () -> isCurrentLiveTranslationTrack(scope, track), () -> getLiveSubtitleText(selection),
-                liveSubtitleOverlay::show, this::replaceWithLiveSubtitleTranslation, this::updateSubtitleOutputVisibility);
+        LiveTextTranslation source = new LiveTextTranslation(track.selection());
+        return liveSubtitleTranslation.start(language, () -> isCurrentLiveTranslationTrack(scope, track), source::getText,
+                liveSubtitleOverlay::show, source::start, source::stop);
     }
 
     public boolean startLiveBitmapSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, OcrRuntime.Model model, String language) {
         if (!track.isLiveBitmap() || !scope.tracks().contains(track) || !isCurrentLiveTranslationTrack(scope, track)) return false;
         LiveBitmapTranslation source = new LiveBitmapTranslation(track, model);
-        boolean started = liveSubtitleTranslation.startObserved(language, () -> isCurrentTranslationTrack(scope, track), source::getText,
+        boolean started = liveSubtitleTranslation.start(language, () -> isCurrentTranslationTrack(scope, track), source::getText,
                 source::show, source::start, source::stop);
         if (!started) source.ocr.close();
         return started;
     }
 
     private boolean isCurrentLiveTranslationTrack(SubtitleTranslationScope scope, SubtitleTranslationTrack track) {
-        return isCurrentTranslationTrack(scope, track) && supportsLiveSubtitleTranslation(track.selection(), track.selection().mediaTrackGroup.getFormat(track.selection().trackIndices.get(0)));
-    }
-
-    private boolean supportsLiveSubtitleTranslation(TrackSelectionOverride selection, Format format) {
-        if (isLiveBitmapSubtitleFormat(format)) return engine.supportsBitmapSubtitleOutput();
-        return isTextSubtitleMimeType(format.sampleMimeType) && isTextSubtitleMimeType(format.codecs) && engine.supportsCurrentSubtitleText(selection);
+        return isCurrentTranslationTrack(scope, track) && engine.getSubtitleLiveOutput(track.selection()) == track.liveOutput();
     }
 
     private void replaceWithLiveSubtitleTranslation() {
@@ -1107,25 +1094,6 @@ public class PlayerManager implements ParseCallback {
         boolean secondaryTranslated = isTranslatedSelection(selection.activeSecondarySelection);
         boolean showingOriginal = !primaryTranslated && !secondaryTranslated;
         engine.setSubtitleOutputVisibility(showingOriginal || primaryTranslated, showingOriginal || secondaryTranslated);
-    }
-
-    private static boolean isTextSubtitleMimeType(@Nullable String mimeType) {
-        return !MimeTypes.APPLICATION_PGS.equals(mimeType) && !MimeTypes.APPLICATION_VOBSUB.equals(mimeType) && !MimeTypes.APPLICATION_DVBSUBS.equals(mimeType);
-    }
-
-    private static boolean isLiveBitmapSubtitleFormat(Format format) {
-        return isLiveBitmapSubtitleMimeType(format.sampleMimeType) || isLiveBitmapSubtitleMimeType(format.codecs);
-    }
-
-    private static boolean isLiveBitmapSubtitleMimeType(@Nullable String mimeType) {
-        return MimeTypes.APPLICATION_PGS.equals(mimeType) || MimeTypes.APPLICATION_DVBSUBS.equals(mimeType);
-    }
-
-    @Nullable
-    private String getLiveSubtitleText(TrackSelectionOverride selection) {
-        int state = player.getPlaybackState();
-        if (state == Player.STATE_READY) return engine.getCurrentSubtitleText(selection);
-        return state == Player.STATE_BUFFERING ? null : "";
     }
 
     private boolean isCurrentTranslationScope(SubtitleTranslationScope scope) {
@@ -1280,14 +1248,18 @@ public class PlayerManager implements ParseCallback {
         return !timeshift.isActive() && engine.canAddTranslatedSubtitle();
     }
 
-    public record SubtitleTranslationTrack(TrackSelectionOverride selection, boolean secondary, @Nullable Uri sidecar, @Nullable SubtitleTranslation.EmbeddedSource embedded, boolean live) {
+    public record SubtitleTranslationTrack(TrackSelectionOverride selection, boolean secondary, @Nullable Uri sidecar, @Nullable SubtitleTranslation.EmbeddedSource embedded, LiveOutput liveOutput) {
 
         public boolean isBitmap() {
             return embedded != null && embedded.isBitmap();
         }
 
+        public boolean live() {
+            return liveOutput != LiveOutput.NONE;
+        }
+
         public boolean isLiveBitmap() {
-            return live && isLiveBitmapSubtitleFormat(selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0)));
+            return liveOutput == LiveOutput.BITMAP;
         }
     }
 
@@ -1980,6 +1952,37 @@ public class PlayerManager implements ParseCallback {
     private record PendingPreload(PlaySpec spec, long startPositionMs, Object tag) {
     }
 
+    private final class LiveTextTranslation {
+
+        private final TrackSelectionOverride selection;
+        @Nullable private Runnable detach;
+        private String text = "";
+
+        private LiveTextTranslation(TrackSelectionOverride selection) {
+            this.selection = selection;
+        }
+
+        private void start() {
+            replaceWithLiveSubtitleTranslation();
+            detach = engine.observeSubtitleText(selection, this::onTextChanged);
+        }
+
+        private void onTextChanged(String text) {
+            this.text = text;
+            liveSubtitleTranslation.onInputChanged();
+        }
+
+        @Nullable
+        private String getText() {
+            return text.isEmpty() || player.getPlaybackState() == Player.STATE_READY ? text : null;
+        }
+
+        private void stop() {
+            if (detach != null) detach.run();
+            updateSubtitleOutputVisibility();
+        }
+    }
+
     private final class LiveBitmapTranslation {
 
         private final SubtitleTranslationTrack track;
@@ -1994,9 +1997,7 @@ public class PlayerManager implements ParseCallback {
         private void start() {
             liveBitmapTranslation = this;
             replaceWithLiveSubtitleTranslation();
-            Runnable subscription = engine.observeBitmapSubtitleOutput(track.selection(), ocr::onCues);
-            if (liveBitmapTranslation == this) detach = subscription;
-            else subscription.run();
+            detach = engine.observeBitmapSubtitleOutput(track.selection(), ocr::onCues);
         }
 
         @Nullable
@@ -2105,7 +2106,6 @@ public class PlayerManager implements ParseCallback {
 
         @Override
         public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
-            if (liveBitmapTranslation == null) liveSubtitleTranslation.clearCue();
             PendingPreload preload = queuedPreload;
             if (preload == null || newPosition.mediaItem == null) return;
             long duration = getPreviousDuration(oldPosition.mediaItemIndex);
@@ -2120,7 +2120,7 @@ public class PlayerManager implements ParseCallback {
             if (state == Player.STATE_ENDED) rememberAudioTranslationForEpisode();
             if (liveBitmapTranslation != null && state == Player.STATE_ENDED) liveBitmapTranslation.ocr.clear();
             if (state == Player.STATE_READY) {
-                if (liveBitmapTranslation != null) liveSubtitleTranslation.onInputChanged();
+                liveSubtitleTranslation.onInputChanged();
                 refreshAttempted = false;
                 MediaItem item = player.getCurrentMediaItem();
                 if (item != null && spec != null && Objects.equals(item.mediaId, spec.getKey())) retainSubtitlePublications();

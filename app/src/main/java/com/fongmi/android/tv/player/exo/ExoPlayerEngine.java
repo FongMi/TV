@@ -34,7 +34,7 @@ import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
 import androidx.media3.exoplayer.source.EndTrimMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.preload.PreloadedMediaItemQueue;
-import androidx.media3.exoplayer.text.SecondaryTextOutput;
+import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.exoplayer.util.EventLogger;
 import androidx.media3.ui.PlayerView;
 
@@ -288,39 +288,25 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         return true;
     }
 
+    @Nullable
     @Override
-    public boolean supportsCurrentSubtitleText(TrackSelectionOverride selection) {
-        return session.libassSubtitleController().supportsCurrentSubtitleText(selection, session.subtitleTranscriptSession());
+    public SubtitleTrackInfo getSubtitleTrackInfo(TrackSelectionOverride selection) {
+        return session.libassSubtitleController().getSubtitleTrackInfo(selection, session.subtitleTranscriptSession());
     }
 
     @Override
-    public String getCurrentSubtitleText(TrackSelectionOverride selection) {
-        return session.libassSubtitleController().getCurrentSubtitleText(selection, session.subtitleTranscriptSession());
+    public SubtitleTrackInfo.LiveOutput getSubtitleLiveOutput(TrackSelectionOverride selection) {
+        return session.libassSubtitleController().getSubtitleLiveOutput(selection, session.subtitleTranscriptSession());
     }
 
     @Override
-    public boolean supportsBitmapSubtitleOutput() {
-        return true;
+    public Runnable observeSubtitleText(TrackSelectionOverride selection, Consumer<String> listener) {
+        return session.libassSubtitleController().observeSubtitleText(selection, session.subtitleTranscriptSession(), listener);
     }
 
     @Override
     public Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener) {
-        if (getSubtitleSelectionState().isActiveSecondary(selection)) {
-            SecondaryTextOutput output = session.secondaryTextOutput();
-            SecondaryTextOutput.Listener observer = listener::accept;
-            output.addListener(observer);
-            return () -> output.removeListener(observer);
-        }
-        ExoPlayer player = session.player();
-        Player.Listener observer = new Player.Listener() {
-            @Override
-            public void onCues(@NonNull CueGroup cueGroup) {
-                listener.accept(cueGroup);
-            }
-        };
-        player.addListener(observer);
-        listener.accept(player.getCurrentCues());
-        return () -> player.removeListener(observer);
+        return session.libassSubtitleController().observeBitmapSubtitleOutput(selection, listener);
     }
 
     @Nullable
@@ -329,11 +315,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         Format format = selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
         MediaItem.SubtitleConfiguration source = session.subtitleTranscriptSession().getExternalSubtitle(format);
         return source == null ? null : source.uri;
-    }
-
-    @Override
-    public int getMatroskaSubtitleTrackNumber(TrackSelectionOverride selection) {
-        return session.libassSubtitleController().getMatroskaSubtitleTrackNumber(selection, session.subtitleTranscriptSession());
     }
 
     @Override
