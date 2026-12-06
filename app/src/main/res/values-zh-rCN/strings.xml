@@ -61,7 +61,6 @@
     <string name="play_backward_hint">已切换倒序播放</string>
     <string name="play_switch_flag">正在切换线路至「<xliff:g name="name">%s</xliff:g>」</string>
     <string name="play_switch_site">正在切换站源至「<xliff:g name="name">%s</xliff:g>」</string>
-    <string name="play_switch_parse">正在切换解析至「<xliff:g name="name">%s</xliff:g>」</string>
 
     <!-- Playback Setting -->
     <string name="setting_tab_offset">偏移</string>
@@ -341,8 +340,6 @@
     <string name="player_render">视频输出</string>
     <string name="player_background">后台播放</string>
     <string name="player_audio_pass_through">音频直通</string>
-    <string name="player_audio_decode">音频软解</string>
-    <string name="player_video_decode">视频软解</string>
     <string name="player_dolby_vision_output">杜比视界</string>
     <string name="player_aac_track">AAC优先</string>
     <string name="player_adblock">智能去广</string>

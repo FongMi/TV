@@ -321,10 +321,6 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         openDiscMenu("menu");
     }
 
-    protected boolean openDiscTitleMenu() {
-        return openDiscMenu("title-menu");
-    }
-
     protected boolean openDiscPopupMenu() {
         return openDiscMenu("popup");
     }
