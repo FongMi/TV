@@ -128,7 +128,8 @@ public final class AudioTranslationSetting {
     private static Stream<ServiceOption> options() {
         SharedPreferences values = preferences();
         CustomTranslationSetting custom = CustomTranslationSetting.current();
-        return TranslationServiceOrder.visibleServices(custom, Mode.AUDIO, values.getString(PRIORITY, ""), AudioTranslationService.values(), AudioTranslationService::find, service -> service.label)
+        List<String> priority = custom.priority(Mode.AUDIO, values.getString(PRIORITY, ""));
+        return TranslationServiceOrder.orderedServices(priority, AudioTranslationService.values(), AudioTranslationService::find, service -> service.label)
                 .map(service -> resolveOption(values, service, custom, null));
     }
 
@@ -197,9 +198,7 @@ public final class AudioTranslationSetting {
 
     @Nullable
     public static AudioTranslationService.Selection select(AudioTranslationService service, String sourceLanguage) {
-        CustomTranslationSetting custom = CustomTranslationSetting.current();
-        if (!custom.allowsService(Mode.AUDIO, service.name())) return null;
-        ServiceOption option = resolveOption(preferences(), service, custom, null);
+        ServiceOption option = getOption(service);
         return option.isReady() ? option.selection(sourceLanguage) : null;
     }
 
