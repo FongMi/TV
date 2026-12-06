@@ -1053,6 +1053,7 @@ public class PlayerManager implements ParseCallback {
 
     private void cancelAudioTranslationForSourceChange() {
         prefetchedAudioTranslation.cancel();
+        prefetchedAudioTranslation.resetCueIndex();
         if (!isRealtimeAudioTranslationRunning()) finishAudioTranslation();
     }
 
