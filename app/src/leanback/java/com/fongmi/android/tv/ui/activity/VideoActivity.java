@@ -259,10 +259,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return VodConfig.get().getSite(getKey());
     }
 
-    private Episode getEpisode() {
-        return mEpisodeAdapter.getActivated();
-    }
-
     private int getScale() {
         return mHistory != null && mHistory.getScale() != -1 ? Math.clamp(mHistory.getScale(), PlayerSetting.MIN_SCALE, PlayerSetting.MAX_SCALE) : PlayerSetting.getScale();
     }
