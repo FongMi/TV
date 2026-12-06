@@ -223,7 +223,8 @@ public final class SubtitleTranslationSetting {
     private static Stream<ServiceOption> options() {
         Map<String, ?> values = preferences().getAll();
         CustomTranslationSetting custom = CustomTranslationSetting.current();
-        return TranslationServiceOrder.visibleServices(custom, Mode.SUBTITLE, getString(values, PRIORITY), Service.values(), Service::find, service -> service.label)
+        List<String> priority = custom.priority(Mode.SUBTITLE, getString(values, PRIORITY));
+        return TranslationServiceOrder.orderedServices(priority, Service.values(), Service::find, service -> service.label)
                 .map(service -> getOption(values, custom, service));
     }
 

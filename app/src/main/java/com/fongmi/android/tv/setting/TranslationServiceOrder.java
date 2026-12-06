@@ -3,7 +3,6 @@ package com.fongmi.android.tv.setting;
 import android.content.res.Resources;
 
 import com.fongmi.android.tv.App;
-import com.fongmi.android.tv.setting.CustomTranslationSetting.Mode;
 
 import java.text.Collator;
 import java.util.Arrays;
@@ -21,14 +20,14 @@ final class TranslationServiceOrder {
     private TranslationServiceOrder() {
     }
 
-    static <S extends Enum<S>> Stream<S> visibleServices(CustomTranslationSetting custom, Mode mode, String saved, S[] services, Function<String, S> find, ToIntFunction<S> label) {
+    static <S extends Enum<S>> Stream<S> orderedServices(List<String> priority, S[] services, Function<String, S> find, ToIntFunction<S> label) {
         LinkedHashSet<S> order = new LinkedHashSet<>();
-        for (String name : custom.priority(mode, saved)) {
+        for (String name : priority) {
             S service = find.apply(name);
             if (service != null) order.add(service);
         }
         if (order.size() < services.length) order.addAll(byName(services, label));
-        return order.stream().filter(service -> custom.allowsService(mode, service.name()));
+        return order.stream();
     }
 
     private static <S> List<S> byName(S[] services, ToIntFunction<S> label) {
