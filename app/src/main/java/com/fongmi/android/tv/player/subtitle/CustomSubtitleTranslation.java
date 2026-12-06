@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.subtitle;
 
+import androidx.annotation.Nullable;
+
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.google.gson.JsonArray;
@@ -26,15 +28,17 @@ final class CustomSubtitleTranslation implements SubtitleTranslationProvider {
     private final Call.Factory calls;
     private final Config config;
     private final String sourceLanguage;
+    @Nullable private final AudioTranslationRateLimit rateLimit;
 
     CustomSubtitleTranslation(Call.Factory calls, Config config) {
-        this(calls, config, "");
+        this(calls, config, "", null);
     }
 
-    CustomSubtitleTranslation(Call.Factory calls, Config config, String sourceLanguage) {
+    CustomSubtitleTranslation(Call.Factory calls, Config config, String sourceLanguage, @Nullable AudioTranslationRateLimit rateLimit) {
         this.calls = calls;
         this.config = config;
         this.sourceLanguage = sourceLanguage;
+        this.rateLimit = rateLimit;
     }
 
     @Override
@@ -65,7 +69,7 @@ final class CustomSubtitleTranslation implements SubtitleTranslationProvider {
     private List<String> translateBatch(List<String> texts, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
         cancellation.check();
         Request request = request(config, "translate").post(RequestBody.create(payload(texts, language, context).toString(), JSON)).build();
-        return SubtitleTranslationServices.readResponse(calls, Service.CUSTOM, request, cancellation, body -> readTranslations(body.string(), texts.size()));
+        return SubtitleTranslationServices.readResponse(calls, Service.CUSTOM, request, cancellation, rateLimit, body -> readTranslations(body.string(), texts.size()));
     }
 
     static Request.Builder request(Config config, String operation) {

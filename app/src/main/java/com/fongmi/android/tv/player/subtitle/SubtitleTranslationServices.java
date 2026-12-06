@@ -129,7 +129,7 @@ final class SubtitleTranslationServices {
         @Override
         public String translate(String text, String language, TranslationCancellation cancellation) throws IOException {
             cancellation.check();
-            return execute(calls, config, endpoint, SubtitleTranslationApi.request(config, endpoint, text, language), cancellation);
+            return execute(calls, config, endpoint, SubtitleTranslationApi.request(config, endpoint, text, language), cancellation, null);
         }
     }
 
@@ -147,13 +147,14 @@ final class SubtitleTranslationServices {
         return SubtitleTranslationCache.hash(revision, config.service().name(), endpoint.toString(), config.getModel(), config.key());
     }
 
-    static String translateTimed(Call.Factory calls, Config config, HttpUrl endpoint, String dialogue, String language, int segmentCount, TranslationCancellation cancellation) throws IOException {
+    static String translateTimed(Call.Factory calls, Config config, HttpUrl endpoint, String dialogue, String language, int segmentCount, TranslationCancellation cancellation, AudioTranslationRateLimit rateLimit) throws IOException {
         cancellation.check();
-        return execute(calls, config, endpoint, SubtitleTranslationApi.timedRequest(config, endpoint, dialogue, language, segmentCount, false), cancellation);
+        Request request = SubtitleTranslationApi.timedRequest(config, endpoint, dialogue, language, segmentCount, false);
+        return execute(calls, config, endpoint, request, cancellation, rateLimit);
     }
 
-    private static String execute(Call.Factory calls, Config config, HttpUrl endpoint, Request request, TranslationCancellation cancellation) throws IOException {
-        return readResponse(calls, config.service(), request, cancellation, body -> SubtitleTranslationApi.read(config.service(), endpoint, body.string()));
+    private static String execute(Call.Factory calls, Config config, HttpUrl endpoint, Request request, TranslationCancellation cancellation, @Nullable AudioTranslationRateLimit rateLimit) throws IOException {
+        return readResponse(calls, config.service(), request, cancellation, rateLimit, body -> SubtitleTranslationApi.read(config.service(), endpoint, body.string()));
     }
 
     interface ResponseReader<T> {
@@ -162,16 +163,36 @@ final class SubtitleTranslationServices {
     }
 
     static <T> T readResponse(Call.Factory calls, Service service, Request request, TranslationCancellation cancellation, ResponseReader<T> reader) throws IOException {
-        if (service == Service.CUSTOM && TranslationRetryAfter.isWaiting(request.url())) throw new SubtitleTranslationProvider.RateLimitedException();
+        return readResponse(calls, service, request, cancellation, null, reader);
+    }
+
+    static <T> T readResponse(Call.Factory calls, Service service, Request request, TranslationCancellation cancellation, @Nullable AudioTranslationRateLimit rateLimit, ResponseReader<T> reader) throws IOException {
+        if (rateLimit != null) rateLimit.check();
+        if (service == Service.CUSTOM) checkCustomRateLimit(request.url(), rateLimit);
         try (Response response = cancellation.track(calls.newCall(request)).execute()) {
             int status = response.code();
             if (service == Service.CUSTOM) checkCustomResponse(request.url(), response);
-            if (isRateLimited(service, response)) throw new SubtitleTranslationProvider.RateLimitedException();
+            if (isRateLimited(service, response)) throw rateLimited(service, response, rateLimit);
             if (service.hasKey() && (status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN)) throw new SubtitleTranslationProvider.ConfigurationException(service);
-            ResponseBody body = response.body();
-            if (!response.isSuccessful() || body == null) throw new IOException("Translation HTTP " + status);
-            return reader.read(body);
+            if (!response.isSuccessful()) throw new HttpException(status);
+            return reader.read(response.body());
         }
+    }
+
+    private static SubtitleTranslationProvider.RateLimitedException rateLimited(Service service, Response response, @Nullable AudioTranslationRateLimit rateLimit) {
+        if (rateLimit == null) return new SubtitleTranslationProvider.RateLimitedException();
+        long delay = Math.max(TranslationRetryAfter.delayMillis(response.headers()), SubtitleTranslationApi.retryDelayMillis(service, response));
+        return new SubtitleTranslationProvider.RateLimitedException(rateLimit.record(delay));
+    }
+
+    private static void checkCustomRateLimit(HttpUrl url, @Nullable AudioTranslationRateLimit rateLimit) throws SubtitleTranslationProvider.RateLimitedException {
+        long delay = TranslationRetryAfter.remainingMillis(url);
+        if (delay > 0) throw new SubtitleTranslationProvider.RateLimitedException(rateLimit != null && rateLimit.record(delay));
+    }
+
+    static boolean isRecoverableWindowFailure(Exception error) {
+        if (error instanceof HttpException http) return http.status == 408 || http.status >= 500 && http.status < 600;
+        return error instanceof IOException && !(error instanceof SubtitleTranslationProvider.ConfigurationException || error instanceof SubtitleTranslationProvider.RateLimitedException || error instanceof CustomServiceException);
     }
 
     private static void checkCustomResponse(HttpUrl url, Response response) throws CustomServiceException {
@@ -185,6 +206,16 @@ final class SubtitleTranslationServices {
         private final int status;
 
         private CustomServiceException(int status) {
+            this.status = status;
+        }
+    }
+
+    static final class HttpException extends IOException {
+
+        final int status;
+
+        private HttpException(int status) {
+            super("Translation HTTP " + status);
             this.status = status;
         }
     }

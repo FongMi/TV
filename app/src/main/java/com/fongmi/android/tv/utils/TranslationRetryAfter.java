@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.utils;
 
+import android.os.SystemClock;
+
 import java.util.Date;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -16,28 +18,39 @@ public final class TranslationRetryAfter {
     }
 
     public static boolean isWaiting(HttpUrl url) {
-        long now = System.nanoTime();
-        return RETRY_AT.computeIfPresent(url, (endpoint, retryAt) -> retryAt - now > 0 ? retryAt : null) != null;
+        return remainingMillis(url) > 0;
+    }
+
+    public static long remainingMillis(HttpUrl url) {
+        Long retryAt = RETRY_AT.get(url);
+        if (retryAt == null) return 0;
+        long now = SystemClock.elapsedRealtime();
+        Long current = RETRY_AT.computeIfPresent(url, (endpoint, deadline) -> deadline > now ? deadline : null);
+        return current == null ? 0 : current - now;
     }
 
     public static void record(HttpUrl url, Headers headers) {
+        recordDelayMillis(url, delayMillis(headers));
+    }
+
+    public static long delayMillis(Headers headers) {
         String value = headers.get("Retry-After");
-        if (value == null) return;
+        if (value == null) return -1;
         try {
-            recordDelay(url, Long.parseLong(value));
+            return Math.max(-1, TimeUnit.SECONDS.toMillis(Long.parseLong(value)));
         } catch (NumberFormatException notDelay) {
             Date date = headers.getDate("Retry-After");
-            if (date != null) recordDelayNanos(url, TimeUnit.MILLISECONDS.toNanos(date.getTime() - System.currentTimeMillis()));
+            return date == null ? -1 : Math.max(0, date.getTime() - System.currentTimeMillis());
         }
     }
 
     public static void recordDelay(HttpUrl url, long seconds) {
-        recordDelayNanos(url, TimeUnit.SECONDS.toNanos(seconds));
+        recordDelayMillis(url, TimeUnit.SECONDS.toMillis(seconds));
     }
 
-    private static void recordDelayNanos(HttpUrl url, long delay) {
+    private static void recordDelayMillis(HttpUrl url, long delay) {
         if (delay <= 0) return;
-        long now = System.nanoTime();
-        RETRY_AT.compute(url, (endpoint, retryAt) -> retryAt != null && retryAt - now >= delay ? retryAt : now + delay);
+        long now = SystemClock.elapsedRealtime();
+        RETRY_AT.merge(url, now + Math.min(delay, Long.MAX_VALUE - now), Math::max);
     }
 }

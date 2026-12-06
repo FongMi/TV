@@ -768,7 +768,10 @@ public class PlayerManager implements ParseCallback {
     @Nullable
     public AudioTranslationService getActiveAudioTranslationService() {
         AudioTranslationRun run = audioTranslationRun;
-        return run == null ? null : run.routes.get(run.routeIndex).service();
+        if (run == null) return null;
+        Route route = run.routes.get(run.routeIndex);
+        Integer active = route.prefetch() ? prefetchedAudioTranslation.activeRouteIndex() : null;
+        return active == null ? route.service() : run.routes.get(active).service();
     }
 
     @Nullable
@@ -892,11 +895,11 @@ public class PlayerManager implements ParseCallback {
         if (selection == null) return false;
         run.routeIndex = index;
         IntConsumer failed = error -> scheduleAudioTranslationFailure(run, index, error);
-        if (route.prefetch()) return startPrefetchedAudioTranslation(source, selection, run.language, () -> onPrefetchedAudioTranslationStopped(run, index), failed);
+        if (route.prefetch()) return startPrefetchedAudioTranslation(run, source, index, selection);
         return startRealtimeAudioTranslation(selection.withTargetLanguage(run.language), failed);
     }
 
-    private boolean startPrefetchedAudioTranslation(AudioTranslationSource source, AudioTranslationService.Selection selection, String language, Runnable stopped, IntConsumer failed) {
+    private boolean startPrefetchedAudioTranslation(AudioTranslationRun run, AudioTranslationSource source, int index, AudioTranslationService.Selection selection) {
         if (!selection.service().supportsPrefetch() || !source.track().equals(getPrefetchAudioTrack(source.player()))) return false;
         var config = AudioTranslationSetting.prefetchConfig(selection);
         if (config.validate() != null) return false;
@@ -905,10 +908,27 @@ public class PlayerManager implements ParseCallback {
         TrackSelectionOverride track = source.track();
         DataSource.Factory dataSource = ExoMediaSourceFactory.createDataSourceFactoryForMediaItem(item);
         BooleanSupplier current = () -> spec == sourceSpec && source.equals(getAudioTranslationSource());
-        if (!prefetchedAudioTranslation.start(source.player(), item, dataSource, track, config, selection.sourceLanguage(), language, current, liveSubtitleOverlay::show, stopped, failed)) return false;
+        var routes = new ArrayList<PrefetchedAudioSubtitleTranslation.Route>();
+        routes.add(new PrefetchedAudioSubtitleTranslation.Route(index, config, selection.sourceLanguage()));
+        collectPrefetchedRoutes(run, source, index + 1, routes);
+        Runnable stopped = () -> onPrefetchedAudioTranslationStopped(run, index);
+        if (!prefetchedAudioTranslation.start(source.player(), item, dataSource, track, routes, run.language, current, liveSubtitleOverlay::show, stopped,
+                (last, error) -> scheduleAudioTranslationFailure(run, index, last + 1, error))) return false;
         AudioSubtitleTranslation realtime = getAudioSubtitleTranslation();
         if (realtime != null) realtime.stop();
         return true;
+    }
+
+    private void collectPrefetchedRoutes(AudioTranslationRun run, AudioTranslationSource source, int start, List<PrefetchedAudioSubtitleTranslation.Route> routes) {
+        for (int index = start; index < run.routes.size(); index++) {
+            Route route = run.routes.get(index);
+            if (!route.prefetch()) return;
+            if (!run.initialSource.equals(source)) route = source.resolveRoute(route);
+            var selection = AudioTranslationSetting.select(route.service(), route.sourceLanguage());
+            if (selection == null || !selection.service().supportsPrefetch()) continue;
+            var config = AudioTranslationSetting.prefetchConfig(selection);
+            if (config.validate() == null) routes.add(new PrefetchedAudioSubtitleTranslation.Route(index, config, selection.sourceLanguage()));
+        }
     }
 
     private boolean startRealtimeAudioTranslation(AudioTranslationService.Selection selection, IntConsumer failed) {
@@ -925,18 +945,22 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void scheduleAudioTranslationFailure(AudioTranslationRun run, int index, int error) {
+        scheduleAudioTranslationFailure(run, index, index + 1, error);
+    }
+
+    private void scheduleAudioTranslationFailure(AudioTranslationRun run, int index, int nextIndex, int error) {
         AudioTranslationSource source = getAudioTranslationSource();
-        App.post(() -> onAudioSubtitleTranslationFailed(run, source, index, error));
+        App.post(() -> onAudioSubtitleTranslationFailed(run, source, index, nextIndex, error));
     }
 
     private void onPrefetchedAudioTranslationStopped(AudioTranslationRun run, int index) {
         if (isCurrentAudioRoute(run, index)) finishAudioTranslation();
     }
 
-    private void onAudioSubtitleTranslationFailed(AudioTranslationRun run, @Nullable AudioTranslationSource source, int index, int error) {
+    private void onAudioSubtitleTranslationFailed(AudioTranslationRun run, @Nullable AudioTranslationSource source, int index, int nextIndex, int error) {
         if (!isCurrentAudioRoute(run, index)) return;
         boolean currentSource = Objects.equals(source, getAudioTranslationSource());
-        if (currentSource && source != null && source.player() == run.initialSource.player() && startNextAudioRoute(run, source, index + 1)) return;
+        if (currentSource && source != null && source.player() == run.initialSource.player() && startNextAudioRoute(run, source, nextIndex)) return;
         finishAudioTranslation();
         if (currentSource) Notify.show(error);
     }
