@@ -201,8 +201,9 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
     }
 
-    public static MediaSource.Factory createAudioClipSourceFactory(DataSource.Factory dataSource) {
-        return new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, createDefaultExtractorsFactory()), dataSource);
+    public static MediaSource.Factory createAudioClipSourceFactory(DataSource.Factory dataSource, @Nullable MatroskaExtractor.CueIndex cueIndex) {
+        var extractors = createDefaultExtractorsFactory().setMatroskaCueIndex(cueIndex);
+        return new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, extractors), dataSource);
     }
 
     private static DefaultExtractorsFactory createDefaultExtractorsFactory() {
