@@ -51,6 +51,7 @@ final class AudioWindowTranslation {
     private final Call.Factory calls;
     private final String sourceLanguage;
     @Nullable private final CustomSubtitleTranslation customTranslation;
+    final AudioTranslationRateLimit rateLimit;
 
     AudioWindowTranslation(SubtitleTranslationSetting.Config config, @Nullable Call.Factory calls) {
         this(config, calls, "");
@@ -61,11 +62,16 @@ final class AudioWindowTranslation {
         endpoint = Objects.requireNonNull(config.getUrl());
         this.calls = calls == null ? HTTP : calls;
         this.sourceLanguage = sourceLanguage;
-        customTranslation = service() == SubtitleTranslationSetting.Service.CUSTOM ? new CustomSubtitleTranslation(this.calls, this.config, sourceLanguage) : null;
+        rateLimit = new AudioTranslationRateLimit(SubtitleTranslationCache.hash(service().name(), endpoint.toString(), this.config.key()));
+        customTranslation = service() == SubtitleTranslationSetting.Service.CUSTOM ? new CustomSubtitleTranslation(this.calls, this.config, sourceLanguage, rateLimit) : null;
     }
 
     SubtitleTranslationSetting.Service service() {
         return config.service();
+    }
+
+    static boolean requiresSpeechSegments(SubtitleTranslationSetting.Service service) {
+        return service == SubtitleTranslationSetting.Service.OPENAI;
     }
 
     List<Caption> translate(File audio, long startMs, long endMs, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
@@ -76,7 +82,7 @@ final class AudioWindowTranslation {
     List<Caption> translate(List<Caption> source, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
         if (source.isEmpty()) return List.of();
         if (customTranslation != null) return translateCustom(customTranslation, source, language, context, cancellation);
-        String translated = SubtitleTranslationServices.translateTimed(calls, config, endpoint, makeDialogue(source, context), language, source.size(), cancellation);
+        String translated = SubtitleTranslationServices.translateTimed(calls, config, endpoint, makeDialogue(source, context), language, source.size(), cancellation, rateLimit);
         return readCaptions(source, new JsonReader(new StringReader(translated)), null);
     }
 
@@ -92,7 +98,7 @@ final class AudioWindowTranslation {
         if (source.isEmpty() || service() != SubtitleTranslationSetting.Service.CLOUDFLARE) return translate(source, language, context, cancellation);
         cancellation.check();
         Request request = SubtitleTranslationApi.timedRequest(config, endpoint, makeDialogue(source, context), language, source.size(), true);
-        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, body ->
+        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body ->
                 readCaptions(source, new JsonReader(new CloudflareSubtitleStream(body.source())), progress));
     }
 
@@ -148,13 +154,13 @@ final class AudioWindowTranslation {
 
     List<Caption> transcribe(File audio, long startMs, long endMs, TranslationCancellation cancellation,
                              boolean opening, @Nullable Runnable uploaded) throws IOException {
-        if (service() == SubtitleTranslationSetting.Service.OPENAI) throw new IOException("Missing OpenAI speech boundaries");
+        if (requiresSpeechSegments(service())) throw new IOException("Missing speech boundaries");
         return transcribeClip(audio, startMs, endMs, null, cancellation, opening, uploaded);
     }
 
     List<Caption> transcribe(SpeechAudioFile.Pcm pcm, File directory, long startMs, long endMs, SpeechAudioAlignment alignment,
                              TranslationCancellation cancellation, boolean opening, @Nullable Runnable uploaded) throws IOException {
-        List<SpeechAudioAlignment.Span> segments = service() == SubtitleTranslationSetting.Service.OPENAI ? alignment.speechSegments() : null;
+        List<SpeechAudioAlignment.Span> segments = requiresSpeechSegments(service()) ? alignment.speechSegments() : null;
         if (segments != null && segments.isEmpty()) return List.of();
         cancellation.check();
         File audio = File.createTempFile("audio-transcription-", ".wav", directory);
@@ -197,7 +203,7 @@ final class AudioWindowTranslation {
         cancellation.check();
         Request request = makeTranscriptionRequest(audio, opening);
         if (uploaded != null) request = request.newBuilder().post(new TranscriptionBody(Objects.requireNonNull(request.body()), uploaded)).build();
-        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, body -> readTranscription(body.string(), startMs, endMs, alignment));
+        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body -> readTranscription(body.string(), startMs, endMs, alignment));
     }
 
     private List<Caption> readTranscription(String response, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {

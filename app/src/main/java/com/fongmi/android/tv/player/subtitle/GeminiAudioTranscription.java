@@ -30,7 +30,7 @@ final class GeminiAudioTranscription {
     }
 
     static Request request(String key, File audio) throws IOException {
-        String type = audio.getName().endsWith(".wav") ? "audio/wav" : "audio/mp4";
+        String type = audio.getName().endsWith(".wav") ? "audio/wav" : "audio/m4a";
         String data = Base64.getEncoder().encodeToString(Files.readAllBytes(audio.toPath()));
         Map<String, ?> config = Map.of("transcription_config", Map.of("mode", Map.of("type", "verbatim", "timestamp_granularities", List.of("word"))));
         Map<String, ?> body = Map.of("model", "gemini-3.5-transcribe", "input", List.of(Map.of("type", "audio", "data", data, "mime_type", type)),
