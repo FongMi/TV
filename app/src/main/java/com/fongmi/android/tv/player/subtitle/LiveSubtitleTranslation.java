@@ -6,6 +6,7 @@ import android.util.LruCache;
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.utils.Notify;
 
 import java.io.IOException;
@@ -38,6 +39,11 @@ public final class LiveSubtitleTranslation {
 
     public boolean isRunning() {
         return session != null;
+    }
+
+    @Nullable
+    public Service getService() {
+        return session == null ? null : session.provider.service();
     }
 
     @Nullable

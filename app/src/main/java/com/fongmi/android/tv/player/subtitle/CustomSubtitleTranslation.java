@@ -38,6 +38,11 @@ final class CustomSubtitleTranslation implements SubtitleTranslationProvider {
     }
 
     @Override
+    public Service service() {
+        return Service.CUSTOM;
+    }
+
+    @Override
     public int batchSize() {
         return BATCH_SIZE;
     }
