@@ -6,19 +6,24 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
 
 import java.io.IOException;
+import java.time.DateTimeException;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.Request;
 import okhttp3.RequestBody;
+import okhttp3.Response;
 
 final class SubtitleTranslationApi {
 
@@ -34,6 +39,36 @@ final class SubtitleTranslationApi {
             case DEEPSEEK, DOUBAO, INDEX_TRANSLATE -> true;
             default -> false;
         };
+    }
+
+    static long retryDelayMillis(Service service, Response response) {
+        if (service != Service.GEMINI) return -1;
+        try {
+            JsonElement root = JsonParser.parseString(response.peekBody(16_384).string());
+            if (!root.isJsonObject()) return -1;
+            JsonElement error = root.getAsJsonObject().get("error");
+            if (error == null || !error.isJsonObject()) return -1;
+            JsonElement details = error.getAsJsonObject().get("details");
+            if (details == null || !details.isJsonArray()) return -1;
+            long retryMs = -1;
+            for (JsonElement detail : details.getAsJsonArray()) retryMs = Math.max(retryMs, googleRetryInfoMillis(detail));
+            return retryMs;
+        } catch (IOException | JsonParseException malformed) {
+            return -1;
+        }
+    }
+
+    private static long googleRetryInfoMillis(JsonElement detail) {
+        if (!detail.isJsonObject() || !"type.googleapis.com/google.rpc.RetryInfo".equals(field(detail.getAsJsonObject(), "@type"))) return -1;
+        try {
+            Duration duration = Duration.parse("PT" + field(detail.getAsJsonObject(), "retryDelay"));
+            if (duration.isNegative()) return -1;
+            long secondsMs = TimeUnit.SECONDS.toMillis(duration.getSeconds());
+            long extraMs = (duration.getNano() + 999_999L) / 1_000_000L;
+            return secondsMs + Math.min(extraMs, Long.MAX_VALUE - secondsMs);
+        } catch (DateTimeException malformed) {
+            return -1;
+        }
     }
 
     static Request request(Config config, HttpUrl url, String text, String language) throws IOException {
