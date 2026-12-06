@@ -37,19 +37,6 @@
 
     </com.google.android.material.appbar.MaterialToolbar>
 
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/sortHint"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/settings_list_inset"
-        android:layout_marginEnd="@dimen/settings_list_inset"
-        android:layout_marginBottom="12dp"
-        android:accessibilityLiveRegion="polite"
-        android:text="@string/translation_sort_active"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="@color/white_80"
-        android:visibility="gone" />
-
     <com.fongmi.android.tv.ui.custom.CustomViewPager
         android:id="@+id/pager"
         android:layout_width="match_parent"

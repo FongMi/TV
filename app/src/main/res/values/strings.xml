@@ -660,7 +660,6 @@
     <string name="translation_disabled">Off</string>
     <string name="translation_enabled">On</string>
     <string name="translation_needs_setup">Setup required</string>
-    <string name="translation_sort_active">↑ ↓ Move · OK Save · Back Cancel</string>
     <string name="translation_sorting">Moving</string>
     <string name="translation_auto_sort">Sort</string>
     <string name="translation_auto_sort_done">Services sorted by response time.</string>

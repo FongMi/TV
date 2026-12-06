@@ -138,14 +138,12 @@ public final class TranslationServicesActivity extends BaseActivity {
         autoSort.cancel();
         moving = adapter;
         autoSort.setEnabled(false);
-        binding.sortHint.setVisibility(View.VISIBLE);
     }
 
     private void finishSorting(boolean save) {
         moving.finishMove(save);
         moving = null;
         autoSort.setEnabled(true);
-        binding.sortHint.setVisibility(View.GONE);
     }
 
     @Override
