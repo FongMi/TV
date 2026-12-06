@@ -30,18 +30,15 @@ public final class CustomTranslationSetting {
         private Provider provider(Service service) {
             return group(service).getProvider(CUSTOM);
         }
-
-        private boolean hasEndpoint(Service service) {
-            return !provider(service).getEndpoint().isEmpty();
-        }
     }
 
     private final Service service;
-    private final String scope;
+    private final String configScope;
 
     private CustomTranslationSetting(Service service, String url) {
         this.service = service;
-        scope = url.isEmpty() || !has(Mode.SUBTITLE) && !has(Mode.AUDIO) ? "" : Crypto.sha256(url) + "_";
+        boolean hasConfiguredService = hasConfiguredEndpoint(Mode.SUBTITLE) || hasConfiguredEndpoint(Mode.AUDIO);
+        configScope = hasConfiguredService && !url.isEmpty() ? Crypto.sha256(url) + "_" : "";
     }
 
     public static CustomTranslationSetting current() {
@@ -49,22 +46,18 @@ public final class CustomTranslationSetting {
         return selected == null ? new CustomTranslationSetting(Service.EMPTY, "") : new CustomTranslationSetting(selected.getService(), Objects.toString(selected.getUrl(), ""));
     }
 
-    private boolean has(Mode mode) {
-        return mode.hasEndpoint(service);
+    private boolean hasConfiguredEndpoint(Mode mode) {
+        return !mode.provider(service).getEndpoint().isEmpty();
     }
 
     boolean usesConfiguredOrder(Mode mode) {
-        return has(mode) && !mode.group(service).getPriority().isEmpty();
-    }
-
-    boolean allowsService(Mode mode, String name) {
-        return !CUSTOM.equals(name) || has(mode);
+        return hasConfiguredEndpoint(mode) && !mode.group(service).getPriority().isEmpty();
     }
 
     List<String> priority(Mode mode, String saved) {
         if (!saved.isEmpty() && !usesConfiguredOrder(mode)) return List.of(saved.split(","));
         List<String> priority = mode.group(service).getPriority();
-        if (!has(mode) || priority.contains(CUSTOM)) return priority;
+        if (!hasConfiguredEndpoint(mode) || priority.contains(CUSTOM)) return priority;
         List<String> order = new ArrayList<>(priority);
         order.add(CUSTOM);
         return order;
@@ -76,12 +69,12 @@ public final class CustomTranslationSetting {
 
     private Config defaults(Mode mode) {
         Provider provider = mode.provider(service);
-        return config(provider.getEndpoint(), provider.getKey());
+        String endpoint = provider.getEndpoint();
+        return config(endpoint, endpoint.isEmpty() ? "" : provider.getKey());
     }
 
     public Config connection(Mode mode) {
         Config defaults = defaults(mode);
-        if (defaults.endpoint().isEmpty()) return defaults;
         String prefix = connectionScope(mode);
         Map<String, ?> values = preferences().getAll();
         String endpoint = values.get(prefix + "endpoint") instanceof String url ? url : defaults.endpoint();
@@ -92,16 +85,16 @@ public final class CustomTranslationSetting {
     }
 
     private String connectionScope(Mode mode) {
-        return scope + mode.name() + "_";
+        return (hasConfiguredEndpoint(mode) ? configScope : "local_") + mode.name() + "_";
     }
 
     public boolean isEnabled(Mode mode) {
-        return has(mode) && preferences().getBoolean(enabledKey(mode), true);
+        return preferences().getBoolean(enabledKey(mode), hasConfiguredEndpoint(mode));
     }
 
     public boolean isCurrent(Mode mode) {
         CustomTranslationSetting current = current();
-        return current.has(mode) && scope.equals(current.scope) && defaults(mode).equals(current.defaults(mode));
+        return connectionScope(mode).equals(current.connectionScope(mode)) && defaults(mode).equals(current.defaults(mode));
     }
 
     public boolean save(Mode mode, Config draft, boolean enabled) {
@@ -134,8 +127,9 @@ public final class CustomTranslationSetting {
     }
 
     private void saveEnabled(SharedPreferences.Editor edit, Mode mode, boolean enabled) {
-        if (enabled) edit.remove(enabledKey(mode));
-        else edit.putBoolean(enabledKey(mode), false);
+        String key = enabledKey(mode);
+        if (enabled == hasConfiguredEndpoint(mode)) edit.remove(key);
+        else edit.putBoolean(key, enabled);
     }
 
     private String enabledKey(Mode mode) {
