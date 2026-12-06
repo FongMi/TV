@@ -633,7 +633,6 @@
     <string name="translation_disabled">未啟用</string>
     <string name="translation_enabled">已啟用</string>
     <string name="translation_needs_setup">需要設定</string>
-    <string name="translation_sort_active">↑ ↓ 移動 · 確定儲存 · 返回取消</string>
     <string name="translation_sorting">移動中</string>
     <string name="translation_auto_sort">排序</string>
     <string name="translation_auto_sort_done">已按檢測速度排序。</string>
