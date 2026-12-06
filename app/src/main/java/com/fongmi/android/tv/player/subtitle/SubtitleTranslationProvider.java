@@ -13,6 +13,11 @@ interface SubtitleTranslationProvider {
 
     String translate(String text, String language, TranslationCancellation cancellation) throws IOException;
 
+    @Nullable
+    default Service service() {
+        return null;
+    }
+
     default int batchSize() {
         return 1;
     }

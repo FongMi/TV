@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.player.subtitle;
 
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
@@ -35,6 +36,11 @@ final class ChatGptSubtitleTranslation implements SubtitleTranslationProvider {
         this.http = http;
         this.account = account;
         this.clientId = clientId;
+    }
+
+    @Override
+    public Service service() {
+        return Service.CHATGPT;
     }
 
     @Override

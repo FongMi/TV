@@ -1,5 +1,9 @@
 package com.fongmi.android.tv.player.subtitle;
 
+import androidx.annotation.Nullable;
+
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
+
 import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -12,6 +16,12 @@ final class FallbackSubtitleTranslation implements SubtitleTranslationProvider {
 
     FallbackSubtitleTranslation(List<SubtitleTranslationProvider> providers) {
         this.providers = List.copyOf(providers);
+    }
+
+    @Nullable
+    @Override
+    public Service service() {
+        return providers.get(activeIndex.get()).service();
     }
 
     @Override

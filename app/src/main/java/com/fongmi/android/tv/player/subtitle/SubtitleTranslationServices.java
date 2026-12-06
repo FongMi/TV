@@ -116,7 +116,21 @@ final class SubtitleTranslationServices {
         HttpUrl url = Objects.requireNonNull(resolved.getUrl());
         String cacheId = cacheId(resolved, url);
         if (resolved.service() == Service.CUSTOM) return new Selection(new CustomSubtitleTranslation(calls, resolved), cacheId);
-        return new Selection((text, language, cancellation) -> translate(calls, resolved, url, text, language, cancellation), cacheId);
+        return new Selection(new ApiProvider(calls, resolved, url), cacheId);
+    }
+
+    private record ApiProvider(Call.Factory calls, Config config, HttpUrl endpoint) implements SubtitleTranslationProvider {
+
+        @Override
+        public Service service() {
+            return config.service();
+        }
+
+        @Override
+        public String translate(String text, String language, TranslationCancellation cancellation) throws IOException {
+            cancellation.check();
+            return execute(calls, config, endpoint, SubtitleTranslationApi.request(config, endpoint, text, language), cancellation);
+        }
     }
 
     static int errorMessage(Exception error) {
@@ -131,11 +145,6 @@ final class SubtitleTranslationServices {
     private static String cacheId(Config config, HttpUrl endpoint) {
         String revision = config.service() == Service.GEMINI || SubtitleTranslationApi.usesResponses(config.service(), endpoint) ? "translation-service-v2" : "translation-service-v1";
         return SubtitleTranslationCache.hash(revision, config.service().name(), endpoint.toString(), config.getModel(), config.key());
-    }
-
-    private static String translate(Call.Factory calls, Config config, HttpUrl endpoint, String text, String language, TranslationCancellation cancellation) throws IOException {
-        cancellation.check();
-        return execute(calls, config, endpoint, SubtitleTranslationApi.request(config, endpoint, text, language), cancellation);
     }
 
     static String translateTimed(Call.Factory calls, Config config, HttpUrl endpoint, String dialogue, String language, int segmentCount, TranslationCancellation cancellation) throws IOException {

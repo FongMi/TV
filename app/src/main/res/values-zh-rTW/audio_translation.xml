@@ -35,6 +35,7 @@
     <string name="translation_target_language">翻譯語言 · %1$s</string>
     <string name="translation_track_details">字幕軌選項</string>
     <string name="translation_active_source">%1$s · 翻譯中</string>
+    <string name="translation_active_progress">%1$s · 翻譯中 %2$d/%3$d</string>
     <string name="translation_stop">停止翻譯</string>
     <string name="translation_showing_translated_track">正在顯示譯文字幕</string>
     <string name="audio_translation_enable_service">請先設定並啟用音軌翻譯服務。</string>

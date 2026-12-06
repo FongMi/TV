@@ -17,6 +17,7 @@ import androidx.media3.exoplayer.text.MatroskaSubtitleFileReader;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.utils.Notify;
 import com.github.catvod.runtime.OcrRuntime;
 import com.github.catvod.utils.Path;
@@ -98,6 +99,11 @@ public final class SubtitleTranslation {
     @Nullable
     public Progress getProgress() {
         return active == null ? null : active.progress;
+    }
+
+    @Nullable
+    public Service getService() {
+        return active == null ? null : active.service.provider().service();
     }
 
     public boolean start(MediaItem item, MediaItem.SubtitleConfiguration source, String language, String label, BooleanSupplier isCurrent, Function<MediaItem.SubtitleConfiguration, PublishResult> publish) {

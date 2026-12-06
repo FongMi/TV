@@ -35,6 +35,7 @@ import com.fongmi.android.tv.player.audio.AudioTranslationService.Route;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.setting.AudioTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -638,16 +639,22 @@ public final class TrackTranslationDialog {
     }
 
     private String translationStatus() {
-        if (audioTrack) return playbackState.translatingAudio() ? activeTranslationStatus(audioTargetLanguage()) : pageHelp();
+        if (audioTrack) return audioTranslationStatus();
+        Service service = player.getActiveSubtitleTranslationService();
         SubtitleTranslation.Progress progress = player.getSubtitleTranslationProgress();
-        if (progress != null) return progressText(progress);
-        if (playbackState.liveSubtitles()) return activeTranslationStatus(subtitleTargetLanguage());
+        if (progress != null) return progressText(progress, service);
+        if (service != null) return activeTranslationStatus(service.label);
         if (playbackState.translatedTrackSelected()) return activity.getString(R.string.translation_showing_translated_track);
         return pageHelp();
     }
 
-    private String activeTranslationStatus(String language) {
-        return activity.getString(R.string.translation_active_source, languageName(language));
+    private String audioTranslationStatus() {
+        AudioTranslationService service = player.getActiveAudioTranslationService();
+        return service == null ? pageHelp() : activeTranslationStatus(service.label);
+    }
+
+    private String activeTranslationStatus(@StringRes int serviceLabel) {
+        return activity.getString(R.string.translation_active_source, activity.getString(serviceLabel));
     }
 
     private String pageHelp() {
@@ -655,9 +662,10 @@ public final class TrackTranslationDialog {
         return help == 0 ? "" : activity.getString(help);
     }
 
-    private String progressText(SubtitleTranslation.Progress progress) {
+    private String progressText(SubtitleTranslation.Progress progress, @Nullable Service service) {
         if (progress.total() < 0) return activity.getString(R.string.content_translation_ocr_progress, progress.completed());
         if (progress.total() == 0) return activity.getString(R.string.content_translation_reading);
+        if (service != null) return activity.getString(R.string.translation_active_progress, activity.getString(service.label), progress.completed(), progress.total());
         return activity.getString(R.string.content_translation_progress, progress.completed(), progress.total());
     }
 

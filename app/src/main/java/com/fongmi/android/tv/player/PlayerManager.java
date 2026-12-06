@@ -72,12 +72,13 @@ import com.fongmi.android.tv.player.subtitle.PrefetchedAudioSubtitleTranslation;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.server.LogSession;
+import com.fongmi.android.tv.setting.AudioTranslationSetting;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.SpeedSetting;
-import com.fongmi.android.tv.setting.AudioTranslationSetting;
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.ui.custom.LiveSubtitleOverlay;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -679,6 +680,12 @@ public class PlayerManager implements ParseCallback {
         return subtitleTranslation.getProgress();
     }
 
+    @Nullable
+    public Service getActiveSubtitleTranslationService() {
+        Service service = subtitleTranslation.getService();
+        return service == null ? liveSubtitleTranslation.getService() : service;
+    }
+
     public void cancelSubtitleTranslation() {
         cancelTextSubtitleTranslation();
         stopAudioSubtitleTranslation();
@@ -764,6 +771,12 @@ public class PlayerManager implements ParseCallback {
 
     public boolean isAudioSubtitleTranslationEnabled() {
         return audioTranslationRun != null;
+    }
+
+    @Nullable
+    public AudioTranslationService getActiveAudioTranslationService() {
+        AudioTranslationRun run = audioTranslationRun;
+        return run == null ? null : run.routes.get(run.routeIndex).service();
     }
 
     @Nullable
