@@ -8,6 +8,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.core.view.ViewCompat;
@@ -36,6 +37,7 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     private static final String SERVICE = "service";
 
     private ViewSubtitleServiceBinding binding;
+    private String displayedToken;
 
     public static void show(FragmentManager manager, Service service) {
         if (manager.isStateSaved() || manager.findFragmentByTag(TAG) != null) return;
@@ -74,12 +76,13 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     @Override
     protected void initView() {
         Service service = getService();
-        binding.serviceEnabled.setChecked(SubtitleServiceSetting.getOption(service).enabled());
+        var option = SubtitleServiceSetting.getOption(service);
+        binding.serviceEnabled.setChecked(option.enabled());
         binding.serviceKeyInput.setVisibility(service.needsToken ? View.VISIBLE : View.GONE);
         if (service == Service.ASSRT) binding.serviceKeyInput.setHint(R.string.subtitle_search_token_hint);
-        String token = SubtitleServiceSetting.getToken(service);
-        binding.serviceKey.setText(token);
-        binding.serviceKey.setSelection(token.length());
+        displayedToken = option.token();
+        binding.serviceKey.setText(displayedToken);
+        binding.serviceKey.setSelection(displayedToken.length());
     }
 
     @Override
@@ -154,15 +157,22 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     private void saveAndDismiss() {
         Service service = getService();
         boolean enabled = binding.serviceEnabled.isChecked();
-        String token = binding.serviceKey.getText() == null ? "" : binding.serviceKey.getText().toString();
-        if (enabled && !SubtitleServiceSetting.canEnable(service, token)) {
+        String editedToken = getEditedToken();
+        if (enabled && !SubtitleServiceSetting.canEnable(service, editedToken)) {
             int message = service == Service.ASSRT ? R.string.subtitle_service_invalid_token : R.string.translation_invalid_key;
             binding.serviceKeyInput.setError(getText(message));
             return;
         }
-        SubtitleServiceSetting.put(service, enabled, token);
+        SubtitleServiceSetting.put(service, enabled, editedToken);
         getParentFragmentManager().setFragmentResult(RESULT, bundle(service));
         dismiss();
+    }
+
+    @Nullable
+    private String getEditedToken() {
+        var text = binding.serviceKey.getText();
+        String token = text == null ? "" : text.toString().trim();
+        return token.equals(displayedToken) ? null : token;
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -175,6 +185,7 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     @Override
     public void onDestroyView() {
         binding = null;
+        displayedToken = null;
         super.onDestroyView();
     }
 }
