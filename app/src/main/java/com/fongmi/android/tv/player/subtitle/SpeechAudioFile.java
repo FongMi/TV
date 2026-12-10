@@ -53,14 +53,25 @@ final class SpeechAudioFile {
         }
 
         void write(File file, long startMs, long endMs) throws IOException {
-            int stride = channels * Short.BYTES;
-            int start = Math.toIntExact(startMs * sampleRate / 1000 * stride);
-            int end = (int) Math.min(data.limit(), endMs * sampleRate / 1000 * stride);
+            int start = Math.toIntExact(offset(startMs));
+            int end = (int) Math.min(data.limit(), offset(endMs));
             if (start < 0 || start >= end) throw new IOException("Missing samples for speech segment");
+            SpeechAudioFile.write(file, slice(start, end), sampleRate, channels);
+        }
+
+        Pcm sliceFrom(long startMs) {
+            return new Pcm(slice(Math.toIntExact(offset(startMs)), data.limit()), sampleRate, channels);
+        }
+
+        private long offset(long timeMs) {
+            return timeMs * sampleRate / 1000 * (channels * Short.BYTES);
+        }
+
+        private ByteBuffer slice(int start, int end) {
             ByteBuffer samples = data.duplicate();
             samples.limit(end);
             samples.position(start);
-            SpeechAudioFile.write(file, samples.slice(), sampleRate, channels);
+            return samples.slice();
         }
     }
 }

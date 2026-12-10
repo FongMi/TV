@@ -57,6 +57,12 @@ final class SpeechAudioAlignment {
         return probability <= CONFIRMED_QUIET_PROBABILITY;
     }
 
+    SpeechAudioAlignment withClipStart(long startMs) {
+        List<Span> remainingSpeech = speech.stream().filter(span -> span.endMs() > startMs)
+                .map(span -> new Span(Math.max(startMs, span.startMs()), span.endMs())).toList();
+        return new SpeechAudioAlignment(startMs, analyzedEndMs, remainingSpeech, quiet);
+    }
+
     List<Span> speechSegments() {
         List<Span> result = new ArrayList<>();
         for (Span span : speech) {

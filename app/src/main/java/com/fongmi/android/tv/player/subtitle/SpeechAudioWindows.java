@@ -9,6 +9,7 @@ import com.github.catvod.runtime.SileroRuntime;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
@@ -213,6 +214,12 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
 
         boolean isSilent() {
             return audio == null;
+        }
+
+        Window fromPosition(long startMs, long contextMs) {
+            long clipFrom = Math.max(clipStartMs, startMs - contextMs);
+            SpeechAudioFile.Pcm samples = Objects.requireNonNull(audio).sliceFrom(clipFrom - clipStartMs);
+            return new Window(samples, startMs, endMs, clipFrom, clipEndMs, Objects.requireNonNull(alignment).withClipStart(clipFrom));
         }
     }
 }

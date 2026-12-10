@@ -33,7 +33,6 @@ import com.github.catvod.utils.RuntimeModule;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -55,6 +54,8 @@ public final class PrefetchedAudioSubtitleTranslation {
     private static final long CONTEXT_MS = 1_500;
     private static final long LOOKAHEAD_MS = 18_000;
     private static final long SPEECH_LOOKAHEAD_MS = 60_000;
+    private static final long INITIAL_CLOUDFLARE_PROCESSING_MS = 10_000;
+    private static final long CLOUDFLARE_LEAD_RESERVE_MS = 4_000;
     private static final long POLL_MS = 100;
     private static final long RETRY_SUBTITLE_LEAD_MS = 750;
     private static final int MAX_CACHED_WINDOWS = 256;
@@ -192,7 +193,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private final Handler handler;
         private final Runnable tick = this::update;
         private final TreeMap<Long, CachedWindow> cache = new TreeMap<>();
-        private final Map<Long, SpeechAudioWindows.Window> scanned = new HashMap<>();
+        private final TreeMap<Long, SpeechAudioWindows.Window> scanned = new TreeMap<>();
         @Nullable private Job job;
         @Nullable private Job prepared;
         @Nullable private SpeechScan scan;
@@ -233,7 +234,8 @@ public final class PrefetchedAudioSubtitleTranslation {
             if (session != this || (reason != Player.DISCONTINUITY_REASON_SEEK && reason != Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT)) return;
             if (oldPosition.positionMs == newPosition.positionMs) return;
             long positionMs = Math.max(0, subtitlePositionMs(newPosition.positionMs));
-            if (scanSpeech || !contains(job, positionMs)) moveTo(positionMs);
+            boolean reused = scanSpeech ? reuseSpeechWindow(positionMs) : contains(job, positionMs);
+            if (!reused) moveTo(positionMs);
             scheduleUpdate(0);
         }
 
@@ -280,7 +282,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         public void onEvents(Player player, Player.Events events) {
             if (session != this) return;
             if (!usable()) cancel();
-            else if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED)) scheduleUpdate(0);
+            else if (events.containsAny(Player.EVENT_IS_PLAYING_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)) scheduleUpdate(0);
         }
 
         private boolean usable() {
@@ -303,6 +305,7 @@ public final class PrefetchedAudioSubtitleTranslation {
             prepareCurrentWindows(sourcePositionMs, durationMs, prefetch);
             if (session != this) return;
             retryRateLimitedWindow(subtitlePositionMs);
+            if (job != null && job.canStartTranscription()) transcribe(job);
             String text = activeText(subtitlePositionMs);
             if (handleDueFailure(sourcePositionMs, text)) return;
             if (job == null || job.failure == null) prefetchFollowingWindows(sourcePositionMs, durationMs, prefetch);
@@ -348,7 +351,7 @@ public final class PrefetchedAudioSubtitleTranslation {
             Job current = job;
             if (session != this || !prefetch || current == null || current.task == null) return;
             if (prepared == null) prepareFollowingWindow(positionMs, durationMs);
-            if (canTranscribePrepared(current) && current.firstUploadMs >= 0 && prepared != null && prepared.hasAudio() && prepared.task == null && !prepared.hasExpired(positionMs)) transcribe(prepared);
+            if (canTranscribePrepared(current) && current.firstUploadMs >= 0 && prepared != null && prepared.canStartTranscription() && !prepared.hasExpired(positionMs)) transcribe(prepared);
         }
 
         private boolean canTranscribePrepared(Job current) {
@@ -490,13 +493,11 @@ public final class PrefetchedAudioSubtitleTranslation {
                 job = window;
                 if (window.failure != null) onWindowFailure(window, window.failure);
                 else if (window.transcript != null) translate(window);
-                else if (window.hasAudio() && window.task == null) transcribe(window);
                 return;
             }
             discardPreparedWindow();
             if (scanSpeech) {
                 job = takeSpeechWindow(nextMs, first);
-                if (job != null) transcribe(job);
                 return;
             }
             job = createWindow(nextMs, durationMs, first);
@@ -522,7 +523,10 @@ public final class PrefetchedAudioSubtitleTranslation {
         @Nullable
         private Job takeSpeechWindow(long startMs, boolean opening) {
             SpeechAudioWindows.Window ready = scanned.remove(startMs);
-            if (ready == null) return null;
+            return ready == null ? null : createSpeechJob(ready, opening);
+        }
+
+        private Job createSpeechJob(SpeechAudioWindows.Window ready, boolean opening) {
             Job window = new Job(ready.startMs(), ready.endMs(), ready.clipStartMs(), ready.clipEndMs(), opening, ready);
             window.extractedAt = window.startedAt;
             return window;
@@ -587,19 +591,42 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void transcribe(Job window) {
-            AudioWindowTranslation provider = selectProviderForRequest(window).translator;
-            window.firstUploadMs = -1;
-            submit(window, () -> transcribeWindow(window, provider));
+            Provider provider = providerForRequest(window);
+            if (!prepareTranscription(window, provider)) return;
+            boolean opening = isOpeningWindow(window);
+            submit(window, () -> transcribeWindow(window, provider.translator, opening));
         }
 
-        private Provider selectProviderForRequest(Job window) {
-            if (window.provider == null) {
-                window.provider = window == job ? preferredProvider() : active;
-            } else if (window.provider.disabled) {
-                window.provider = active;
-                window.rateLimitRetried = false;
+        private boolean prepareTranscription(Job window, Provider provider) {
+            boolean cloudflare = scanSpeech && provider.translator.service() == Service.CLOUDFLARE;
+            if (cloudflare && deferCloudflareUpload(window, provider)) return false;
+            assignProvider(window, provider);
+            window.firstUploadMs = -1;
+            if (cloudflare) window.cloudflareStartedAtMs = SystemClock.elapsedRealtime();
+            return true;
+        }
+
+        private boolean deferCloudflareUpload(Job window, Provider provider) {
+            long positionMs = Math.max(0, subtitlePositionMs(player.getCurrentPosition()));
+            long leadMs = provider.cloudflareLeadMs(player.getPlaybackParameters().speed);
+            if (window.startMs - positionMs > leadMs) {
+                window.task = null;
+                return true;
             }
-            return window.provider;
+            Log.i(TAG, "provider=CLOUDFLARE action=send_audio mediaStartMs=" + window.startMs + " playheadMs=" + positionMs + " leadMs=" + leadMs);
+            return false;
+        }
+
+        private Provider providerForRequest(Job window) {
+            if (window.provider == null) return window == job ? preferredProvider() : active;
+            return window.provider.disabled ? active : window.provider;
+        }
+
+        private Provider assignProvider(Job window, Provider provider) {
+            if (window.provider != null && window.provider.disabled) window.rateLimitRetried = false;
+            if (window.provider != provider) window.cloudflareStartedAtMs = -1;
+            window.provider = provider;
+            return provider;
         }
 
         private Provider preferredProvider() {
@@ -616,10 +643,10 @@ public final class PrefetchedAudioSubtitleTranslation {
             return null;
         }
 
-        private void transcribeWindow(Job window, AudioWindowTranslation provider) {
+        private void transcribeWindow(Job window, AudioWindowTranslation provider, boolean opening) {
             long startedAt = SystemClock.elapsedRealtime();
             try {
-                List<AudioWindowTranslation.Caption> source = readTranscript(window, provider, startedAt);
+                List<AudioWindowTranslation.Caption> source = readTranscript(window, provider, opening, startedAt);
                 long elapsedMs = SystemClock.elapsedRealtime() - startedAt;
                 handler.post(() -> onTranscribed(window, source, elapsedMs));
             } catch (IOException | RuntimeException error) {
@@ -627,15 +654,15 @@ public final class PrefetchedAudioSubtitleTranslation {
             }
         }
 
-        private List<AudioWindowTranslation.Caption> readTranscript(Job window, AudioWindowTranslation provider, long startedAt) throws IOException {
+        private List<AudioWindowTranslation.Caption> readTranscript(Job window, AudioWindowTranslation provider, boolean opening, long startedAt) throws IOException {
             Runnable uploaded = () -> {
                 long elapsedMs = SystemClock.elapsedRealtime() - startedAt;
                 handler.post(() -> onUploadComplete(window, elapsedMs));
             };
             var speech = window.speech;
-            if (speech == null) return provider.transcribe(Objects.requireNonNull(window.audio), window.clipStartMs, window.clipEndMs, window.cancellation, window.opening, uploaded);
+            if (speech == null) return provider.transcribe(Objects.requireNonNull(window.audio), window.clipStartMs, window.clipEndMs, window.cancellation, opening, uploaded);
             return provider.transcribe(Objects.requireNonNull(speech.audio()), Objects.requireNonNull(speechCacheDir), window.clipStartMs, window.clipEndMs,
-                    Objects.requireNonNull(speech.alignment()), window.cancellation, window.opening, uploaded);
+                    Objects.requireNonNull(speech.alignment()), window.cancellation, opening, uploaded);
         }
 
         private void onUploadComplete(Job window, long elapsedMs) {
@@ -662,14 +689,19 @@ public final class PrefetchedAudioSubtitleTranslation {
             boolean includeLeadingCaption = window == job && first;
             List<AudioWindowTranslation.Caption> captions = source.stream().filter(caption -> belongsToWindow(caption, window, previous, includeLeadingCaption)).toList();
             window.context = WindowContext.from(source, captions, window.endMs);
-            Provider provider = captions.isEmpty() ? Objects.requireNonNull(window.provider) : selectProviderForRequest(window);
-            submit(window, () -> translateWindow(window, provider.translator, captions, previous));
+            Provider provider = captions.isEmpty() ? Objects.requireNonNull(window.provider) : assignProvider(window, providerForRequest(window));
+            boolean opening = isOpeningWindow(window);
+            submit(window, () -> translateWindow(window, provider.translator, captions, previous, opening));
         }
 
-        private void translateWindow(Job window, AudioWindowTranslation provider, List<AudioWindowTranslation.Caption> captions, WindowContext previous) {
+        private boolean isOpeningWindow(Job window) {
+            return window.opening || scanSpeech && window == job && first;
+        }
+
+        private void translateWindow(Job window, AudioWindowTranslation provider, List<AudioWindowTranslation.Caption> captions, WindowContext previous, boolean opening) {
             long startedAt = SystemClock.elapsedRealtime();
             try {
-                List<AudioWindowTranslation.Caption> translated = window.opening
+                List<AudioWindowTranslation.Caption> translated = opening
                         ? provider.translateOpening(captions, language, previous.lines(), window.cancellation, caption -> handler.post(() -> onTranslatedCaption(window, caption)))
                         : provider.translate(captions, language, previous.lines(), window.cancellation);
                 long elapsedMs = captions.isEmpty() ? 0 : SystemClock.elapsedRealtime() - startedAt;
@@ -791,7 +823,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void retryWithProvider(Job window, Provider provider) {
-            window.provider = provider;
+            assignProvider(window, provider);
             window.failure = null;
             window.providerExhausted = false;
             window.rateLimitRetried = false;
@@ -814,6 +846,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private void publish(Job window, List<AudioWindowTranslation.Caption> captions, long translationMs) {
             if (!isPending(window)) return;
             Provider provider = Objects.requireNonNull(window.provider);
+            if (window.cloudflareStartedAtMs >= 0) provider.recordCloudflareProcessing(SystemClock.elapsedRealtime() - window.cloudflareStartedAtMs);
             if (window.firstUploadMs >= 0 || !captions.isEmpty()) provider.failures.reset();
             cacheWindow(window.startMs, new CachedWindow(window.endMs, window.clipEndMs, captions, Objects.requireNonNull(window.context), false));
             long positionMs = Math.max(0, subtitlePositionMs(player.getCurrentPosition()));
@@ -889,6 +922,63 @@ public final class PrefetchedAudioSubtitleTranslation {
             scannedThroughMs = positionMs;
             first = true;
             nextMs = positionMs;
+        }
+
+        private boolean reuseSpeechWindow(long positionMs) {
+            if (scanFailure != null) return false;
+            Job window = job;
+            if (!canReuseSpeechJob(window, positionMs)) {
+                window = prepared;
+                if (!canReuseSpeechJob(window, positionMs) || window.context != null) return reuseScannedWindow(positionMs);
+            }
+            if (shouldReopenSpeechJob(window, positionMs)) reopenSpeechJob(window, positionMs);
+            else retainSpeechJob(window, positionMs);
+            return true;
+        }
+
+        private boolean canReuseSpeechJob(@Nullable Job window, long positionMs) {
+            return contains(window, positionMs) && window.failure == null && window.retryAtMs < 0 && (window.provider == null || !window.provider.disabled);
+        }
+
+        private boolean shouldReopenSpeechJob(Job window, long positionMs) {
+            Provider provider = window.provider;
+            if (window.opening || window.transcript != null || window.cloudflareStartedAtMs < 0 || provider == null || provider.translator.service() != Service.CLOUDFLARE) return false;
+            if (!player.getPlayWhenReady() || positionMs - CONTEXT_MS <= window.clipStartMs) return false;
+            long elapsedMs = SystemClock.elapsedRealtime() - window.cloudflareStartedAtMs;
+            return window.clipEndMs - positionMs < (provider.cloudflareProcessingMs - elapsedMs) * player.getPlaybackParameters().speed;
+        }
+
+        private void reopenSpeechJob(Job window, long positionMs) {
+            SpeechAudioWindows.Window speech = Objects.requireNonNull(window.speech).fromPosition(positionMs, CONTEXT_MS);
+            if (prepared == window || prepared != null && prepared.context != null) discardPreparedWindow();
+            closeWindow();
+            resumeSpeechWindows(positionMs);
+            job = createSpeechJob(speech, true);
+            Log.i(TAG, "reopenSpeechWindowMs=" + speech.clipStartMs() + "-" + speech.clipEndMs() + " playheadMs=" + positionMs);
+        }
+
+        private void retainSpeechJob(Job window, long positionMs) {
+            if (window != job) {
+                closeWindow();
+                resumeSpeechWindows(window.startMs);
+            }
+            Log.i(TAG, "reusePendingSpeechWindowMs=" + window.startMs + "-" + window.endMs + " playheadMs=" + positionMs + " uploadedMs=" + window.firstUploadMs);
+        }
+
+        private boolean reuseScannedWindow(long positionMs) {
+            Map.Entry<Long, SpeechAudioWindows.Window> hit = scanned.floorEntry(positionMs);
+            if (hit == null || hit.getValue().endMs() <= positionMs) return false;
+            closeWindow();
+            discardPreparedWindow();
+            resumeSpeechWindows(hit.getKey());
+            Log.i(TAG, "reuseSpeechWindowMs=" + nextMs + "-" + hit.getValue().endMs() + " playheadMs=" + positionMs);
+            return true;
+        }
+
+        private void resumeSpeechWindows(long startMs) {
+            nextMs = startMs;
+            scanned.headMap(startMs, false).clear();
+            first = true;
         }
 
         private void show(String text) {
@@ -986,6 +1076,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private final int index;
         private final AudioWindowTranslation translator;
         private final TranslationFailureStreak failures = new TranslationFailureStreak();
+        private long cloudflareProcessingMs = INITIAL_CLOUDFLARE_PROCESSING_MS;
         private boolean disabled;
 
         private Provider(int index, AudioWindowTranslation translator) {
@@ -995,6 +1086,15 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private boolean available() {
             return !disabled && translator.rateLimit.canRecover();
+        }
+
+        private long cloudflareLeadMs(float speed) {
+            long wallLeadMs = Math.max(LOOKAHEAD_MS, 2 * cloudflareProcessingMs + CLOUDFLARE_LEAD_RESERVE_MS);
+            return (long) Math.min(SPEECH_LOOKAHEAD_MS, wallLeadMs * speed);
+        }
+
+        private void recordCloudflareProcessing(long elapsedMs) {
+            cloudflareProcessingMs = Math.min(SPEECH_LOOKAHEAD_MS, Math.max(elapsedMs, cloudflareProcessingMs * 7 / 8));
         }
     }
 
@@ -1012,6 +1112,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private long extractedAt;
         private long transcriptionMs;
         private long firstUploadMs = -1;
+        private long cloudflareStartedAtMs = -1;
         private long retryAtMs = -1;
         private boolean rateLimitRetried;
         private boolean retryTranslate;
@@ -1033,8 +1134,8 @@ public final class PrefetchedAudioSubtitleTranslation {
             this.speech = speech;
         }
 
-        private boolean hasAudio() {
-            return speech != null || audio != null;
+        private boolean canStartTranscription() {
+            return (speech != null || audio != null) && task == null && failure == null && retryAtMs < 0;
         }
 
         private boolean hasExpired(long positionMs) {
