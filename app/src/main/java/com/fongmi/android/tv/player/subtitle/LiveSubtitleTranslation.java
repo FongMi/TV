@@ -10,18 +10,39 @@ import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.utils.Notify;
 
 import java.io.IOException;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.FutureTask;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.ToLongFunction;
 
 public final class LiveSubtitleTranslation {
 
     private static final String TAG = "TV-LiveSubtitleTranslation";
+    private static final long MAX_CUE_REQUEST_MS = 2_500;
+    private static final int MAX_CONTEXT_LENGTH = 400;
+    private static final Cue EMPTY_CUE = new Cue("");
 
     private final SubtitleTranslationServices.Resolver service;
     @Nullable private Session session;
     @Nullable private Request pending;
+
+    public record Cue(String text, String previous) {
+
+        public Cue(String text) {
+            this(text, "");
+        }
+
+        public Cue {
+            text = text.strip();
+            previous = previous.strip();
+            if (previous.length() > MAX_CONTEXT_LENGTH) previous = "";
+        }
+    }
 
     public LiveSubtitleTranslation() {
         this(SubtitleTranslationServices::current);
@@ -37,6 +58,10 @@ public final class LiveSubtitleTranslation {
 
     public boolean isRunning() {
         return session != null;
+    }
+
+    public boolean usesDialogueContext() {
+        return session != null && session.useContext;
     }
 
     @Nullable
@@ -55,17 +80,28 @@ public final class LiveSubtitleTranslation {
         if (current.language.equals(language)) return true;
         SubtitleTranslationProvider provider = resolveProvider();
         if (provider == null) return false;
-        clearCue();
-        session = new Session(provider, language, current.isCurrent, current.input, current.output, current.onStopped);
+        session = null;
+        clearCue(current);
+        session = new Session(provider, language, current.isCurrent, current.input, current.remainingCueMs, current.context, current.output, current.onStopped);
         onInputChanged();
         return true;
     }
 
     public boolean start(String language, BooleanSupplier isCurrent, Supplier<String> input, Consumer<String> output, Runnable onReady, Runnable onStopped) {
+        return start(language, isCurrent, input, text -> Long.MAX_VALUE, output, onReady, onStopped);
+    }
+
+    public boolean start(String language, BooleanSupplier isCurrent, Supplier<String> input, ToLongFunction<String> remainingCueMs,
+                         Consumer<String> output, Runnable onReady, Runnable onStopped) {
+        return start(language, isCurrent, input, remainingCueMs, Cue::new, output, onReady, onStopped);
+    }
+
+    public boolean start(String language, BooleanSupplier isCurrent, Supplier<String> input, ToLongFunction<String> remainingCueMs,
+                         Function<String, Cue> context, Consumer<String> output, Runnable onReady, Runnable onStopped) {
         SubtitleTranslationProvider provider = resolveProvider();
         if (provider == null) return false;
         cancel();
-        session = new Session(provider, language, isCurrent, input, output, onStopped);
+        session = new Session(provider, language, isCurrent, input, remainingCueMs, context, output, onStopped);
         onReady.run();
         onInputChanged();
         return true;
@@ -85,15 +121,15 @@ public final class LiveSubtitleTranslation {
         if (session != null && !session.isCurrent.getAsBoolean()) cancel();
     }
 
-    private void clearCue() {
+    private void clearCue(@Nullable Session previous) {
         cancelPending();
-        if (session != null) session.output.accept("");
+        if (previous != null) previous.output.accept("");
     }
 
     public void cancel() {
         Session previous = session;
-        clearCue();
         session = null;
+        clearCue(previous);
         if (previous != null) previous.onStopped.run();
     }
 
@@ -101,59 +137,105 @@ public final class LiveSubtitleTranslation {
         cancelIfStale();
         Session current = session;
         if (current == null) return;
-        String text = current.readCue();
-        if (text != null) updateCue(current, text);
-    }
-
-    private void updateCue(Session current, String text) {
-        if (!text.equals(current.cue)) request(current, text);
+        Cue cue = current.readCue();
+        if (cue == null) return;
+        if (!cue.equals(current.cue)) request(current, cue);
         else if (pending != null && pending.deferredFailure != null) stopOnFailure(pending.deferredFailure);
     }
 
-    private void request(Session current, String text) {
+    public void prefetch(Supplier<List<Cue>> upcoming) {
+        cancelIfStale();
+        Session current = session;
+        if (current == null || pending != null || current.input.get() == null) return;
+        List<Cue> cues = upcoming.get();
+        current.failedPrefetches.retainAll(cues);
+        for (Cue cue : cues) {
+            if (cue.text().isEmpty() || cue.equals(current.cue) || current.failedPrefetches.contains(cue) || current.cache.get(cue) != null) continue;
+            pending = new Request(current, cue, MAX_CUE_REQUEST_MS, true);
+            pending.start();
+            return;
+        }
+    }
+
+    public void cancelPrefetch() {
+        if (session != null) session.failedPrefetches.clear();
+        if (pending != null && pending.prefetch) cancelPending();
+    }
+
+    private void request(Session current, Cue cue) {
+        current.cue = cue;
+        String text = cue.text();
+        String cached = text.isEmpty() ? "" : current.cache.get(cue);
+        if (reusePrefetch(current, cue, cached)) return;
         cancelPending();
-        current.cue = text;
-        String cached = text.isEmpty() ? "" : current.cache.get(text);
-        current.output.accept(cached == null ? "" : cached);
-        if (cached != null) return;
-        Request request = new Request();
-        request.task = new FutureTask<>(() -> translate(current, request, text), null);
+        if (cached != null) {
+            current.output.accept(cached);
+            return;
+        }
+        long budgetMs = Math.min(MAX_CUE_REQUEST_MS, current.remainingCueMs.applyAsLong(text));
+        Request request = budgetMs > 0 ? new Request(current, cue, budgetMs, false) : null;
         pending = request;
-        new Thread(request.task, "LiveSubtitleTranslation").start();
+        current.output.accept(text);
+        if (request != null && isActiveRequest(current, request)) request.start();
     }
 
-    private void translate(Session current, Request request, String text) {
-        try {
-            String result = current.provider.translate(text, current.language, request.cancel);
-            App.post(() -> publish(current, request, text, result));
-        } catch (IOException | RuntimeException e) {
-            App.post(() -> fail(current, request, text, e));
-        }
-    }
-
-    private void publish(Session current, Request request, String text, String translated) {
-        if (!isActiveRequest(current, request)) return;
-        pending = null;
-        current.cache.put(text, translated);
-        if (text.equals(current.readCue())) current.output.accept(translated);
-        else current.cue = "";
-    }
-
-    private void fail(Session current, Request request, String text, Exception error) {
-        if (!isActiveRequest(current, request)) return;
-        String cue = current.readCue();
-        if (cue == null) {
-            request.deferredFailure = error;
-        } else if (text.equals(cue)) {
-            stopOnFailure(error);
+    private boolean reusePrefetch(Session current, Cue cue, @Nullable String cached) {
+        if (pending == null || !pending.prefetch) return false;
+        if (cached != null) {
+            current.output.accept(cached);
+        } else if (pending.cue.equals(cue)) {
+            pending.prefetch = false;
+            current.output.accept(cue.text());
         } else {
-            pending = null;
-            current.cue = "";
+            return false;
         }
+        return true;
+    }
+
+    private void translate(Session current, Request request) {
+        try {
+            Cue cue = request.cue;
+            String result = cue.previous().isEmpty() ? current.provider.translate(cue.text(), current.language, request.cancel)
+                    : current.provider.translateSegments(List.of(cue.text()), current.language, List.of(cue.previous()), request.cancel).get(0);
+            App.post(() -> publish(current, request, result));
+        } catch (IOException | RuntimeException e) {
+            App.post(() -> fail(current, request, e));
+        }
+    }
+
+    private void publish(Session current, Request request, String translated) {
+        if (!isActiveRequest(current, request)) return;
+        finishPending();
+        if (request.cancel.remainingMillis() == 0) {
+            request.recordPrefetchFailure(current);
+            return;
+        }
+        current.cache.put(request.cue, translated);
+        if (request.prefetch) return;
+        if (request.cue.equals(current.readCue())) current.output.accept(translated);
+        else current.cue = EMPTY_CUE;
+    }
+
+    private void fail(Session current, Request request, Exception error) {
+        if (!isActiveRequest(current, request)) return;
+        if (request.prefetch) {
+            request.recordPrefetchFailure(current);
+            finishPending();
+            return;
+        }
+        Cue cue = current.readCue();
+        boolean unavailable = current.provider instanceof FallbackSubtitleTranslation fallback ? !fallback.hasUsableProvider() : SubtitleTranslationServices.isPermanentFailure(error);
+        if (unavailable && cue == null) {
+            App.removeCallbacks(request.timeout);
+            request.deferredFailure = error;
+            return;
+        }
+        finishPending();
+        if (unavailable && request.cue.equals(cue)) stopOnFailure(error);
+        else if (cue != null && !request.cue.equals(cue)) current.cue = EMPTY_CUE;
     }
 
     private void stopOnFailure(Exception error) {
-        pending = null;
         cancel();
         Log.w(TAG, "Subtitle translation failed: " + error.getClass().getSimpleName());
         Notify.show(SubtitleTranslationServices.errorMessage(error));
@@ -164,10 +246,18 @@ public final class LiveSubtitleTranslation {
     }
 
     private void cancelPending() {
-        if (pending == null) return;
-        pending.cancel.cancel();
-        pending.task.cancel(true);
+        Request request = finishPending();
+        if (request == null) return;
+        request.cancel.cancel();
+        request.task.cancel(true);
+    }
+
+    @Nullable
+    private Request finishPending() {
+        Request request = pending;
         pending = null;
+        if (request != null) App.removeCallbacks(request.timeout);
+        return request;
     }
 
     private static final class Session {
@@ -175,30 +265,70 @@ public final class LiveSubtitleTranslation {
         private final String language;
         private final BooleanSupplier isCurrent;
         private final Supplier<String> input;
+        private final ToLongFunction<String> remainingCueMs;
+        private final Function<String, Cue> context;
+        private final boolean useContext;
         private final Consumer<String> output;
         private final Runnable onStopped;
-        private final LruCache<String, String> cache = new LruCache<>(128);
-        private String cue = "";
+        private final LruCache<Cue, String> cache = new LruCache<>(128);
+        private final Set<Cue> failedPrefetches = new HashSet<>();
+        private Cue cue = EMPTY_CUE;
 
-        Session(SubtitleTranslationProvider provider, String language, BooleanSupplier isCurrent, Supplier<String> input, Consumer<String> output, Runnable onStopped) {
+        Session(SubtitleTranslationProvider provider, String language, BooleanSupplier isCurrent, Supplier<String> input, ToLongFunction<String> remainingCueMs,
+                Function<String, Cue> context, Consumer<String> output, Runnable onStopped) {
             this.provider = provider;
             this.language = language;
             this.isCurrent = isCurrent;
             this.input = input;
+            this.remainingCueMs = remainingCueMs;
+            this.context = context;
+            this.useContext = provider.supportsDialogueContext();
             this.output = output;
             this.onStopped = onStopped;
         }
 
         @Nullable
-        private String readCue() {
+        private Cue readCue() {
             String text = input.get();
-            return text == null ? null : text.strip();
+            if (text == null) return null;
+            text = text.strip();
+            if (text.isEmpty()) return EMPTY_CUE;
+            return useContext ? context.apply(text) : new Cue(text);
         }
     }
 
-    private static final class Request {
-        private final TranslationCancellation cancel = new TranslationCancellation();
-        private FutureTask<Void> task;
+    private final class Request {
+        private final Cue cue;
+        private final TranslationCancellation cancel;
+        private final Runnable timeout;
+        private final FutureTask<Void> task;
         @Nullable private Exception deferredFailure;
+        private boolean prefetch;
+
+        private Request(Session current, Cue cue, long budgetMs, boolean prefetch) {
+            this.cue = cue;
+            this.prefetch = prefetch;
+            this.cancel = new TranslationCancellation(budgetMs);
+            this.timeout = () -> {
+                if (pending != this) return;
+                recordPrefetchFailure(current);
+                cancelPending();
+            };
+            this.task = new FutureTask<>(() -> translate(current, this), null);
+        }
+
+        private void recordPrefetchFailure(Session current) {
+            if (prefetch) current.failedPrefetches.add(cue);
+        }
+
+        private void start() {
+            long remainingMs = cancel.remainingMillis();
+            if (remainingMs == 0) {
+                finishPending();
+                return;
+            }
+            App.post(timeout, remainingMs);
+            new Thread(task, "LiveSubtitleTranslation").start();
+        }
     }
 }

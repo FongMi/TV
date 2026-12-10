@@ -150,7 +150,11 @@ final class ChatGptSubtitleTranslation implements SubtitleTranslationProvider {
         return switch (code) {
             case "subscription_sharing_usage_limit_exceeded", "rate_limit_exceeded" -> new UsageLimitException();
             case "subscription_sharing_user_not_eligible", "subscription_sharing_not_enabled", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context" -> new PlanUnavailableException();
-            default -> status == 429 ? new UsageLimitException() : new IOException(status == 0 ? "ChatGPT stream failed" : "ChatGPT translation HTTP " + status);
+            default -> switch (status) {
+                case HttpURLConnection.HTTP_FORBIDDEN -> new ConfigurationException(Service.CHATGPT);
+                case 429 -> new UsageLimitException();
+                default -> new IOException(status == 0 ? "ChatGPT stream failed" : "ChatGPT translation HTTP " + status);
+            };
         };
     }
 

@@ -80,6 +80,8 @@ public final class RealtimeAudioTranslation {
     private volatile long finishSentAtMs = -1;
     private volatile boolean receivingCaption;
     private volatile boolean ready;
+    private volatile boolean blockedByRetryAfter;
+    private volatile boolean pcmOverflow;
     private volatile long firstTranslationAtNanos = C.TIME_UNSET;
     private final AudioCaptionBuffer captions;
     @Nullable private volatile AudioClock audioClock;
@@ -193,6 +195,22 @@ public final class RealtimeAudioTranslation {
         return Math.max(0, sessionState.get());
     }
 
+    boolean hasReceivedTranslation() {
+        return firstTranslationAtNanos != C.TIME_UNSET;
+    }
+
+    boolean wasBlockedByRetryAfter() {
+        return blockedByRetryAfter;
+    }
+
+    long retryAfterMs() {
+        return service.isCustom() ? TranslationRetryAfter.remainingMillis(protocol.request().url()) : 0;
+    }
+
+    boolean hasPcmOverflow() {
+        return pcmOverflow;
+    }
+
     boolean hasInputDiscontinuity() {
         return sessionState.get() == INPUT_DISCONTINUITY;
     }
@@ -267,6 +285,7 @@ public final class RealtimeAudioTranslation {
         } else if (end >= 0 && now - end >= DRAIN_TIMEOUT_MS) {
             completeFinish(false, "pcm_drain");
         } else if (queue.hasOverflowed()) {
+            pcmOverflow = true;
             fail(AudioTranslationProtocol.Type.FAILED, "pcm_overflow", 0);
         } else if (!ready && now - connectionStartedAtMs >= CONNECT_TIMEOUT_MS) {
             fail(AudioTranslationProtocol.Type.FAILED, "connect_timeout", 0);
@@ -314,6 +333,7 @@ public final class RealtimeAudioTranslation {
     private void openConnection(String handle) {
         Request request = protocol.request();
         if (service.isCustom() && TranslationRetryAfter.isWaiting(request.url())) {
+            blockedByRetryAfter = true;
             fail(AudioTranslationProtocol.Type.LIMIT, "retry_after", 429);
             return;
         }
