@@ -99,14 +99,9 @@ public final class AudioTranslationSetting {
         return options().filter(option -> option.canTranslate(canPrefetch, canRealtime)).map(ServiceOption::service).toList();
     }
 
-    public static boolean isEnabled(AudioTranslationService service) {
-        if (service.isCustom()) return CustomTranslationSetting.current().isEnabled(Mode.AUDIO);
-        return isEnabled(preferences(), service, configuredServices().getAudioTranslation().getProvider(service.name()));
-    }
-
-    private static boolean isEnabled(SharedPreferences values, AudioTranslationService service, Provider provider) {
+    private static boolean isEnabled(SharedPreferences values, AudioTranslationService service, boolean defaultEnabled) {
         String enabled = values.getString(enabledKey(service), null);
-        return enabled == null ? !provider.getKey().isEmpty() : Boolean.parseBoolean(enabled);
+        return enabled == null ? defaultEnabled : Boolean.parseBoolean(enabled);
     }
 
     public static void putEnabled(AudioTranslationService service, boolean enabled) {
@@ -145,23 +140,34 @@ public final class AudioTranslationSetting {
         if (service.isCustom()) return resolveCustomOption(custom, draft);
         Service config = custom.service();
         Provider provider = config.getAudioTranslation().getProvider(service.name());
-        boolean enabled = isEnabled(values, service, provider);
-        if (service == AudioTranslationService.CLOUDFLARE) return resolveCloudflare(config.getSubtitleTranslation(), provider, draft, enabled);
-        Credentials credentials = draft == null ? getStoredCredentials(values, service) : draft;
+        Group subtitles = config.getSubtitleTranslation();
+        if (service == AudioTranslationService.CLOUDFLARE) return resolveCloudflare(values, subtitles, provider, draft);
         String key = provider.getKey();
+        Credentials credentials = draft == null ? getStoredCredentials(values, service) : draft;
         if (credentials.key().isEmpty() && !key.isEmpty()) credentials = new Credentials(key, "");
-        if (credentials.key().isEmpty() && service == AudioTranslationService.OPENAI) credentials = getOpenAiCredentials(config.getSubtitleTranslation());
-        if (service == AudioTranslationService.GEMINI) return resolveGemini(config.getSubtitleTranslation(), provider, credentials, enabled);
-        return new ServiceOption(service, credentials, enabled, "");
+        if (service == AudioTranslationService.GEMINI) return resolveGemini(values, subtitles, provider, credentials);
+        if (service == AudioTranslationService.OPENAI) return resolveOpenAi(values, subtitles, provider, credentials);
+        return new ServiceOption(service, credentials, isEnabled(values, service, !key.isEmpty()), "");
     }
 
-    private static ServiceOption resolveGemini(Group subtitles, Provider provider, Credentials credentials, boolean enabled) {
+    private static ServiceOption resolveOpenAi(SharedPreferences values, Group subtitles, Provider provider, Credentials credentials) {
+        boolean defaultEnabled = !provider.getKey().isEmpty();
+        if (credentials.key().isEmpty()) {
+            credentials = getOpenAiCredentials(subtitles);
+            defaultEnabled = !credentials.key().isEmpty();
+        }
+        return new ServiceOption(AudioTranslationService.OPENAI, credentials, isEnabled(values, AudioTranslationService.OPENAI, defaultEnabled), "");
+    }
+
+    private static ServiceOption resolveGemini(SharedPreferences values, Group subtitles, Provider provider, Credentials credentials) {
         Config shared = SubtitleTranslationSetting.getConfig(SubtitleTranslationSetting.Service.GEMINI, subtitles);
         var url = shared.getUrl();
         boolean official = url != null && url.isHttps() && url.port() == 443 && "generativelanguage.googleapis.com".equals(url.host());
-        if (credentials.key().isEmpty() && official && shared.validate() == null) credentials = new Credentials(shared.key(), "");
+        boolean inheritedKey = credentials.key().isEmpty() && official && shared.validate() == null;
+        if (inheritedKey) credentials = new Credentials(shared.key(), "");
         String model = provider.getModel();
         if (model.isEmpty() && official) model = shared.getModel();
+        boolean enabled = isEnabled(values, AudioTranslationService.GEMINI, inheritedKey || !provider.getKey().isEmpty());
         return new ServiceOption(AudioTranslationService.GEMINI, credentials, enabled, model);
     }
 
@@ -170,7 +176,7 @@ public final class AudioTranslationSetting {
         return new ServiceOption(AudioTranslationService.CUSTOM, credentialsOf(connection), custom.isEnabled(Mode.AUDIO), "");
     }
 
-    private static ServiceOption resolveCloudflare(Group subtitles, Provider provider, @Nullable Credentials draft, boolean enabled) {
+    private static ServiceOption resolveCloudflare(SharedPreferences values, Group subtitles, Provider provider, @Nullable Credentials draft) {
         var subtitleService = SubtitleTranslationSetting.Service.CLOUDFLARE;
         Config local = SubtitleTranslationSetting.getLocalConfig(subtitleService);
         if (draft != null) local = cloudflareConfig(draft.account(), draft.key(), local.model());
@@ -180,6 +186,8 @@ public final class AudioTranslationSetting {
         Credentials credentials = !local.hasConnection() && hasAudioConnection ? configured : credentialsOf(shared);
         String audioModel = provider.getModel();
         String model = audioModel.isEmpty() ? shared.getModel() : audioModel;
+        boolean defaultEnabled = !configured.key().isEmpty() || cloudflareConfig(credentials.account(), credentials.key(), model).validate() == null;
+        boolean enabled = isEnabled(values, AudioTranslationService.CLOUDFLARE, defaultEnabled);
         return new ServiceOption(AudioTranslationService.CLOUDFLARE, credentials, enabled, model);
     }
 
