@@ -1,8 +1,10 @@
 package com.fongmi.android.tv.player.subtitle;
 
 import androidx.annotation.Nullable;
+import androidx.media3.common.util.Util;
 
-import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.github.catvod.net.OkHttp;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -12,12 +14,22 @@ import com.google.gson.stream.JsonReader;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InterruptedIOException;
 import java.io.StringReader;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -35,8 +47,16 @@ import okio.BufferedSink;
 final class AudioWindowTranslation {
 
     private static final String TRANSCRIPTIONS = "https://api.openai.com/v1/audio/transcriptions";
+    private static final int SPEECH_REQUESTS_IN_FLIGHT = 2;
     private static final long TRANSCRIPTION_PADDING_MS = 96;
     private static final String CLOUDFLARE_TRANSCRIPTIONS = "run/@cf/openai/whisper-large-v3-turbo";
+    private static final Set<String> OPENAI_LOCALE_HINTS = Set.of("zh-cn", "zh-tw", "zh-hk");
+    private static final Set<String> WHISPER_LANGUAGES = Set.of(
+            "af", "am", "ar", "as", "az", "ba", "be", "bg", "bn", "bo", "br", "bs", "ca", "cs", "cy", "da", "de", "el", "en", "es",
+            "et", "eu", "fa", "fi", "fo", "fr", "gl", "gu", "ha", "haw", "he", "hi", "hr", "ht", "hu", "hy", "id", "is", "it", "ja",
+            "jw", "ka", "kk", "km", "kn", "ko", "la", "lb", "ln", "lo", "lt", "lv", "mg", "mi", "mk", "ml", "mn", "mr", "ms", "mt",
+            "my", "ne", "nl", "nn", "no", "oc", "pa", "pl", "ps", "pt", "ro", "ru", "sa", "sd", "si", "sk", "sl", "sn", "so", "sq",
+            "sr", "su", "sv", "sw", "ta", "te", "tg", "th", "tk", "tl", "tr", "tt", "uk", "ur", "uz", "vi", "yi", "yo", "yue", "zh");
     private static final MediaType AUDIO_MP4 = MediaType.get("audio/mp4");
     private static final MediaType AUDIO_WAV = MediaType.get("audio/wav");
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
@@ -47,32 +67,49 @@ final class AudioWindowTranslation {
     record Caption(long startMs, long endMs, String text) {
     }
 
-    private final SubtitleTranslationSetting.Config config;
+    private final Config config;
     private final HttpUrl endpoint;
     private final Call.Factory calls;
     private final String sourceLanguage;
+    private final String transcriptionLanguage;
+    private final Semaphore speechRequests = new Semaphore(SPEECH_REQUESTS_IN_FLIGHT, true);
     @Nullable private final CustomSubtitleTranslation customTranslation;
     final AudioTranslationRateLimit rateLimit;
 
-    AudioWindowTranslation(SubtitleTranslationSetting.Config config, @Nullable Call.Factory calls) {
+    AudioWindowTranslation(Config config, @Nullable Call.Factory calls) {
         this(config, calls, "");
     }
 
-    AudioWindowTranslation(SubtitleTranslationSetting.Config config, @Nullable Call.Factory calls, String sourceLanguage) {
+    AudioWindowTranslation(Config config, @Nullable Call.Factory calls, String sourceLanguage) {
         this.config = config.withResolvedModel();
         endpoint = Objects.requireNonNull(config.getUrl());
         this.calls = calls == null ? HTTP : calls;
         this.sourceLanguage = sourceLanguage;
+        transcriptionLanguage = transcriptionLanguage(service(), sourceLanguage);
         rateLimit = new AudioTranslationRateLimit(SubtitleTranslationCache.hash(service().name(), endpoint.toString(), this.config.key()));
-        customTranslation = service() == SubtitleTranslationSetting.Service.CUSTOM ? new CustomSubtitleTranslation(this.calls, this.config, sourceLanguage, rateLimit) : null;
+        customTranslation = service() == Service.CUSTOM ? new CustomSubtitleTranslation(this.calls, this.config, sourceLanguage, rateLimit) : null;
     }
 
-    SubtitleTranslationSetting.Service service() {
+    Service service() {
         return config.service();
     }
 
-    static boolean requiresSpeechSegments(SubtitleTranslationSetting.Service service) {
-        return service == SubtitleTranslationSetting.Service.OPENAI;
+    private static String transcriptionLanguage(Service service, String sourceLanguage) {
+        if (sourceLanguage.isEmpty() || service != Service.OPENAI && service != Service.CLOUDFLARE) return "";
+        String locale = sourceLanguage.toLowerCase(Locale.ROOT);
+        if (service == Service.OPENAI && OPENAI_LOCALE_HINTS.contains(locale)) return locale;
+        String tag = Util.normalizeLanguageCode(sourceLanguage);
+        int separator = tag.indexOf('-');
+        String code = separator == -1 ? tag : tag.substring(0, separator);
+        if (service == Service.CLOUDFLARE) {
+            String whisperCode = code.equals("jv") ? "jw" : code;
+            return WHISPER_LANGUAGES.contains(whisperCode) ? whisperCode : "";
+        }
+        return code.equals("yue") || code.equals("cmn") || Arrays.asList(Locale.getISOLanguages()).contains(code) ? code : "";
+    }
+
+    static boolean requiresSpeechSegments(Service service) {
+        return service == Service.OPENAI;
     }
 
     List<Caption> translate(File audio, long startMs, long endMs, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
@@ -95,12 +132,23 @@ final class AudioWindowTranslation {
     }
 
     List<Caption> translateOpening(List<Caption> source, String language, List<String> context, TranslationCancellation cancellation,
-                            Consumer<Caption> progress) throws IOException {
-        if (source.isEmpty() || service() != SubtitleTranslationSetting.Service.CLOUDFLARE) return translate(source, language, context, cancellation);
+                                   Consumer<Caption> progress) throws IOException {
+        boolean responses = usesOpenAiResponsesStream();
+        if (source.isEmpty() || !responses && service() != Service.CLOUDFLARE) return translate(source, language, context, cancellation);
         cancellation.check();
         Request request = SubtitleTranslationApi.timedRequest(config, endpoint, makeDialogue(source, context), language, source.size(), true);
-        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body ->
-                readCaptions(source, new JsonReader(new CloudflareSubtitleStream(body.source())), progress));
+        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body -> {
+            try (var stream = new SubtitleTranslationStream(body.source(), responses)) {
+                return readCaptions(source, new JsonReader(stream), progress);
+            } catch (SubtitleTranslationProvider.RateLimitedException error) {
+                rateLimit.record(error.retryDelayMs);
+                throw error;
+            }
+        });
+    }
+
+    private boolean usesOpenAiResponsesStream() {
+        return service() == Service.OPENAI && Config.isOfficialOpenAi(endpoint);
     }
 
     private static List<Caption> readCaptions(List<Caption> source, JsonReader reply, @Nullable Consumer<Caption> progress) throws IOException {
@@ -136,16 +184,23 @@ final class AudioWindowTranslation {
         return transcribeClip(audio, startMs, endMs, null, cancellation, opening, uploaded);
     }
 
-    List<Caption> transcribe(SpeechAudioFile.Pcm pcm, File directory, long startMs, long endMs, SpeechAudioAlignment alignment,
-                             TranslationCancellation cancellation, boolean opening, @Nullable Runnable uploaded) throws IOException {
-        List<SpeechAudioAlignment.Span> segments = requiresSpeechSegments(service()) ? alignment.speechSegments() : null;
-        if (segments != null && segments.isEmpty()) return List.of();
+    List<Caption> transcribe(SpeechAudioWindows.Window window, File directory, TranslationCancellation cancellation,
+                             boolean opening, @Nullable Runnable uploaded) throws IOException {
         cancellation.check();
+        var pcm = Objects.requireNonNull(window.audio());
+        var alignment = Objects.requireNonNull(window.alignment());
+        if (requiresSpeechSegments(service())) {
+            long startMs = opening ? window.clipStartMs() : window.startMs();
+            long endMs = Math.min(window.endMs(), window.clipEndMs());
+            var segments = alignment.speechSegments().stream().filter(span -> span.endMs() > window.startMs() && span.startMs() < endMs)
+                    .map(span -> new SpeechAudioAlignment.Span(Math.max(startMs, span.startMs()), Math.min(endMs, span.endMs()))).toList();
+            return transcribeSpeech(pcm.sliceFrom(startMs - window.clipStartMs()), directory, segments, startMs, endMs, cancellation, uploaded);
+        }
         File audio = File.createTempFile("audio-transcription-", ".wav", directory);
         try {
-            if (segments != null) return transcribeSpeech(pcm, audio, segments, startMs, endMs, cancellation, uploaded);
-            pcm.write(audio);
-            return transcribeClip(audio, startMs, endMs, alignment, cancellation, opening, uploaded);
+            if (service() == Service.CLOUDFLARE) pcm.writeMonoIfStereo(audio);
+            else pcm.write(audio);
+            return transcribeClip(audio, window.clipStartMs(), window.clipEndMs(), alignment, cancellation, opening, uploaded);
         } finally {
             audio.delete();
         }
@@ -155,16 +210,76 @@ final class AudioWindowTranslation {
         return transcribeClip(audio, 0, durationMs, null, cancellation, false, null);
     }
 
-    private List<Caption> transcribeSpeech(SpeechAudioFile.Pcm pcm, File clip, List<SpeechAudioAlignment.Span> segments,
+    private List<Caption> transcribeSpeech(SpeechAudioFile.Pcm pcm, File directory, List<SpeechAudioAlignment.Span> segments,
                                            long startMs, long endMs, TranslationCancellation cancellation, @Nullable Runnable uploaded) throws IOException {
-        List<Caption> result = new ArrayList<>(segments.size());
-        for (int index = 0; index < segments.size(); index++) {
-            cancellation.check();
-            var segment = segments.get(index);
-            writeSpeechClip(pcm, clip, segments, index, startMs, endMs);
-            result.addAll(transcribeClip(clip, segment.startMs(), segment.endMs(), null, cancellation, false, index == 0 ? uploaded : null));
+        if (segments.isEmpty()) return List.of();
+        if (segments.size() == 1) return transcribeSpeechClip(pcm, directory, segments, 0, startMs, endMs, cancellation, uploaded);
+        ExecutorService workers = Executors.newFixedThreadPool(SPEECH_REQUESTS_IN_FLIGHT);
+        var completed = new ExecutorCompletionService<SpeechTranscript>(workers);
+        List<List<Caption>> transcripts = new ArrayList<>(Collections.nCopies(segments.size(), List.of()));
+        int submitted = 0;
+        int received = 0;
+        try {
+            while (received < segments.size()) {
+                cancellation.check();
+                while (submitted < segments.size() && submitted - received < SPEECH_REQUESTS_IN_FLIGHT) {
+                    int index = submitted++;
+                    completed.submit(() -> new SpeechTranscript(index, transcribeSpeechClip(pcm, directory, segments, index, startMs, endMs, cancellation, index == 0 ? uploaded : null)));
+                }
+                SpeechTranscript transcript = awaitSpeechTranscript(completed);
+                transcripts.set(transcript.index(), transcript.captions());
+                received++;
+            }
+        } finally {
+            workers.shutdownNow();
+            if (received < segments.size()) cancellation.cancelCalls();
         }
-        return result;
+        return transcripts.stream().flatMap(List::stream).toList();
+    }
+
+    private List<Caption> transcribeSpeechClip(SpeechAudioFile.Pcm pcm, File directory, List<SpeechAudioAlignment.Span> segments, int index,
+                                               long startMs, long endMs, TranslationCancellation cancellation, @Nullable Runnable uploaded) throws IOException {
+        cancellation.check();
+        var segment = segments.get(index);
+        File clip = File.createTempFile("audio-transcription-", ".wav", directory);
+        try {
+            writeSpeechClip(pcm, clip, segments, index, startMs, endMs);
+            return requestSpeechTranscript(clip, segment, cancellation, uploaded);
+        } finally {
+            clip.delete();
+        }
+    }
+
+    private List<Caption> requestSpeechTranscript(File clip, SpeechAudioAlignment.Span segment, TranslationCancellation cancellation, @Nullable Runnable uploaded) throws IOException {
+        try {
+            speechRequests.acquire();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException();
+        }
+        try {
+            return transcribeClip(clip, segment.startMs(), segment.endMs(), null, cancellation, false, uploaded);
+        } finally {
+            speechRequests.release();
+        }
+    }
+
+    private static SpeechTranscript awaitSpeechTranscript(ExecutorCompletionService<SpeechTranscript> completed) throws IOException {
+        try {
+            return completed.take().get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new InterruptedIOException();
+        } catch (ExecutionException e) {
+            Throwable error = e.getCause();
+            if (error instanceof IOException io) throw io;
+            if (error instanceof RuntimeException runtime) throw runtime;
+            if (error instanceof Error fatal) throw fatal;
+            throw new IOException(error);
+        }
+    }
+
+    private record SpeechTranscript(int index, List<Caption> captions) {
     }
 
     private static void writeSpeechClip(SpeechAudioFile.Pcm pcm, File clip, List<SpeechAudioAlignment.Span> segments, int index, long startMs, long endMs) throws IOException {
@@ -179,7 +294,7 @@ final class AudioWindowTranslation {
     private List<Caption> transcribeClip(File audio, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment, TranslationCancellation cancellation,
                                         boolean opening, @Nullable Runnable uploaded) throws IOException {
         cancellation.check();
-        Request request = makeTranscriptionRequest(audio, opening);
+        Request request = makeTranscriptionRequest(audio, opening, alignment != null);
         if (uploaded != null) request = request.newBuilder().post(new TranscriptionBody(Objects.requireNonNull(request.body()), uploaded)).build();
         return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body -> readTranscription(body.string(), startMs, endMs, alignment));
     }
@@ -187,10 +302,10 @@ final class AudioWindowTranslation {
     private List<Caption> readTranscription(String response, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {
         try {
             JsonObject transcript = JsonParser.parseString(response).getAsJsonObject();
-            if (service() == SubtitleTranslationSetting.Service.CUSTOM) return readCustomCaptions(transcript.getAsJsonArray("segments"), startMs, endMs, alignment);
-            if (service() == SubtitleTranslationSetting.Service.GEMINI) return alignGeminiCaptions(transcript, startMs, endMs, alignment);
-            if (service() == SubtitleTranslationSetting.Service.OPENAI) return readOpenAiCaption(transcript, startMs, endMs);
-            if (service() == SubtitleTranslationSetting.Service.CLOUDFLARE) transcript = cloudflareTranscript(transcript);
+            if (service() == Service.CUSTOM) return readCustomCaptions(transcript.getAsJsonArray("segments"), startMs, endMs, alignment);
+            if (service() == Service.GEMINI) return alignGeminiCaptions(transcript, startMs, endMs, alignment);
+            if (service() == Service.OPENAI) return readOpenAiCaption(transcript, startMs, endMs);
+            if (service() == Service.CLOUDFLARE) transcript = cloudflareTranscript(transcript);
             return parseTranscript(transcript, startMs, endMs, alignment);
         } catch (RuntimeException malformed) {
             throw new IOException("Invalid audio transcription response", malformed);
@@ -212,35 +327,35 @@ final class AudioWindowTranslation {
         return result;
     }
 
-    private Request makeTranscriptionRequest(File audio, boolean opening) throws IOException {
+    private Request makeTranscriptionRequest(File audio, boolean opening, boolean hasSpeechAlignment) throws IOException {
         return switch (service()) {
             case CUSTOM -> customTranscriptionRequest(audio);
             case GEMINI -> GeminiAudioTranscription.request(config.key(), audio);
-            case CLOUDFLARE -> cloudflareTranscriptionRequest(audio, opening);
+            case CLOUDFLARE -> cloudflareTranscriptionRequest(audio, opening, hasSpeechAlignment);
             case OPENAI -> openAiTranscriptionRequest(audio);
             default -> throw new IOException("Unsupported audio transcription service");
         };
     }
 
-    private Request cloudflareTranscriptionRequest(File audio, boolean opening) throws IOException {
+    private Request cloudflareTranscriptionRequest(File audio, boolean opening, boolean hasSpeechAlignment) throws IOException {
         JsonObject body = new JsonObject();
         body.addProperty("audio", Base64.getEncoder().encodeToString(Files.readAllBytes(audio.toPath())));
         body.addProperty("task", "transcribe");
-        if (opening) {
-            body.addProperty("vad_filter", true);
-            body.addProperty("beam_size", 1);
-        }
+        if (!transcriptionLanguage.isEmpty()) body.addProperty("language", transcriptionLanguage);
+        if (opening && !hasSpeechAlignment) body.addProperty("vad_filter", true);
+        if (opening) body.addProperty("beam_size", 1);
         return new Request.Builder().url(endpoint.newBuilder().addPathSegments(CLOUDFLARE_TRANSCRIPTIONS).build())
                 .header("Authorization", "Bearer " + config.key()).post(RequestBody.create(body.toString(), JSON)).build();
     }
 
     private Request openAiTranscriptionRequest(File audio) {
         MediaType audioType = audio.getName().endsWith(".wav") ? AUDIO_WAV : AUDIO_MP4;
-        MultipartBody body = new MultipartBody.Builder().setType(MultipartBody.FORM)
+        MultipartBody.Builder body = new MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("file", audio.getName(), RequestBody.create(audio, audioType))
                 .addFormDataPart("model", "gpt-transcribe")
-                .addFormDataPart("response_format", "json").build();
-        return new Request.Builder().url(TRANSCRIPTIONS).header("Authorization", "Bearer " + config.key()).post(body).build();
+                .addFormDataPart("response_format", "json");
+        if (!transcriptionLanguage.isEmpty()) body.addFormDataPart("languages[]", transcriptionLanguage);
+        return new Request.Builder().url(TRANSCRIPTIONS).header("Authorization", "Bearer " + config.key()).post(body.build()).build();
     }
 
     private Request customTranscriptionRequest(File audio) {
@@ -313,7 +428,7 @@ final class AudioWindowTranslation {
 
     private List<Caption> parseTranscript(JsonObject transcript, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment) throws IOException {
         JsonElement segments = transcript.get("segments");
-        if (service() == SubtitleTranslationSetting.Service.CLOUDFLARE && (segments == null || segments.isJsonNull()) && isSilent(transcript)) return List.of();
+        if (service() == Service.CLOUDFLARE && (segments == null || segments.isJsonNull()) && isSilent(transcript)) return List.of();
         if (segments == null || !segments.isJsonArray()) throw new IOException("Missing timed transcription segments");
         List<Caption> result = new ArrayList<>();
         long durationMs = endMs - startMs;

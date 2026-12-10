@@ -86,7 +86,7 @@ public enum AudioTranslationService {
         }
 
         public static Route resolve(AudioTranslationService service, boolean prefetch, @Nullable String language) {
-            if (service.isCustom()) return new Route(service, prefetch, languageTag(language));
+            if (service.isCustom() || prefetch && (service == OPENAI || service == CLOUDFLARE)) return new Route(service, prefetch, languageTag(language));
             if (prefetch || service.sourceLanguages().isEmpty()) return new Route(service, prefetch, "");
             String source = service.trackLanguage(language);
             return new Route(service, false, source.isEmpty() ? "auto" : source);
