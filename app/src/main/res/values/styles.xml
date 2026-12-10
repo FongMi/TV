@@ -1,5 +1,8 @@
 <resources>
 
+    <dimen name="service_dialog_title_spacing">16dp</dimen>
+    <dimen name="service_dialog_first_field_spacing">12dp</dimen>
+
     <style name="ToolbarTextAppearance" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:textSize">20sp</item>
         <item name="android:textColor">@color/white</item>
