@@ -63,8 +63,4 @@ final class PlaybackDialog {
     static boolean usesSideSheet(FragmentActivity activity) {
         return Util.isLeanback() || ResUtil.isLand(activity);
     }
-
-    static int getSideSheetWidth() {
-        return Math.min(ResUtil.dp2px(420), ResUtil.getScreenWidth() / 2);
-    }
 }

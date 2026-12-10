@@ -12,7 +12,6 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogAudioSettingBinding;
 import com.fongmi.android.tv.player.PlayerManager;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 
 public final class AudioSettingDialog {
@@ -40,8 +39,8 @@ public final class AudioSettingDialog {
         }
 
         @Override
-        protected int getMaxHeight() {
-            return ResUtil.getScreenHeight() / 2;
+        protected boolean limitsHeightToHalf() {
+            return true;
         }
 
         @Override
@@ -71,11 +70,6 @@ public final class AudioSettingDialog {
 
         private DialogAudioSettingBinding binding;
         private AudioSettingPanel panel;
-
-        @Override
-        protected int getWidth() {
-            return Math.min(ResUtil.dp2px(420), ResUtil.getScreenWidth() / 2);
-        }
 
         @Override
         protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {

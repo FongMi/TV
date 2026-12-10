@@ -13,7 +13,6 @@ import androidx.viewbinding.ViewBinding;
 import com.fongmi.android.tv.databinding.DialogDanmakuSettingBinding;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 
 public final class DanmakuSettingDialog {
@@ -42,8 +41,8 @@ public final class DanmakuSettingDialog {
         }
 
         @Override
-        protected int getMaxHeight() {
-            return ResUtil.getScreenHeight() / 2;
+        protected boolean limitsHeightToHalf() {
+            return true;
         }
 
         @Override
@@ -80,11 +79,6 @@ public final class DanmakuSettingDialog {
         private final ExternalFontSelector fontSelector = new ExternalFontSelector(this, this::onFontSelected);
         private DialogDanmakuSettingBinding binding;
         private DanmakuSettingPanel panel;
-
-        @Override
-        protected int getWidth() {
-            return Math.min(ResUtil.dp2px(420), ResUtil.getScreenWidth() / 2);
-        }
 
         @Override
         protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {

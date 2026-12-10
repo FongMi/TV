@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -39,8 +40,8 @@ public final class SpeedSettingDialog {
         }
 
         @Override
-        protected int getMaxHeight() {
-            return ResUtil.getScreenHeight() / 2;
+        protected boolean limitsHeightToHalf() {
+            return true;
         }
 
         @Override
@@ -62,8 +63,8 @@ public final class SpeedSettingDialog {
         private DialogSpeedSettingBinding binding;
 
         @Override
-        protected int getWidth() {
-            return Math.min(ResUtil.dp2px(440), ResUtil.getScreenWidth() / 3 + ResUtil.dp2px(20));
+        protected int getWidth(View host) {
+            return Math.min(ResUtil.dp2px(host.getContext(), 440), host.getWidth() / 3 + ResUtil.dp2px(host.getContext(), 20));
         }
 
         @Override

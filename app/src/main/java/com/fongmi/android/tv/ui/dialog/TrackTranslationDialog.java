@@ -38,7 +38,6 @@ import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.utils.Notify;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SliderUtil;
 import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
 import com.fongmi.android.tv.utils.Util;
@@ -752,8 +751,8 @@ public final class TrackTranslationDialog {
         }
 
         @Override
-        protected int getMaxHeight() {
-            return ResUtil.getScreenHeight() / 2;
+        protected boolean limitsHeightToHalf() {
+            return true;
         }
 
         @Override
@@ -787,11 +786,6 @@ public final class TrackTranslationDialog {
         @Override
         protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
             return DialogSubtitleTranslationBinding.inflate(inflater, container, false);
-        }
-
-        @Override
-        protected int getWidth() {
-            return PlaybackDialog.getSideSheetWidth();
         }
 
         @Override
