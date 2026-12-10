@@ -51,6 +51,7 @@ public final class PrefetchedAudioSubtitleTranslation {
     private static final long FIRST_WINDOW_MS = 6_000;
     private static final long WINDOW_MS = 12_000;
     private static final long BUFFERED_WINDOW_MS = 18_000;
+    private static final long CLOUDFLARE_MIN_FOLLOWING_WINDOW_MS = 10_000;
     private static final long CONTEXT_MS = 1_500;
     private static final long LOOKAHEAD_MS = 18_000;
     private static final long SPEECH_LOOKAHEAD_MS = 60_000;
@@ -443,8 +444,9 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private void readSpeechWindows(SpeechScan source, long clipStartMs, long startMs, long endMs, long startedAt, long windowMs) {
             Consumer<Exception> onError = error -> handler.post(() -> onScanFailure(source, startedAt, error));
+            long minimumWindowMs = active.translator.service() == Service.CLOUDFLARE ? CLOUDFLARE_MIN_FOLLOWING_WINDOW_MS : SpeechAudioWindows.MIN_FOLLOWING_WINDOW_MS;
             SpeechAudioWindows windows = new SpeechAudioWindows(clipStartMs, startMs, endMs, scanClipEndMs, first && startMs == nextMs,
-                    FIRST_WINDOW_MS, windowMs, CONTEXT_MS, source.detector(), window -> handler.post(() -> onSpeechWindow(source, window, startedAt)), onError);
+                    FIRST_WINDOW_MS, windowMs, minimumWindowMs, CONTEXT_MS, source.detector(), window -> handler.post(() -> onSpeechWindow(source, window, startedAt)), onError);
             source.reader().readPcm(item, clipStartMs, scanClipEndMs, windows, () -> finishSpeechScan(source, windows, onError), onError::accept);
         }
 

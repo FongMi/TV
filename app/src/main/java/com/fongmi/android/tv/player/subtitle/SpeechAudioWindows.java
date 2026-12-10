@@ -20,13 +20,14 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
     private static final int QUIET_FRAMES = 13;
     static final long QUIET_MS = (long) QUIET_FRAMES * FRAME_SAMPLES / SAMPLES_PER_MS;
     static final int MIN_TAIL_MS = 1_600;
+    static final long MIN_FOLLOWING_WINDOW_MS = 6_000;
     private static final int OPENING_MIN_MS = 1_600;
-    private static final int WINDOW_MIN_MS = 6_000;
 
     private final long clipStartMs;
     private final int coreLimit;
     private final int firstWindow;
     private final int followingWindow;
+    private final int minimumFollowingWindow;
     private final int overlap;
     private final int capacity;
     private final Scorer scorer;
@@ -47,7 +48,7 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
     private boolean finished;
 
     SpeechAudioWindows(long clipStartMs, long startMs, long endMs, long clipEndMs, boolean opening,
-                       long firstWindowMs, long followingWindowMs, long overlapMs, Scorer scorer,
+                       long firstWindowMs, long followingWindowMs, long minimumFollowingWindowMs, long overlapMs, Scorer scorer,
                        Consumer<Window> ready, Consumer<Exception> failed) {
         this.clipStartMs = clipStartMs;
         this.opening = opening;
@@ -56,6 +57,7 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
         this.failed = failed;
         firstWindow = samples(firstWindowMs);
         followingWindow = samples(followingWindowMs);
+        minimumFollowingWindow = samples(minimumFollowingWindowMs);
         overlap = samples(overlapMs);
         capacity = samples(clipEndMs - clipStartMs);
         coreLimit = samples(endMs - clipStartMs);
@@ -155,7 +157,7 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
     }
 
     private boolean findQuietBoundary() {
-        int minimum = start + samples(opening ? OPENING_MIN_MS : WINDOW_MIN_MS);
+        int minimum = start + (opening ? samples(OPENING_MIN_MS) : minimumFollowingWindow);
         int last = Math.min(samples, end) / FRAME_SAMPLES;
         while (examined < last) {
             float probability = probabilities[examined++];
@@ -172,9 +174,10 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
 
     private void advance(int next, boolean overlapStart) {
         start = next;
-        clipFrom = overlapStart ? Math.max(0, start - overlap) : start;
         end = Math.min(coreLimit, start + (opening ? firstWindow : followingWindow));
         if (coreLimit - end < samples(MIN_TAIL_MS)) end = coreLimit;
+        boolean shortTail = !opening && end == coreLimit && end - start < minimumFollowingWindow;
+        clipFrom = overlapStart || shortTail ? Math.max(0, start - overlap) : start;
         examined = start / FRAME_SAMPLES;
         speech = false;
         quiet = 0;

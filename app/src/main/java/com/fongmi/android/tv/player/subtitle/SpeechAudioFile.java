@@ -12,6 +12,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 final class SpeechAudioFile {
 
@@ -33,6 +34,22 @@ final class SpeechAudioFile {
 
         void write(File file) throws IOException {
             SpeechAudioFile.write(file, data.duplicate(), sampleRate, channels);
+        }
+
+        void writeMonoIfStereo(File file) throws IOException {
+            if (channels != 2) {
+                write(file);
+                return;
+            }
+            ByteBuffer stereo = data.duplicate().order(ByteOrder.LITTLE_ENDIAN);
+            if (stereo.remaining() % (2 * Short.BYTES) != 0) throw new IOException("Incomplete stereo speech samples");
+            ByteBuffer mono = ByteBuffer.allocate(stereo.remaining() / 2).order(ByteOrder.LITTLE_ENDIAN);
+            for (int offset = 0; offset < mono.limit(); offset += Short.BYTES) {
+                short left = stereo.getShort();
+                short right = stereo.getShort();
+                mono.putShort(offset, (short) ((left + right) / 2));
+            }
+            SpeechAudioFile.write(file, mono, sampleRate, 1);
         }
 
         void write(File file, long startMs, long endMs) throws IOException {

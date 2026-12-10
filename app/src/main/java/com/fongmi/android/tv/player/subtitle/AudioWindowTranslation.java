@@ -144,7 +144,8 @@ final class AudioWindowTranslation {
         File audio = File.createTempFile("audio-transcription-", ".wav", directory);
         try {
             if (segments != null) return transcribeSpeech(pcm, audio, segments, startMs, endMs, cancellation, uploaded);
-            pcm.write(audio);
+            if (service() == SubtitleTranslationSetting.Service.CLOUDFLARE) pcm.writeMonoIfStereo(audio);
+            else pcm.write(audio);
             return transcribeClip(audio, startMs, endMs, alignment, cancellation, opening, uploaded);
         } finally {
             audio.delete();
@@ -179,7 +180,7 @@ final class AudioWindowTranslation {
     private List<Caption> transcribeClip(File audio, long startMs, long endMs, @Nullable SpeechAudioAlignment alignment, TranslationCancellation cancellation,
                                         boolean opening, @Nullable Runnable uploaded) throws IOException {
         cancellation.check();
-        Request request = makeTranscriptionRequest(audio, opening);
+        Request request = makeTranscriptionRequest(audio, opening, alignment != null);
         if (uploaded != null) request = request.newBuilder().post(new TranscriptionBody(Objects.requireNonNull(request.body()), uploaded)).build();
         return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body -> readTranscription(body.string(), startMs, endMs, alignment));
     }
@@ -212,24 +213,22 @@ final class AudioWindowTranslation {
         return result;
     }
 
-    private Request makeTranscriptionRequest(File audio, boolean opening) throws IOException {
+    private Request makeTranscriptionRequest(File audio, boolean opening, boolean hasSpeechAlignment) throws IOException {
         return switch (service()) {
             case CUSTOM -> customTranscriptionRequest(audio);
             case GEMINI -> GeminiAudioTranscription.request(config.key(), audio);
-            case CLOUDFLARE -> cloudflareTranscriptionRequest(audio, opening);
+            case CLOUDFLARE -> cloudflareTranscriptionRequest(audio, opening, hasSpeechAlignment);
             case OPENAI -> openAiTranscriptionRequest(audio);
             default -> throw new IOException("Unsupported audio transcription service");
         };
     }
 
-    private Request cloudflareTranscriptionRequest(File audio, boolean opening) throws IOException {
+    private Request cloudflareTranscriptionRequest(File audio, boolean opening, boolean hasSpeechAlignment) throws IOException {
         JsonObject body = new JsonObject();
         body.addProperty("audio", Base64.getEncoder().encodeToString(Files.readAllBytes(audio.toPath())));
         body.addProperty("task", "transcribe");
-        if (opening) {
-            body.addProperty("vad_filter", true);
-            body.addProperty("beam_size", 1);
-        }
+        if (opening && !hasSpeechAlignment) body.addProperty("vad_filter", true);
+        if (opening) body.addProperty("beam_size", 1);
         return new Request.Builder().url(endpoint.newBuilder().addPathSegments(CLOUDFLARE_TRANSCRIPTIONS).build())
                 .header("Authorization", "Bearer " + config.key()).post(RequestBody.create(body.toString(), JSON)).build();
     }
