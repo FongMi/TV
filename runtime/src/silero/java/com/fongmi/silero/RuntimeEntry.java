@@ -7,6 +7,9 @@ import com.github.catvod.utils.Path;
 import com.github.catvod.utils.RuntimeModule;
 
 import java.io.IOException;
+import java.nio.Buffer;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.LongBuffer;
 import java.util.Map;
@@ -49,36 +52,61 @@ public final class RuntimeEntry implements SileroRuntime {
 
         private static final int CONTEXT_SAMPLES = 64;
         private static final int STATE_SAMPLES = 128;
+        private static final long[] INPUT_SHAPE = {1, CONTEXT_SAMPLES + FRAME_SAMPLES};
+        private static final long[] STATE_SHAPE = {2, 1, STATE_SAMPLES};
+        private static final long[] RATE_SHAPE = {};
+        private static final long[] SCORE_SHAPE = {1, 1};
 
         private final OrtEnvironment environment;
         private final OrtSession model;
-        private final float[] input = new float[CONTEXT_SAMPLES + FRAME_SAMPLES];
-        private final float[] state = new float[2 * STATE_SAMPLES];
+        private final FloatBuffer input = directFloats(CONTEXT_SAMPLES + FRAME_SAMPLES);
+        private final LongBuffer sampleRate = directBuffer(Long.BYTES).asLongBuffer();
+        private final FloatBuffer probability = directFloats(1);
+        private FloatBuffer state = directFloats(2 * STATE_SAMPLES);
+        private FloatBuffer nextState = directFloats(2 * STATE_SAMPLES);
 
         Detector(OrtEnvironment environment, OrtSession model) {
             this.environment = environment;
             this.model = model;
+            sampleRate.put(0, SAMPLE_RATE);
         }
 
         @Override
         public float score(float[] samples) throws IOException {
             if (samples.length != FRAME_SAMPLES) throw new IllegalArgumentException("Invalid speech frame size");
-            System.arraycopy(samples, 0, input, CONTEXT_SAMPLES, samples.length);
-            try (OnnxTensor audio = OnnxTensor.createTensor(environment, FloatBuffer.wrap(input), new long[]{1, input.length});
-                 OnnxTensor memories = OnnxTensor.createTensor(environment, FloatBuffer.wrap(state), new long[]{2, 1, STATE_SAMPLES});
-                 OnnxTensor sampleRate = OnnxTensor.createTensor(environment, LongBuffer.wrap(new long[]{SAMPLE_RATE}), new long[0]);
-                 OrtSession.Result values = model.run(Map.of("input", audio, "state", memories, "sr", sampleRate))) {
-                updateState((float[][][]) values.get(1).getValue(), samples);
-                return ((float[][]) values.get(0).getValue())[0][0];
+            writeFrame(samples);
+            try (OnnxTensor audio = OnnxTensor.createTensor(environment, input, INPUT_SHAPE);
+                 OnnxTensor memories = OnnxTensor.createTensor(environment, state, STATE_SHAPE);
+                 OnnxTensor rate = OnnxTensor.createTensor(environment, sampleRate, RATE_SHAPE);
+                 OnnxTensor score = OnnxTensor.createTensor(environment, probability, SCORE_SHAPE);
+                 OnnxTensor updated = OnnxTensor.createTensor(environment, nextState, STATE_SHAPE);
+                 OrtSession.Result values = model.run(Map.of("input", audio, "state", memories, "sr", rate), Map.of("output", score, "stateN", updated))) {
+                advanceFrame(samples);
+                return probability.get(0);
             } catch (OrtException error) {
                 throw new IOException("Speech boundary detection failed", error);
             }
         }
 
-        private void updateState(float[][][] updated, float[] samples) {
-            System.arraycopy(updated[0][0], 0, state, 0, STATE_SAMPLES);
-            System.arraycopy(updated[1][0], 0, state, STATE_SAMPLES, STATE_SAMPLES);
-            System.arraycopy(samples, samples.length - CONTEXT_SAMPLES, input, 0, CONTEXT_SAMPLES);
+        private void writeFrame(float[] samples) {
+            FloatBuffer frame = input.duplicate();
+            ((Buffer) frame).position(CONTEXT_SAMPLES);
+            frame.put(samples);
+        }
+
+        private void advanceFrame(float[] samples) {
+            FloatBuffer previous = state;
+            state = nextState;
+            nextState = previous;
+            input.duplicate().put(samples, samples.length - CONTEXT_SAMPLES, CONTEXT_SAMPLES);
+        }
+
+        private static FloatBuffer directFloats(int count) {
+            return directBuffer(count * Float.BYTES).asFloatBuffer();
+        }
+
+        private static ByteBuffer directBuffer(int bytes) {
+            return ByteBuffer.allocateDirect(bytes).order(ByteOrder.nativeOrder());
         }
     }
 }
