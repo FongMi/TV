@@ -364,7 +364,6 @@
     <string name="player_mpv_vulkan">Vulkan</string>
     <string name="player_motion_restart">Applies the next time you open a video</string>
     <string name="player_motion">Frame interpolation</string>
-    <string name="player_motion_unavailable">Unavailable</string>
     <string name="player_motion_fps">%1$d fps</string>
     <string name="player_motion_capped">Target: %1$.2f fps (display limit)</string>
     <string name="player_motion_failed">Unable to change interpolation</string>

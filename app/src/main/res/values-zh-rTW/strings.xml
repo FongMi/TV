@@ -360,7 +360,6 @@
     <string name="player_mpv_vulkan">Vulkan</string>
     <string name="player_motion_restart">下次開啟影片時套用</string>
     <string name="player_motion">畫面補幀</string>
-    <string name="player_motion_unavailable">不支援</string>
     <string name="player_motion_fps">%1$d fps</string>
     <string name="player_motion_capped">目標：%1$.2f fps（螢幕上限）</string>
     <string name="player_motion_failed">無法切換畫面補幀</string>
