@@ -25,6 +25,7 @@ public final class AssrtListAdapter implements JsonDeserializer<List<?>> {
     }
 
     private void add(List<Object> items, JsonElement element, Type itemType, JsonDeserializationContext context) {
+        if (!element.isJsonObject()) return;
         Object item = context.deserialize(element, itemType);
         if (item != null) items.add(item);
     }
