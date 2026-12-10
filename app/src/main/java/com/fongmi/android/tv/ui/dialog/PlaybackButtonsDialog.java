@@ -13,7 +13,6 @@ import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogMpvScriptButtonBinding;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 
 public final class PlaybackButtonsDialog {
@@ -41,8 +40,8 @@ public final class PlaybackButtonsDialog {
         }
 
         @Override
-        protected int getMaxHeight() {
-            return ResUtil.getScreenHeight() / 2;
+        protected boolean limitsHeightToHalf() {
+            return true;
         }
 
         @Override
@@ -85,11 +84,6 @@ public final class PlaybackButtonsDialog {
         @Override
         protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
             return binding = DialogMpvScriptButtonBinding.inflate(inflater, container, false);
-        }
-
-        @Override
-        protected int getWidth() {
-            return Math.min(ResUtil.dp2px(420), ResUtil.getScreenWidth() / 2);
         }
 
         @Override
