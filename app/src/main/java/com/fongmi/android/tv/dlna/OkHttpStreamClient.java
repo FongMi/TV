@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.dlna;
 
+import com.github.catvod.net.OkHttp;
+
 import org.jupnp.model.message.StreamRequestMessage;
 import org.jupnp.model.message.StreamResponseMessage;
 import org.jupnp.model.message.UpnpHeaders;
@@ -28,7 +30,7 @@ public class OkHttpStreamClient extends AbstractStreamClient<OkHttpStreamClient.
     public OkHttpStreamClient(Configuration configuration) {
         this.configuration = configuration;
         int timeout = configuration.getTimeoutSeconds() + 5;
-        this.httpClient = new OkHttpClient.Builder().connectTimeout(timeout, TimeUnit.SECONDS).readTimeout(timeout, TimeUnit.SECONDS).build();
+        this.httpClient = OkHttp.isolatedBuilder().connectTimeout(timeout, TimeUnit.SECONDS).readTimeout(timeout, TimeUnit.SECONDS).build();
     }
 
     private static boolean requiresBody(String method) {

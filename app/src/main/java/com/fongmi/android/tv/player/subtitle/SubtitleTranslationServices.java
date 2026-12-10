@@ -9,8 +9,8 @@ import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
-import com.fongmi.android.tv.utils.SubtitleTranslationHttp;
 import com.fongmi.android.tv.utils.TranslationRetryAfter;
+import com.github.catvod.net.OkHttp;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
@@ -23,6 +23,7 @@ import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
+import okhttp3.Dispatcher;
 import okhttp3.HttpUrl;
 import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
@@ -33,7 +34,7 @@ import okhttp3.ResponseBody;
 final class SubtitleTranslationServices {
 
     private static final String TAG = "SubtitleTranslation";
-    private static final OkHttpClient HTTP = SubtitleTranslationHttp.newBuilder().callTimeout(15, TimeUnit.SECONDS).retryOnConnectionFailure(false).build();
+    private static final OkHttpClient HTTP = OkHttp.noRedirectBuilder().dispatcher(new Dispatcher()).callTimeout(15, TimeUnit.SECONDS).retryOnConnectionFailure(false).build();
     private static final OkHttpClient CHATGPT_HTTP = HTTP.newBuilder().callTimeout(35, TimeUnit.SECONDS).build();
     private static final Map<Service, Call.Factory> CALLS = createCalls();
     private static Selection chatGpt;

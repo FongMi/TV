@@ -3,6 +3,7 @@ package com.fongmi.android.tv.player.subtitle;
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
+import com.github.catvod.net.OkHttp;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -22,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 import okhttp3.Call;
+import okhttp3.Dispatcher;
 import okhttp3.HttpUrl;
 import okhttp3.MediaType;
 import okhttp3.MultipartBody;
@@ -40,8 +42,7 @@ final class AudioWindowTranslation {
     private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
     private static final double ASR_NO_SPEECH_PROBABILITY = 0.6;
     private static final double ASR_MIN_LOG_PROBABILITY = -1.0;
-    private static final OkHttpClient HTTP = new OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS)
-            .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build();
+    private static final OkHttpClient HTTP = OkHttp.noRedirectBuilder().dispatcher(new Dispatcher()).callTimeout(15, TimeUnit.SECONDS).retryOnConnectionFailure(false).build();
 
     record Caption(long startMs, long endMs, String text) {
     }
