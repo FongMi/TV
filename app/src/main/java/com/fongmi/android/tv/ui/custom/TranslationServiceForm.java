@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.PopupWindow;
 import android.widget.TextView;
@@ -90,10 +91,13 @@ public final class TranslationServiceForm {
     private void bindConfig() {
         selectedModel = original.model();
         if (custom == null) binding.translationKey.setText(displayed.key());
-        boolean showDetails = service.hasKey() || service.hasModel() || service == Service.CHATGPT;
-        binding.translationCredentials.setVisibility(showDetails ? View.VISIBLE : View.GONE);
-        binding.translationKeyInput.setVisibility(service.hasKey() ? View.VISIBLE : View.GONE);
-        binding.translationModel.setVisibility(service.hasModel() ? View.VISIBLE : View.GONE);
+        boolean hasKey = service.hasKey();
+        boolean hasCredentials = hasKey || service == Service.CHATGPT;
+        boolean hasModel = service.hasModel();
+        binding.translationCredentials.setVisibility(hasCredentials ? View.VISIBLE : View.GONE);
+        binding.translationKeyInput.setVisibility(hasKey ? View.VISIBLE : View.GONE);
+        binding.translationModel.setVisibility(hasModel ? View.VISIBLE : View.GONE);
+        if (!hasCredentials && hasModel) bindModelFirstFieldSpacing();
         if (service == Service.CLOUDFLARE) {
             binding.translationKeyInput.setHint(context.getString(R.string.translation_cloudflare_token));
             binding.translationAccount.setText(displayed.endpoint());
@@ -101,6 +105,12 @@ public final class TranslationServiceForm {
         }
         updateModelLabel();
         bindChatGptAccount();
+    }
+
+    private void bindModelFirstFieldSpacing() {
+        var params = (ViewGroup.MarginLayoutParams) binding.translationModel.getLayoutParams();
+        params.topMargin = context.getResources().getDimensionPixelSize(R.dimen.service_dialog_first_field_spacing);
+        binding.translationModel.setLayoutParams(params);
     }
 
     private void bindModelOptions(Config config) {

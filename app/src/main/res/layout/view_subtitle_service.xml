@@ -9,7 +9,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:paddingTop="@dimen/playback_dialog_spacing">
+        android:paddingTop="@dimen/service_dialog_title_spacing">
 
         <FrameLayout
             android:id="@+id/serviceEnabledRow"
@@ -18,8 +18,7 @@
             android:layout_marginStart="@dimen/playback_dialog_inset"
             android:layout_marginEnd="@dimen/playback_dialog_inset"
             android:focusable="false"
-            android:importantForAccessibility="no"
-            android:minHeight="48dp">
+            android:importantForAccessibility="no">
 
             <com.google.android.material.textview.MaterialTextView
                 android:layout_width="match_parent"
@@ -51,7 +50,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/playback_dialog_inset"
-            android:layout_marginTop="@dimen/playback_dialog_spacing"
+            android:layout_marginTop="@dimen/service_dialog_first_field_spacing"
             android:layout_marginEnd="@dimen/playback_dialog_inset"
             android:hint="@string/translation_api_key"
             app:endIconMode="password_toggle">
