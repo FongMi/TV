@@ -29,7 +29,6 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -48,20 +47,22 @@ public final class SubtitleApi {
 
     private final String tag = SubtitleApi.class.getSimpleName() + NEXT_TAG.incrementAndGet();
     private final AtomicInteger requestId = new AtomicInteger();
-    private final Supplier<OkHttpClient> clients;
+    private final OkHttpClient client;
+    private final OkHttpClient noRedirectClient;
     private Download download;
 
     public SubtitleApi() {
-        this(OkHttp::client);
+        this(OkHttp.client());
     }
 
-    SubtitleApi(Supplier<OkHttpClient> clients) {
-        this.clients = clients;
+    SubtitleApi(OkHttpClient client) {
+        this.client = client;
+        this.noRedirectClient = client.newBuilder().followRedirects(false).followSslRedirects(false).build();
     }
 
     public void cancel() {
         requestId.incrementAndGet();
-        OkHttp.cancel(clients.get(), tag);
+        OkHttp.cancel(client, tag);
         cancelDownload();
     }
 
@@ -107,7 +108,7 @@ public final class SubtitleApi {
     }
 
     private <T> void enqueue(int id, SubtitleRequest<T> request, Consumer<T> success, Consumer<Exception> error) {
-        newStrictCall(request.request(), LOOKUP_TIMEOUT).enqueue(new ApiCallback<>(id, requestId, request.parser(), success, error));
+        newSubtitleCall(noRedirectClient, request.request(), LOOKUP_TIMEOUT).enqueue(new ApiCallback<>(id, requestId, request.parser(), success, error));
     }
 
     public void detail(Option option, int subtitleId, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
@@ -132,7 +133,7 @@ public final class SubtitleApi {
         if (id != requestId.get()) return;
         SubtitleRequest<T> request = requests.get(0);
         Runnable next = requests.size() == 1 ? null : () -> enqueueAssrt(id, requests.subList(1, requests.size()), success, error);
-        newSubtitleCall(clients.get(), request.request(), LOOKUP_TIMEOUT).enqueue(new AssrtFallback<>(id, requestId, request.parser(), success, error, next));
+        newSubtitleCall(client, request.request(), LOOKUP_TIMEOUT).enqueue(new AssrtFallback<>(id, requestId, request.parser(), success, error, next));
     }
 
     private record AssrtFallback<T>(int id, AtomicInteger currentId, ApiCallback.Parser<T> parser, Consumer<T> success, Consumer<Exception> error, Runnable next) implements Callback {
@@ -258,7 +259,7 @@ public final class SubtitleApi {
         Call.Factory factory = null;
         if (needsDownloadKey(item)) {
             task.resume(false);
-            factory = request -> newStrictCall(request, DOWNLOAD_TIMEOUT);
+            factory = request -> newSubtitleCall(noRedirectClient, request, DOWNLOAD_TIMEOUT);
         }
         startDownload(id, task, factory, file -> completeDownload(id, item, file, success, error), error);
     }
@@ -280,16 +281,8 @@ public final class SubtitleApi {
         return requestId.get();
     }
 
-    private Call newStrictCall(Request request, int timeout) {
-        OkHttpClient strict = Strict.CLIENT;
-        OkHttpClient client = clients.get().newBuilder().followRedirects(false).followSslRedirects(false)
-                .sslSocketFactory(strict.sslSocketFactory(), strict.x509TrustManager())
-                .hostnameVerifier(strict.hostnameVerifier()).build();
-        return newSubtitleCall(client, request, timeout);
-    }
-
     private Call newAssrtDownloadCall(Request request, Interceptor interceptor) {
-        OkHttpClient.Builder builder = clients.get().newBuilder();
+        OkHttpClient.Builder builder = client.newBuilder();
         builder.interceptors().add(0, interceptor);
         return newSubtitleCall(builder.build(), request, DOWNLOAD_TIMEOUT);
     }
@@ -405,9 +398,5 @@ public final class SubtitleApi {
             for (SubtitleSearchItem item : page.getItems()) if (urls.add(item.getUrl())) items.add(item);
             return items;
         }
-    }
-
-    private static final class Strict {
-        private static final OkHttpClient CLIENT = new OkHttpClient();
     }
 }
