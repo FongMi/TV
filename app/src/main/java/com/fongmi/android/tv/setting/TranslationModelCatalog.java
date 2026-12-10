@@ -10,7 +10,7 @@ import androidx.annotation.Nullable;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
-import com.fongmi.android.tv.utils.SubtitleTranslationHttp;
+import com.github.catvod.net.OkHttp;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -34,7 +34,7 @@ public final class TranslationModelCatalog {
     private static final long REFRESH_INTERVAL = TimeUnit.HOURS.toMillis(24);
     private static final long RETRY_INTERVAL = TimeUnit.MINUTES.toMillis(15);
     private static final String TAG = "TranslationModelCatalog";
-    private static final OkHttpClient CLIENT = SubtitleTranslationHttp.newBuilder().dispatcher(new Dispatcher()).callTimeout(12, TimeUnit.SECONDS).build();
+    private static final OkHttpClient CLIENT = OkHttp.noRedirectBuilder().dispatcher(new Dispatcher()).callTimeout(12, TimeUnit.SECONDS).build();
     private static final Snapshot EMPTY = new Snapshot(List.of(), 0, false);
     private static final LruCache<String, Snapshot> cache = new LruCache<>(16);
     private static final Map<String, List<Runnable>> pending = new HashMap<>();
