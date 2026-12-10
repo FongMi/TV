@@ -4,11 +4,13 @@ import android.content.SharedPreferences;
 
 import androidx.annotation.Nullable;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.github.catvod.utils.Prefers;
 
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 public final class SubtitleServiceSetting {
@@ -17,7 +19,16 @@ public final class SubtitleServiceSetting {
 
     public static List<Option> getOptions() {
         var config = VodConfig.get().getService();
-        return Arrays.stream(Service.values()).map(service -> getOption(service, config.getSubtitleToken(service.name()))).toList();
+        Comparator<Service> order = Comparator.comparing(SubtitleServiceSetting::hasChineseName).reversed()
+                .thenComparing(service -> service.needsToken)
+                .thenComparing(TranslationServiceOrder.byDisplayName(service -> service.label));
+        return Arrays.stream(Service.values()).sorted(order)
+                .map(service -> getOption(service, config.getSubtitleToken(service.name()))).toList();
+    }
+
+    private static boolean hasChineseName(Service service) {
+        String name = App.get().getString(service.label);
+        return name.codePoints().anyMatch(codePoint -> Character.UnicodeScript.of(codePoint) == Character.UnicodeScript.HAN);
     }
 
     public static List<Option> getReadyOptions() {
