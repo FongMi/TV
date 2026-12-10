@@ -13,8 +13,8 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,7 +24,7 @@ import okhttp3.Response;
 
 final class AssrtMirrorSource {
 
-    private static final List<HttpUrl> HOSTS = List.of(HttpUrl.get("https://2.assrt.net/"), HttpUrl.get("https://secure.assrt.net/"));
+    static final List<HttpUrl> HOSTS = List.of(HttpUrl.get("https://secure.assrt.net/"), HttpUrl.get("https://assrt.net/"), HttpUrl.get("https://2.assrt.net/"));
     private static final Pattern DOWNLOAD = Pattern.compile("location\\.href\\s*=\\s*'(/download/[^']+)'");
 
     static List<SubtitleRequest<SubtitleSearchPage>> search(String keyword, int pos) {
@@ -41,14 +41,16 @@ final class AssrtMirrorSource {
     }
 
     private static SubtitleSearchPage parseSearch(Response response) throws IOException {
-        Document document = Jsoup.parse(SubtitleRequest.read(response));
+        Document document = Jsoup.parse(AssrtSource.readBody(response));
         HttpUrl base = response.request().url();
-        List<SubtitleSearchItem> items = new ArrayList<>();
-        for (Element row : document.select(".subitem")) {
-            SubtitleSearchItem item = searchItem(row, base);
-            if (item != null) items.add(item);
-        }
-        return SubtitleSearchPage.from(items, 0);
+        List<SubtitleSearchItem> items = document.select(".subitem").stream().map(row -> searchItem(row, base)).filter(Objects::nonNull).toList();
+        if (items.isEmpty() && !isEmptySearch(document)) throw new IOException("Invalid ASSRT mirror search response");
+        return SubtitleSearchPage.from(items.stream().filter(item -> SubtitleArchive.isSupported("", item.getUrl())).toList(), 0);
+    }
+
+    private static boolean isEmptySearch(Document document) {
+        Element count = document.getElementById("result-count");
+        return count != null && count.text().startsWith("找到0条匹配");
     }
 
     private static SubtitleSearchItem searchItem(Element row, HttpUrl base) {
@@ -62,16 +64,16 @@ final class AssrtMirrorSource {
     }
 
     private static List<SubtitleSearchItem> parseDetail(Response response, int id) throws IOException {
-        Element link = Jsoup.parse(SubtitleRequest.read(response)).selectFirst("a#btn_download[href]");
+        Element link = Jsoup.parse(AssrtSource.readBody(response)).selectFirst("a#downsubbtn[href], a#btn_download[href]");
         HttpUrl url = link == null ? null : getDownloadUrl(response.request().url(), link.attr("href"));
-        if (url == null) throw new IOException(ResUtil.getString(R.string.error_empty));
-        return List.of(SubtitleSearchItem.from(id, url.pathSegments().get(url.pathSize() - 1), url.toString(), ""));
+        if (url == null || AssrtDownloadSource.subtitleId(url) != id || !SubtitleArchive.isSupported("", url.toString())) throw new IOException(ResUtil.getString(R.string.error_empty));
+        return List.of(SubtitleSearchItem.result(Service.ASSRT, id, AssrtDownloadSource.filename(url), url.toString(), ""));
     }
 
     private static HttpUrl getDownloadUrl(HttpUrl base, String path) {
         if (!path.startsWith("/download/")) return null;
         HttpUrl url = base.resolve(path);
         if (url == null || !url.host().equals(base.host()) || !url.encodedPath().startsWith("/download/")) return null;
-        return SubtitleArchive.isSupported("", url.toString()) ? url : null;
+        return AssrtDownloadSource.downloadUrl(url);
     }
 }
