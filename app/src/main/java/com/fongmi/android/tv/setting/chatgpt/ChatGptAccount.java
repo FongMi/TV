@@ -6,6 +6,7 @@ import androidx.annotation.Keep;
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
+import com.github.catvod.net.OkHttp;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -23,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 
 import okhttp3.Call;
+import okhttp3.Dispatcher;
 import okhttp3.FormBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -64,7 +66,7 @@ public final class ChatGptAccount {
 
     private ChatGptAccount() {
         this(new ChatGptCredentialStore(new File(App.get().getNoBackupFilesDir(), "chatgpt-translation")),
-                new OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false).build());
+                OkHttp.noRedirectBuilder().dispatcher(new Dispatcher()).callTimeout(15, TimeUnit.SECONDS).retryOnConnectionFailure(false).build());
     }
 
     ChatGptAccount(ChatGptCredentialStore store, OkHttpClient http) {

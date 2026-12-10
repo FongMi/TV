@@ -715,8 +715,8 @@ public final class Net implements AutoCloseable {
                 .readTimeout(options.getTimeout(), TimeUnit.MILLISECONDS)
                 .writeTimeout(options.getTimeout(), TimeUnit.MILLISECONDS)
                 .callTimeout(options.getCallTimeout(), TimeUnit.MILLISECONDS)
-                .followRedirects(options.isRedirect())
-                .followSslRedirects(options.isRedirect());
+                .followRedirects(client.followRedirects() && options.isRedirect())
+                .followSslRedirects(client.followSslRedirects() && options.isRedirect());
         if (trace != null) builder.eventListenerFactory(trace::listener);
         return builder;
     }
@@ -769,7 +769,7 @@ public final class Net implements AutoCloseable {
         try {
             if (options.getTimeout() <= 0) throw new IllegalArgumentException("WebSocket requires a deadline");
             Request request = socketRequest(url, options);
-            OkHttpClient socket = socketClient(options);
+            OkHttpClient socket = socketBuilder(options).build();
             exchange = new NetExchange(this, options, complete);
             registerExchange(exchange);
             exchange.start(socket, request);
@@ -798,7 +798,7 @@ public final class Net implements AutoCloseable {
         if (listener == null) throw new IllegalArgumentException("WebSocket requires a listener");
         if (options.getTimeout() <= 0) throw new IllegalArgumentException("WebSocket requires a connect deadline");
         Request request = socketRequest(url, options);
-        OkHttpClient client = socketClient(options).newBuilder().pingInterval(options.getPing(), TimeUnit.MILLISECONDS).build();
+        OkHttpClient client = socketBuilder(options).pingInterval(options.getPing(), TimeUnit.MILLISECONDS).build();
         NetSocket socket = new NetSocket(this, url, options, listener);
         synchronized (lock) {
             checkOpen();
@@ -825,16 +825,13 @@ public final class Net implements AutoCloseable {
         }
     }
 
-    private OkHttpClient socketClient(NetOptions options) {
+    private OkHttpClient.Builder socketBuilder(NetOptions options) {
         OkHttpClient strict = Strict.CLIENT;
-        return builder(options)
-                .followRedirects(false)
-                .followSslRedirects(false)
+        return OkHttp.noRedirectBuilder(builder(options))
                 .retryOnConnectionFailure(false)
                 .sslSocketFactory(strict.sslSocketFactory(), strict.x509TrustManager())
                 .hostnameVerifier(strict.hostnameVerifier())
-                .webSocketCloseTimeout(Math.min(options.getTimeout(), 1000), TimeUnit.MILLISECONDS)
-                .build();
+                .webSocketCloseTimeout(Math.min(options.getTimeout(), 1000), TimeUnit.MILLISECONDS);
     }
 
     private void remove(Call call) {

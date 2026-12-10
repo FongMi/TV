@@ -12,6 +12,7 @@ import androidx.media3.common.audio.TimedPcmBuffer;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.utils.TranslationRetryAfter;
+import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Trans;
 
 import java.io.IOException;
@@ -25,6 +26,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongConsumer;
 
+import okhttp3.Dispatcher;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -50,7 +52,7 @@ public final class RealtimeAudioTranslation {
     private static final long MAX_AUDIO_DELAY_US = 1_500_000;
     private static final long PCM_CLOCK_TOLERANCE_US = 2_000;
     private static final ScheduledThreadPoolExecutor WORKER = createWorker();
-    private static final OkHttpClient CLIENT = new OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).pingInterval(15, TimeUnit.SECONDS).build();
+    private static final OkHttpClient CLIENT = OkHttp.noRedirectBuilder().dispatcher(new Dispatcher()).pingInterval(15, TimeUnit.SECONDS).build();
 
     private final WebSocket.Factory factory;
     private final TimedPcmBuffer queue;

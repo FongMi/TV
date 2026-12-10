@@ -11,6 +11,7 @@ import android.text.TextUtils;
 import androidx.annotation.Nullable;
 
 import com.github.catvod.crawler.SpiderDebug;
+import com.github.catvod.net.OkHttp;
 import com.github.catvod.runtime.NodeRuntimeApi;
 import com.github.catvod.runtime.NodeRuntimeApi.Callback;
 import com.github.catvod.runtime.NodeRuntimeApi.LoadedConfig;
@@ -27,7 +28,6 @@ import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
-import java.net.Proxy;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
@@ -72,14 +72,12 @@ public final class NodeClient implements NodeRuntimeApi.Client {
     private static final int CIRCUIT_FAILURE_THRESHOLD = 3;
     private static final Pattern LEGACY_LOOPBACK = Pattern.compile("http://(?:127\\.0\\.0\\.1|localhost):9978(?=[/?#|$\\s\"']|$)");
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
-    private static final OkHttpClient CLIENT = new OkHttpClient.Builder().proxy(Proxy.NO_PROXY).retryOnConnectionFailure(false).connectTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).readTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).writeTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).build();
+    private static final OkHttpClient CLIENT = OkHttp.loopbackBuilder().retryOnConnectionFailure(false).connectTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).readTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).writeTimeout(REQUEST_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS).build();
     private static final OkHttpClient FAST_CLIENT = client(FAST_TIMEOUT_MILLIS);
     private static final OkHttpClient PLAY_CLIENT = client(PLAY_TIMEOUT_MILLIS);
     private static final OkHttpClient HEALTH_CLIENT = client(TimeUnit.SECONDS.toMillis(5)).newBuilder()
             .connectionPool(new ConnectionPool(0, 1, TimeUnit.SECONDS))
             .callTimeout(5, TimeUnit.SECONDS)
-            .followRedirects(false)
-            .followSslRedirects(false)
             .build();
 
     private final Callback callback;
