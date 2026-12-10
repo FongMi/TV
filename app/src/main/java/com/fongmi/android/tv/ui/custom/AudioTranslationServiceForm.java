@@ -25,6 +25,7 @@ public final class AudioTranslationServiceForm {
     private final AudioTranslationService service;
     private final Credentials original;
     private final Credentials displayed;
+    private final boolean initiallyEnabled;
     @Nullable private final CustomTranslationServiceForm custom;
     @Nullable private TextView testAction;
     @Nullable private AudioTranslationProbe probe;
@@ -36,14 +37,15 @@ public final class AudioTranslationServiceForm {
         ServiceOption option = AudioTranslationSetting.getOption(service);
         original = AudioTranslationSetting.getLocalCredentials(service);
         displayed = option.credentials();
+        initiallyEnabled = option.enabled();
         custom = service.isCustom() ? new CustomTranslationServiceForm(binding, Mode.AUDIO) : null;
-        bindEnabled(option.enabled());
+        bindEnabled();
         bindCredentials();
         bindEdits();
     }
 
-    private void bindEnabled(boolean enabled) {
-        if (custom == null) binding.translationEnabled.setChecked(enabled);
+    private void bindEnabled() {
+        if (custom == null) binding.translationEnabled.setChecked(initiallyEnabled);
         binding.translationEnabledRow.setOnClickListener(view -> binding.translationEnabled.performClick());
         binding.translationEnabled.setOnCheckedChangeListener((button, checked) -> clearValidationErrors());
     }
@@ -78,8 +80,9 @@ public final class AudioTranslationServiceForm {
         if (custom != null) return custom.save(enabled);
         Credentials draft = readCredentials();
         if ((enabled || !draft.key().isEmpty()) && !validate(AudioTranslationSetting.resolveOption(service, draft), enabled)) return false;
-        if (!draft.equals(original)) AudioTranslationSetting.putCredentials(service, draft);
-        AudioTranslationSetting.putEnabled(service, enabled);
+        boolean credentialsChanged = !draft.equals(original);
+        if (credentialsChanged) AudioTranslationSetting.putCredentials(service, draft);
+        if (credentialsChanged || enabled != initiallyEnabled) AudioTranslationSetting.putEnabled(service, enabled);
         return true;
     }
 
