@@ -13,21 +13,11 @@ import java.util.List;
 
 public final class AssrtResponse {
 
-    @SerializedName("status")
-    private int status;
-    @SerializedName(value = "errmsg", alternate = "message")
-    private String error;
     @SerializedName("sub")
     private Payload payload;
 
-    public static AssrtResponse from(String text) {
-        AssrtResponse response = App.gson().fromJson(text, AssrtResponse.class);
-        return response == null ? new AssrtResponse() : response;
-    }
-
-    public String getError() {
-        if (status == 0) return "";
-        return TextUtils.isEmpty(error) ? String.valueOf(status) : error.trim();
+    public static AssrtResponse from(JsonElement json) {
+        return App.gson().fromJson(json, AssrtResponse.class);
     }
 
     public List<Subtitle> getSubtitles() {

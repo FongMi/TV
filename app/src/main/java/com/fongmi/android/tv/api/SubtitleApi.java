@@ -2,11 +2,13 @@ package com.fongmi.android.tv.api;
 
 import androidx.annotation.NonNull;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.SubtitleSearchItem;
 import com.fongmi.android.tv.bean.SubtitleSearchPage;
 import com.fongmi.android.tv.impl.ApiCallback;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting.Option;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting.Service;
+import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SubtitleArchive;
 import com.github.catvod.net.Download;
 import com.github.catvod.net.NetOptions;
@@ -27,9 +29,12 @@ import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 import okhttp3.Call;
 import okhttp3.Callback;
+import okhttp3.HttpUrl;
+import okhttp3.Interceptor;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -37,23 +42,33 @@ import okhttp3.Response;
 public final class SubtitleApi {
 
     private static final int LOOKUP_TIMEOUT = 8;
-    private static final int AUTH_DOWNLOAD_TIMEOUT = 20;
+    private static final int DOWNLOAD_TIMEOUT = 20;
     private static final NetOptions NO_REDIRECT = NetOptions.from("{\"redirect\":0}");
     private static final AtomicInteger NEXT_TAG = new AtomicInteger();
 
     private final String tag = SubtitleApi.class.getSimpleName() + NEXT_TAG.incrementAndGet();
     private final AtomicInteger requestId = new AtomicInteger();
+    private final Supplier<OkHttpClient> clients;
     private Download download;
+
+    public SubtitleApi() {
+        this(OkHttp::client);
+    }
+
+    SubtitleApi(Supplier<OkHttpClient> clients) {
+        this.clients = clients;
+    }
 
     public void cancel() {
         requestId.incrementAndGet();
-        OkHttp.cancel(tag);
+        OkHttp.cancel(clients.get(), tag);
         cancelDownload();
     }
 
     public void search(List<Option> options, SubtitleQuery query, Map<Service, Integer> offsets, Consumer<SearchResult> result) {
         int id = begin();
-        List<Option> sources = options.stream().filter(option -> offsets.isEmpty() || offsets.containsKey(option.service())).toList();
+        List<Option> sources = options.stream().filter(option -> option.service() != Service.ASSRT || AssrtSource.hasCredentials(option))
+                .filter(option -> offsets.isEmpty() || offsets.containsKey(option.service())).toList();
         if (sources.isEmpty()) {
             result.accept(new SearchResult(List.of(), Map.of(), List.of()));
             return;
@@ -69,7 +84,7 @@ public final class SubtitleApi {
         Consumer<SubtitleSearchPage> success = page -> batch.onPage(service, page);
         Consumer<Exception> error = e -> batch.onError(service);
         switch (service) {
-            case ASSRT -> enqueueAssrt(id, AssrtSource.search(option, query.title(), pos), AssrtMirrorSource.search(query.title(), pos), success, error);
+            case ASSRT -> lookupAssrt(id, AssrtSource.search(option, query.title(), pos), AssrtMirrorSource.search(query.title(), pos), success, error);
             case SHOOTER -> enqueue(id, SubtitleServiceSource.shooterSearch(query.title()), success, error);
             case XUNLEI -> enqueue(id, SubtitleServiceSource.xunleiSearch(query), success, error);
             case SUBDL -> enqueue(id, SubtitleServiceSource.subdlSearch(option, query), success, error);
@@ -97,40 +112,131 @@ public final class SubtitleApi {
 
     public void detail(Option option, int subtitleId, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
         int id = begin();
-        enqueueAssrt(id, AssrtSource.detail(option, subtitleId), AssrtMirrorSource.detail(subtitleId), success, error);
+        lookupAssrt(id, AssrtSource.detail(option, subtitleId), AssrtMirrorSource.detail(subtitleId), files -> {
+            if (files.isEmpty()) error.accept(new IOException(ResUtil.getString(R.string.error_empty)));
+            else success.accept(files);
+        }, error);
     }
 
-    private <T> void enqueueAssrt(int id, SubtitleRequest<T> request, List<SubtitleRequest<T>> mirrors, Consumer<T> success, Consumer<Exception> error) {
-        if (mirrors.isEmpty()) {
-            enqueue(id, request, success, error);
+    private <T> void lookupAssrt(int id, List<SubtitleRequest<T>> api, List<SubtitleRequest<T>> websites, Consumer<T> success, Consumer<Exception> error) {
+        if (api.isEmpty()) {
+            error.accept(new IOException("ASSRT API credentials unavailable"));
             return;
         }
-        ApiCallback<T> callback = new ApiCallback<>(id, requestId, request.parser(), success, error);
-        Runnable next = () -> ApiCallback.post(id, requestId, () -> enqueueAssrt(id, mirrors.get(0), mirrors.subList(1, mirrors.size()), success, error));
-        newStrictCall(request.request(), LOOKUP_TIMEOUT).enqueue(new AssrtFallback(callback, next));
+        List<SubtitleRequest<T>> requests = new ArrayList<>(api);
+        requests.addAll(websites);
+        enqueueAssrt(id, requests, success, error);
     }
 
-    private record AssrtFallback(Callback callback, Runnable next) implements Callback {
+    private <T> void enqueueAssrt(int id, List<SubtitleRequest<T>> requests, Consumer<T> success, Consumer<Exception> error) {
+        if (id != requestId.get()) return;
+        SubtitleRequest<T> request = requests.get(0);
+        Runnable next = requests.size() == 1 ? null : () -> enqueueAssrt(id, requests.subList(1, requests.size()), success, error);
+        newSubtitleCall(clients.get(), request.request(), LOOKUP_TIMEOUT).enqueue(new AssrtFallback<>(id, requestId, request.parser(), success, error, next));
+    }
+
+    private record AssrtFallback<T>(int id, AtomicInteger currentId, ApiCallback.Parser<T> parser, Consumer<T> success, Consumer<Exception> error, Runnable next) implements Callback {
 
         @Override
         public void onFailure(@NonNull Call call, @NonNull IOException e) {
-            next.run();
+            fail(new AssrtSource.UnavailableException(e));
         }
 
         @Override
-        public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
-            if (response.code() >= 500 && response.code() < 600) {
-                response.close();
-                next.run();
-            } else {
-                callback.onResponse(call, response);
+        public void onResponse(@NonNull Call call, @NonNull Response response) {
+            T result;
+            try (response) {
+                if (id != currentId.get()) return;
+                AssrtSource.checkResponse(call.request().url(), response);
+                result = parser.parse(response);
+            } catch (Exception e) {
+                fail(e);
+                return;
             }
+            ApiCallback.post(id, currentId, () -> success.accept(result));
+        }
+
+        private void fail(Exception e) {
+            ApiCallback.post(id, currentId, () -> {
+                if (next != null && AssrtSource.allowsMirror(e)) next.run();
+                else error.accept(e);
+            });
         }
     }
 
     public void loadSubtitle(Option option, SubtitleSearchItem item, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
         int id = begin();
-        resolveFile(id, option, item, file -> downloadFile(id, option, file, success, error), error);
+        if (item.getService() == Service.ASSRT) downloadAssrt(id, option, item, success, error);
+        else resolveFile(id, option, item, file -> downloadFile(id, option, file, success, error), error);
+    }
+
+    private void downloadAssrt(int id, Option option, SubtitleSearchItem item, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+        if (!AssrtSource.hasCredentials(option)) {
+            error.accept(new IOException("ASSRT API credentials unavailable"));
+            return;
+        }
+        HttpUrl url = AssrtDownloadSource.fileUrl(item);
+        if (url == null) {
+            error.accept(new IOException("Invalid ASSRT download URL"));
+            return;
+        }
+        downloadAssrtFile(id, item, url, success, e -> downloadAssrtFallback(id, option, item, url, success, error));
+    }
+
+    private void downloadAssrtFallback(int id, Option option, SubtitleSearchItem item, HttpUrl url, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+        if (AssrtDownloadSource.isWebsite(url)) downloadAssrtFromApi(id, option, item, url, success, error);
+        else if (AssrtDownloadSource.isPackage(url)) downloadAssrtFromWebsites(id, item, AssrtDownloadSource.websites(url), success, error);
+        else downloadAssrtMember(id, option, url, success, error);
+    }
+
+    private void downloadAssrtFromApi(int id, Option option, SubtitleSearchItem item, HttpUrl url, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+        Runnable useWebsites = () -> downloadAssrtFromWebsites(id, item, AssrtDownloadSource.websites(url), success, error);
+        lookupAssrtFiles(id, option, url, files -> downloadMatchingAssrtPackage(id, item, url, files, success, useWebsites), e -> {
+            if (AssrtSource.allowsMirror(e)) useWebsites.run();
+            else error.accept(e);
+        });
+    }
+
+    private void downloadMatchingAssrtPackage(int id, SubtitleSearchItem item, HttpUrl url, List<SubtitleSearchItem> files, Consumer<List<SubtitleSearchItem>> success, Runnable useWebsites) {
+        SubtitleSearchItem file = files.stream().filter(candidate -> AssrtDownloadSource.matchesPackage(candidate, url)).findFirst().orElse(null);
+        if (file == null) useWebsites.run();
+        else downloadAssrtFile(id, item, AssrtDownloadSource.fileUrl(file), success, e -> useWebsites.run());
+    }
+
+    private void downloadAssrtMember(int id, Option option, HttpUrl url, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+        lookupAssrtFiles(id, option, url, files -> {
+            SubtitleSearchItem archive = files.stream().filter(AssrtDownloadSource::isZipPackage).findFirst().orElse(null);
+            if (archive == null) error.accept(new IOException("ASSRT subtitle file unavailable"));
+            else downloadAssrtFromWebsites(id, archive, AssrtDownloadSource.websites(AssrtDownloadSource.fileUrl(archive)),
+                    entries -> selectAssrtMember(url, entries, success, error), error);
+        }, error);
+    }
+
+    private void lookupAssrtFiles(int id, Option option, HttpUrl url, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+        lookupAssrt(id, AssrtSource.detail(option, AssrtDownloadSource.subtitleId(url)), List.of(), success, error);
+    }
+
+    private void selectAssrtMember(HttpUrl url, List<SubtitleSearchItem> files, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+        String name = AssrtDownloadSource.filename(url);
+        List<SubtitleSearchItem> matches = files.stream().filter(file -> name.equals(file.getName())).toList();
+        if (matches.size() == 1) success.accept(matches);
+        else error.accept(new IOException("ASSRT subtitle file unavailable"));
+    }
+
+    private void downloadAssrtFromWebsites(int id, SubtitleSearchItem item, List<HttpUrl> urls, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+        downloadAssrtFile(id, item, urls.get(0), success, e -> {
+            if (urls.size() == 1) error.accept(e);
+            else downloadAssrtFromWebsites(id, item, urls.subList(1, urls.size()), success, error);
+        });
+    }
+
+    private void downloadAssrtFile(int id, SubtitleSearchItem item, HttpUrl url, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
+        Request request = new Request.Builder().url(url).build();
+        Download task = SubtitleArchive.createDownload(item.getName(), request).tag(tag).resume(false);
+        startDownload(id, task, req -> newAssrtDownloadCall(req, new AssrtDownloadSource(item.isZip())), file -> completeDownload(id, item, file, items -> {
+            if (items.isEmpty()) error.accept(new IOException("ASSRT subtitle file unavailable"));
+            else success.accept(items);
+        }, error), error);
     }
 
     private void resolveFile(int id, Option option, SubtitleSearchItem item, Consumer<SubtitleSearchItem> success, Consumer<Exception> error) {
@@ -149,10 +255,18 @@ public final class SubtitleApi {
 
     private void downloadFile(int id, Option option, SubtitleSearchItem item, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) {
         Download task = SubtitleArchive.createDownload(item.getName(), downloadRequest(option, item)).tag(tag);
+        Call.Factory factory = null;
+        if (needsDownloadKey(item)) {
+            task.resume(false);
+            factory = request -> newStrictCall(request, DOWNLOAD_TIMEOUT);
+        }
+        startDownload(id, task, factory, file -> completeDownload(id, item, file, success, error), error);
+    }
+
+    private void startDownload(int id, Download task, Call.Factory factory, Consumer<File> success, Consumer<Exception> error) {
+        if (id != requestId.get()) return;
         download = task;
-        SubtitleDownloadCallback callback = new SubtitleDownloadCallback(this, task, id, item, success, error);
-        if (needsDownloadKey(item)) task.resume(false).start(request -> newStrictCall(request, AUTH_DOWNLOAD_TIMEOUT), callback);
-        else task.start(callback);
+        task.start(factory, new SubtitleDownloadCallback(this, task, id, success, error));
     }
 
     private void cancelDownload() {
@@ -168,9 +282,19 @@ public final class SubtitleApi {
 
     private Call newStrictCall(Request request, int timeout) {
         OkHttpClient strict = Strict.CLIENT;
-        OkHttpClient client = OkHttp.client().newBuilder().followSslRedirects(false)
+        OkHttpClient client = clients.get().newBuilder().followRedirects(false).followSslRedirects(false)
                 .sslSocketFactory(strict.sslSocketFactory(), strict.x509TrustManager())
                 .hostnameVerifier(strict.hostnameVerifier()).build();
+        return newSubtitleCall(client, request, timeout);
+    }
+
+    private Call newAssrtDownloadCall(Request request, Interceptor interceptor) {
+        OkHttpClient.Builder builder = clients.get().newBuilder();
+        builder.interceptors().add(0, interceptor);
+        return newSubtitleCall(builder.build(), request, DOWNLOAD_TIMEOUT);
+    }
+
+    private Call newSubtitleCall(OkHttpClient client, Request request, int timeout) {
         Request tagged = request.newBuilder().tag(NetOptions.class, NO_REDIRECT).tag(tag).build();
         Call call = client.newCall(tagged);
         call.timeout().timeout(timeout, TimeUnit.SECONDS);
@@ -199,7 +323,7 @@ public final class SubtitleApi {
         else success.accept(List.of(SubtitleSearchItem.from(item.getId(), item.getName(), file.getAbsolutePath(), item.getLang())));
     }
 
-    private record SubtitleDownloadCallback(SubtitleApi api, Download task, int id, SubtitleSearchItem item, Consumer<List<SubtitleSearchItem>> success, Consumer<Exception> error) implements Download.Callback {
+    private record SubtitleDownloadCallback(SubtitleApi api, Download task, int id, Consumer<File> success, Consumer<Exception> error) implements Download.Callback {
 
         @Override
         public void error(String msg) {
@@ -211,7 +335,7 @@ public final class SubtitleApi {
         @Override
         public void success(File file) {
             ApiCallback.post(id, api.requestId, () -> {
-                if (api.clearDownload(task)) api.completeDownload(id, item, file, success, error);
+                if (api.clearDownload(task)) success.accept(file);
             });
         }
     }
