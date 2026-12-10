@@ -102,7 +102,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
-import java.util.function.IntConsumer;
 
 public class PlayerManager implements ParseCallback {
 
@@ -894,7 +893,7 @@ public class PlayerManager implements ParseCallback {
         AudioTranslationService.Selection selection = AudioTranslationSetting.select(route.service(), route.sourceLanguage());
         if (selection == null) return false;
         run.routeIndex = index;
-        IntConsumer failed = error -> scheduleAudioTranslationFailure(run, index, error);
+        AudioSubtitleTranslation.FailureListener failed = (error, tryNext) -> scheduleAudioTranslationFailure(run, index, tryNext ? index + 1 : C.INDEX_UNSET, error);
         if (route.prefetch()) return startPrefetchedAudioTranslation(run, source, index, selection);
         return startRealtimeAudioTranslation(selection.withTargetLanguage(run.language), failed);
     }
@@ -913,7 +912,7 @@ public class PlayerManager implements ParseCallback {
         collectPrefetchedRoutes(run, source, index + 1, routes);
         Runnable stopped = () -> onPrefetchedAudioTranslationStopped(run, index);
         if (!prefetchedAudioTranslation.start(source.player(), item, dataSource, track, routes, run.language, current, liveSubtitleOverlay::show, stopped,
-                (last, error) -> scheduleAudioTranslationFailure(run, index, last + 1, error))) return false;
+                (last, error) -> scheduleAudioTranslationFailure(run, index, last == C.INDEX_UNSET ? C.INDEX_UNSET : last + 1, error))) return false;
         AudioSubtitleTranslation realtime = getAudioSubtitleTranslation();
         if (realtime != null) realtime.stop();
         return true;
@@ -931,7 +930,7 @@ public class PlayerManager implements ParseCallback {
         }
     }
 
-    private boolean startRealtimeAudioTranslation(AudioTranslationService.Selection selection, IntConsumer failed) {
+    private boolean startRealtimeAudioTranslation(AudioTranslationService.Selection selection, AudioSubtitleTranslation.FailureListener failed) {
         if (!selection.service().supportsRealtime() || getAudioSubtitleTranslationError() != 0) return false;
         List<String> languages = selection.service().sourceLanguages();
         if (!languages.isEmpty() && !languages.contains(selection.sourceLanguage())) return false;
@@ -942,10 +941,6 @@ public class PlayerManager implements ParseCallback {
         if (!translation.isEnabled()) return false;
         prefetchedAudioTranslation.cancel();
         return true;
-    }
-
-    private void scheduleAudioTranslationFailure(AudioTranslationRun run, int index, int error) {
-        scheduleAudioTranslationFailure(run, index, index + 1, error);
     }
 
     private void scheduleAudioTranslationFailure(AudioTranslationRun run, int index, int nextIndex, int error) {
@@ -960,7 +955,7 @@ public class PlayerManager implements ParseCallback {
     private void onAudioSubtitleTranslationFailed(AudioTranslationRun run, @Nullable AudioTranslationSource source, int index, int nextIndex, int error) {
         if (!isCurrentAudioRoute(run, index)) return;
         boolean currentSource = Objects.equals(source, getAudioTranslationSource());
-        if (currentSource && source != null && source.player() == run.initialSource.player() && startNextAudioRoute(run, source, nextIndex)) return;
+        if (nextIndex != C.INDEX_UNSET && currentSource && source != null && source.player() == run.initialSource.player() && startNextAudioRoute(run, source, nextIndex)) return;
         finishAudioTranslation();
         if (currentSource) Notify.show(error);
     }
@@ -1077,9 +1072,9 @@ public class PlayerManager implements ParseCallback {
 
     public boolean startLiveSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, String language) {
         if (!track.live() || track.isLiveBitmap() || !scope.tracks().contains(track) || !isCurrentLiveTranslationTrack(scope, track)) return false;
-        LiveTextTranslation source = new LiveTextTranslation(track.selection());
+        LiveTextTranslation source = new LiveTextTranslation(track.selection(), track.secondary());
         return liveSubtitleTranslation.start(language, () -> isCurrentLiveTranslationTrack(scope, track), source::getText,
-                liveSubtitleOverlay::show, source::start, source::stop);
+                source::remainingCueMs, liveSubtitleOverlay::show, source::start, source::stop);
     }
 
     public boolean startLiveBitmapSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, OcrRuntime.Model model, String language) {
@@ -1980,11 +1975,13 @@ public class PlayerManager implements ParseCallback {
     private final class LiveTextTranslation {
 
         private final TrackSelectionOverride selection;
+        private final boolean secondary;
         @Nullable private Runnable detach;
         private String text = "";
 
-        private LiveTextTranslation(TrackSelectionOverride selection) {
+        private LiveTextTranslation(TrackSelectionOverride selection, boolean secondary) {
             this.selection = selection;
+            this.secondary = secondary;
         }
 
         private void start() {
@@ -2000,6 +1997,22 @@ public class PlayerManager implements ParseCallback {
         @Nullable
         private String getText() {
             return text.isEmpty() || player.getPlaybackState() == Player.STATE_READY ? text : null;
+        }
+
+        private long remainingCueMs(String currentText) {
+            SubtitleContent content = engine.getSubtitleContent(selection);
+            if (content.state != SubtitleContent.State.COMPLETE) return Long.MAX_VALUE;
+            SubtitleOffsets offsets = engine.getSubtitleOffsets();
+            long offsetMs = secondary ? offsets.secondaryMs : offsets.primaryMs;
+            long positionUs = (player.getCurrentPosition() - offsetMs) * 1_000;
+            SubtitleContent.Entry active = null;
+            for (SubtitleContent.Entry entry : content.entries) {
+                if (entry.image || entry.startTimeUs > positionUs || entry.endTimeUs != C.TIME_UNSET && entry.endTimeUs <= positionUs) continue;
+                if (active != null) return Long.MAX_VALUE;
+                active = entry;
+            }
+            if (active == null || active.endTimeUs == C.TIME_UNSET || !active.text.strip().equals(currentText)) return Long.MAX_VALUE;
+            return (long) ((active.endTimeUs - positionUs) / (1_000d * player.getPlaybackParameters().speed));
         }
 
         private void stop() {
@@ -2032,7 +2045,7 @@ public class PlayerManager implements ParseCallback {
         }
 
         private void show(String text) {
-            liveSubtitleOverlay.show(text, track.secondary());
+            liveSubtitleOverlay.show(text.equals(ocr.getText().strip()) ? "" : text, track.secondary());
             updateSubtitleOutputVisibility();
         }
 

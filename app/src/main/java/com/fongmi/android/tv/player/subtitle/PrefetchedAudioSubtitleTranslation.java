@@ -24,6 +24,7 @@ import androidx.media3.transformer.ExportException;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.player.TranslationFailureStreak;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
@@ -199,7 +200,6 @@ public final class PrefetchedAudioSubtitleTranslation {
         private long scanClipEndMs;
         private long nextMs;
         private boolean first = true;
-        private boolean completedWindow;
         private Provider active;
         private boolean offsetChanged;
         private String displayed = "";
@@ -261,7 +261,7 @@ public final class PrefetchedAudioSubtitleTranslation {
                     restartAt(player.getCurrentPosition());
                 }
                 case UNAVAILABLE -> {
-                    fail(R.string.content_translation_failed);
+                    fail(R.string.content_translation_failed, false);
                 }
             }
         }
@@ -323,25 +323,19 @@ public final class PrefetchedAudioSubtitleTranslation {
             Job window = job;
             WindowFailure failure = window != null && window.failure != null ? window.failure : scanFailure;
             if (failure == null || failure.startMs() > positionMs || !text.isEmpty() || windowAt(positionMs) != null) return false;
-            boolean skipWindow = completedWindow && window != null && window.failure == failure && failure.isRecoverable();
-            if (!skipWindow && switchFailedActiveWindow(window, failure)) return true;
+            boolean providerFailed = window != null && window.failure == failure && window.provider != null;
+            boolean skipWindow = providerFailed && !window.providerExhausted;
+            if (providerFailed && window.providerExhausted && switchProvider(window, failure)) return true;
             logFailure(window, failure, skipWindow);
             if (skipWindow) {
                 skipFailedWindow(window, positionMs);
             } else {
-                fail(SubtitleTranslationServices.errorMessage(failure.error()));
+                fail(SubtitleTranslationServices.errorMessage(failure.error()), providerFailed);
             }
             return true;
         }
 
-        private boolean switchFailedActiveWindow(@Nullable Job window, WindowFailure failure) {
-            if (window == null || window.failure != failure || window.provider != active || active.disabled) return false;
-            if (failure.error() instanceof SubtitleTranslationProvider.RateLimitedException) return false;
-            return switchProvider(window, failure);
-        }
-
         private void skipFailedWindow(Job window, long positionMs) {
-            completedWindow = false;
             skipWindow(scanSpeech ? window.endMs : Math.max(window.endMs, positionMs));
             closeWindow();
             show("");
@@ -591,10 +585,19 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void transcribe(Job window) {
-            if (window.provider == null) window.provider = window == job ? preferredProvider() : active;
+            AudioWindowTranslation provider = selectProviderForRequest(window).translator;
             window.firstUploadMs = -1;
-            AudioWindowTranslation provider = window.provider.translator;
             submit(window, () -> transcribeWindow(window, provider));
+        }
+
+        private Provider selectProviderForRequest(Job window) {
+            if (window.provider == null) {
+                window.provider = window == job ? preferredProvider() : active;
+            } else if (window.provider.disabled) {
+                window.provider = active;
+                window.rateLimitRetried = false;
+            }
+            return window.provider;
         }
 
         private Provider preferredProvider() {
@@ -657,8 +660,8 @@ public final class PrefetchedAudioSubtitleTranslation {
             boolean includeLeadingCaption = window == job && first;
             List<AudioWindowTranslation.Caption> captions = source.stream().filter(caption -> belongsToWindow(caption, window, previous, includeLeadingCaption)).toList();
             window.context = WindowContext.from(source, captions, window.endMs);
-            AudioWindowTranslation provider = Objects.requireNonNull(window.provider).translator;
-            submit(window, () -> translateWindow(window, provider, captions, previous));
+            Provider provider = captions.isEmpty() ? Objects.requireNonNull(window.provider) : selectProviderForRequest(window);
+            submit(window, () -> translateWindow(window, provider.translator, captions, previous));
         }
 
         private void translateWindow(Job window, AudioWindowTranslation provider, List<AudioWindowTranslation.Caption> captions, WindowContext previous) {
@@ -692,6 +695,13 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private void onWindowFailure(Job window, WindowFailure failure) {
             if (!isPending(window)) return;
+            if (window.provider != null && SubtitleTranslationServices.isPermanentFailure(failure.error())) {
+                if (!switchProvider(window, failure)) {
+                    logFailure(window, failure, false);
+                    fail(SubtitleTranslationServices.errorMessage(failure.error()), true);
+                }
+                return;
+            }
             if (window == job && window.provider != null && onProviderFailure(window, failure)) return;
             window.failure = failure;
             if (job == window) scheduleUpdate(0);
@@ -699,15 +709,18 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private boolean onProviderFailure(Job window, WindowFailure failure) {
             Provider provider = Objects.requireNonNull(window.provider);
-            if (!(failure.error() instanceof SubtitleTranslationProvider.RateLimitedException limited)) return provider != active && switchProvider(window, failure);
-            AudioTranslationRateLimit limit = provider.translator.rateLimit;
-            long delay = Math.max(POLL_MS, limit.remainingMs());
-            if (provider == active && delay <= AudioTranslationRateLimit.SHORT_RETRY_MS && (limited.retryAfterKnown || !window.rateLimitRetried)) {
-                if (canRetry(window, delay)) scheduleRateLimitRetry(window, failure.stage(), delay);
-                else skipRateLimitedWindow(window, subtitlePositionMs(player.getCurrentPosition()));
+            var limited = failure.error() instanceof SubtitleTranslationProvider.RateLimitedException rateLimit ? rateLimit : null;
+            window.providerExhausted = (limited == null || limited.requestAttempted) && provider.failures.recordFailure();
+            if (window.providerExhausted) return false;
+            if (provider != active && active.available() && !window.hasExpired(subtitlePositionMs(player.getCurrentPosition()))) {
+                retryWithProvider(window, active);
                 return true;
             }
-            return switchProvider(window, failure);
+            if (limited == null) return false;
+            long delay = Math.max(POLL_MS, provider.translator.rateLimit.remainingMs());
+            if (delay > AudioTranslationRateLimit.SHORT_RETRY_MS || !canRetry(window, delay)) return false;
+            scheduleRateLimitRetry(window, failure.stage(), delay);
+            return true;
         }
 
         private boolean canRetry(Job window, long delay) {
@@ -726,7 +739,6 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void skipRateLimitedWindow(Job window, long positionMs) {
-            completedWindow = false;
             skipWindow(Math.max(window.endMs, positionMs));
             closeWindow();
             Log.i(TAG, "provider=" + Objects.requireNonNull(window.provider).translator.service() + " action=skip_rate_limited_window mediaStartMs=" + window.startMs);
@@ -753,35 +765,41 @@ public final class PrefetchedAudioSubtitleTranslation {
             boolean deferred = failure.error() instanceof SubtitleTranslationProvider.RateLimitedException || previous != active && failure.isRecoverable();
             long delay = deferred ? limit.deferRecovery() : 0;
             previous.disabled = !deferred;
-            Provider next = previous != active && active.available() ? active : availableProvider(previous);
+            Provider next = previous != active ? active : availableProvider(previous);
             if (next == null) return false;
-            if (next.index > active.index) active = next;
-            if (prepared != null && prepared.provider != null && prepared.provider != next) discardPreparedWindow();
+            active = next;
+            if (prepared != null && prepared != window && prepared.provider != null && prepared.provider != next) discardPreparedWindow();
             long positionMs = Math.max(0, subtitlePositionMs(player.getCurrentPosition()));
             boolean expired = window.hasExpired(positionMs);
             Log.i(TAG, "provider=" + previous.translator.service() + " action=switch_provider nextProvider=" + next.translator.service()
                     + " stage=" + failure.stage() + " reason=" + failure.error().getClass().getSimpleName() + " mediaStartMs=" + window.startMs + " recoveryWaitMs=" + delay + " expired=" + expired);
-            if (expired) {
-                discardExpiredWindow(positionMs);
-            } else {
-                window.provider = next;
-                window.failure = null;
-                window.rateLimitRetried = false;
-                if (window.transcript != null) restartTranslation(window);
-                else transcribe(window);
-            }
+            if (expired) discardExpiredWindow(window, positionMs);
+            else retryWithProvider(window, next);
             return true;
         }
 
-        private void discardExpiredWindow(long positionMs) {
-            skipWindow(positionMs);
-            closeWindow();
+        private void discardExpiredWindow(Job window, long positionMs) {
+            if (window == job) {
+                skipWindow(positionMs);
+                closeWindow();
+            } else {
+                discardPreparedWindow();
+            }
             scheduleUpdate(0);
         }
 
-        private void fail(int error) {
+        private void retryWithProvider(Job window, Provider provider) {
+            window.provider = provider;
+            window.failure = null;
+            window.providerExhausted = false;
+            window.rateLimitRetried = false;
+            if (window.transcript != null) restartTranslation(window);
+            else transcribe(window);
+        }
+
+        private void fail(int error, boolean tryNext) {
             close();
-            failed.accept(providers.get(providers.size() - 1).index, error);
+            failed.accept(tryNext ? providers.get(providers.size() - 1).index : C.INDEX_UNSET, error);
         }
 
         @Nullable
@@ -794,9 +812,10 @@ public final class PrefetchedAudioSubtitleTranslation {
         private void publish(Job window, List<AudioWindowTranslation.Caption> captions, long translationMs) {
             if (!isPending(window)) return;
             Provider provider = Objects.requireNonNull(window.provider);
+            if (window.firstUploadMs >= 0 || !captions.isEmpty()) provider.failures.reset();
             cacheWindow(window.startMs, new CachedWindow(window.endMs, window.clipEndMs, captions, Objects.requireNonNull(window.context), false));
             long positionMs = Math.max(0, subtitlePositionMs(player.getCurrentPosition()));
-            if (job == window && provider != active && captions.stream().anyMatch(caption -> caption.endMs() > positionMs)) {
+            if (job == window && provider != active && !provider.disabled && captions.stream().anyMatch(caption -> caption.endMs() > positionMs)) {
                 active = provider;
                 provider.translator.rateLimit.recovered();
                 Log.i(TAG, "provider=" + provider.translator.service() + " action=resume mediaStartMs=" + window.startMs);
@@ -831,7 +850,6 @@ public final class PrefetchedAudioSubtitleTranslation {
         private void advanceTo(long endMs) {
             nextMs = endMs;
             first = false;
-            completedWindow = true;
         }
 
         private void logFailure(@Nullable Job window, WindowFailure windowFailure, boolean skipWindow) {
@@ -868,7 +886,6 @@ public final class PrefetchedAudioSubtitleTranslation {
             discardSpeechWindows();
             scannedThroughMs = positionMs;
             first = true;
-            completedWindow = false;
             nextMs = positionMs;
         }
 
@@ -966,6 +983,7 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private final int index;
         private final AudioWindowTranslation translator;
+        private final TranslationFailureStreak failures = new TranslationFailureStreak();
         private boolean disabled;
 
         private Provider(int index, AudioWindowTranslation translator) {
@@ -995,6 +1013,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private long retryAtMs = -1;
         private boolean rateLimitRetried;
         private boolean retryTranslate;
+        private boolean providerExhausted;
         @Nullable private Provider provider;
         @Nullable private AudioClipReader clip;
         @Nullable private File audio;

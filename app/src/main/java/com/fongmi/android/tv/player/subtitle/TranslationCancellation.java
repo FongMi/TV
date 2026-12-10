@@ -1,16 +1,43 @@
 package com.fongmi.android.tv.player.subtitle;
 
 import java.io.InterruptedIOException;
+import java.util.concurrent.TimeUnit;
 
 import okhttp3.Call;
 
 final class TranslationCancellation {
 
+    private final long startedAtNanos = System.nanoTime();
+    private final long cueBudgetNanos;
+    private long callDeadlineNanos;
     private volatile boolean cancelled;
     private Call call;
 
+    TranslationCancellation() {
+        cueBudgetNanos = 0;
+    }
+
+    TranslationCancellation(long cueBudgetMs) {
+        cueBudgetNanos = TimeUnit.MILLISECONDS.toNanos(cueBudgetMs);
+        callDeadlineNanos = startedAtNanos + cueBudgetNanos;
+    }
+
+    boolean isLive() {
+        return cueBudgetNanos > 0;
+    }
+
+    long remainingMillis() {
+        if (!isLive()) return Long.MAX_VALUE;
+        return TimeUnit.NANOSECONDS.toMillis(Math.max(0, cueBudgetNanos - (System.nanoTime() - startedAtNanos)));
+    }
+
+    void reserveTimeForFallback(long millis) {
+        if (isLive()) callDeadlineNanos = startedAtNanos + cueBudgetNanos - TimeUnit.MILLISECONDS.toNanos(millis);
+    }
+
     synchronized Call track(Call call) {
         this.call = call;
+        if (isLive()) call.timeout().deadlineNanoTime(callDeadlineNanos);
         if (cancelled) call.cancel();
         return call;
     }
@@ -18,6 +45,7 @@ final class TranslationCancellation {
     synchronized void cancel() {
         cancelled = true;
         if (call != null) call.cancel();
+        notifyAll();
     }
 
     boolean isCancelled() {
@@ -25,6 +53,24 @@ final class TranslationCancellation {
     }
 
     void check() throws InterruptedIOException {
-        if (isCancelled() || Thread.currentThread().isInterrupted()) throw new InterruptedIOException();
+        if (isCancelled() || Thread.currentThread().isInterrupted() || remainingMillis() == 0) throw new InterruptedIOException();
+    }
+
+    synchronized void awaitRetry(long delayMs) throws InterruptedIOException {
+        long startedAt = System.nanoTime();
+        long remainingMs = delayMs;
+        while (remainingMs > 0) {
+            check();
+            long waitMs = Math.min(remainingMs, remainingMillis());
+            if (waitMs == 0) throw new InterruptedIOException();
+            try {
+                wait(waitMs);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                check();
+            }
+            remainingMs = delayMs - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt);
+        }
+        check();
     }
 }

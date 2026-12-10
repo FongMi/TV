@@ -9,7 +9,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.stream.JsonReader;
-import com.google.gson.stream.JsonToken;
 
 import java.io.File;
 import java.io.IOException;
@@ -20,6 +19,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 import okhttp3.Call;
@@ -104,53 +104,30 @@ final class AudioWindowTranslation {
     }
 
     private static List<Caption> readCaptions(List<Caption> source, JsonReader reply, @Nullable Consumer<Caption> progress) throws IOException {
-        Caption[] translated = new Caption[source.size()];
-        int parsed = 0;
-        int published = 0;
-        try {
-            reply.beginObject();
-            while (reply.hasNext()) {
-                int index = captionIndex(reply.nextName(), translated.length);
-                if (translated[index] != null) throw new IOException("Timed caption IDs changed");
-                if (reply.peek() != JsonToken.STRING) throw new IOException("Missing timed caption translation");
-                translated[index] = translatedCaption(source.get(index), reply.nextString());
-                parsed++;
-                if (progress != null) published = publishReadyCaptions(translated, published, progress);
-            }
-            reply.endObject();
-            if (parsed != translated.length || reply.peek() != JsonToken.END_DOCUMENT) throw new IOException("Timed caption IDs changed");
-            return List.of(translated);
-        } catch (IllegalStateException | NumberFormatException error) {
-            throw new IOException("Invalid timed translation response", error);
-        }
-    }
-
-    private static int captionIndex(String id, int count) throws IOException {
-        int number = Integer.parseInt(id);
-        if (number < 1 || number > count || !id.equals(Integer.toString(number))) throw new IOException("Timed caption IDs changed");
-        return number - 1;
-    }
-
-    private static int publishReadyCaptions(Caption[] translated, int next, Consumer<Caption> progress) {
-        while (next < translated.length && translated[next] != null) progress.accept(translated[next++]);
-        return next;
+        BiConsumer<Integer, String> onCaption = progress == null ? null : (index, text) -> progress.accept(withText(source.get(index), text));
+        List<String> texts = NumberedSubtitleTranslations.read(reply, source.size(), onCaption);
+        List<Caption> translated = new ArrayList<>(source.size());
+        for (int index = 0; index < source.size(); index++) translated.add(withText(source.get(index), texts.get(index)));
+        return translated;
     }
 
     private static String makeDialogue(List<Caption> source, List<String> context) {
         JsonArray previous = new JsonArray();
         for (String line : context) previous.add(line);
-        JsonObject segments = new JsonObject();
-        for (int i = 0; i < source.size(); i++) segments.addProperty(Integer.toString(i + 1), source.get(i).text());
         JsonObject dialogue = new JsonObject();
         dialogue.add("previous_dialogue", previous);
-        dialogue.add("segments", segments);
+        dialogue.add("segments", NumberedSubtitleTranslations.segments(source.stream().map(Caption::text).toList()));
         return dialogue.toString();
     }
 
     private static Caption translatedCaption(Caption source, String text) throws IOException {
         String stripped = text.strip();
         if (stripped.isEmpty()) throw new IOException("Missing timed caption translation");
-        return new Caption(source.startMs(), source.endMs(), stripped);
+        return withText(source, stripped);
+    }
+
+    private static Caption withText(Caption source, String text) {
+        return new Caption(source.startMs(), source.endMs(), text);
     }
 
     List<Caption> transcribe(File audio, long startMs, long endMs, TranslationCancellation cancellation,

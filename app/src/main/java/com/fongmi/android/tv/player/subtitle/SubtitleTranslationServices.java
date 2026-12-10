@@ -11,10 +11,13 @@ import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
 import com.fongmi.android.tv.utils.TranslationRetryAfter;
 import com.github.catvod.net.OkHttp;
+import com.google.gson.stream.JsonReader;
 
 import java.io.IOException;
 import java.io.InterruptedIOException;
+import java.io.StringReader;
 import java.net.HttpURLConnection;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -58,7 +61,6 @@ final class SubtitleTranslationServices {
         List<Selection> choices = SubtitleTranslationSetting.getReadyConfigs().stream().map(SubtitleTranslationServices::select).filter(Objects::nonNull).toList();
         if (choices.isEmpty()) throw new SubtitleTranslationProvider.ConfigurationException();
         Selection first = choices.get(0);
-        if (choices.size() == 1) return first;
         return new Selection(new FallbackSubtitleTranslation(choices.stream().map(Selection::provider).toList()), first.cacheId());
     }
 
@@ -122,9 +124,59 @@ final class SubtitleTranslationServices {
 
     private record ApiProvider(Call.Factory calls, Config config, HttpUrl endpoint) implements SubtitleTranslationProvider {
 
+        private static final int DEEPL_BATCH_SIZE = 16;
+        private static final int DEEPL_MAX_BODY_BYTES = 128 * 1024;
+        private static final int GEMINI_BATCH_SIZE = 8;
+
         @Override
         public Service service() {
             return config.service();
+        }
+
+        @Override
+        public int batchSize() {
+            return switch (service()) {
+                case DEEPL -> DEEPL_BATCH_SIZE;
+                case GEMINI -> GEMINI_BATCH_SIZE;
+                default -> 1;
+            };
+        }
+
+        @Override
+        public List<String> translateSegments(List<String> texts, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
+            if (service() == Service.GEMINI && !cancellation.isLive()) return translateGeminiBatch(texts, language, cancellation);
+            if (service() == Service.DEEPL) return translateDeepLBatch(texts, language, cancellation);
+            return SubtitleTranslationProvider.super.translateSegments(texts, language, context, cancellation);
+        }
+
+        private List<String> translateDeepLBatch(List<String> texts, String language, TranslationCancellation cancellation) throws IOException {
+            List<String> translations = new ArrayList<>(texts.size());
+            for (int start = 0; start < texts.size();) {
+                cancellation.check();
+                int end = Math.min(start + DEEPL_BATCH_SIZE, texts.size());
+                Request request = SubtitleTranslationApi.deepL(config.key(), endpoint, texts.subList(start, end), language);
+                while (Objects.requireNonNull(request.body()).contentLength() > DEEPL_MAX_BODY_BYTES) {
+                    if (end - start == 1) throw new IOException("DeepL subtitle exceeds the request size limit");
+                    end = start + (end - start) / 2;
+                    request = SubtitleTranslationApi.deepL(config.key(), endpoint, texts.subList(start, end), language);
+                }
+                int count = end - start;
+                translations.addAll(readResponse(calls, service(), request, cancellation, body -> SubtitleTranslationApi.readDeepL(body.string(), count)));
+                start = end;
+            }
+            return translations;
+        }
+
+        private List<String> translateGeminiBatch(List<String> texts, String language, TranslationCancellation cancellation) throws IOException {
+            List<String> translated = new ArrayList<>(texts.size());
+            for (int start = 0; start < texts.size(); start += GEMINI_BATCH_SIZE) {
+                cancellation.check();
+                List<String> batch = texts.subList(start, Math.min(start + GEMINI_BATCH_SIZE, texts.size()));
+                Request request = SubtitleTranslationApi.geminiBatch(config, endpoint, batch, language);
+                String result = execute(calls, config, endpoint, request, cancellation, null);
+                translated.addAll(NumberedSubtitleTranslations.read(new JsonReader(new StringReader(result)), batch.size(), null));
+            }
+            return translated;
         }
 
         @Override
@@ -144,7 +196,10 @@ final class SubtitleTranslationServices {
     }
 
     private static String cacheId(Config config, HttpUrl endpoint) {
-        String revision = config.service() == Service.GEMINI || SubtitleTranslationApi.usesResponses(config.service(), endpoint) ? "translation-service-v2" : "translation-service-v1";
+        String revision = switch (config.service()) {
+            case DEEPL, GEMINI -> "translation-service-batch-v1";
+            default -> SubtitleTranslationApi.usesResponses(config.service(), endpoint) ? "translation-service-v2" : "translation-service-v1";
+        };
         return SubtitleTranslationCache.hash(revision, config.service().name(), endpoint.toString(), config.getModel(), config.key());
     }
 
@@ -174,26 +229,34 @@ final class SubtitleTranslationServices {
             int status = response.code();
             if (service == Service.CUSTOM) checkCustomResponse(request.url(), response);
             if (isRateLimited(service, response)) throw rateLimited(service, response, rateLimit);
-            if (service.hasKey() && (status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN)) throw new SubtitleTranslationProvider.ConfigurationException(service);
+            boolean accessDenied = status == HttpURLConnection.HTTP_UNAUTHORIZED || status == HttpURLConnection.HTTP_FORBIDDEN;
+            if (accessDenied || service == Service.GEMINI && SubtitleTranslationApi.geminiKeyRejected(response)) throw new SubtitleTranslationProvider.ConfigurationException(service);
             if (!response.isSuccessful()) throw new HttpException(status);
             return reader.read(response.body());
         }
     }
 
     private static SubtitleTranslationProvider.RateLimitedException rateLimited(Service service, Response response, @Nullable AudioTranslationRateLimit rateLimit) {
-        if (rateLimit == null) return new SubtitleTranslationProvider.RateLimitedException();
         long delay = Math.max(TranslationRetryAfter.delayMillis(response.headers()), SubtitleTranslationApi.retryDelayMillis(service, response));
-        return new SubtitleTranslationProvider.RateLimitedException(rateLimit.record(delay));
+        if (rateLimit != null) rateLimit.record(delay);
+        return new SubtitleTranslationProvider.RateLimitedException(delay, true);
     }
 
     private static void checkCustomRateLimit(HttpUrl url, @Nullable AudioTranslationRateLimit rateLimit) throws SubtitleTranslationProvider.RateLimitedException {
         long delay = TranslationRetryAfter.remainingMillis(url);
-        if (delay > 0) throw new SubtitleTranslationProvider.RateLimitedException(rateLimit != null && rateLimit.record(delay));
+        if (delay <= 0) return;
+        if (rateLimit != null) rateLimit.record(delay);
+        throw new SubtitleTranslationProvider.RateLimitedException(delay, false);
     }
 
     static boolean isRecoverableWindowFailure(Exception error) {
         if (error instanceof HttpException http) return http.status == 408 || http.status >= 500 && http.status < 600;
-        return error instanceof IOException && !(error instanceof SubtitleTranslationProvider.ConfigurationException || error instanceof SubtitleTranslationProvider.RateLimitedException || error instanceof CustomServiceException);
+        return error instanceof IOException && !isPermanentFailure(error) && !(error instanceof SubtitleTranslationProvider.RateLimitedException);
+    }
+
+    static boolean isPermanentFailure(Exception error) {
+        if (error instanceof HttpException http) return http.status == HttpURLConnection.HTTP_NOT_FOUND;
+        return error instanceof SubtitleTranslationProvider.ConfigurationException || error instanceof ChatGptSubtitleTranslation.PlanUnavailableException || error instanceof CustomServiceException;
     }
 
     private static void checkCustomResponse(HttpUrl url, Response response) throws CustomServiceException {

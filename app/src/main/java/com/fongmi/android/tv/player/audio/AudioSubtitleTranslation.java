@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.player.audio;
 
 import android.os.Handler;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -15,10 +16,10 @@ import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.audio.TimedPcmBuffer;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.player.TranslationFailureStreak;
 
 import java.util.Objects;
 import java.util.function.Consumer;
-import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 
 import okhttp3.WebSocket;
@@ -35,9 +36,10 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     private final WebSocket.Factory factory;
     private final Handler handler;
     private final Runnable update = this::update;
+    private final TranslationFailureStreak failures = new TranslationFailureStreak();
     @Nullable private AudioTranslationService.Selection selection;
     @Nullable private Consumer<String> subtitle;
-    @Nullable private IntConsumer failure;
+    @Nullable private FailureListener failure;
     @Nullable private Object captureToken;
     @Nullable private TrackSelectionOverride selectedAudio;
     @Nullable private Object selectedAudioPeriod;
@@ -47,8 +49,15 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     @Nullable private RealtimeAudioTranslation session;
     @Nullable private AudioPcmSource.Stream sessionStream;
     private long subtitleOffsetMs;
+    private long retryAtMs;
     private boolean drainingCapture;
+    private boolean sessionSucceeded;
     private String displayed = "";
+
+    public interface FailureListener {
+
+        void onFailure(int message, boolean tryNext);
+    }
 
     public AudioSubtitleTranslation(Player player, AudioPcmSource tap, WebSocket.Factory factory, IntSupplier outputError) {
         this.player = player;
@@ -58,7 +67,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         this.handler = new Handler(player.getApplicationLooper());
     }
 
-    public void start(AudioTranslationService.Selection selection, Consumer<String> subtitle, IntConsumer failure) {
+    public void start(AudioTranslationService.Selection selection, Consumer<String> subtitle, FailureListener failure) {
         stop();
         this.selection = selection;
         this.subtitle = subtitle;
@@ -92,6 +101,8 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         selectedAudio = null;
         selectedAudioPeriod = null;
         sourceItem = null;
+        retryAtMs = 0;
+        failures.reset();
     }
 
     private void stopCapture(String reason) {
@@ -123,9 +134,13 @@ public final class AudioSubtitleTranslation implements Player.Listener {
 
     private void resetSession(String reason) {
         if (drainingCapture) disableCapture();
-        if (session != null) session.close(reason);
+        if (session != null) {
+            recordSessionSuccess(session);
+            session.close(reason);
+        }
         session = null;
         sessionStream = null;
+        sessionSucceeded = false;
         show("");
     }
 
@@ -183,7 +198,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
 
     @Override
     public void onMediaItemTransition(@Nullable MediaItem mediaItem, int reason) {
-        if (requiresSourceLanguage() && mediaItem != null && !isSameSource(mediaItem)) fail(R.string.audio_translation_language_missing);
+        if (requiresSourceLanguage() && mediaItem != null && !isSameSource(mediaItem)) failPlayback(R.string.audio_translation_language_missing, "language");
         else resetSession("media_item");
     }
 
@@ -194,7 +209,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         Object periodUid = getCurrentPeriodUid();
         if (selectedAudio != null && !selectedAudio.equals(next) && player.getPlaybackState() != Player.STATE_ENDED) {
             if (next != null && requiresSourceLanguage()) {
-                fail(R.string.audio_translation_language_missing);
+                failPlayback(R.string.audio_translation_language_missing, "language");
                 return;
             }
             if (Objects.equals(selectedAudioPeriod, periodUid)) awaitNewStream("audio_track");
@@ -224,7 +239,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         int state = player.getPlaybackState();
         if (session != null && session.isFinishing()) {
             updateFinishingSession();
-        } else if (player.getPlayWhenReady() && player.getPlaybackSuppressionReason() == Player.PLAYBACK_SUPPRESSION_REASON_NONE && (state == Player.STATE_BUFFERING || state == Player.STATE_READY)) {
+        } else if (SystemClock.elapsedRealtime() >= retryAtMs && player.getPlayWhenReady() && player.getPlaybackSuppressionReason() == Player.PLAYBACK_SUPPRESSION_REASON_NONE && (state == Player.STATE_BUFFERING || state == Player.STATE_READY)) {
             if (captureToken == null) {
                 captureToken = new Object();
                 if (!tap.capture(captureToken)) {
@@ -240,11 +255,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
 
     private void updateFinishingSession() {
         if (reopenDiscontinuousSession()) return;
-        int error = session.getError();
-        if (error != 0) {
-            fail(error);
-            return;
-        }
+        if (handleSessionFailure()) return;
         boolean finished = session.isFinished();
         String text = session.getSubtitle();
         if (finished && text.isEmpty() && !session.hasPendingSubtitles()) resetSession("finish");
@@ -258,13 +269,41 @@ public final class AudioSubtitleTranslation implements Player.Listener {
             if (output != 0 || !prepareSession()) return;
         }
         if (reopenDiscontinuousSession()) return;
-        int error = session.getError();
-        if (error != 0) {
-            fail(error);
-        } else if (playing) {
+        if (handleSessionFailure()) return;
+        if (playing) {
             session.setPlaybackPositionUs(player.getCurrentPosition() * 1_000);
             show(session.getSubtitle());
         }
+    }
+
+    private boolean handleSessionFailure() {
+        RealtimeAudioTranslation current = Objects.requireNonNull(session);
+        int error = current.getError();
+        recordSessionSuccess(current);
+        if (error == 0) return false;
+        if (current.hasPcmOverflow()) {
+            failPlayback(error, "pcm_overflow");
+        } else if (isConfigurationFailure(error) || !current.wasBlockedByRetryAfter() && failures.recordFailure()) {
+            fail(error, true);
+        } else {
+            long delay = current.retryAfterMs();
+            if (delay > 0) {
+                retryAtMs = SystemClock.elapsedRealtime() + delay;
+                disableCapture();
+            }
+            resetSession("retry_provider");
+        }
+        return true;
+    }
+
+    private static boolean isConfigurationFailure(int error) {
+        return error == R.string.audio_translation_access || error == R.string.translation_custom_endpoint_unavailable || error == R.string.translation_custom_language_unsupported;
+    }
+
+    private void recordSessionSuccess(RealtimeAudioTranslation current) {
+        if (sessionSucceeded || !current.hasReceivedTranslation()) return;
+        sessionSucceeded = true;
+        failures.reset();
     }
 
     private boolean reopenDiscontinuousSession() {
@@ -329,12 +368,12 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     private void failPlayback(int message, String stage) {
         AudioTranslationService.Selection current = selection;
         if (current != null) Log.w(TAG, "mode=audio provider=" + current.service().name() + " stage=" + stage + " failure=playback resource=" + message);
-        fail(message);
+        fail(message, false);
     }
 
-    private void fail(int message) {
-        IntConsumer callback = failure;
+    private void fail(int message, boolean tryNext) {
+        FailureListener callback = failure;
         stop();
-        if (callback != null) callback.accept(message);
+        if (callback != null) callback.onFailure(message, tryNext);
     }
 }
