@@ -26,14 +26,14 @@ final class TranslationServiceOrder {
             S service = find.apply(name);
             if (service != null) order.add(service);
         }
-        if (order.size() < services.length) order.addAll(byName(services, label));
+        if (order.size() < services.length) Arrays.stream(services).sorted(byDisplayName(label)).forEachOrdered(order::add);
         return order.stream();
     }
 
-    private static <S> List<S> byName(S[] services, ToIntFunction<S> label) {
+    static <S> Comparator<S> byDisplayName(ToIntFunction<S> label) {
         Resources resources = App.get().getResources();
         Collator collator = Collator.getInstance(resources.getConfiguration().getLocales().get(0));
-        return Arrays.stream(services).sorted(Comparator.comparing(service -> resources.getString(label.applyAsInt(service)), collator)).toList();
+        return Comparator.comparing(service -> resources.getString(label.applyAsInt(service)), collator);
     }
 
     static <O, S> List<S> byProbeTime(List<O> options, Function<O, S> service, Predicate<O> ready, Map<S, Long> timings) {
