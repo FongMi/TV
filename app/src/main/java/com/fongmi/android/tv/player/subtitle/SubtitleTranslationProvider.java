@@ -22,6 +22,10 @@ interface SubtitleTranslationProvider {
         return 1;
     }
 
+    default boolean supportsDialogueContext() {
+        return false;
+    }
+
     default List<String> translateSegments(List<String> texts, String language, List<String> context, TranslationCancellation cancellation) throws IOException {
         List<String> results = new ArrayList<>(texts.size());
         for (String text : texts) results.add(translate(text, language, cancellation));
@@ -43,14 +47,16 @@ interface SubtitleTranslationProvider {
 
     final class RateLimitedException extends IOException {
 
-        final boolean retryAfterKnown;
+        final long retryDelayMs;
+        final boolean requestAttempted;
 
         RateLimitedException() {
-            this(false);
+            this(-1, true);
         }
 
-        RateLimitedException(boolean retryAfterKnown) {
-            this.retryAfterKnown = retryAfterKnown;
+        RateLimitedException(long retryDelayMs, boolean requestAttempted) {
+            this.retryDelayMs = retryDelayMs;
+            this.requestAttempted = requestAttempted;
         }
     }
 }
