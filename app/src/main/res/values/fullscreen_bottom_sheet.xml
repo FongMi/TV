@@ -1,0 +1,12 @@
+<resources>
+
+    <style name="ThemeOverlay.FullscreenBottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/FullscreenBottomSheet</item>
+    </style>
+
+    <style name="FullscreenBottomSheet" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="android:paddingBottom">0dp</item>
+        <item name="paddingBottomSystemWindowInsets">false</item>
+    </style>
+
+</resources>

@@ -1,6 +1,9 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.graphics.Paint;
+import android.util.TypedValue;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -43,11 +46,12 @@ public class EpisodeListDialog extends BaseSideSheetDialog implements EpisodeAda
     }
 
     @Override
-    protected int getWidth() {
-        int minWidth = ResUtil.dp2px(200);
-        int maxWidth = ResUtil.getScreenWidth() / 3;
-        for (Episode item : episodes) minWidth = Math.max(minWidth, ResUtil.getTextWidth(item.getName(), 14));
-        return Math.min(minWidth, maxWidth);
+    protected int getWidth(View host) {
+        int minWidth = ResUtil.dp2px(host.getContext(), 200);
+        Paint paint = new Paint();
+        paint.setTextSize((int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14, host.getResources().getDisplayMetrics()));
+        for (Episode item : episodes) minWidth = Math.max(minWidth, (int) paint.measureText(item.getName()));
+        return Math.min(minWidth, host.getWidth() / 3);
     }
 
     @Override

@@ -110,6 +110,6 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
     public void onStart() {
         super.onStart();
         if (adapter.getItemCount() == 0) dismiss();
-        else if (ResUtil.isLand(requireContext())) setWidth(0.5f);
+        else setLandscapeWidth(0.5f);
     }
 }

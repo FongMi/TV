@@ -18,7 +18,6 @@ import androidx.viewbinding.ViewBinding;
 import com.fongmi.android.tv.databinding.DialogPlaybackContentBinding;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
-import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.Objects;
 
@@ -78,8 +77,8 @@ public final class PlaybackContentDialog {
         }
 
         @Override
-        protected int getMaxHeight() {
-            return ResUtil.getScreenHeight() / 2;
+        protected boolean limitsHeightToHalf() {
+            return true;
         }
 
         @Override
@@ -120,11 +119,6 @@ public final class PlaybackContentDialog {
 
         private DialogPlaybackContentBinding binding;
         private PlaybackContentPanel panel;
-
-        @Override
-        protected int getWidth() {
-            return PlaybackDialog.getSideSheetWidth();
-        }
 
         @Override
         protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
