@@ -109,7 +109,7 @@ public final class SubtitleServiceSetting {
 
         private boolean isTokenValid(String token) {
             if (needsToken && token.isEmpty()) return false;
-            if (this == OPENSUBTITLES || this == SUBSOURCE) return token.chars().allMatch(value -> value >= 32 && value < 127);
+            if (this == ASSRT || this == OPENSUBTITLES || this == SUBSOURCE) return token.chars().allMatch(value -> value >= 32 && value < 127);
             return true;
         }
     }

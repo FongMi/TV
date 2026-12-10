@@ -19,6 +19,10 @@ record SubtitleRequest<T>(Request request, ApiCallback.Parser<T> parser) {
     }
 
     static void checkResponse(Response response) throws IOException {
-        if (!response.isSuccessful()) throw new IOException("HTTP " + response.code() + " " + response.message());
+        if (!response.isSuccessful()) throw httpError(response);
+    }
+
+    static IOException httpError(Response response) {
+        return new IOException("HTTP " + response.code() + " " + response.message());
     }
 }
