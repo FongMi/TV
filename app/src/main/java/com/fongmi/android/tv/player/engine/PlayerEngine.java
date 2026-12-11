@@ -17,11 +17,12 @@ import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Consumer;
 import androidx.media3.common.util.NullableType;
+import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
+import androidx.media3.exoplayer.text.SideloadedSubtitlePlayer;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.ui.PlayerView;
 
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.media.PlaySpec;
@@ -186,18 +187,12 @@ public interface PlayerEngine {
         return null;
     }
 
-    default boolean canAddTranslatedSubtitle() {
-        return false;
+    default SideloadedSubtitleSupport getSubtitleAdditionSupport(boolean select) {
+        return getPlayer() instanceof SideloadedSubtitlePlayer player ? player.getSubtitleAdditionSupport(select) : SideloadedSubtitleSupport.UNAVAILABLE;
     }
 
-    boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted);
-
-    SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted);
-
-    enum SubtitleAddition {
-        SUBMITTED,
-        MEDIA_ITEM_CONFIGURATION,
-        REJECTED
+    default boolean addSubtitleTrack(MediaItem.SubtitleConfiguration subtitle, boolean select, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
+        return getPlayer() instanceof SideloadedSubtitlePlayer player && player.addSubtitleTrack(subtitle, select, onCompleted);
     }
 
     default void cancelPendingSubtitleSelection() {
