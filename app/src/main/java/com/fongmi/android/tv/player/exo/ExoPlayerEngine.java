@@ -33,6 +33,7 @@ import androidx.media3.exoplayer.iso.IsoDiscPreparation;
 import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
 import androidx.media3.exoplayer.source.EndTrimMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
 import androidx.media3.exoplayer.source.preload.PreloadedMediaItemQueue;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.exoplayer.util.EventLogger;
@@ -40,7 +41,6 @@ import androidx.media3.ui.PlayerView;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
@@ -316,35 +316,20 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     @Override
-    public SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted) {
-        int state = player.getPlaybackState();
-        if (navigation.isStarted() || (state != Player.STATE_READY && state != Player.STATE_BUFFERING)) return SubtitleAddition.REJECTED;
-        return switch (player.getSideloadedSubtitleSupport()) {
-            case DYNAMIC_ADDITION -> addSideloadedSubtitle(sub, onCompleted);
-            case MEDIA_ITEM_CONFIGURATION -> SubtitleAddition.MEDIA_ITEM_CONFIGURATION;
-            case UNAVAILABLE -> SubtitleAddition.REJECTED;
-        };
+    public SideloadedSubtitleSupport getSubtitleAdditionSupport(boolean select) {
+        return navigation.isStarted() ? SideloadedSubtitleSupport.UNAVAILABLE : player.getSubtitleAdditionSupport(select);
     }
 
-    private SubtitleAddition addSideloadedSubtitle(Sub sub, Consumer<Boolean> onCompleted) {
-        MediaItem.SubtitleConfiguration subtitle = MediaItemFactory.buildSubConfig(sub, C.SELECTION_FLAG_AUTOSELECT);
-        return player.addSideloadedSubtitle(subtitle, true, true, group -> onCompleted.accept(group != null)) ? SubtitleAddition.SUBMITTED : SubtitleAddition.REJECTED;
+    @Override
+    public boolean addSubtitleTrack(MediaItem.SubtitleConfiguration subtitle, boolean select, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
+        if (navigation.isStarted()) return false;
+        if (select) subtitle = subtitle.buildUpon().setSelectionFlags(C.SELECTION_FLAG_AUTOSELECT).build();
+        return player.addSubtitleTrack(subtitle, select, onCompleted);
     }
 
     @Override
     public void cancelPendingSubtitleSelection() {
         player.cancelPendingSideloadedSubtitleSelection();
-    }
-
-    @Override
-    public boolean canAddTranslatedSubtitle() {
-        int state = player.getPlaybackState();
-        return !navigation.isStarted() && (state == Player.STATE_READY || state == Player.STATE_BUFFERING) && player.isCurrentMediaItemSeekable() && !player.isCurrentMediaItemLive() && player.canAddSideloadedSubtitle();
-    }
-
-    @Override
-    public boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
-        return player.addSideloadedSubtitle(subtitle, false, group -> onCompleted.accept(group == null ? null : new TrackSelectionOverride(group, 0)));
     }
 
     @Override
