@@ -112,8 +112,11 @@ public interface PlayerEngine {
     }
 
     @Nullable
-    default PlaySpec consumePreload(MediaItem mediaItem) {
+    default PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position) {
         return null;
+    }
+
+    record PreloadTransition(PlaySpec spec, long previousPositionMs, long previousDurationMs) {
     }
 
     default boolean seekToNext() {

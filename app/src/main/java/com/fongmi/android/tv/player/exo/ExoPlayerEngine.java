@@ -63,7 +63,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private final ExoPlayerEffect effect;
     private final ExoDiskPreload preload;
     private final ExoPlayer player;
-    private final PreloadedMediaItemQueue preloadQueue;
     private final AudioSubtitleTranslation audioTranslation;
     private final CapturingAudioProcessor translationTap;
     private final IsoNavigationPlayerController navigation;
@@ -87,7 +86,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         this.translationTap = new CapturingAudioProcessor(effect.getAudioProcessor());
         this.session = new ExoPlayerSession(translationTap, priorityTaskManager);
         this.player = session.player();
-        this.preloadQueue = new PreloadedMediaItemQueue(player);
         this.translationTap.bindToPlayer(player);
         this.audioTranslation = new AudioSubtitleTranslation(player, new BufferedPlaybackPcmCapture(translationTap), translationSocket, this::getAudioTranslationOutputError);
         this.navigation = new IsoNavigationPlayerController(player);
@@ -275,7 +273,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
         cancelPendingSubtitleSelection();
-        clearPreloadQueue();
+        preloadSpec = null;
         MediaItem item = MediaItemFactory.from(spec);
         MediaSource source = navigation.prepareMediaSource(App.get(),
                 session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
@@ -351,8 +349,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void setEnding(long endingMs) {
+        session.nextPreload().setEndTrimDurationMs(endingMs);
         if (endingSource != null) endingSource.setEndTrimDurationMs(endingMs);
-        preloadQueue.setEndTrimDurationMs(endingMs);
     }
 
     @Override
@@ -367,66 +365,53 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {
-        if (navigation.isStarted() || player.getMediaItemCount() == 0 || player.getPlaybackState() == Player.STATE_IDLE || player.isCurrentMediaItemLive()) return false;
+        if (navigation.isStarted() || player.getMediaItemCount() == 0 || player.isCurrentMediaItemLive()) return false;
         MediaItem item = MediaItemFactory.from(spec);
         if (IsoDiscPreparation.isIso(item)) return false;
-        preloadQueue.expect(item);
         preloadSpec = spec;
-        session.preload(item, startPositionMs, source -> onPreloadReady(item, source, startPositionMs), () -> onPreloadError(item, onError));
+        session.preload(item, startPositionMs, spec.getEnding(), () -> onPreloadError(onError));
         return true;
     }
 
-    private void onPreloadReady(MediaItem item, MediaSource source, long startPositionMs) {
-        if (preloadQueue.isExpected(item)) preloadQueue.enqueue(item, source, startPositionMs, preloadSpec.getEnding());
-    }
-
-    private void onPreloadError(MediaItem item, Runnable onError) {
-        if (!preloadQueue.isExpected(item)) return;
-        clearPreload();
+    private void onPreloadError(Runnable onError) {
+        preloadSpec = null;
         onError.run();
     }
 
     @Override
     public boolean seekToNext() {
-        return preloadQueue.seekToNext();
+        return session.nextPreload().seekToNext();
     }
 
     public boolean updatePreloadedStartPosition(long positionMs) {
-        return preloadQueue.setDefaultPositionMs(positionMs);
+        return session.nextPreload().setDefaultPositionMs(positionMs);
     }
 
     @Override
     @Nullable
-    public PlaySpec consumePreload(MediaItem item) {
-        EndTrimMediaSource consumed = preloadQueue.consume(item);
-        if (consumed == null) return null;
+    public PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position) {
+        PreloadedMediaItemQueue.Transition transition = session.nextPreload().consume(previousPosition, position, endingSource);
+        if (transition == null) return null;
         PlaySpec spec = preloadSpec;
-        cancelPendingSubtitleSelection();
-        endingSource = consumed;
+        endingSource = transition.source;
         preloadSpec = null;
-        session.detachPreload();
         prepareForNewMedia();
         effect.applyAudioEffect();
-        preload.start(player, item);
+        preload.start(player, transition.source.getMediaItem());
         int index = player.getCurrentMediaItemIndex();
         if (index > 0) player.removeMediaItems(0, index);
-        return spec;
+        return new PreloadTransition(spec, transition.previousPositionMs, transition.previousDurationMs);
     }
 
     @Override
     public void clearPreload() {
-        clearPreloadQueue();
+        preloadSpec = null;
         session.clearPreload();
     }
 
     @Override
     public void onTrackRestoreRequested() {
         session.onTrackRestoreRequested();
-    }
-
-    private void clearPreloadQueue() {
-        preloadSpec = null;
-        preloadQueue.clear();
     }
 
     @Override

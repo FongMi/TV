@@ -245,7 +245,6 @@ public class VodPlaybackController {
 
     private void startPlayback(Result result, long startPositionMs, Episode episode) {
         MediaMetadata metadata = publishPlaybackMetadata(episode);
-        host.setPlaybackEnding(state.getHistory() == null ? 0 : state.getHistory().getEnding());
         host.startPlayback(result, state.isUseParse(), startPositionMs, metadata);
     }
 
@@ -491,21 +490,19 @@ public class VodPlaybackController {
         if (request == null) return;
         preloader.onTimeChanged();
         History history = currentHistory();
-        host.setPlaybackEnding(history == null ? 0 : history.getEnding());
         historyPolicy.updateProgress(history, time, position, duration);
         if (history != null && duration > 0 && history.getEnding() > 0 && history.getEnding() + position >= duration) {
-            skipEnding(history, duration, request);
+            skipUnmanagedEnding(history, duration, request);
             return;
         }
         manualEndingTriggered = false;
         skipSegment(history, position, duration, request);
     }
 
-    private void skipEnding(History history, long duration, VodPlayRequest request) {
-        if (!host.isPlaybackEndingManaged() && !manualEndingTriggered) {
-            boolean triggered = skipToEnd(history, duration);
-            if (state.getPlayingRequest() == request) manualEndingTriggered = triggered;
-        }
+    private void skipUnmanagedEnding(History history, long duration, VodPlayRequest request) {
+        if (host.isPlaybackEndingManaged() || manualEndingTriggered) return;
+        boolean triggered = skipToEnd(history, duration);
+        if (state.getPlayingRequest() == request) manualEndingTriggered = triggered;
     }
 
     private void skipSegment(History history, long position, long duration, VodPlayRequest request) {
