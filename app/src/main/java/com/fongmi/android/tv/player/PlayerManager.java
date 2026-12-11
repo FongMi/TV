@@ -20,7 +20,6 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.common.PlayerTransferState.PlaybackSettings;
-import androidx.media3.common.Timeline;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.text.SubtitleContent;
@@ -119,8 +118,7 @@ public class PlayerManager implements ParseCallback {
     private long audioSubtitleOffsetMs;
     private final LiveSubtitleOverlay liveSubtitleOverlay = new LiveSubtitleOverlay();
     @Nullable private LiveBitmapTranslation liveBitmapTranslation;
-    private PendingPreload pendingPreload;
-    private PendingPreload queuedPreload;
+    private PreloadRequest preloadRequest;
     @Nullable private AudioLanguageChoice audioLanguageChoice;
     private PlayerEngine engine;
     private ParseJob parseJob;
@@ -561,8 +559,7 @@ public class PlayerManager implements ParseCallback {
 
     public void setEnding(long endingMs) {
         if (spec != null) spec.setEnding(endingMs);
-        if (pendingPreload != null) pendingPreload.spec().setEnding(endingMs);
-        if (queuedPreload != null) queuedPreload.spec().setEnding(endingMs);
+        if (preloadRequest != null) preloadRequest.spec().setEnding(endingMs);
         if (engine != null) engine.setEnding(endingMs);
     }
 
@@ -1525,8 +1522,7 @@ public class PlayerManager implements ParseCallback {
     private void stopPlayback() {
         timeshift.clear();
         endSpeedPress();
-        pendingPreload = null;
-        queuedPreload = null;
+        preloadRequest = null;
         engine.stop();
         stopParse();
     }
@@ -1612,23 +1608,22 @@ public class PlayerManager implements ParseCallback {
     public boolean preload(PlaySpec spec, long startPositionMs, Object tag) {
         if (!canPreloadNext() || spec == null || !PlayerEngineFactory.canPreload(engine, spec)) return false;
         clearPreload();
-        PendingPreload preload = new PendingPreload(spec.checkUa(), Math.max(0, startPositionMs), tag);
-        pendingPreload = preload;
-        startPreloadIfReady();
-        return pendingPreload == preload || queuedPreload == preload;
+        PreloadRequest request = new PreloadRequest(spec.checkUa(), tag);
+        preloadRequest = request;
+        if (!engine.preload(request.spec(), Math.max(0, startPositionMs), () -> onPreloadError(request))) onPreloadError(request);
+        return preloadRequest == request;
     }
 
     public boolean seekToPreloaded(Object tag) {
-        return queuedPreload != null && queuedPreload.tag() == tag && engine.seekToNext();
+        return preloadRequest != null && preloadRequest.tag() == tag && engine.seekToNext();
     }
 
     public boolean updatePreloadedStartPosition(Object tag, long positionMs) {
-        return queuedPreload != null && queuedPreload.tag() == tag && engine instanceof ExoPlayerEngine exo && exo.updatePreloadedStartPosition(positionMs);
+        return preloadRequest != null && preloadRequest.tag() == tag && engine instanceof ExoPlayerEngine exo && exo.updatePreloadedStartPosition(positionMs);
     }
 
     public void clearPreload() {
-        pendingPreload = null;
-        queuedPreload = null;
+        preloadRequest = null;
         if (engine != null) engine.clearPreload();
     }
 
@@ -1816,8 +1811,7 @@ public class PlayerManager implements ParseCallback {
         if (newContent) setDanmakuConfig(DanmakuSetting.getConfig());
         beginPlaybackAttempt(newMedia);
         if (newMedia) engine.prepareForNewMedia();
-        pendingPreload = null;
-        queuedPreload = null;
+        preloadRequest = null;
         initTrack = false;
         trackSelectionRestorer.clear();
     }
@@ -1867,20 +1861,12 @@ public class PlayerManager implements ParseCallback {
         Notify.show(R.string.error_play_url);
     }
 
-    private void startPreloadIfReady() {
-        PendingPreload preload = pendingPreload;
-        if (preload == null || player.getPlaybackState() != Player.STATE_READY) return;
-        pendingPreload = null;
-        queuedPreload = preload;
-        if (!engine.preload(preload.spec(), preload.startPositionMs(), () -> onPreloadError(preload))) onPreloadError(preload);
-    }
-
     private void refreshPreloadAudioSelection() {
         if (engine instanceof ExoPlayerEngine exo) exo.updatePreloadAudioPreference();
     }
 
-    private void onPreloadError(PendingPreload preload) {
-        if (pendingPreload != preload && queuedPreload != preload) return;
+    private void onPreloadError(PreloadRequest preload) {
+        if (preloadRequest != preload) return;
         clearPreload();
         callback.onPreloadError(preload.tag());
     }
@@ -1969,7 +1955,7 @@ public class PlayerManager implements ParseCallback {
         void onDanmakuSent(String text);
     }
 
-    private record PendingPreload(PlaySpec spec, long startPositionMs, Object tag) {
+    private record PreloadRequest(PlaySpec spec, Object tag) {
     }
 
     private final class LiveTextTranslation implements Player.Listener {
@@ -2168,26 +2154,17 @@ public class PlayerManager implements ParseCallback {
         trackSelectionRestorer.cancel(type, role == Track.ROLE_SECONDARY);
     }
 
-    private long getPreviousDuration(int mediaItemIndex) {
-        Timeline timeline = player.getCurrentTimeline();
-        long duration = mediaItemIndex >= 0 && mediaItemIndex < timeline.getWindowCount()
-                ? timeline.getWindow(mediaItemIndex, new Timeline.Window()).getDurationMs() : C.TIME_UNSET;
-        long originalDuration = engine.getOriginalDurationMs();
-        if (originalDuration != C.TIME_UNSET) duration = originalDuration;
-        return duration;
-    }
-
-    private void applyPreloadTransition(PendingPreload preload, PlaySpec next, long oldPositionMs, long duration) {
-        queuedPreload = null;
+    private void applyPreloadTransition(PreloadRequest preload, PlayerEngine.PreloadTransition transition) {
+        preloadRequest = null;
         rememberAudioTranslationForEpisode();
-        spec = next;
+        spec = transition.spec();
         retainSubtitlePublications();
         beginPlaybackAttempt(true);
         endSpeedPress();
         initTrack = false;
         trackSelectionRestorer.clear();
         reset();
-        callback.onPreloadTransition(preload.tag(), oldPositionMs, duration);
+        callback.onPreloadTransition(preload.tag(), transition.previousPositionMs(), transition.previousDurationMs());
         notifyDanmakuSourceChanged();
         if (!player.getCurrentTracks().isEmpty()) {
             initTrack = true;
@@ -2235,12 +2212,11 @@ public class PlayerManager implements ParseCallback {
 
         @Override
         public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
-            PendingPreload preload = queuedPreload;
-            if (preload == null || newPosition.mediaItem == null) return;
-            long duration = getPreviousDuration(oldPosition.mediaItemIndex);
-            PlaySpec next = engine.consumePreload(newPosition.mediaItem);
-            if (next != preload.spec()) return;
-            applyPreloadTransition(preload, next, oldPosition.contentPositionMs, duration);
+            PreloadRequest preload = preloadRequest;
+            if (preload == null) return;
+            PlayerEngine.PreloadTransition transition = engine.consumePreload(oldPosition, newPosition);
+            if (transition == null || transition.spec() != preload.spec()) return;
+            applyPreloadTransition(preload, transition);
         }
 
         @Override
@@ -2253,7 +2229,6 @@ public class PlayerManager implements ParseCallback {
                 refreshAttempted = false;
                 MediaItem item = player.getCurrentMediaItem();
                 if (item != null && spec != null && Objects.equals(item.mediaId, spec.getKey())) retainSubtitlePublications();
-                startPreloadIfReady();
             }
         }
 
