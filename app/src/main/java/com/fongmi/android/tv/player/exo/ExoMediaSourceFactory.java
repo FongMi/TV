@@ -58,14 +58,16 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     private final DefaultMediaSourceFactory defaultMediaSourceFactory;
     private final LibassPlaybackSession libassPlaybackSession;
     private final SubtitleTranscriptSession subtitleTranscriptSession;
+    private LoadErrorHandlingPolicy loadErrorHandlingPolicy;
 
-    private ExoMediaSourceFactory(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession) {
+    private ExoMediaSourceFactory(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession, LoadErrorHandlingPolicy loadErrorHandlingPolicy) {
         this.libassPlaybackSession = libassPlaybackSession;
         this.subtitleTranscriptSession = subtitleTranscriptSession;
+        this.loadErrorHandlingPolicy = loadErrorHandlingPolicy;
         this.defaultMediaSourceFactory = new DefaultMediaSourceFactory(App.get(), createDefaultExtractorsFactory());
     }
 
-    static MediaSourceFactorySupplier supplier(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession) {
+    static MediaSourceFactorySupplier supplier(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession, LoadErrorHandlingPolicy loadErrorHandlingPolicy) {
         return new MediaSourceFactorySupplier() {
             @NonNull
             @Override
@@ -81,7 +83,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
 
             @Override
             public MediaSource.Factory get() {
-                return new ExoMediaSourceFactory(libassPlaybackSession, subtitleTranscriptSession);
+                return new ExoMediaSourceFactory(libassPlaybackSession, subtitleTranscriptSession, loadErrorHandlingPolicy);
             }
         };
     }
@@ -149,6 +151,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     @NonNull
     @Override
     public MediaSource.Factory setLoadErrorHandlingPolicy(@NonNull LoadErrorHandlingPolicy loadErrorHandlingPolicy) {
+        this.loadErrorHandlingPolicy = loadErrorHandlingPolicy;
         return this;
     }
 
@@ -195,6 +198,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);
         boolean live = Integer.valueOf(MediaMetadata.MEDIA_TYPE_TV_CHANNEL).equals(mediaItem.mediaMetadata.mediaType);
         MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
+                .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
                 .setProgressiveLiveEnabled(live)
                 .setSubtitleParserFactory(subtitleParserFactory)
                 .enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);

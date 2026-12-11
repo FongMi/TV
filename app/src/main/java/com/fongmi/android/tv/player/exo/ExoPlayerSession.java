@@ -2,7 +2,6 @@ package com.fongmi.android.tv.player.exo;
 
 import android.util.Log;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.DolbyVisionOutputPolicy;
@@ -12,7 +11,6 @@ import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.audio.AudioProcessor;
-import androidx.media3.common.util.Consumer;
 import androidx.media3.common.util.NullableType;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.DecoderManager;
@@ -23,8 +21,9 @@ import androidx.media3.exoplayer.libass.LibassPlaybackSession;
 import androidx.media3.exoplayer.libass.LibassSubtitleController;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.preload.DefaultPreloadManager;
+import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier;
+import androidx.media3.exoplayer.source.preload.NextMediaItemPreload;
 import androidx.media3.exoplayer.source.preload.PreloadException;
-import androidx.media3.exoplayer.source.preload.PreloadManagerListener;
 import androidx.media3.exoplayer.text.SecondaryTextOutput;
 import androidx.media3.exoplayer.text.SubtitleTranscriptSession;
 import androidx.media3.exoplayer.trackselection.DecodeTrackSelector;
@@ -32,6 +31,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 import androidx.media3.exoplayer.trackselection.PreloadAudioTrackSelection;
 import androidx.media3.exoplayer.trackselection.SecondaryTextTrackSelector;
 import androidx.media3.exoplayer.trackselection.TrackSelector;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.Track;
@@ -63,7 +63,9 @@ final class ExoPlayerSession {
     private final LibassSubtitleController libassSubtitleController;
     private final LibassPlaybackSession libassPlaybackSession;
     private final SubtitleTranscriptSession subtitleTranscriptSession;
+    private final MediaSourceFactorySupplier mediaSourceFactorySupplier;
     private final DefaultPreloadManager preloadManager;
+    private final NextMediaItemPreload nextPreload;
     private final PreloadAudioTrackSelection preloadAudioSelection = new PreloadAudioTrackSelection();
     private final List<DecodeTrackSelector> trackSelectors = new ArrayList<>(2);
     private boolean audioPassThrough;
@@ -72,9 +74,6 @@ final class ExoPlayerSession {
     private final int initialMotionFps;
     private final ExoPlayer player;
     private final FfmpegMotionInterpolationController motionController;
-
-    @Nullable
-    private PreloadRequest preloadRequest;
 
     ExoPlayerSession(AudioProcessor audioProcessor, PriorityTaskManager priorityTaskManager) {
         this.audioPassThrough = OutputSetting.isAudioPassThrough();
@@ -90,10 +89,11 @@ final class ExoPlayerSession {
         this.libassPlaybackSession = createLibassPlaybackSession();
         this.subtitleTranscriptSession = new SubtitleTranscriptSession();
         this.subtitleTranscriptSession.setLoader(new SubtitleFileContent());
+        this.mediaSourceFactorySupplier = ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession, new DefaultLoadErrorHandlingPolicy());
         DefaultPreloadManager.Builder builder = createPreloadManagerBuilder(audioProcessor, secondaryTextTrackSelectorFactory, secondaryTextOutput);
         this.preloadManager = builder.build();
-        this.preloadManager.addListener(new PreloadListener());
         this.player = ExoUtil.buildPlayer(builder, priorityTaskManager);
+        this.nextPreload = new NextMediaItemPreload(player, preloadManager, this::onPreloadStarted, this::onPreloadRemoved);
         this.motionController = new FfmpegMotionInterpolationController(player);
         this.subtitleTranscriptSession.setPlayer(player);
         this.decoderManager.attach(player);
@@ -182,20 +182,35 @@ final class ExoPlayerSession {
         else if (trackType == C.TRACK_TYPE_VIDEO) decoderManager.selectVideoDecoder(mode);
     }
 
-    void preload(MediaItem mediaItem, long startPositionMs, Consumer<MediaSource> onReady, Runnable onError) {
-        PreloadRequest request = new PreloadRequest(mediaItem, Math.max(0, startPositionMs), onReady, onError);
-        clearPreload();
+    void preload(MediaItem mediaItem, long startPositionMs, long endingMs, Runnable onError) {
+        preloadAudioSelection.clear();
+        nextPreload.preload(mediaItem, startPositionMs, endingMs, error -> onPreloadError(error, onError));
+    }
+
+    NextMediaItemPreload nextPreload() {
+        return nextPreload;
+    }
+
+    private void onPreloadStarted(MediaItem mediaItem) {
         preloadAudioSelection.set(mediaItem, findAudioPreference(mediaItem));
-        preloadRequest = request;
         libassPlaybackSession.setPreloadMediaItem(mediaItem);
         subtitleTranscriptSession.setPreloadMediaItem(mediaItem);
-        preloadManager.add(request.mediaItem(), 0);
-        preloadManager.invalidate();
+    }
+
+    private void onPreloadRemoved() {
+        subtitleTranscriptSession.setPreloadMediaItem(null);
+        libassPlaybackSession.setPreloadMediaItem(null);
+    }
+
+    private void onPreloadError(PreloadException error, Runnable onError) {
+        Log.w(TAG, "Preload failed", error);
+        preloadAudioSelection.clear();
+        onError.run();
     }
 
     void updatePreloadAudioPreference() {
-        PreloadRequest request = preloadRequest;
-        if (request != null) preloadAudioSelection.update(request.mediaItem(), findAudioPreference(request.mediaItem()));
+        MediaItem item = nextPreload.getRegisteredMediaItem();
+        if (item != null) preloadAudioSelection.update(item, findAudioPreference(item));
     }
 
     @Nullable
@@ -204,34 +219,16 @@ final class ExoPlayerSession {
         return track == null ? null : tracks -> TrackUtil.findRestorationOverride(tracks, track);
     }
 
-    @Nullable
-    private MediaSource usePreloadedMediaSource(MediaItem mediaItem) {
-        PreloadRequest request = preloadRequest;
-        if (request != null && mediaItem.equals(request.mediaItem())) return preloadManager.getMediaSource(request.mediaItem());
-        clearPreload();
-        return null;
-    }
-
     MediaSource createMediaSource(MediaItem mediaItem) {
         preloadAudioSelection.clear();
-        MediaSource preloaded = usePreloadedMediaSource(mediaItem);
-        return preloaded != null ? preloaded
-                : ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession)
-                .get().createMediaSource(mediaItem);
+        MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem);
+        if (preloaded != null) return preloaded;
+        return mediaSourceFactorySupplier.get().createMediaSource(mediaItem);
     }
 
     void clearPreload() {
         preloadAudioSelection.clear();
-        detachPreload();
-    }
-
-    void detachPreload() {
-        PreloadRequest request = preloadRequest;
-        subtitleTranscriptSession.setPreloadMediaItem(null);
-        libassPlaybackSession.setPreloadMediaItem(null);
-        if (request == null) return;
-        preloadRequest = null;
-        preloadManager.remove(request.mediaItem());
+        nextPreload.clear();
     }
 
     void onTrackRestoreRequested() {
@@ -239,7 +236,7 @@ final class ExoPlayerSession {
     }
 
     void release() {
-        preloadRequest = null;
+        nextPreload.release();
         motionController.release();
         libassSubtitleController.close();
         subtitleTranscriptSession.close();
@@ -249,12 +246,8 @@ final class ExoPlayerSession {
         libassPlaybackSession.close();
     }
 
-    private long getPreloadStartPositionMs() {
-        return preloadRequest == null ? 0 : preloadRequest.startPositionMs();
-    }
-
     private DefaultPreloadManager.Builder createPreloadManagerBuilder(AudioProcessor audioProcessor, SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory, SecondaryTextOutput secondaryTextOutput) {
-        return new DefaultPreloadManager.Builder(App.get(), ignored -> DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(getPreloadStartPositionMs(), PRELOAD_DURATION_MS)).setMediaSourceFactorySupplier(ExoMediaSourceFactory.supplier(libassPlaybackSession, subtitleTranscriptSession)).setRenderersFactory(ExoUtil.buildRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, decoderManager, initialMotionFps, decoderPrewarmingEnabled)).setTrackSelectorFactory(secondaryTextTrackSelectorFactory).setLoadControl(ExoUtil.buildLoadControl(MAX_PRELOAD_BUFFER_BYTES));
+        return new DefaultPreloadManager.Builder(App.get(), ignored -> DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(nextPreload.getStartPositionMs(), PRELOAD_DURATION_MS)).setMediaSourceFactorySupplier(mediaSourceFactorySupplier).setRenderersFactory(ExoUtil.buildRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, decoderManager, initialMotionFps, decoderPrewarmingEnabled)).setTrackSelectorFactory(secondaryTextTrackSelectorFactory).setLoadControl(ExoUtil.buildLoadControl(MAX_PRELOAD_BUFFER_BYTES));
     }
 
     private static LibassPlaybackSession createLibassPlaybackSession() {
@@ -265,40 +258,6 @@ final class ExoPlayerSession {
         String fontsDirectory = ExternalFont.getDirectory().getAbsolutePath();
         LibassConfiguration configuration = new LibassConfiguration.Builder().setFontConfig(fontConfigPath).setFontsDirectory(fontsDirectory).setDefaultFontFamily(fontFamily).setMaximumRenderPixels(LIBASS_MAX_RENDER_PIXELS).setMaximumGlyphCount(LIBASS_MAX_GLYPH_COUNT).setMaximumBitmapCacheSizeMb(LIBASS_MAX_BITMAP_CACHE_SIZE_MB).build();
         return new LibassPlaybackSession(configuration);
-    }
-
-    private final class PreloadListener implements PreloadManagerListener {
-
-        @Override
-        public void onCompleted(@NonNull MediaItem mediaItem) {
-            onPreloadReady(mediaItem);
-        }
-
-        @Override
-        public void onPreloadPaused(@NonNull MediaItem mediaItem) {
-            onPreloadReady(mediaItem);
-        }
-
-        private void onPreloadReady(MediaItem mediaItem) {
-            PreloadRequest request = preloadRequest;
-            if (request == null || !mediaItem.equals(request.mediaItem())) return;
-            MediaSource source = preloadManager.getMediaSource(request.mediaItem());
-            if (source == null) return;
-            Log.d(TAG, "Preload ready");
-            request.onReady().accept(source);
-        }
-
-        @Override
-        public void onError(PreloadException exception) {
-            PreloadRequest request = preloadRequest;
-            if (request == null || !exception.mediaItem.equals(request.mediaItem())) return;
-            Log.w(TAG, "Preload failed", exception);
-            clearPreload();
-            request.onError().run();
-        }
-    }
-
-    private record PreloadRequest(MediaItem mediaItem, long startPositionMs, Consumer<MediaSource> onReady, Runnable onError) {
     }
 
 }
