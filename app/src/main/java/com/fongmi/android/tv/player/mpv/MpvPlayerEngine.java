@@ -20,7 +20,6 @@ import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Consumer;
-import androidx.media3.common.util.NullableType;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.mpvplayer.MpvEdl;
@@ -32,7 +31,6 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
-import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
@@ -332,17 +330,6 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     @Override
-    public boolean canAddTranslatedSubtitle() {
-        int state = player.getPlaybackState();
-        return (state == Player.STATE_READY || state == Player.STATE_BUFFERING) && player.canAddSubtitle();
-    }
-
-    @Override
-    public boolean addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
-        return player.addSubtitleUnselected(subtitle, onCompleted);
-    }
-
-    @Override
     public void setEnding(long endingMs) {
         player.setEndTrimDurationMs(endingMs);
     }
@@ -355,13 +342,6 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public long getOriginalDurationMs() {
         return player.getUntrimmedDurationMs();
-    }
-
-    @Override
-    public SubtitleAddition addSubtitle(Sub sub, Consumer<Boolean> onCompleted) {
-        int state = player.getPlaybackState();
-        if (state != Player.STATE_READY && state != Player.STATE_BUFFERING) return SubtitleAddition.REJECTED;
-        return player.addSubtitle(MediaItemFactory.buildSubConfig(sub), selection -> onCompleted.accept(selection != null)) ? SubtitleAddition.SUBMITTED : SubtitleAddition.REJECTED;
     }
 
     @Override

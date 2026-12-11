@@ -101,7 +101,7 @@ public final class MediaItemFactory {
         return buildSubConfig(sub, sub.getFlag());
     }
 
-    public static MediaItem.SubtitleConfiguration buildSubConfig(Sub sub, int flag) {
+    private static MediaItem.SubtitleConfiguration buildSubConfig(Sub sub, int flag) {
         Uri uri = sub.getUri();
         String mimeType = sub.getFormat();
         String id = "external:" + UUID.nameUUIDFromBytes(uri.toString().getBytes(StandardCharsets.UTF_8));

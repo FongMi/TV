@@ -30,6 +30,7 @@ import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
+import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo.LiveOutput;
 import androidx.media3.mpvplayer.MpvPlayer;
@@ -168,6 +169,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void release() {
+        subtitleSelectionRevision++;
         cancelSubtitleTranslation();
         trackSelectionRestorer.clear();
         liveSubtitleOverlay.bind(null);
@@ -577,19 +579,23 @@ public class PlayerManager implements ParseCallback {
         invalidateSubtitleTranslationSelection();
         engine.cancelPendingSubtitleSelection();
         PlaySpec current = spec;
-        long attempt = playbackAttempt;
-        long revision = subtitleSelectionRevision;
-        PlayerEngine.SubtitleAddition addition = engine.addSubtitle(sub, added -> {
-            if (spec != current || playbackAttempt != attempt || subtitleSelectionRevision != revision) return;
-            if (added) current.setSub(sub);
-            else Notify.show(R.string.error_subtitle_add);
-        });
-        if (addition == PlayerEngine.SubtitleAddition.MEDIA_ITEM_CONFIGURATION) {
+        SideloadedSubtitleSupport support = engine.getSubtitleAdditionSupport(true);
+        if (support == SideloadedSubtitleSupport.MEDIA_ITEM_CONFIGURATION) {
             current.setSub(sub);
             startCurrent();
-        } else if (addition == PlayerEngine.SubtitleAddition.REJECTED) {
+        } else if (support != SideloadedSubtitleSupport.DYNAMIC_ADDITION || !addAndSelectSubtitle(current, sub)) {
             Notify.show(R.string.error_subtitle_add);
         }
+    }
+
+    private boolean addAndSelectSubtitle(PlaySpec current, Sub sub) {
+        long attempt = playbackAttempt;
+        long revision = subtitleSelectionRevision;
+        return engine.addSubtitleTrack(MediaItemFactory.buildSubConfig(sub), true, selection -> {
+            if (spec != current || playbackAttempt != attempt || subtitleSelectionRevision != revision) return;
+            if (selection != null) current.setSub(sub);
+            else Notify.show(R.string.error_subtitle_add);
+        });
     }
 
     public long getSubtitleSelectionRevision() {
@@ -1149,7 +1155,7 @@ public class PlayerManager implements ParseCallback {
         if (existing != null) return reusePublishedSubtitle(existing, publication);
         if (updatePendingSubtitlePublication(translated.id, publication)) return SubtitleTranslation.PublishResult.PENDING;
         rememberOriginalSubtitles();
-        if (!engine.addTranslatedSubtitle(translated, selection -> completeSubtitlePublication(translated, selection))) return SubtitleTranslation.PublishResult.REJECTED;
+        if (!engine.addSubtitleTrack(translated, false, selection -> completeSubtitlePublication(translated, selection))) return SubtitleTranslation.PublishResult.REJECTED;
         pendingSubtitlePublications.put(translated, publication);
         return SubtitleTranslation.PublishResult.PENDING;
     }
@@ -1263,7 +1269,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private boolean canAddTranslatedSubtitle() {
-        return !timeshift.isActive() && engine.canAddTranslatedSubtitle();
+        return !timeshift.isActive() && engine.getSubtitleAdditionSupport(false) == SideloadedSubtitleSupport.DYNAMIC_ADDITION;
     }
 
     public record SubtitleTranslationTrack(TrackSelectionOverride selection, boolean secondary, @Nullable Uri sidecar, @Nullable SubtitleTranslation.EmbeddedSource embedded, LiveOutput liveOutput) {
@@ -1521,6 +1527,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void stopPlayback() {
+        subtitleSelectionRevision++;
         timeshift.clear();
         endSpeedPress();
         preloadRequest = null;
@@ -1529,6 +1536,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clearMediaItems() {
+        subtitleSelectionRevision++;
         cancelSubtitleTranslation();
         timeshift.clear();
         endSpeedPress();
@@ -1703,6 +1711,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void replaceEngine(PlayerEngine replacement) {
+        subtitleSelectionRevision++;
         cancelSubtitleTranslation();
         PlayerEngine old = engine;
         player.removeListener(listener);
@@ -2223,9 +2232,11 @@ public class PlayerManager implements ParseCallback {
         @Override
         public void onPlaybackStateChanged(int state) {
             if (state == Player.STATE_READY || state == Player.STATE_ENDED) App.removeCallbacks(runnable);
-            if (state == Player.STATE_ENDED) rememberAudioTranslationForEpisode();
-            if (liveBitmapTranslation != null && state == Player.STATE_ENDED) liveBitmapTranslation.ocr.clear();
-            if (state == Player.STATE_READY) {
+            if (state == Player.STATE_ENDED) {
+                subtitleSelectionRevision++;
+                rememberAudioTranslationForEpisode();
+                if (liveBitmapTranslation != null) liveBitmapTranslation.ocr.clear();
+            } else if (state == Player.STATE_READY) {
                 liveSubtitleTranslation.onInputChanged();
                 refreshAttempted = false;
                 MediaItem item = player.getCurrentMediaItem();
