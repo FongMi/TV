@@ -33,14 +33,10 @@ class AbiApkPackaging {
         components.onVariants(components.selector().all()) { variant ->
             def device = variant.productFlavors.find { it.first == 'device' }?.second
             if (!device) throw new GradleException("Missing device flavor for ${variant.name}")
-            def abis = configureOutputs(variant, device)
+            def abis = variant.outputs.collect { output -> configureOutput(variant, device, output) }
             configureNativeLibraries(project, variant, abis)
             if (variant.buildType == 'release') configureReleaseExport(project, variant, device, apkArtifact)
         }
-    }
-
-    private static List<String> configureOutputs(def variant, String device) {
-        return variant.outputs.collect { output -> configureOutput(variant, device, output) }
     }
 
     private static String configureOutput(def variant, String device, def output) {

@@ -109,7 +109,7 @@ abstract class PreparePythonAarTask extends DefaultTask {
         if (report.sha256 != MessageDigest.getInstance('SHA-256').digest(archive.bytes).encodeHex().toString()) throw new GradleException('Python native archive hash mismatch')
         ZipFile.builder().setFile(archive).get().withCloseable { source ->
             def names = entryNames(source)
-            def libraries = AbiApkPackaging.PYTHON_LIBRARIES.collect { "jni/${abi}/${it}".toString() }.toSet()
+            def libraries = pythonLibraryPaths(abi)
             if (names.findAll { it.startsWith('jni/') }.toSet() != libraries || !names.contains('bridge/chaquopy.so') || names.any { !it.startsWith("jni/${abi}/") && it != 'bridge/chaquopy.so' && !it.startsWith('dynload/') }) throw new GradleException('Invalid Python native layout')
             if (report.libraries.collect { it.path }.toSet() != names) throw new GradleException('Incomplete Python native metadata')
             def result = [:]
@@ -206,8 +206,9 @@ abstract class PreparePythonAarTask extends DefaultTask {
                     '--set-soname', 'libpython3.10.so', python.absolutePath
         }
         if (python.length() <= 0 || python.length() > 128L * 1024 * 1024) throw new GradleException('Invalid Python native library')
-        PreparePythonAarTask.verifyNativeLibrary(python.bytes, abi, entry.name)
-        PreparePythonAarTask.writeEntry(target, entry.name, python.bytes)
+        def patched = python.bytes
+        PreparePythonAarTask.verifyNativeLibrary(patched, abi, entry.name)
+        PreparePythonAarTask.writeEntry(target, entry.name, patched)
     }
 
     static void verifyPrepared(ZipFile source, File cxxAar, String abi) {
@@ -236,22 +237,26 @@ abstract class PreparePythonAarTask extends DefaultTask {
     private static boolean retained(String path, String abi) {
         if (path == 'classes.jar' || path == 'proguard.txt' || path.startsWith('libs/')) return false
         if (path.startsWith('assets/')) return path.startsWith(ASSETS)
-        if (path.startsWith('jni/')) return path in AbiApkPackaging.PYTHON_LIBRARIES.collect { "jni/${abi}/${it}".toString() }
+        if (path.startsWith('jni/')) return pythonLibraryPaths(abi).contains(path)
         return true
+    }
+
+    private static Set<String> pythonLibraryPaths(String abi) {
+        return AbiApkPackaging.PYTHON_LIBRARIES.collect { "jni/${abi}/${it}".toString() }.toSet()
     }
 
     private static Map readBuild(ZipFile source, String abi, boolean prepared) {
         if (!AbiApkPackaging.ABI_FLAVORS.containsValue(abi)) throw new GradleException('Invalid Python ABI')
         def names = entryNames(source)
         if (prepared && names.any { !retained(it, abi) }) throw new GradleException('Unexpected prepared Python payload')
-        def libraries = AbiApkPackaging.PYTHON_LIBRARIES.collect { "jni/${abi}/${it}".toString() }.toSet()
-        for (def path : libraries) {
+        for (def path : pythonLibraryPaths(abi)) {
             def entry = source.getEntry(path)
             if (!entry || entry.directory || entry.size <= 0 || entry.size > 128L * 1024 * 1024) throw new GradleException("Invalid Python native library ${path}")
         }
         def required = ['requirements-common.imy', "requirements-${abi}.imy".toString(), 'stdlib-common.imy', "stdlib-${abi}.imy".toString(), 'bootstrap.imy', 'cacert.pem']
         if (names.any { path -> ((path.startsWith(ASSETS + 'requirements-') || path.startsWith(ASSETS + 'stdlib-')) && !(path.substring(ASSETS.length()) in required)) || (path.startsWith(ASSETS + 'bootstrap-native/') && !path.startsWith(ASSETS + "bootstrap-native/${abi}/")) }) throw new GradleException("Unexpected Python assets for ${abi}")
         if (!names.containsAll(required.collect { ASSETS + it }) || !names.any { it.startsWith(ASSETS + "bootstrap-native/${abi}/") }) throw new GradleException("Incomplete Python assets for ${abi}")
+        if (prepared && !names.contains(ASSETS + 'app.imy')) throw new GradleException("Missing Python app.imy for ${abi}")
         def build = new JsonSlurper().parse(readEntry(source, ASSETS + 'build.json'), 'UTF-8')
         if (build.python_version != '3.10' || !(build.assets instanceof Map)) throw new GradleException('Invalid Python build metadata')
         def assets = names.findAll { it.startsWith(ASSETS) && it != ASSETS + 'build.json' }.collect { it.substring(ASSETS.length()) }.toSet()

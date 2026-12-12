@@ -33,12 +33,8 @@ android {
     flavorDimensions = ["device"]
 
     productFlavors {
-        leanback {
-            dimension "device"
-        }
-        mobile {
-            dimension "device"
-        }
+        create('leanback')
+        create('mobile')
     }
 
     splits {

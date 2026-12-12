@@ -42,16 +42,12 @@ android {
     flavorDimensions = ["abi"]
 
     productFlavors {
-        arm64 {
-            dimension "abi"
-            ndk {
-                abiFilters "arm64-v8a"
-            }
-        }
-        arm32 {
-            dimension "abi"
-            ndk {
-                abiFilters "armeabi-v7a"
+        AbiApkPackaging.ABI_FLAVORS.each { name, abi ->
+            create(name) {
+                dimension 'abi'
+                ndk {
+                    abiFilters abi
+                }
             }
         }
     }
@@ -88,7 +84,7 @@ chaquopy {
 
 def appAssets = tasks.register('packagePythonAppAssets', PythonAppAssetsTask) {
     from repository.dir('chaquo/src/main/python')
-    assetsDirectory.set(layout.buildDirectory.dir('generated/pythonAppAssets'))
+    destinationDirectory.set(layout.buildDirectory.dir('generated/pythonAppAssets/chaquopy'))
 }
 
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
