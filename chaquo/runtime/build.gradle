@@ -84,7 +84,7 @@ chaquopy {
 
 def appAssets = tasks.register('packagePythonAppAssets', PythonAppAssetsTask) {
     from repository.dir('chaquo/src/main/python')
-    assetsDirectory.set(layout.buildDirectory.dir('generated/pythonAppAssets'))
+    destinationDirectory.set(layout.buildDirectory.dir('generated/pythonAppAssets/chaquopy'))
 }
 
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->

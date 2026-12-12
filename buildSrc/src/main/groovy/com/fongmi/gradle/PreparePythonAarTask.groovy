@@ -256,6 +256,7 @@ abstract class PreparePythonAarTask extends DefaultTask {
         def required = ['requirements-common.imy', "requirements-${abi}.imy".toString(), 'stdlib-common.imy', "stdlib-${abi}.imy".toString(), 'bootstrap.imy', 'cacert.pem']
         if (names.any { path -> ((path.startsWith(ASSETS + 'requirements-') || path.startsWith(ASSETS + 'stdlib-')) && !(path.substring(ASSETS.length()) in required)) || (path.startsWith(ASSETS + 'bootstrap-native/') && !path.startsWith(ASSETS + "bootstrap-native/${abi}/")) }) throw new GradleException("Unexpected Python assets for ${abi}")
         if (!names.containsAll(required.collect { ASSETS + it }) || !names.any { it.startsWith(ASSETS + "bootstrap-native/${abi}/") }) throw new GradleException("Incomplete Python assets for ${abi}")
+        if (prepared && !names.contains(ASSETS + 'app.imy')) throw new GradleException("Missing Python app.imy for ${abi}")
         def build = new JsonSlurper().parse(readEntry(source, ASSETS + 'build.json'), 'UTF-8')
         if (build.python_version != '3.10' || !(build.assets instanceof Map)) throw new GradleException('Invalid Python build metadata')
         def assets = names.findAll { it.startsWith(ASSETS) && it != ASSETS + 'build.json' }.collect { it.substring(ASSETS.length()) }.toSet()

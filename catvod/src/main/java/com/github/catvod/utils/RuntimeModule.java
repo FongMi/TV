@@ -269,15 +269,25 @@ public enum RuntimeModule {
     private void prepare(Metadata metadata) throws IOException {
         if (this != PYTHON) return;
         File directory = directory(metadata);
-        List<Payload> assets = metadata.files.stream().filter(payload -> payload.path.startsWith("assets/")).toList();
-        if (assets.stream().allMatch(payload -> assetFile(directory, payload).isFile())) return;
-        try (ZipFile apk = new ZipFile(metadata.info.applicationInfo.sourceDir)) {
-            for (Payload payload : assets) {
-                File file = assetFile(directory, payload);
-                if (file.isFile()) continue;
-                extract(apk, file, payload);
+        List<Payload> assets = metadata.files.stream().filter(payload -> payload.path.startsWith("assets/") && !isAssetReady(directory, payload)).toList();
+        if (assets.isEmpty()) return;
+        External state = external();
+        if (state.loadedMetadata == metadata && state.assets != null) {
+            extractAssets(state.assets, directory, assets);
+        } else {
+            try (ZipFile apk = new ZipFile(metadata.info.applicationInfo.sourceDir)) {
+                extractAssets(apk, directory, assets);
             }
         }
+    }
+
+    private static boolean isAssetReady(File directory, Payload payload) {
+        File file = assetFile(directory, payload);
+        return file.isFile() && file.length() == payload.size;
+    }
+
+    private void extractAssets(ZipFile apk, File directory, List<Payload> assets) throws IOException {
+        for (Payload payload : assets) extract(apk, assetFile(directory, payload), payload);
     }
 
     private void pinAssets(Metadata metadata) throws IOException {
@@ -299,6 +309,7 @@ public enum RuntimeModule {
 
     private void extract(ZipFile apk, File file, Payload payload) throws IOException {
         ZipEntry entry = getAssetEntry(apk, payload.path);
+        if (entry.getSize() != payload.size) throw new IOException("Invalid Python asset size for " + payload.path);
         File directory = file.getParentFile();
         if (!directory.isDirectory() && !directory.mkdirs()) throw new IOException("Unable to create runtime directory");
         File temporary = File.createTempFile("payload-", ".tmp", directory);
