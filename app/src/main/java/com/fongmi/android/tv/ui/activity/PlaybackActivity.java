@@ -56,6 +56,7 @@ import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.playback.ExternalPlayback;
 import com.fongmi.android.tv.playback.PlaybackIntent;
 import com.fongmi.android.tv.player.LiveDanmaku;
 import com.fongmi.android.tv.player.PlayerManager;
@@ -461,6 +462,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected boolean isNativePlaybackCurrent() {
         return isPlaybackCurrent() && !isWebPlaybackActive();
+    }
+
+    @Nullable
+    public Player getNativeSkipPlayer() {
+        return mController != null && isNativePlaybackCurrent() && player().isVod() && !isIsoNavigationPlayback() && !ExternalPlayback.returnsResult(getIntent()) ? player().getPlayer() : null;
     }
 
     private boolean isNativePlaybackOwner() {

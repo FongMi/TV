@@ -1,6 +1,8 @@
 package com.fongmi.android.tv.playback.vod;
 
+import androidx.annotation.Nullable;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.Player;
 
 import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Flag;
@@ -87,6 +89,11 @@ public interface VodPlaybackHost {
 
     default boolean isPlaybackEndingManaged() {
         return false;
+    }
+
+    @Nullable
+    default Player getNativeSkipPlayer() {
+        return null;
     }
 
     void startPlayback(Result result, boolean useParse, long startPositionMs, MediaMetadata metadata);
