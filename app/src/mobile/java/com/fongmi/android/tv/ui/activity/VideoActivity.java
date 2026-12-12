@@ -1563,6 +1563,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
                 hideProgress();
                 checkControl();
                 player().reset();
+                mVod.bindNativeSkip();
                 mClock.setCallback(this);
                 break;
             case Player.STATE_ENDED:
@@ -1985,6 +1986,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     protected void onDestroy() {
+        if (mVod != null) mVod.releaseNativeSkip();
         mClock.release();
         saveHistory(true);
         Timer.get().reset();

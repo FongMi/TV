@@ -1430,6 +1430,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             case Player.STATE_READY:
                 hideProgress();
                 player().reset();
+                mVod.bindNativeSkip();
                 mClock.setCallback(this);
                 break;
             case Player.STATE_ENDED:
@@ -1749,6 +1750,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onDestroy() {
         mInput.cancelSeek();
+        if (mVod != null) mVod.releaseNativeSkip();
         mClock.release();
         saveHistory(true);
         if (isBindingOwner()) DanmakuApi.cancelAutomaticSearch();
