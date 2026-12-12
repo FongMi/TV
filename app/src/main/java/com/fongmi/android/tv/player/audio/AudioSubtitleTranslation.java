@@ -12,6 +12,7 @@ import androidx.media3.common.Timeline;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.audio.AudioPcmSource;
+import androidx.media3.common.audio.AudioPcmStreamTracker;
 import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.audio.TimedPcmBuffer;
 
@@ -37,6 +38,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     private final Handler handler;
     private final Runnable update = this::update;
     private final TranslationFailureStreak failures = new TranslationFailureStreak();
+    private final AudioPcmStreamTracker streams = new AudioPcmStreamTracker();
     @Nullable private AudioTranslationService.Selection selection;
     @Nullable private Consumer<String> subtitle;
     @Nullable private FailureListener failure;
@@ -44,8 +46,6 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     @Nullable private TrackSelectionOverride selectedAudio;
     @Nullable private Object selectedAudioPeriod;
     @Nullable private MediaItem sourceItem;
-    @Nullable private Object blockedGeneration;
-    @Nullable private Object lastGeneration;
     @Nullable private RealtimeAudioTranslation session;
     @Nullable private AudioPcmSource.Stream sessionStream;
     private long subtitleOffsetMs;
@@ -96,8 +96,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         selection = null;
         subtitle = null;
         failure = null;
-        blockedGeneration = null;
-        lastGeneration = null;
+        streams.clear();
         selectedAudio = null;
         selectedAudioPeriod = null;
         sourceItem = null;
@@ -169,7 +168,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
 
     public void resetForEpisode() {
         if (!isEnabled()) return;
-        blockedGeneration = lastGeneration;
+        streams.requireNewStream();
         stopCapture("episode");
     }
 
@@ -191,9 +190,12 @@ public final class AudioSubtitleTranslation implements Player.Listener {
 
     @Override
     public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
-        boolean periodChanged = !Objects.equals(oldPosition.periodUid, newPosition.periodUid);
-        if (periodChanged || reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION || reason == Player.DISCONTINUITY_REASON_SKIP || reason == Player.DISCONTINUITY_REASON_SEEK && oldPosition.positionMs != newPosition.positionMs) awaitNewStream("discontinuity");
-        else if (reason == Player.DISCONTINUITY_REASON_SEEK) resetSession("seek");
+        if (streams.onPositionDiscontinuity(oldPosition, newPosition, reason)) {
+            if (streams.isWaitingForSeek()) stopCapture("discontinuity");
+            else resetSession("discontinuity");
+        } else if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+            resetSession("seek");
+        }
     }
 
     @Override
@@ -212,7 +214,10 @@ public final class AudioSubtitleTranslation implements Player.Listener {
                 failPlayback(R.string.audio_translation_language_missing, "language");
                 return;
             }
-            if (Objects.equals(selectedAudioPeriod, periodUid)) awaitNewStream("audio_track");
+            if (Objects.equals(selectedAudioPeriod, periodUid)) {
+                streams.requireNewStream();
+                resetSession("audio_track");
+            }
         }
         if (next != null) {
             selectedAudio = next;
@@ -229,17 +234,12 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         return sourceItem.localConfiguration != null && item.localConfiguration != null && sourceItem.localConfiguration.uri.equals(item.localConfiguration.uri);
     }
 
-    private void awaitNewStream(String reason) {
-        blockedGeneration = lastGeneration;
-        resetSession(reason);
-    }
-
     private void update() {
         if (!isEnabled()) return;
         int state = player.getPlaybackState();
         if (session != null && session.isFinishing()) {
             updateFinishingSession();
-        } else if (SystemClock.elapsedRealtime() >= retryAtMs && player.getPlayWhenReady() && player.getPlaybackSuppressionReason() == Player.PLAYBACK_SUPPRESSION_REASON_NONE && (state == Player.STATE_BUFFERING || state == Player.STATE_READY)) {
+        } else if (canUpdatePcmCapture(state) && streams.canCapture(state)) {
             if (captureToken == null) {
                 captureToken = new Object();
                 if (!tap.capture(captureToken)) {
@@ -251,6 +251,10 @@ public final class AudioSubtitleTranslation implements Player.Listener {
             if (playing || state == Player.STATE_BUFFERING) updateSession(playing);
         }
         if (isEnabled()) handler.postDelayed(update, UPDATE_INTERVAL_MS);
+    }
+
+    private boolean canUpdatePcmCapture(int state) {
+        return SystemClock.elapsedRealtime() >= retryAtMs && player.getPlayWhenReady() && player.getPlaybackSuppressionReason() == Player.PLAYBACK_SUPPRESSION_REASON_NONE && (state == Player.STATE_BUFFERING || state == Player.STATE_READY);
     }
 
     private void updateFinishingSession() {
@@ -311,7 +315,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         AudioPcmSource.Stream stream = sessionStream;
         boolean finishing = session.isFinishing();
         resetSession("pcm_discontinuity");
-        if (stream != null && isCurrentStream(stream) && openSession(stream, stream.queue())) {
+        if (stream != null && AudioPcmStreamTracker.isInPeriod(stream, getCurrentPeriodUid()) && openSession(stream, stream.queue())) {
             long positionUs = player.getCurrentPosition() * 1_000;
             if (finishing) session.finish(positionUs);
             else if (player.isPlaying()) session.setPlaybackPositionUs(positionUs);
@@ -320,18 +324,15 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     }
 
     private boolean prepareSession() {
-        AudioPcmSource.Stream stream = tap.stream();
-        if (stream == null || isBlockedStream(stream) || !isCurrentStream(stream)) {
-            if (sessionStream != null && isCurrentStream(sessionStream)) return true;
+        Object periodUid = getCurrentPeriodUid();
+        AudioPcmSource.Stream stream = streams.select(tap.stream(), periodUid, captureToken);
+        if (stream == null) {
+            if (sessionStream != null && AudioPcmStreamTracker.isInPeriod(sessionStream, periodUid)) return true;
             resetSession("stream_unavailable");
             return false;
         }
-        lastGeneration = stream.generation();
-        blockedGeneration = null;
-        TimedPcmBuffer queue = stream.queue();
         if (session != null && sessionStream != stream) resetSession("pcm_stream");
-        if (queue.token != captureToken) return false;
-        return session != null || openSession(stream, queue);
+        return session != null || openSession(stream, stream.queue());
     }
 
     private boolean openSession(AudioPcmSource.Stream stream, TimedPcmBuffer queue) {
@@ -348,15 +349,6 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         session.setSubtitleOffsetMs(subtitleOffsetMs);
         sessionStream = stream;
         return true;
-    }
-
-    private boolean isBlockedStream(AudioPcmSource.Stream stream) {
-        return blockedGeneration != null && blockedGeneration.equals(stream.generation());
-    }
-
-    private boolean isCurrentStream(AudioPcmSource.Stream stream) {
-        Object periodUid = getCurrentPeriodUid();
-        return periodUid != null && periodUid.equals(stream.periodUid());
     }
 
     @Nullable
