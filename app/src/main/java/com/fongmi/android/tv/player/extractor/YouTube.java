@@ -139,7 +139,7 @@ public class YouTube implements Source.Extractor {
     }
 
     private void addVideo(Document doc, Element period, VideoStream format) {
-        Element representation = addRepresentation(doc, period, "video", format.getFormat().getMimeType(), format.getItag(), format.getBitrate(), format.getCodec(), format.getContent());
+        Element representation = addRepresentation(doc, period, "video", format.getFormat().getMimeType(), format.getItag(), format.getBitrate(), format.getCodec(), format.getContent(), null);
         attr(representation, "height", format.getHeight());
         attr(representation, "width", format.getWidth());
         attr(representation, "frameRate", format.getFps());
@@ -149,15 +149,24 @@ public class YouTube implements Source.Extractor {
     }
 
     private void addAudio(Document doc, Element period, AudioStream format) {
-        Element representation = addRepresentation(doc, period, "audio", format.getFormat().getMimeType(), format.getItag(), format.getBitrate(), format.getCodec(), format.getContent());
+        Element representation = addRepresentation(doc, period, "audio", format.getFormat().getMimeType(), format.getItag(), format.getBitrate(), format.getCodec(), format.getContent(), getAudioLanguage(format));
         if (format.getItagItem() != null) attr(representation, "audioSamplingRate", format.getItagItem().getSampleRate());
         addSegmentBase(doc, representation, format.getIndexStart(), format.getIndexEnd(), format.getInitStart(), format.getInitEnd());
     }
 
-    private Element addRepresentation(Document doc, Element period, String contentType, String mimeType, int id, int bandwidth, String codecs, String url) {
+    private String getAudioLanguage(AudioStream format) {
+        String trackId = format.getAudioTrackId();
+        int separator = trackId == null ? -1 : trackId.indexOf('.');
+        if (separator > 0) return trackId.substring(0, separator);
+        Locale locale = format.getAudioLocale();
+        return locale == null ? null : locale.toLanguageTag();
+    }
+
+    private Element addRepresentation(Document doc, Element period, String contentType, String mimeType, int id, int bandwidth, String codecs, String url, String language) {
         Element adaptationSet = append(doc, period, "AdaptationSet");
         attr(adaptationSet, "contentType", contentType);
         attr(adaptationSet, "mimeType", mimeType);
+        attr(adaptationSet, "lang", language);
         attr(adaptationSet, "subsegmentAlignment", "true");
         Element content = append(doc, adaptationSet, "ContentComponent");
         attr(content, "contentType", contentType);
@@ -182,31 +191,16 @@ public class YouTube implements Source.Extractor {
     }
 
     private Sub toSub(SubtitlesStream subtitle) {
-        String url = getSubtitleUrl(subtitle);
-        if (url == null) return null;
+        MediaFormat format = subtitle.getFormat();
+        String content = subtitle.getContent();
+        if (format == null || content.isEmpty()) return null;
+        String mimeType = format.getMimeType();
+        if (!MimeTypes.APPLICATION_TTML.equals(mimeType) && !MimeTypes.TEXT_VTT.equals(mimeType)) return null;
         String label = subtitle.getDisplayLanguageName();
         String language = subtitle.getLanguageTag();
         if (label == null || label.isEmpty()) label = language;
-        return Sub.from(label, url, language, MimeTypes.TEXT_VTT);
-    }
-
-    private String getSubtitleUrl(SubtitlesStream subtitle) {
-        MediaFormat format = subtitle.getFormat();
-        if (format == null || subtitle.getContent().isEmpty()) return null;
-        if (subtitle.isUrl() && MimeTypes.APPLICATION_TTML.equals(format.getMimeType())) return getVttSubtitleUrl(UriUtil.uri(subtitle.getContent()));
-        if (!MimeTypes.TEXT_VTT.equals(format.getMimeType())) return null;
-        if (subtitle.isUrl()) return subtitle.getContent();
-        return toDataUri(MimeTypes.TEXT_VTT, subtitle.getContent());
-    }
-
-    private String getVttSubtitleUrl(Uri uri) {
-        Uri.Builder builder = uri.buildUpon().clearQuery();
-        for (String name : uri.getQueryParameterNames()) {
-            if ("fmt".equalsIgnoreCase(name)) continue;
-            for (String value : uri.getQueryParameters(name)) builder.appendQueryParameter(name, value);
-        }
-        builder.appendQueryParameter("fmt", "vtt");
-        return builder.build().toString();
+        String url = subtitle.isUrl() ? content : toDataUri(mimeType, content);
+        return Sub.from(label, url, language, mimeType);
     }
 
     private <T extends Stream> List<T> getSegmentStreams(List<T> formats) {

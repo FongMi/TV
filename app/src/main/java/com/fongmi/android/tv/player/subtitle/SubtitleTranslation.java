@@ -93,7 +93,7 @@ public final class SubtitleTranslation {
     }
 
     private static boolean isTextFile(@Nullable String mimeType) {
-        return MimeTypes.APPLICATION_SUBRIP.equals(mimeType) || MimeTypes.TEXT_VTT.equals(mimeType) || MimeTypes.TEXT_SSA.equals(mimeType);
+        return MimeTypes.APPLICATION_SUBRIP.equals(mimeType) || MimeTypes.TEXT_VTT.equals(mimeType) || MimeTypes.TEXT_SSA.equals(mimeType) || MimeTypes.APPLICATION_TTML.equals(mimeType);
     }
 
     @Nullable
