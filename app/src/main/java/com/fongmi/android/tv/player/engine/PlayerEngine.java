@@ -180,6 +180,10 @@ public interface PlayerEngine {
 
     Runnable observeSubtitleText(TrackSelectionOverride selection, Consumer<String> listener);
 
+    default long getCurrentSubtitleEndTimeUs(TrackSelectionOverride selection, String text) {
+        return C.TIME_UNSET;
+    }
+
     Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener);
 
     @Nullable

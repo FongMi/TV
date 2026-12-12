@@ -319,6 +319,11 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     @Override
+    public long getCurrentSubtitleEndTimeUs(TrackSelectionOverride selection, String text) {
+        return player.getCurrentSubtitleEndTimeUs(selection, text);
+    }
+
+    @Override
     public Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener) {
         return player.observeBitmapSubtitleOutput(selection, listener);
     }

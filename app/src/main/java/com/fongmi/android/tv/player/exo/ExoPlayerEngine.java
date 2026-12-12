@@ -303,6 +303,11 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     @Override
+    public long getCurrentSubtitleEndTimeUs(TrackSelectionOverride selection, String text) {
+        return session.libassSubtitleController().getCurrentSubtitleEndTimeUs(selection, session.subtitleTranscriptSession(), text);
+    }
+
+    @Override
     public Runnable observeBitmapSubtitleOutput(TrackSelectionOverride selection, Consumer<CueGroup> listener) {
         return session.libassSubtitleController().observeBitmapSubtitleOutput(selection, listener);
     }
