@@ -1076,7 +1076,7 @@ public class PlayerManager implements ParseCallback {
 
     public boolean startLiveSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, String language) {
         if (!track.live() || track.isLiveBitmap() || !scope.tracks().contains(track) || !isCurrentLiveTranslationTrack(scope, track)) return false;
-        LiveTextTranslation source = new LiveTextTranslation(track.selection(), track.secondary());
+        LiveTextTranslation source = new LiveTextTranslation(track.selection());
         return liveSubtitleTranslation.start(language, () -> isCurrentLiveTranslationTrack(scope, track), source::getText,
                 source::remainingCueMs, source::currentDialogue, liveSubtitleOverlay::show, source::start, source::stop);
     }
@@ -1976,16 +1976,14 @@ public class PlayerManager implements ParseCallback {
         private static final int PREFETCH_CUE_COUNT = 2;
 
         private final TrackSelectionOverride selection;
-        private final boolean secondary;
         private final Player source = player;
         private final Runnable update = this::update;
         @Nullable private Runnable detach;
         private boolean observing;
         private String text = "";
 
-        private LiveTextTranslation(TrackSelectionOverride selection, boolean secondary) {
+        private LiveTextTranslation(TrackSelectionOverride selection) {
             this.selection = selection;
-            this.secondary = secondary;
         }
 
         private void start() {
@@ -2010,19 +2008,9 @@ public class PlayerManager implements ParseCallback {
         }
 
         private long remainingCueMs(String currentText) {
-            SubtitleContent content = engine.getSubtitleContent(selection);
-            if (content.state != SubtitleContent.State.COMPLETE) return Long.MAX_VALUE;
-            SubtitleOffsets offsets = engine.getSubtitleOffsets();
-            long offsetMs = secondary ? offsets.secondaryMs : offsets.primaryMs;
-            long positionUs = (player.getCurrentPosition() - offsetMs) * 1_000;
-            SubtitleContent.Entry active = null;
-            for (SubtitleContent.Entry entry : content.entries) {
-                if (entry.image || entry.startTimeUs > positionUs || entry.endTimeUs != C.TIME_UNSET && entry.endTimeUs <= positionUs) continue;
-                if (active != null) return Long.MAX_VALUE;
-                active = entry;
-            }
-            if (active == null || active.endTimeUs == C.TIME_UNSET || !active.text.strip().equals(currentText)) return Long.MAX_VALUE;
-            return (long) ((active.endTimeUs - positionUs) / (1_000d * player.getPlaybackParameters().speed));
+            long endTimeUs = engine.getCurrentSubtitleEndTimeUs(selection, currentText);
+            if (endTimeUs == C.TIME_UNSET) return Long.MAX_VALUE;
+            return (long) ((endTimeUs - player.getCurrentPosition() * 1_000) / (1_000d * player.getPlaybackParameters().speed));
         }
 
         @Override
