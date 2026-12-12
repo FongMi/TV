@@ -691,8 +691,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         protected ListenableFuture<?> handleSeek(int mediaItemIndex, long positionMs, int command) {
             if (command == COMMAND_SEEK_TO_PREVIOUS || command == COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM) dispatchPrev();
             else if (command == COMMAND_SEEK_TO_NEXT || command == COMMAND_SEEK_TO_NEXT_MEDIA_ITEM) dispatchNext();
-            else if (player.getTimeshift().isActive()) return player.getTimeshift().seekTo(positionMs);
-            else return super.handleSeek(mediaItemIndex, positionMs, command);
+            else return player.getTimeshift().seekTo(positionMs, () -> super.handleSeek(mediaItemIndex, positionMs, command));
             return Futures.immediateVoidFuture();
         }
 
