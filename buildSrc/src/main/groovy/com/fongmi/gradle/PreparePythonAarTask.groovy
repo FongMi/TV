@@ -109,7 +109,7 @@ abstract class PreparePythonAarTask extends DefaultTask {
         if (report.sha256 != MessageDigest.getInstance('SHA-256').digest(archive.bytes).encodeHex().toString()) throw new GradleException('Python native archive hash mismatch')
         ZipFile.builder().setFile(archive).get().withCloseable { source ->
             def names = entryNames(source)
-            def libraries = AbiApkPackaging.PYTHON_LIBRARIES.collect { "jni/${abi}/${it}".toString() }.toSet()
+            def libraries = pythonLibraryPaths(abi)
             if (names.findAll { it.startsWith('jni/') }.toSet() != libraries || !names.contains('bridge/chaquopy.so') || names.any { !it.startsWith("jni/${abi}/") && it != 'bridge/chaquopy.so' && !it.startsWith('dynload/') }) throw new GradleException('Invalid Python native layout')
             if (report.libraries.collect { it.path }.toSet() != names) throw new GradleException('Incomplete Python native metadata')
             def result = [:]
@@ -206,8 +206,9 @@ abstract class PreparePythonAarTask extends DefaultTask {
                     '--set-soname', 'libpython3.10.so', python.absolutePath
         }
         if (python.length() <= 0 || python.length() > 128L * 1024 * 1024) throw new GradleException('Invalid Python native library')
-        PreparePythonAarTask.verifyNativeLibrary(python.bytes, abi, entry.name)
-        PreparePythonAarTask.writeEntry(target, entry.name, python.bytes)
+        def patched = python.bytes
+        PreparePythonAarTask.verifyNativeLibrary(patched, abi, entry.name)
+        PreparePythonAarTask.writeEntry(target, entry.name, patched)
     }
 
     static void verifyPrepared(ZipFile source, File cxxAar, String abi) {
@@ -236,16 +237,19 @@ abstract class PreparePythonAarTask extends DefaultTask {
     private static boolean retained(String path, String abi) {
         if (path == 'classes.jar' || path == 'proguard.txt' || path.startsWith('libs/')) return false
         if (path.startsWith('assets/')) return path.startsWith(ASSETS)
-        if (path.startsWith('jni/')) return path in AbiApkPackaging.PYTHON_LIBRARIES.collect { "jni/${abi}/${it}".toString() }
+        if (path.startsWith('jni/')) return pythonLibraryPaths(abi).contains(path)
         return true
+    }
+
+    private static Set<String> pythonLibraryPaths(String abi) {
+        return AbiApkPackaging.PYTHON_LIBRARIES.collect { "jni/${abi}/${it}".toString() }.toSet()
     }
 
     private static Map readBuild(ZipFile source, String abi, boolean prepared) {
         if (!AbiApkPackaging.ABI_FLAVORS.containsValue(abi)) throw new GradleException('Invalid Python ABI')
         def names = entryNames(source)
         if (prepared && names.any { !retained(it, abi) }) throw new GradleException('Unexpected prepared Python payload')
-        def libraries = AbiApkPackaging.PYTHON_LIBRARIES.collect { "jni/${abi}/${it}".toString() }.toSet()
-        for (def path : libraries) {
+        for (def path : pythonLibraryPaths(abi)) {
             def entry = source.getEntry(path)
             if (!entry || entry.directory || entry.size <= 0 || entry.size > 128L * 1024 * 1024) throw new GradleException("Invalid Python native library ${path}")
         }

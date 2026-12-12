@@ -35,14 +35,6 @@ def icon = tasks.register('prepareRuntimeIcon', PrepareRuntimeIconTask) { task -
     task.resourceDirectory.set(layout.buildDirectory.dir('generated/icon'))
 }
 
-configurations {
-    quickjsNative {
-        canBeConsumed = false
-        canBeResolved = true
-        transitive = false
-    }
-}
-
 android {
     namespace = profile.packageName
     enableKotlin = false
@@ -61,16 +53,12 @@ android {
     flavorDimensions = ['abi']
 
     productFlavors {
-        arm64 {
-            dimension 'abi'
-            ndk {
-                abiFilters 'arm64-v8a'
-            }
-        }
-        arm32 {
-            dimension 'abi'
-            ndk {
-                abiFilters 'armeabi-v7a'
+        AbiApkPackaging.ABI_FLAVORS.each { name, abi ->
+            create(name) {
+                dimension 'abi'
+                ndk {
+                    abiFilters abi
+                }
             }
         }
     }
@@ -144,31 +132,31 @@ dependencies {
         implementation libs.mlkit.text.recognition.korean
     }
     if (module == 'silero') implementation libs.onnxruntime.android
-    if (module == 'quickjs') quickjsNative files(repository.file('quickjs/libs/runtime-release.aar'))
+}
+
+def runtimeArchive = { variant, flavor, abi, bridgeArchive ->
+    if (module == 'quickjs') return repository.file('quickjs/libs/runtime-release.aar')
+    if (module in ['nodejs', 'thunder']) return bridgeArchive
+    if (module == 'python') return repository.file("chaquo/runtime/build/outputs/aar/python-runtime-${flavor}-${variant.buildType}.aar")
+    if (module == 'bdj') return appDirectory.dir(providers.gradleProperty('tvBdjRuntimeDirectory')).map { it.file("j2re-zero-${abi}.zip") }
+    if (module == 'mpv') return repository.file('app/libs/lib-mpvplayer-release.aar')
+    if (module != 'silero') return null
+
+    def onnx = variant.runtimeConfiguration.incoming.artifactView {
+        componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.microsoft.onnxruntime' && id.module == 'onnxruntime-android' }
+    }.files
+    return layout.file(onnx.elements.map { artifacts ->
+        if (artifacts.size() != 1) throw new GradleException('Expected one ONNX Runtime AAR')
+        return artifacts.first().asFile
+    })
 }
 
 androidComponents.onVariants(androidComponents.selector().all()) { variant ->
     def flavor = variant.productFlavors.find { it.first == 'abi' }.second
     def abi = AbiApkPackaging.ABI_FLAVORS[flavor]
     def bridgeArchive = engine != null ? project(":${engine}").layout.buildDirectory.file("outputs/aar/${engine}-${variant.buildType}.aar") : null
-    def archive = module == 'quickjs' ? layout.file(configurations.quickjsNative.elements.map { it.first().asFile }) : null
-    if (module in ['nodejs', 'thunder']) archive = bridgeArchive
-    if (module == 'python') {
-        archive = repository.file("chaquo/runtime/build/outputs/aar/python-runtime-${flavor}-${variant.buildType}.aar")
-        dependencies.add("${variant.name}Implementation", files(archive))
-    } else if (module == 'bdj') {
-        archive = appDirectory.dir(providers.gradleProperty('tvBdjRuntimeDirectory')).map { it.file("j2re-zero-${abi}.zip") }
-    } else if (module == 'mpv') {
-        archive = repository.file('app/libs/lib-mpvplayer-release.aar')
-    } else if (module == 'silero') {
-        def onnx = variant.runtimeConfiguration.incoming.artifactView {
-            componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.microsoft.onnxruntime' && id.module == 'onnxruntime-android' }
-        }.files
-        archive = layout.file(onnx.elements.map { artifacts ->
-            if (artifacts.size() != 1) throw new GradleException('Expected one ONNX Runtime AAR')
-            return artifacts.first().asFile
-        })
-    }
+    def archive = runtimeArchive(variant, flavor, abi, bridgeArchive)
+    if (module == 'python') dependencies.add("${variant.name}Implementation", files(archive))
     def ocrArchives = module == 'ocr' ? variant.runtimeConfiguration.incoming.artifactView {
         componentFilter { id -> id instanceof ModuleComponentIdentifier && id.group == 'com.google.mlkit' && id.module.startsWith('text-recognition') }
     }.files : null

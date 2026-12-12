@@ -10,7 +10,9 @@ android {
     defaultConfig {
         minSdk libs.versions.minSdk.get().toInteger()
         targetSdk libs.versions.targetSdk.get().toInteger()
-        ndk { abiFilters "armeabi-v7a" }
+        ndk {
+            abiFilters 'armeabi-v7a'
+        }
     }
 }
 

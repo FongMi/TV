@@ -151,10 +151,10 @@ abstract class PrepareRuntimeTask extends DefaultTask {
     }
 
     private void prepareArchive(File output, String module, String abi, List<Map> files) {
+        def destination = AbiApkPackaging.stagesRuntimeJni(module) ? output : null
         ZipFile.builder().setFile(inputArchive.get().asFile).get().withCloseable { source ->
             if (module == 'python') PreparePythonAarTask.verifyPrepared(source, cxxAar.get().asFile, abi)
-            def entries = source.entries
-            while (entries.hasMoreElements()) PrepareRuntimeTask.collectArchiveEntry(source, entries.nextElement(), output, module, abi, files)
+            for (def entry : source.entries) PrepareRuntimeTask.collectArchiveEntry(source, entry, destination, module, abi, files)
         }
     }
 
@@ -162,7 +162,7 @@ abstract class PrepareRuntimeTask extends DefaultTask {
         if (entry.directory) return
         def name = runtimePath(entry.name, module, abi)
         if (name == null) return
-        files.add(readPayload(source, entry, AbiApkPackaging.stagesRuntimeJni(module) ? output : null, name))
+        files.add(readPayload(source, entry, output, name))
     }
 
     private static String runtimePath(String name, String module, String abi) {
@@ -182,16 +182,19 @@ abstract class PrepareRuntimeTask extends DefaultTask {
         return [AbiApkPackaging.RUNTIME_PROFILES[module].library]
     }
 
-    protected void writeRuntimeMetadata(File output, String module, List<Map> files, String abi, Map hostLibraries = null) {
-        if (files.collect { it.path }.toSet().size() != files.size()) throw new GradleException('Duplicate runtime payload')
+    private void writeRuntimeMetadata(File output, String module, List<Map> files, String abi, Map hostLibraries) {
+        if (files.size() > 256) throw new GradleException("Too many runtime payloads for ${module}")
+        def paths = files.collect { it.path }.toSet()
+        if (paths.size() != files.size()) throw new GradleException('Duplicate runtime payload')
         def profile = AbiApkPackaging.RUNTIME_PROFILES[module]
         def path = module == 'bdj' ? profile.archive : "lib/${abi}/${profile.library}".toString()
         def entry = files.find { it.path == path }
         if (!entry) throw new GradleException("Missing ${module} payload ${path}")
         if (module != 'bdj') {
             def names = nativeLibraries(module)
-            if (files.findAll { it.path.startsWith('lib/') }.collect { it.path }.toSet() != names.collect { "lib/${abi}/${it}".toString() }.toSet()) throw new GradleException("Invalid ${module} native libraries for ${abi}")
+            if (paths.findAll { it.startsWith('lib/') } != names.collect { "lib/${abi}/${it}".toString() }.toSet()) throw new GradleException("Invalid ${module} native libraries for ${abi}")
         }
+        verifyBridgeAssets(module, paths)
         def metadata = [module: module, packageName: profile.packageName,
                         versionCode: versionCode.get(), versionName: versionName.get(),
                         compatibilityId: profile.compatibilityId, abi: abi,
@@ -206,6 +209,11 @@ abstract class PrepareRuntimeTask extends DefaultTask {
         def bytes = JsonOutput.toJson(metadata).getBytes('UTF-8')
         if (bytes.length > 64 * 1024) throw new GradleException("Runtime metadata too large for ${module}")
         writeBytes(output, 'assets/runtime.json', bytes)
+    }
+
+    private static void verifyBridgeAssets(String module, Set<String> paths) {
+        if (module == 'nodejs' && !paths.contains('assets/nodejs/bootstrap.js')) throw new GradleException('Missing Node.js bootstrap at assets/nodejs/bootstrap.js')
+        if (module == 'quickjs') for (String path : ['assets/js/lib/net.js', 'assets/js/lib/spider.js']) if (!paths.contains(path)) throw new GradleException("Missing QuickJS asset ${path}")
     }
 
     private static Map readPayload(ZipFile source, ZipArchiveEntry entry, File output, String path) {

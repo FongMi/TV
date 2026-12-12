@@ -19,7 +19,7 @@ annotation = "androidx.annotation:annotation:1.11.0"
 appcompat = "androidx.appcompat:appcompat:1.8.0"
 biometric = "androidx.biometric:biometric:1.4.0"
 concurrent-futures = "androidx.concurrent:concurrent-futures:1.3.0"
-chaquopy = "com.chaquo.python.runtime:chaquopy_java:17.2.0"
+chaquopy = { group = "com.chaquo.python.runtime", name = "chaquopy_java", version.ref = "python" }
 desugar = "com.android.tools:desugar_jdk_libs_nio:2.1.5"
 leanback = "androidx.leanback:leanback:1.2.0"
 lifecycle-service = "androidx.lifecycle:lifecycle-service:2.11.1"
