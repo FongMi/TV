@@ -1563,15 +1563,12 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void replay(long positionMs) {
-        if (timeshift.isActive()) timeshift.seekTo(positionMs);
-        else if (positionMs == C.TIME_UNSET) player.seekToDefaultPosition();
-        else player.seekTo(positionMs);
+        timeshift.seekTo(positionMs);
         player.play();
     }
 
     public void seekTo(long time) {
-        if (timeshift.isActive()) timeshift.seekTo(time);
-        else player.seekTo(time);
+        timeshift.seekTo(time);
     }
 
     public long getTextOffsetMs() {
