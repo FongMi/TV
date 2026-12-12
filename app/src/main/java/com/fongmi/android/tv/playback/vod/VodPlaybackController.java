@@ -2,6 +2,10 @@ package com.fongmi.android.tv.playback.vod;
 
 import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.PlaybackRegionObserver;
+import androidx.media3.common.PlaybackRegionObserver.Region;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.Clock;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SiteApi;
@@ -39,6 +43,7 @@ public class VodPlaybackController {
     private History lastHistory;
     private SkipSegment activeSkip;
     private boolean manualEndingTriggered;
+    private PlaybackRegionObserver<SkipSegment> nativeSkipObserver;
 
     public VodPlaybackController(VodPlaybackHost host, VodDataSource dataSource, VodPlaybackState state) {
         this.host = host;
@@ -59,6 +64,12 @@ public class VodPlaybackController {
     private void clearSkipState() {
         activeSkip = null;
         manualEndingTriggered = false;
+        releaseNativeSkip();
+    }
+
+    public void releaseNativeSkip() {
+        if (nativeSkipObserver != null) nativeSkipObserver.close();
+        nativeSkipObserver = null;
     }
 
     public void checkId() {
@@ -304,6 +315,7 @@ public class VodPlaybackController {
         renderPlaybackResult(preload.result(), episode);
         publishPlaybackMetadata(episode);
         preloader.update(preload.result());
+        bindNativeSkip();
     }
 
     private void playEpisode(Episode item) {
@@ -485,18 +497,57 @@ public class VodPlaybackController {
         preloader.onPlayingChanged(host.isPlayerPlaying());
     }
 
+    public void bindNativeSkip() {
+        VodPlayRequest request = state.getPlayingRequest();
+        Player source = request == null ? null : host.getNativeSkipPlayer();
+        if (isObservingNativeSkip(source)) return;
+        releaseNativeSkip();
+        if (source == null) return;
+        List<Region<SkipSegment>> regions = getNativeSkipRegions();
+        if (!regions.isEmpty()) nativeSkipObserver = new PlaybackRegionObserver<>(source, Clock.DEFAULT, regions, segment -> onNativeSkip(source, request, segment));
+    }
+
+    private boolean isObservingNativeSkip(Player player) {
+        return nativeSkipObserver != null && nativeSkipObserver.isObserving(player);
+    }
+
+    private List<Region<SkipSegment>> getNativeSkipRegions() {
+        List<Region<SkipSegment>> regions = new ArrayList<>();
+        History history = currentHistory();
+        for (SkipSegment segment : state.getQuality().getSkipSegments()) {
+            if (!VodSkipPolicy.isEnabled(history, segment)) continue;
+            long end = segment.isToEnd() ? C.TIME_UNSET : segment.getEnd();
+            regions.add(new Region<>(segment.getStart(), end, segment));
+        }
+        return regions;
+    }
+
+    private boolean onNativeSkip(Player source, VodPlayRequest request, SkipSegment segment) {
+        if (state.getPlayingRequest() != request || source != host.getNativeSkipPlayer()) return false;
+        History history = currentHistory();
+        long duration = host.getPlayerDuration();
+        if (isFixedEndingReached(history, source.getCurrentPosition(), duration)) return false;
+        if (segment.isToEnd()) return skipToEnd(history, duration);
+        host.seekPlayback(segment.getEnd());
+        return true;
+    }
+
     public void onTimeChanged(long time, long position, long duration) {
         VodPlayRequest request = state.getPlayingRequest();
         if (request == null) return;
         preloader.onTimeChanged();
         History history = currentHistory();
         historyPolicy.updateProgress(history, time, position, duration);
-        if (history != null && duration > 0 && history.getEnding() > 0 && history.getEnding() + position >= duration) {
+        if (isFixedEndingReached(history, position, duration)) {
             skipUnmanagedEnding(history, duration, request);
             return;
         }
         manualEndingTriggered = false;
-        skipSegment(history, position, duration, request);
+        if (!isObservingNativeSkip(host.getNativeSkipPlayer())) skipSegment(history, position, duration, request);
+    }
+
+    private static boolean isFixedEndingReached(History history, long position, long duration) {
+        return history != null && duration > 0 && history.getEnding() > 0 && position >= duration - history.getEnding();
     }
 
     private void skipUnmanagedEnding(History history, long duration, VodPlayRequest request) {
@@ -560,12 +611,15 @@ public class VodPlaybackController {
         if (state.getHistory() != null) state.getHistory().setOpening(opening);
         activeSkip = null;
         preloader.onOpeningChanged();
+        releaseNativeSkip();
+        bindNativeSkip();
     }
 
     public void setEnding(long ending) {
         if (state.getHistory() != null) state.getHistory().setEnding(ending);
         clearSkipState();
         host.setPlaybackEnding(ending);
+        bindNativeSkip();
     }
 
     public void setScale(int scale) {
