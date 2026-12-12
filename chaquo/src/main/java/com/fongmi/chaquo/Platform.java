@@ -29,14 +29,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Iterator;
 import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
+import java.util.zip.ZipException;
+import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 
 public final class Platform extends Python.Platform {
 
     private static final String[] OBSOLETE_FILES = {"app.zip", "requirements.zip", "chaquopy.mp3", "stdlib.mp3", "chaquopy.zip", "lib-dynload", "stdlib.zip", "bootstrap.zip", "stdlib-common.zip", "ticket.txt"};
     private static final String[] OBSOLETE_CACHE = {"AssetFinder"};
+    private static final String SNAPSHOT_ROOT = "assets/" + Common.ASSET_DIR;
+    private static final String SNAPSHOT_BUILD = SNAPSHOT_ROOT + "/build.json";
 
     private final SharedPreferences preferences;
     private final JSONObject assetHashes;
@@ -117,9 +122,35 @@ public final class Platform extends Python.Platform {
 
     private AssetManager getRuntimeAssets(File directory) throws IOException, JSONException {
         File snapshot = new File(directory, "assets-" + assetHashes.getString("app.imy") + ".apk");
-        if (!snapshot.isFile()) writeSnapshot(snapshot, directory);
+        File source = new File(directory, Common.ASSET_DIR);
+        byte[] build = buildJson.toString().getBytes(StandardCharsets.UTF_8);
+        if (!isSnapshotReady(snapshot, source, assetHashes.keys(), build)) writeSnapshot(snapshot, source, build);
         pruneSnapshots(directory, snapshot);
         return openSnapshot(snapshot);
+    }
+
+    private static boolean isSnapshotReady(File snapshot, File source, Iterator<String> assets, byte[] build) throws IOException {
+        if (!snapshot.isFile()) return false;
+        try (ZipFile zip = new ZipFile(snapshot)) {
+            if (!matchesSnapshotBuild(zip, build)) return false;
+            while (assets.hasNext()) {
+                String name = assets.next();
+                File file = new File(source, name);
+                if (!file.isFile() || !matchesSnapshotEntry(zip.getEntry(SNAPSHOT_ROOT + "/" + name), file.length())) return false;
+            }
+            return true;
+        } catch (ZipException e) {
+            return false;
+        }
+    }
+
+    private static boolean matchesSnapshotBuild(ZipFile zip, byte[] build) throws IOException {
+        ZipEntry manifest = zip.getEntry(SNAPSHOT_BUILD);
+        return matchesSnapshotEntry(manifest, build.length) && Arrays.equals(build, Path.readToByte(zip.getInputStream(manifest)));
+    }
+
+    private static boolean matchesSnapshotEntry(ZipEntry entry, long size) {
+        return entry != null && !entry.isDirectory() && entry.getMethod() == ZipEntry.STORED && entry.getSize() == size;
     }
 
     private void pruneSnapshots(File directory, File snapshot) throws IOException {
@@ -139,12 +170,12 @@ public final class Platform extends Python.Platform {
         }
     }
 
-    private void writeSnapshot(File snapshot, File directory) throws IOException {
-        File temporary = File.createTempFile("assets-", ".tmp", directory);
+    private void writeSnapshot(File snapshot, File source, byte[] build) throws IOException {
+        File temporary = File.createTempFile("assets-", ".tmp", snapshot.getParentFile());
         try (FileOutputStream output = new FileOutputStream(temporary); ZipOutputStream zip = new ZipOutputStream(output)) {
             Os.chmod(temporary.getPath(), 0400);
-            addDirectory(zip, new File(directory, "chaquopy"), "assets/chaquopy");
-            addEntry(zip, "assets/chaquopy/build.json", buildJson.toString().getBytes(StandardCharsets.UTF_8));
+            addDirectory(zip, source, SNAPSHOT_ROOT);
+            addEntry(zip, SNAPSHOT_BUILD, build);
             zip.finish();
             output.getFD().sync();
             Os.rename(temporary.getPath(), snapshot.getPath());
@@ -165,7 +196,7 @@ public final class Platform extends Python.Platform {
     private void addAssetFile(ZipOutputStream zip, File file, String path) throws IOException {
         if (file.isDirectory()) {
             addDirectory(zip, file, path);
-        } else if (!path.equals("assets/chaquopy/build.json")) {
+        } else if (!path.equals(SNAPSHOT_BUILD)) {
             try (InputStream input = new FileInputStream(file)) {
                 addEntry(zip, path, Path.readToByte(input));
             }
