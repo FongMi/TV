@@ -1,8 +1,11 @@
 package com.fongmi.android.tv.player.exo;
 
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.util.StuckPlayerException;
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException;
 
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.Proxy;
 
 import java.nio.charset.StandardCharsets;
@@ -11,7 +14,7 @@ public class ExoErrorMessageProvider {
 
     public String get(PlaybackException e) {
         return switch (e.errorCode) {
-            case PlaybackException.ERROR_CODE_TIMEOUT -> "Timeout";
+            case PlaybackException.ERROR_CODE_TIMEOUT -> timeout(e);
             case PlaybackException.ERROR_CODE_UNSPECIFIED -> "Unspecified";
             case PlaybackException.ERROR_CODE_FAILED_RUNTIME_CHECK -> "Failed Runtime Check";
             case PlaybackException.ERROR_CODE_IO_UNSPECIFIED -> "IO Unspecified";
@@ -42,6 +45,11 @@ public class ExoErrorMessageProvider {
             case PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED -> "DRM License Acquisition Failed";
             default -> e.getErrorCodeName();
         };
+    }
+
+    private String timeout(PlaybackException error) {
+        if (error.getCause() instanceof StuckPlayerException stuck && stuck.stuckType == StuckPlayerException.STUCK_BUFFERING_NO_PROGRESS) return ResUtil.getString(R.string.error_play_timeout);
+        return "Timeout";
     }
 
     private String httpError(PlaybackException e) {
