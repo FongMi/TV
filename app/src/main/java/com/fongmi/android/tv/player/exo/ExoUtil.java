@@ -44,8 +44,10 @@ import java.util.stream.Collectors;
 
 public final class ExoUtil {
 
+    private static final int STUCK_REBUFFERING_TIMEOUT_MS = 15_000;
+
     public static ExoPlayer buildPlayer(DefaultPreloadManager.Builder preloadManagerBuilder, PriorityTaskManager priorityTaskManager) {
-        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(App.get()).setSkipSilenceEnabled(SpeedSetting.isSkipSilence()).setPriorityTaskManager(priorityTaskManager);
+        ExoPlayer.Builder playerBuilder = new ExoPlayer.Builder(App.get()).setSkipSilenceEnabled(SpeedSetting.isSkipSilence()).setPriorityTaskManager(priorityTaskManager).setStuckRebufferingDetectionTimeoutMs(STUCK_REBUFFERING_TIMEOUT_MS);
         ExoPlayer player = preloadManagerBuilder.buildExoPlayer(playerBuilder);
         player.setAudioAttributes(AudioAttributes.DEFAULT, true);
         player.setHandleAudioBecomingNoisy(true);
