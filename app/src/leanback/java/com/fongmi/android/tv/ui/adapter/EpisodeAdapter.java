@@ -1,6 +1,8 @@
 package com.fongmi.android.tv.ui.adapter;
 
+import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -20,11 +22,16 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     private final int maxWidth;
     private int nextFocusDown;
     private int nextFocusUp;
+    private boolean verticalGrid;
+    private int columnWidth;
+    private int spanCount;
 
     public EpisodeAdapter(OnClickListener listener) {
         mListener = listener;
         mItems = new ArrayList<>();
         maxWidth = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
+        columnWidth = ViewGroup.LayoutParams.WRAP_CONTENT;
+        spanCount = 1;
     }
 
     public void addAll(List<Episode> items) {
@@ -60,6 +67,12 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         return mItems.get(current);
     }
 
+    public void setLayout(boolean verticalGrid, int spanCount, int columnWidth) {
+        this.verticalGrid = verticalGrid;
+        this.spanCount = Math.max(1, spanCount);
+        this.columnWidth = columnWidth;
+    }
+
     public void setNextFocusDown(int nextFocusDown) {
         this.nextFocusDown = nextFocusDown;
         notifyDataSetChanged();
@@ -84,9 +97,17 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Episode item = mItems.get(position);
-        holder.binding.text.setMaxWidth(maxWidth);
-        holder.binding.text.setNextFocusUpId(nextFocusUp);
-        holder.binding.text.setNextFocusDownId(nextFocusDown);
+        ViewGroup.LayoutParams params = holder.binding.text.getLayoutParams();
+        if (params != null && params.width != columnWidth) {
+            params.width = columnWidth;
+            holder.binding.text.setLayoutParams(params);
+        }
+        boolean canExitUp = !verticalGrid || position < spanCount;
+        boolean canExitDown = !verticalGrid || position + spanCount >= getItemCount();
+        holder.binding.text.setMaxWidth(verticalGrid && columnWidth > 0 ? columnWidth : maxWidth);
+        holder.binding.text.setGravity(verticalGrid ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER);
+        holder.binding.text.setNextFocusUpId(canExitUp && nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
+        holder.binding.text.setNextFocusDownId(canExitDown && nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
         holder.binding.text.setSelected(item.isSelected());
         holder.binding.text.setText(item.getDesc().concat(item.getName()));
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));

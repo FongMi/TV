@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.adapter;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
@@ -21,6 +22,8 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
     private final String backward;
     private final String forward;
     private final String reverse;
+    private int nextFocusDown;
+    private int nextFocusUp;
 
     public ArrayAdapter(OnClickListener listener) {
         mListener = listener;
@@ -28,6 +31,8 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
         forward = ResUtil.getString(R.string.play_forward);
         reverse = ResUtil.getString(R.string.play_reverse);
         backward = ResUtil.getString(R.string.play_backward);
+        nextFocusDown = R.id.part;
+        nextFocusUp = R.id.episode;
     }
 
     public void addAll(List<String> items) {
@@ -38,6 +43,16 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
 
     public void clear() {
         mItems.clear();
+        notifyDataSetChanged();
+    }
+
+    public void setNextFocusDown(int nextFocusDown) {
+        this.nextFocusDown = nextFocusDown;
+        notifyDataSetChanged();
+    }
+
+    public void setNextFocusUp(int nextFocusUp) {
+        this.nextFocusUp = nextFocusUp;
         notifyDataSetChanged();
     }
 
@@ -56,6 +71,8 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         String text = mItems.get(position);
         holder.binding.text.setText(text);
+        holder.binding.text.setNextFocusUpId(nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
+        holder.binding.text.setNextFocusDownId(nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
         if (text.equals(reverse)) holder.binding.getRoot().setOnClickListener(view -> mListener.onRevSort());
         else if (text.equals(backward) || text.equals(forward)) holder.binding.getRoot().setOnClickListener(view -> mListener.onRevPlay(holder.binding.text));
         else holder.binding.getRoot().setOnClickListener(null);

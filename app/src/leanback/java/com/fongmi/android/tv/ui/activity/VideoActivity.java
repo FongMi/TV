@@ -17,6 +17,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
+import androidx.leanback.widget.BaseGridView;
 import androidx.leanback.widget.OnChildViewHolderSelectedListener;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.media3.common.C;
@@ -46,6 +47,7 @@ import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityVideoBinding;
+import com.fongmi.android.tv.databinding.AdapterEpisodeBinding;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.CustomTarget;
@@ -106,6 +108,9 @@ import java.util.Objects;
 
 public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, VodInput.Listener, ParseDialog.Listener, ArrayAdapter.OnClickListener, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, Clock.Callback {
 
+    private static final int EPISODE_GRID_COLUMNS = 2;
+    private static final int EPISODE_GRID_MAX_ROWS = 4;
+
     private ActivityVideoBinding mBinding;
     private VideoViewModel mViewModel;
     private VodPlaybackController mVod;
@@ -129,6 +134,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private boolean webFullscreen;
     private boolean externalPlaybackCompleted;
     private boolean useParse;
+    private int mEpisodeRowHeight;
 
     public static void push(FragmentActivity activity, String text) {
         if (TextUtils.isEmpty(text)) return;
@@ -374,16 +380,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
                 if (mFlagAdapter.getItemCount() > 0) onItemClick(mFlagAdapter.get(position));
             }
         });
-        mBinding.episode.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
+        OnChildViewHolderSelectedListener episodeFocusListener = new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
                 if (child != null && mBinding.video != mFocus1) mFocus1 = child.itemView;
             }
-        });
+        };
+        mBinding.episode.addOnChildViewHolderSelectedListener(episodeFocusListener);
+        mBinding.episodeGrid.addOnChildViewHolderSelectedListener(episodeFocusListener);
         mBinding.array.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                if (mEpisodeAdapter.getItemCount() > 20 && position > 1) mBinding.episode.setSelectedPosition((position - 2) * 20);
+                if (mBinding.array.hasFocus() && mEpisodeAdapter.getItemCount() > 20 && position > 1) getEpisodeView().setSelectedPosition((position - 2) * 20);
             }
         });
     }
@@ -395,6 +403,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.episode.setHorizontalSpacing(ResUtil.dp2px(8));
         mBinding.episode.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.episode.setAdapter(mEpisodeAdapter = new EpisodeAdapter(this));
+        mBinding.episodeGrid.setHorizontalSpacing(ResUtil.dp2px(8));
+        mBinding.episodeGrid.setVerticalSpacing(ResUtil.dp2px(6));
+        mBinding.episodeGrid.setNumColumns(EPISODE_GRID_COLUMNS);
+        mBinding.episodeGrid.setWindowAlignmentOffsetPercent(15f);
         mBinding.quality.setHorizontalSpacing(ResUtil.dp2px(8));
         mBinding.quality.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.quality.setAdapter(mQualityAdapter = new QualityAdapter(this));
@@ -721,14 +733,15 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void renderEpisodeSelection(Episode item) {
-        notifyItemChanged(mBinding.episode, mEpisodeAdapter);
-        mBinding.episode.setSelectedPosition(mEpisodeAdapter.getPosition());
+        BaseGridView view = getEpisodeView();
+        notifyItemChanged(view, mEpisodeAdapter);
+        view.setSelectedPosition(mEpisodeAdapter.getPosition());
     }
 
     @Override
     public void renderReverseEpisodes(List<Episode> items, boolean scroll) {
         setEpisodeAdapter(items);
-        if (scroll) mBinding.episode.setSelectedPosition(mEpisodeAdapter.getPosition());
+        if (scroll) getEpisodeView().setSelectedPosition(mEpisodeAdapter.getPosition());
     }
 
     @Override
@@ -880,11 +893,72 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mVod.selectFlag(item);
     }
 
+    private BaseGridView getEpisodeView() {
+        return isVisible(mBinding.episodeGrid) ? mBinding.episodeGrid : mBinding.episode;
+    }
+
     private void setEpisodeAdapter(List<Episode> items) {
-        mBinding.episode.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
+        boolean useGrid = shouldUseEpisodeGrid(items);
+        mBinding.episode.setVisibility(!items.isEmpty() && !useGrid ? View.VISIBLE : View.GONE);
+        mBinding.episodeGrid.setVisibility(!items.isEmpty() && useGrid ? View.VISIBLE : View.GONE);
+        updateEpisodeLayout(items, useGrid);
         mEpisodeAdapter.addAll(items);
         setArrayAdapter(items.size());
         setR2Callback();
+    }
+
+    private void updateEpisodeLayout(List<Episode> items, boolean useGrid) {
+        int marginBottom = ResUtil.dp2px(useGrid ? 8 : 16);
+        setBottomMargin(mBinding.flag, marginBottom);
+        setBottomMargin(mBinding.quality, marginBottom);
+        setBottomMargin(mBinding.array, marginBottom);
+        BaseGridView active = useGrid ? mBinding.episodeGrid : mBinding.episode;
+        BaseGridView inactive = useGrid ? mBinding.episode : mBinding.episodeGrid;
+        if (active.getAdapter() != mEpisodeAdapter) {
+            inactive.setAdapter(null);
+            active.setAdapter(mEpisodeAdapter);
+        }
+        if (!useGrid) {
+            mEpisodeAdapter.setLayout(false, 1, ViewGroup.LayoutParams.WRAP_CONTENT);
+            return;
+        }
+        int hSpacing = ResUtil.dp2px(8);
+        int vSpacing = ResUtil.dp2px(6);
+        int available = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
+        int columnWidth = (available - hSpacing * (EPISODE_GRID_COLUMNS - 1)) / EPISODE_GRID_COLUMNS;
+        int rows = (items.size() + EPISODE_GRID_COLUMNS - 1) / EPISODE_GRID_COLUMNS;
+        int visibleRows = Math.min(rows, EPISODE_GRID_MAX_ROWS);
+        int height = visibleRows * getEpisodeRowHeight() + (visibleRows - 1) * vSpacing;
+        ViewGroup.LayoutParams params = mBinding.episodeGrid.getLayoutParams();
+        if (params != null && params.height != height) {
+            params.height = height;
+            mBinding.episodeGrid.setLayoutParams(params);
+        }
+        mBinding.episodeGrid.setColumnWidth(columnWidth);
+        mEpisodeAdapter.setLayout(true, EPISODE_GRID_COLUMNS, columnWidth);
+    }
+
+    private boolean shouldUseEpisodeGrid(List<Episode> items) {
+        if (items.size() < 2) return false;
+        long totalWidth = 0;
+        for (Episode item : items) totalWidth += ResUtil.getTextWidth(item.getDesc().concat(item.getName()), 16);
+        int avgItemWidth = (int) (totalWidth / items.size()) + ResUtil.dp2px(24);
+        int available = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
+        return avgItemWidth > available / 4;
+    }
+
+    private void setBottomMargin(View view, int bottomMargin) {
+        if (!(view.getLayoutParams() instanceof ViewGroup.MarginLayoutParams params) || params.bottomMargin == bottomMargin) return;
+        params.bottomMargin = bottomMargin;
+        view.setLayoutParams(params);
+    }
+
+    private int getEpisodeRowHeight() {
+        if (mEpisodeRowHeight > 0) return mEpisodeRowHeight;
+        AdapterEpisodeBinding sample = AdapterEpisodeBinding.inflate(getLayoutInflater(), mBinding.episodeGrid, false);
+        sample.text.setText("Hg");
+        sample.text.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        return mEpisodeRowHeight = sample.text.getMeasuredHeight();
     }
 
     @Override
@@ -914,23 +988,29 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private int findFocusDown(int index) {
-        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.episode, R.id.array, R.id.part, R.id.quick);
+        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.episode, R.id.array, R.id.episodeGrid, R.id.part, R.id.quick);
         for (int i = 0; i < orders.size(); i++) if (i > index) if (isVisible(findViewById(orders.get(i)))) return orders.get(i);
         return 0;
     }
 
     private int findFocusUp(int index) {
-        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.episode, R.id.array, R.id.part, R.id.quick);
+        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.episode, R.id.array, R.id.episodeGrid, R.id.part, R.id.quick);
         for (int i = orders.size() - 1; i >= 0; i--) if (i < index) if (isVisible(findViewById(orders.get(i)))) return orders.get(i);
         return 0;
     }
 
     private void updateFocus() {
-        mPartAdapter.setNextFocusUp(findFocusUp(4));
-        mEpisodeAdapter.setNextFocusUp(findFocusUp(2));
+        int episodeIndex = isVisible(mBinding.episodeGrid) ? 4 : 2;
+        mPartAdapter.setNextFocusUp(findFocusUp(5));
+        mEpisodeAdapter.setNextFocusUp(findFocusUp(episodeIndex));
+        mEpisodeAdapter.setNextFocusDown(findFocusDown(episodeIndex));
+        mArrayAdapter.setNextFocusUp(findFocusUp(3));
+        mArrayAdapter.setNextFocusDown(findFocusDown(3));
+        mQualityAdapter.setNextFocusDown(findFocusDown(1));
         mFlagAdapter.setNextFocusDown(findFocusDown(0));
-        mEpisodeAdapter.setNextFocusDown(findFocusDown(2));
-        notifyItemChanged(mBinding.episode, mEpisodeAdapter);
+        notifyItemChanged(getEpisodeView(), mEpisodeAdapter);
+        notifyItemChanged(mBinding.array, mArrayAdapter);
+        notifyItemChanged(mBinding.quality, mQualityAdapter);
         notifyItemChanged(mBinding.part, mPartAdapter);
         notifyItemChanged(mBinding.flag, mFlagAdapter);
     }
@@ -1619,7 +1699,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private View getFocus1() {
-        return mFocus1 == null || mFocus1.getVisibility() != View.VISIBLE ? mBinding.video : mFocus1;
+        return mFocus1 == null || !mFocus1.isAttachedToWindow() || !mFocus1.isShown() ? mBinding.video : mFocus1;
     }
 
     private View getFocus2() {
