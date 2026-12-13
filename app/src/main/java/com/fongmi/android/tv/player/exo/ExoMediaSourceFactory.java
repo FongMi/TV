@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MediaSegment;
 import androidx.media3.common.util.LocalClearKeyLicense;
 import androidx.media3.database.StandaloneDatabaseProvider;
 import androidx.media3.datasource.DataSource;
@@ -12,7 +13,6 @@ import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.ProgressiveIsoCache;
 import androidx.media3.datasource.cache.Cache;
-import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
@@ -22,7 +22,6 @@ import androidx.media3.exoplayer.source.ConcatenatingMediaSource2;
 import androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
-import androidx.media3.exoplayer.source.WrappingMediaSource;
 import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier;
 import androidx.media3.exoplayer.text.SubtitleTranscript;
 import androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory;
@@ -58,9 +57,14 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     private final DefaultMediaSourceFactory defaultMediaSourceFactory;
     private final LibassPlaybackSession libassPlaybackSession;
     private final SubtitleTranscriptSession subtitleTranscriptSession;
+    @Nullable private final Cache sourceCache;
+    @Nullable private final DataSource.Factory upstreamFactory;
+    @Nullable private DrmSessionManagerProvider drmProvider;
     private LoadErrorHandlingPolicy loadErrorHandlingPolicy;
 
-    private ExoMediaSourceFactory(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession, LoadErrorHandlingPolicy loadErrorHandlingPolicy) {
+    private ExoMediaSourceFactory(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession, LoadErrorHandlingPolicy loadErrorHandlingPolicy, @Nullable Cache sourceCache, @Nullable DataSource.Factory upstreamFactory) {
+        this.sourceCache = sourceCache;
+        this.upstreamFactory = upstreamFactory;
         this.libassPlaybackSession = libassPlaybackSession;
         this.subtitleTranscriptSession = subtitleTranscriptSession;
         this.loadErrorHandlingPolicy = loadErrorHandlingPolicy;
@@ -69,21 +73,26 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
 
     static MediaSourceFactorySupplier supplier(LibassPlaybackSession libassPlaybackSession, SubtitleTranscriptSession subtitleTranscriptSession, LoadErrorHandlingPolicy loadErrorHandlingPolicy) {
         return new MediaSourceFactorySupplier() {
+            @Nullable private Cache cache;
+            @Nullable private DataSource.Factory upstream;
+
             @NonNull
             @Override
-            public MediaSourceFactorySupplier setCache(Cache cache) {
+            public MediaSourceFactorySupplier setCache(@Nullable Cache cache) {
+                this.cache = cache;
                 return this;
             }
 
             @NonNull
             @Override
-            public MediaSourceFactorySupplier setDataSourceFactory(DataSource.Factory dataSourceFactory) {
+            public MediaSourceFactorySupplier setDataSourceFactory(@Nullable DataSource.Factory dataSourceFactory) {
+                this.upstream = dataSourceFactory;
                 return this;
             }
 
             @Override
             public MediaSource.Factory get() {
-                return new ExoMediaSourceFactory(libassPlaybackSession, subtitleTranscriptSession, loadErrorHandlingPolicy);
+                return new ExoMediaSourceFactory(libassPlaybackSession, subtitleTranscriptSession, loadErrorHandlingPolicy, cache, upstream);
             }
         };
     }
@@ -107,9 +116,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     private static DataSource.Factory createCachedDataSourceFactory(DataSource.Factory upstream) {
-        Cache sharedCache = getCache();
-        CacheDataSource.Factory factory = new CacheDataSource.Factory().setCache(sharedCache).setUpstreamDataSourceFactory(upstream).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
-        return ProgressiveIsoCache.withDiskCache(factory, sharedCache);
+        return ProgressiveIsoCache.withReadOnlyCache(upstream, getCache());
     }
 
     public static DataSource.Factory createDataSourceFactoryForMediaItem(MediaItem item) {
@@ -145,6 +152,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     @NonNull
     @Override
     public MediaSource.Factory setDrmSessionManagerProvider(@NonNull DrmSessionManagerProvider drmSessionManagerProvider) {
+        this.drmProvider = drmSessionManagerProvider;
         return this;
     }
 
@@ -164,22 +172,11 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     @NonNull
     @Override
     public MediaSource createMediaSource(@NonNull MediaItem mediaItem) {
-        List<ConcatenatingUrl.Segment> segments = ConcatenatingUrl.parse(mediaItem.localConfiguration.uri.toString());
+        List<MediaSegment> segments = ConcatenatingUrl.parse(mediaItem.localConfiguration.uri.toString(), UriUtil::uri);
         SubtitleTranscript transcript = new SubtitleTranscript(mediaItem);
         MediaSource.Factory factory = createMediaSourceFactory(mediaItem, transcript);
-        MediaSource source = segments.isEmpty() ? factory.createMediaSource(mediaItem) : createConcatenatingMediaSource(mediaItem, factory, segments);
+        MediaSource source = segments.isEmpty() ? factory.createMediaSource(mediaItem) : ConcatenatingMediaSource2.createFromSegments(mediaItem, factory, segments);
         return subtitleTranscriptSession.bindToSource(source, transcript);
-    }
-
-    private MediaSource createConcatenatingMediaSource(MediaItem mediaItem, MediaSource.Factory factory, List<ConcatenatingUrl.Segment> segments) {
-        ConcatenatingMediaSource2.Builder builder = new ConcatenatingMediaSource2.Builder().setMediaItem(mediaItem);
-        for (ConcatenatingUrl.Segment segment : segments) builder.add(factory.createMediaSource(mediaItem.buildUpon().setUri(UriUtil.uri(segment.url())).build()), segment.durationMs());
-        return new WrappingMediaSource(builder.build()) {
-            @Override
-            public SideloadedSubtitleSupport getSideloadedSubtitleSupport() {
-                return SideloadedSubtitleSupport.MEDIA_ITEM_CONFIGURATION;
-            }
-        };
     }
 
     private MediaSource.Factory createMediaSourceFactory(MediaItem mediaItem, SubtitleTranscript transcript) {
@@ -195,19 +192,16 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         } else {
             subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);
         }
-        DataSource.Factory dataSourceFactory = createDataSourceFactoryForMediaItem(mediaItem);
+        DataSource.Factory upstream = upstreamFactory == null ? createUpstreamDataSourceFactory(ExoUtil.extractHeaders(mediaItem), ExoUtil.extractAuth(mediaItem)) : upstreamFactory;
+        DataSource.Factory dataSourceFactory = ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache);
         boolean live = Integer.valueOf(MediaMetadata.MEDIA_TYPE_TV_CHANNEL).equals(mediaItem.mediaMetadata.mediaType);
         MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
                 .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
                 .setProgressiveLiveEnabled(live)
                 .setSubtitleParserFactory(subtitleParserFactory)
                 .enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);
+        if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
-    }
-
-    public static MediaSource.Factory createAudioClipSourceFactory(DataSource.Factory dataSource, @Nullable MatroskaExtractor.CueIndex cueIndex) {
-        var extractors = createDefaultExtractorsFactory().setMatroskaCueIndex(cueIndex);
-        return new ContentTypeResolvingMediaSource.Factory(new DefaultMediaSourceFactory(dataSource, extractors), dataSource);
     }
 
     private static DefaultExtractorsFactory createDefaultExtractorsFactory() {

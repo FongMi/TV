@@ -136,15 +136,13 @@ final class ExoPlayerSession {
 
     void setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
         if (dolbyVisionOutputPolicy == policy) return;
-        preloadManager.setDolbyVisionOutputPolicy(policy);
-        player.setDolbyVisionOutputPolicy(policy);
+        preloadManager.setDolbyVisionOutputPolicy(player, policy);
         dolbyVisionOutputPolicy = policy;
     }
 
     void setAudioPassThrough(boolean enabled) {
         if (audioPassThrough == enabled) return;
-        preloadManager.setAudioPassthroughEnabled(enabled);
-        player.setAudioPassthroughEnabled(enabled);
+        preloadManager.setAudioPassthroughEnabled(player, enabled);
         audioPassThrough = enabled;
     }
 

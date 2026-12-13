@@ -52,6 +52,11 @@ final class ExoSubtitleController {
         return libassSubtitleController.getSubtitleSelectionState();
     }
 
+    @Nullable
+    TrackSelectionOverride setPrimarySubtitleSelection(TrackSelectionOverride selection) {
+        return libassSubtitleController.setPrimaryTextTrackSelectionOverride(selection);
+    }
+
     void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
         applySecondarySubtitleMode();
         libassSubtitleController.setSecondaryTextTrackSelectionOverride(selection);

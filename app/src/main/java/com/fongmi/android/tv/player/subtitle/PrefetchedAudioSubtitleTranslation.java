@@ -25,7 +25,6 @@ import androidx.media3.transformer.ExportException;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.TranslationFailureStreak;
-import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.github.catvod.utils.RuntimeModule;
@@ -567,7 +566,7 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private AudioClipReader createClipReader() throws IOException {
             int bitrate = audioChannels == 1 || audioChannels == 2 ? 64_000 : C.LENGTH_UNSET;
-            MediaSource.Factory factory = hlsTimeline.createMediaSourceFactory(dataSource, () -> ExoMediaSourceFactory.createAudioClipSourceFactory(dataSource, cueIndex));
+            MediaSource.Factory factory = hlsTimeline.createMediaSourceFactory(dataSource, () -> AudioClipReader.createSourceFactory(dataSource, cueIndex));
             return new AudioClipReader(App.get(), factory, SpeechAudioWindows.SAMPLE_RATE, bitrate, audioTrack);
         }
 
