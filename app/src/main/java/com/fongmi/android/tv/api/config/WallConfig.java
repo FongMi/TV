@@ -92,9 +92,10 @@ public class WallConfig extends BaseConfig {
     }
 
     private void setWallType(File file) {
-        Setting.putWallType(0);
-        if (isGif(file)) Setting.putWallType(1);
-        else if (isVideo(file)) Setting.putWallType(2);
+        String mimeType = getImageMimeType(file);
+        if ("image/gif".equals(mimeType)) Setting.putWallType(1);
+        else if (mimeType == null && isVideo(file)) Setting.putWallType(2);
+        else Setting.putWallType(0);
     }
 
     private void setSnapshot(File file) throws Throwable {
@@ -115,15 +116,11 @@ public class WallConfig extends BaseConfig {
         }
     }
 
-    private boolean isGif(File file) {
-        try {
-            BitmapFactory.Options options = new BitmapFactory.Options();
-            options.inJustDecodeBounds = true;
-            BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-            return "image/gif".equals(options.outMimeType);
-        } catch (Exception e) {
-            return false;
-        }
+    public static String getImageMimeType(File file) {
+        BitmapFactory.Options options = new BitmapFactory.Options();
+        options.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(file.getAbsolutePath(), options);
+        return options.outWidth > 0 && options.outHeight > 0 ? options.outMimeType : null;
     }
 
     private static class Loader {

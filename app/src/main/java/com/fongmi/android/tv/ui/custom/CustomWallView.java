@@ -21,6 +21,7 @@ import androidx.media3.ui.PlayerView;
 import androidx.palette.graphics.Palette;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.api.config.WallConfig;
 import com.fongmi.android.tv.databinding.ViewWallBinding;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
@@ -116,6 +117,10 @@ public class CustomWallView extends FrameLayout implements DefaultLifecycleObser
     }
 
     private void loadVideo(File file) {
+        if (WallConfig.getImageMimeType(file) != null) {
+            loadImage();
+            return;
+        }
         ensurePlayer();
         ensureVideoView();
         video.setPlayer(player);
