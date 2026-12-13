@@ -21,7 +21,6 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     private boolean previewVideoEffect;
     private boolean previewAudioEffect;
-    private boolean audioEffectFailed;
     private ExoPlayer player;
     private VideoAdjustmentController videoAdjustmentController;
 
@@ -72,7 +71,7 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     @Override
     public boolean supportsAudioEffect() {
-        return player.getAudioProcessingSupport() == ExoPlayer.AUDIO_PROCESSING_SUPPORTED && !audioEffectFailed;
+        return player.getAudioProcessingSupport() == ExoPlayer.AUDIO_PROCESSING_SUPPORTED && !audioEffectController.hasApplyError();
     }
 
     @Override
@@ -84,7 +83,7 @@ public final class ExoPlayerEffect implements PlayerEffect {
     public int getAudioEffectError() {
         return switch (player.getAudioProcessingSupport()) {
             case ExoPlayer.AUDIO_PROCESSING_UNAVAILABLE -> 0;
-            case ExoPlayer.AUDIO_PROCESSING_SUPPORTED -> audioEffectFailed ? R.string.error_audio_effect_apply : 0;
+            case ExoPlayer.AUDIO_PROCESSING_SUPPORTED -> audioEffectController.hasApplyError() ? R.string.error_audio_effect_apply : 0;
             case ExoPlayer.AUDIO_PROCESSING_UNSUPPORTED_PASSTHROUGH -> R.string.error_audio_effect_passthrough;
             default -> R.string.error_audio_effect_unsupported;
         };
@@ -99,7 +98,6 @@ public final class ExoPlayerEffect implements PlayerEffect {
 
     public void clearAudioEffect() {
         audioEffectController.release();
-        audioEffectFailed = false;
     }
 
     @Override
@@ -135,6 +133,6 @@ public final class ExoPlayerEffect implements PlayerEffect {
     private void applyAudioConfig(int channelCount) {
         if (channelCount == Format.NO_VALUE) return;
         AudioEffectParameters config = getAudioConfig(channelCount);
-        audioEffectFailed = !audioEffectController.apply(player, config);
+        audioEffectController.apply(player, config);
     }
 }

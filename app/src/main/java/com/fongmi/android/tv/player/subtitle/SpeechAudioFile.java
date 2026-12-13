@@ -3,6 +3,9 @@ package com.fongmi.android.tv.player.subtitle;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
+import androidx.media3.common.audio.AudioMixingUtil;
+import androidx.media3.common.audio.AudioProcessor.AudioFormat;
+import androidx.media3.common.audio.ChannelMixingMatrix;
 import androidx.media3.muxer.BufferInfo;
 import androidx.media3.muxer.FileOutputStreamSeekableMuxerOutput;
 import androidx.media3.muxer.MuxerException;
@@ -15,6 +18,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 final class SpeechAudioFile {
+
+    private static final ChannelMixingMatrix STEREO_TO_MONO = ChannelMixingMatrix.createForConstantGain(2, 1);
 
     private SpeechAudioFile() {
     }
@@ -42,13 +47,12 @@ final class SpeechAudioFile {
                 return;
             }
             ByteBuffer stereo = data.duplicate().order(ByteOrder.LITTLE_ENDIAN);
-            if (stereo.remaining() % (2 * Short.BYTES) != 0) throw new IOException("Incomplete stereo speech samples");
+            AudioFormat inputFormat = new AudioFormat(sampleRate, channels, C.ENCODING_PCM_16BIT);
+            if (stereo.remaining() % inputFormat.bytesPerFrame != 0) throw new IOException("Incomplete stereo speech samples");
+            AudioFormat outputFormat = new AudioFormat(sampleRate, 1, C.ENCODING_PCM_16BIT);
             ByteBuffer mono = ByteBuffer.allocate(stereo.remaining() / 2).order(ByteOrder.LITTLE_ENDIAN);
-            for (int offset = 0; offset < mono.limit(); offset += Short.BYTES) {
-                short left = stereo.getShort();
-                short right = stereo.getShort();
-                mono.putShort(offset, (short) ((left + right) / 2));
-            }
+            AudioMixingUtil.mix(stereo, inputFormat, mono, outputFormat, STEREO_TO_MONO, stereo.remaining() / inputFormat.bytesPerFrame, false, true);
+            mono.flip();
             SpeechAudioFile.write(file, mono, sampleRate, 1);
         }
 
