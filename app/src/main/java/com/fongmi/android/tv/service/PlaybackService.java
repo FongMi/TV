@@ -14,6 +14,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.ForwardingSimpleBasePlayer;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.PlaybackCompletion;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
 import androidx.media3.session.CommandButton;
@@ -660,6 +661,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
         private void replacePlayer(Player player) {
             getPlayer().removeListener(listener);
+            browseCompletion.reset();
             setPlayer(player);
             player.addListener(listener);
         }
@@ -825,10 +827,11 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         playerCallbacks.forEach(callback -> callback.onDanmakuSent(text));
     }
 
+    private final PlaybackCompletion browseCompletion = new PlaybackCompletion();
     private final Player.Listener listener = new Player.Listener() {
         @Override
-        public void onPlaybackStateChanged(int state) {
-            if (state == Player.STATE_ENDED && !canDispatchNavigation() && getBrowsePlayback() != null) navigateItem(1);
+        public void onEvents(@NonNull Player source, @NonNull Player.Events events) {
+            if (source == player.getPlayer() && browseCompletion.update(source, events) && !canDispatchNavigation() && getBrowsePlayback() != null) navigateItem(1);
         }
 
         @Override

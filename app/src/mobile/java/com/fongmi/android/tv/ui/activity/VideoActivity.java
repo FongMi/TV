@@ -1338,7 +1338,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (dispatchDiscMenuKey(event)) {
+        if (dispatchDiscMenuKey(event, true)) {
             hideControl();
             return true;
         }

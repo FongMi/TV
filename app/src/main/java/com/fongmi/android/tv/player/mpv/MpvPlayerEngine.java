@@ -118,6 +118,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         return outputChanged || configuredMotionFps != MpvUtil.getMotionFps() || gpuNext != OutputSetting.isMpvGpuNext() || vulkan != OutputSetting.isMpvVulkan();
     }
 
+    @Override
     public ListenableFuture<Boolean> setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
         return Futures.transform(player.setDolbyVisionOutputPolicy(policy), reloaded -> {
             dolbyVisionOutputPolicy = policy;
@@ -125,6 +126,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         }, MoreExecutors.directExecutor());
     }
 
+    @Override
     public ListenableFuture<Void> setAudioPassThrough(boolean enabled) {
         return Futures.transform(player.setAudioPassthroughEnabled(enabled), result -> {
             audioPassThrough = enabled;
@@ -285,6 +287,12 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     @Override
+    @Nullable
+    public TrackSelectionOverride setPrimarySubtitleSelection(TrackSelectionOverride selection) {
+        return player.setPrimaryTextTrackSelectionOverride(selection);
+    }
+
+    @Override
     public void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
         int mode = SubtitleSetting.getSecondaryMode();
         applySecondarySubtitleMode(mode);
@@ -374,11 +382,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     private MediaItem createMediaItem(PlaySpec spec) {
         MediaItem item = MediaItemFactory.from(spec);
-        List<ConcatenatingUrl.Segment> segments = ConcatenatingUrl.parse(item.localConfiguration.uri.toString());
-        if (segments.isEmpty()) return item;
-        MpvEdl.Builder edl = new MpvEdl.Builder();
-        for (ConcatenatingUrl.Segment segment : segments) edl.addSegment(Uri.parse(segment.url()), segment.durationMs());
-        return item.buildUpon().setUri(edl.build()).build();
+        return MpvEdl.createMediaItem(item, ConcatenatingUrl.parse(item.localConfiguration.uri.toString(), Uri::parse));
     }
 
     @Override

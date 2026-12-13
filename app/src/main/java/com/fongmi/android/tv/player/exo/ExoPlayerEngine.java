@@ -26,8 +26,9 @@ import androidx.media3.common.util.Consumer;
 import androidx.media3.common.util.NullableType;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.LiveWindowRecovery;
+import androidx.media3.exoplayer.analytics.ActivePlaybackResources;
 import androidx.media3.exoplayer.analytics.AnalyticsListener;
-import androidx.media3.exoplayer.audio.AudioSink;
 import androidx.media3.exoplayer.audio.CapturingAudioProcessor;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
 import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
@@ -49,6 +50,8 @@ import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.server.LogSession;
 import com.fongmi.android.tv.setting.OutputSetting;
+import com.google.common.util.concurrent.Futures;
+import com.google.common.util.concurrent.ListenableFuture;
 import com.google.gson.JsonObject;
 
 import java.util.List;
@@ -66,12 +69,11 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private final AudioSubtitleTranslation audioTranslation;
     private final CapturingAudioProcessor translationTap;
     private final IsoNavigationPlayerController navigation;
-    private final ExoPlaybackLog playbackLog = new ExoPlaybackLog();
+    private final ActivePlaybackResources playbackResources = new ActivePlaybackResources(this::onAudioOutputChanged);
     private final Runnable updateLog = this::updateEventLogger;
     private final Runnable logListener = () -> App.post(updateLog);
     @Nullable private Runnable audioOutputListener;
     private EventLogger eventLogger;
-    private PlaySpec preloadSpec;
     private EndTrimMediaSource endingSource;
 
     public ExoPlayerEngine(Player.Listener listener) {
@@ -92,7 +94,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         this.subtitles = new ExoSubtitleController(session, navigation.getPlayer());
         this.navigation.getPlayer().addListener(listener);
         this.player.addAnalyticsListener(this);
-        this.player.addAnalyticsListener(playbackLog);
+        this.player.addAnalyticsListener(playbackResources);
         this.effect.setPlayer(player);
         LogSession.get().addListener(logListener);
         updateEventLogger();
@@ -107,16 +109,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
             player.removeAnalyticsListener(eventLogger);
             eventLogger = null;
         }
-    }
-
-    @Override
-    public void onAudioTrackInitialized(@NonNull EventTime eventTime, @NonNull AudioSink.AudioTrackConfig audioTrackConfig) {
-        onAudioOutputChanged();
-    }
-
-    @Override
-    public void onAudioTrackReleased(@NonNull EventTime eventTime, @NonNull AudioSink.AudioTrackConfig audioTrackConfig) {
-        onAudioOutputChanged();
     }
 
     private void onAudioOutputChanged() {
@@ -163,12 +155,16 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         return !session.hasPlaybackSettingsChanged();
     }
 
-    public void setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
+    @Override
+    public ListenableFuture<Boolean> setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
         session.setDolbyVisionOutputPolicy(policy);
+        return Futures.immediateFuture(false);
     }
 
-    public void setAudioPassThrough(boolean enabled) {
+    @Override
+    public ListenableFuture<Void> setAudioPassThrough(boolean enabled) {
         session.setAudioPassThrough(enabled);
+        return Futures.immediateVoidFuture();
     }
 
     public void updatePreloadAudioPreference() {
@@ -209,7 +205,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public JsonObject getPlaybackLog() {
-        return playbackLog.snapshot();
+        return ExoPlaybackLog.snapshot(playbackResources);
     }
 
     @Override
@@ -240,8 +236,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         }
         subtitles.release();
         player.removeAnalyticsListener(this);
-        player.removeAnalyticsListener(playbackLog);
-        playbackLog.clear();
+        player.removeAnalyticsListener(playbackResources);
+        playbackResources.clear();
         preload.release();
         effect.release();
         navigation.close();
@@ -273,7 +269,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
         cancelPendingSubtitleSelection();
-        preloadSpec = null;
         MediaItem item = MediaItemFactory.from(spec);
         MediaSource source = navigation.prepareMediaSource(App.get(),
                 session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
@@ -358,14 +353,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         if (navigation.isStarted() || player.getMediaItemCount() == 0 || player.isCurrentMediaItemLive()) return false;
         MediaItem item = MediaItemFactory.from(spec);
         if (IsoDiscPreparation.isIso(item)) return false;
-        preloadSpec = spec;
-        session.preload(item, startPositionMs, spec.getEnding(), () -> onPreloadError(onError));
+        session.preload(item, startPositionMs, spec.getEnding(), onError);
         return true;
-    }
-
-    private void onPreloadError(Runnable onError) {
-        preloadSpec = null;
-        onError.run();
     }
 
     @Override
@@ -373,6 +362,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         return session.nextPreload().seekToNext();
     }
 
+    @Override
     public boolean updatePreloadedStartPosition(long positionMs) {
         return session.nextPreload().setDefaultPositionMs(positionMs);
     }
@@ -382,20 +372,16 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     public PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position) {
         PreloadedMediaItemQueue.Transition transition = session.nextPreload().consume(previousPosition, position, endingSource);
         if (transition == null) return null;
-        PlaySpec spec = preloadSpec;
         endingSource = transition.source;
-        preloadSpec = null;
         prepareForNewMedia();
         effect.applyAudioEffect();
         preload.start(player, transition.source.getMediaItem());
-        int index = player.getCurrentMediaItemIndex();
-        if (index > 0) player.removeMediaItems(0, index);
-        return new PreloadTransition(spec, transition.previousPositionMs, transition.previousDurationMs);
+        transition.removePreviousMediaItem();
+        return new PreloadTransition(transition.previousPositionMs, transition.previousDurationMs);
     }
 
     @Override
     public void clearPreload() {
-        preloadSpec = null;
         session.clearPreload();
     }
 
@@ -466,6 +452,12 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     @Override
+    @Nullable
+    public TrackSelectionOverride setPrimarySubtitleSelection(TrackSelectionOverride selection) {
+        return subtitles.setPrimarySubtitleSelection(selection);
+    }
+
+    @Override
     public void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
         subtitles.setSecondarySubtitleSelection(selection);
     }
@@ -491,16 +483,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public ErrorAction handleError(PlaybackException e) {
-        return switch (e.errorCode) {
-            case PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW -> seekToDefaultPosition();
-            case PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS -> ErrorAction.REFRESH;
-            default -> ErrorAction.FATAL;
-        };
-    }
-
-    private ErrorAction seekToDefaultPosition() {
-        player.seekToDefaultPosition();
-        player.prepare();
-        return ErrorAction.RECOVERED;
+        if (LiveWindowRecovery.maybeRecover(player, e)) return ErrorAction.RECOVERED;
+        return e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ? ErrorAction.REFRESH : ErrorAction.FATAL;
     }
 }
