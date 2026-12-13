@@ -14,7 +14,6 @@ import androidx.media3.common.util.TrackSelectionRestorer;
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.setting.OutputSetting;
 
-import java.util.List;
 import java.util.StringJoiner;
 
 public class TrackUtil {
@@ -95,19 +94,13 @@ public class TrackUtil {
     }
 
     public static void setTrackSelection(Player player, TrackSelectionOverride override) {
-        TrackSelectionParameters.Builder builder = player.getTrackSelectionParameters().buildUpon().setOverrideForType(override);
-        if (override.getType() == C.TRACK_TYPE_TEXT && !override.trackIndices.isEmpty()) builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
-        player.setTrackSelectionParameters(builder.build());
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setOverrideForType(override).build());
     }
 
     @Nullable
     public static TrackSelectionOverride findRestorationOverride(Tracks tracks, Track track) {
         if (track.isSecondary()) return null;
-        TrackSelectionOverride selection = findSelection(tracks, track);
-        if (selection != null) return track.isSelected() ? selection : new TrackSelectionOverride(selection.mediaTrackGroup, List.of());
-        if (track.isSelected() || track.getType() != C.TRACK_TYPE_TEXT) return null;
-        for (Tracks.Group group : tracks.getGroups()) if (group.getType() == C.TRACK_TYPE_TEXT) return new TrackSelectionOverride(group.getMediaTrackGroup(), List.of());
-        return null;
+        return TrackSelectionRestorer.resolvePrimaryOverride(tracks, track.getType(), track.isSelected(), findSelection(tracks, track));
     }
 
     public static TrackSelectionRestorer.Selection toTrackRestoration(Track track) {

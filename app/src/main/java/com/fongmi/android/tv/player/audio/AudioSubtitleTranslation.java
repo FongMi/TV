@@ -6,6 +6,7 @@ import android.util.Log;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.common.Timeline;
@@ -15,6 +16,7 @@ import androidx.media3.common.audio.AudioPcmSource;
 import androidx.media3.common.audio.AudioPcmStreamTracker;
 import androidx.media3.common.audio.PlaybackPcmCapture;
 import androidx.media3.common.audio.TimedPcmBuffer;
+import androidx.media3.common.util.TrackSelectionUtil;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.TranslationFailureStreak;
@@ -72,7 +74,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         this.selection = selection;
         this.subtitle = subtitle;
         this.failure = failure;
-        this.selectedAudio = AudioTranslationService.selectedAudioTrack(player.getCurrentTracks());
+        this.selectedAudio = TrackSelectionUtil.getFirstSelectedTrack(player.getCurrentTracks(), C.TRACK_TYPE_AUDIO);
         this.selectedAudioPeriod = getCurrentPeriodUid();
         this.sourceItem = player.getCurrentMediaItem();
         player.addListener(this);
@@ -207,7 +209,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     @Override
     public void onTracksChanged(@NonNull Tracks tracks) {
         if (tracks.isEmpty()) return;
-        TrackSelectionOverride next = AudioTranslationService.selectedAudioTrack(tracks);
+        TrackSelectionOverride next = TrackSelectionUtil.getFirstSelectedTrack(tracks, C.TRACK_TYPE_AUDIO);
         Object periodUid = getCurrentPeriodUid();
         if (selectedAudio != null && !selectedAudio.equals(next) && player.getPlaybackState() != Player.STATE_ENDED) {
             if (next != null && requiresSourceLanguage()) {

@@ -1631,9 +1631,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         if (keyCode == KeyEvent.KEYCODE_MENU && KeyUtil.isActionDown(event)) mInput.cancelSeek();
         boolean discMenuShortcut = keyCode == KeyEvent.KEYCODE_MEDIA_TOP_MENU || keyCode == KeyEvent.KEYCODE_TV_CONTENTS_MENU;
         boolean discMenuNavigation = keyCode != KeyEvent.KEYCODE_MENU && isFullscreen() && isGone(mBinding.control.getRoot());
-        if ((discMenuShortcut || discMenuNavigation) && dispatchDiscMenuKey(event)) {
-            mInput.cancelSeek();
-            hideControl();
+        boolean watchDiscKeys = discMenuShortcut || discMenuNavigation;
+        if (dispatchDiscMenuKey(event, watchDiscKeys)) {
+            if (watchDiscKeys) {
+                mInput.cancelSeek();
+                hideControl();
+            }
             return true;
         }
         if (isFullscreen() && KeyUtil.isMenuKey(event)) onToggle();

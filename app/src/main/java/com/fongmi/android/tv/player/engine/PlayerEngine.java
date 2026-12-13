@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.DecoderMode;
 import androidx.media3.common.DiscMenuController;
+import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
@@ -26,6 +27,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.media.PlaySpec;
+import com.google.common.util.concurrent.ListenableFuture;
 import com.google.gson.JsonObject;
 
 import java.util.List;
@@ -55,6 +57,10 @@ public interface PlayerEngine {
     }
 
     int getAudioChannelCount();
+
+    ListenableFuture<Void> setAudioPassThrough(boolean enabled);
+
+    ListenableFuture<Boolean> setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy);
 
     default void setAudioOutputListener(@Nullable Runnable listener) {
     }
@@ -117,10 +123,14 @@ public interface PlayerEngine {
         return null;
     }
 
-    record PreloadTransition(PlaySpec spec, long previousPositionMs, long previousDurationMs) {
+    record PreloadTransition(long previousPositionMs, long previousDurationMs) {
     }
 
     default boolean seekToNext() {
+        return false;
+    }
+
+    default boolean updatePreloadedStartPosition(long positionMs) {
         return false;
     }
 
@@ -168,6 +178,9 @@ public interface PlayerEngine {
     void setSubtitleOffsets(SubtitleOffsets offsets);
 
     boolean supportsSubtitleOffsets();
+
+    @Nullable
+    TrackSelectionOverride setPrimarySubtitleSelection(TrackSelectionOverride selection);
 
     void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection);
 
