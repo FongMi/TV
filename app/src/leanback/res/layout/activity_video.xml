@@ -236,7 +236,7 @@
                 android:id="@+id/flag"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="8dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:paddingStart="24dp"
@@ -248,7 +248,7 @@
                 android:id="@+id/quality"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="8dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:paddingStart="24dp"
@@ -257,26 +257,30 @@
                 tools:visibility="visible" />
 
             <androidx.leanback.widget.HorizontalGridView
-                android:id="@+id/episode"
+                android:id="@+id/array"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
+                android:layout_marginBottom="8dp"
                 android:clipChildren="false"
                 android:clipToPadding="false"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
                 android:visibility="gone" />
 
-            <androidx.leanback.widget.HorizontalGridView
-                android:id="@+id/array"
+            <androidx.leanback.widget.VerticalGridView
+                android:id="@+id/episode"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
+                android:layout_marginBottom="12dp"
+                android:clipChildren="true"
+                android:clipToPadding="true"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
-                android:visibility="gone" />
+                android:visibility="gone"
+                app:focusOutEnd="true"
+                app:focusOutFront="true"
+                app:focusOutSideEnd="false"
+                app:focusOutSideStart="false" />
 
             <androidx.leanback.widget.HorizontalGridView
                 android:id="@+id/part"

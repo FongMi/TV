@@ -46,6 +46,7 @@ import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityVideoBinding;
+import com.fongmi.android.tv.databinding.AdapterEpisodeBinding;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.CustomTarget;
@@ -106,6 +107,9 @@ import java.util.Objects;
 
 public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, VodInput.Listener, ParseDialog.Listener, ArrayAdapter.OnClickListener, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, Clock.Callback {
 
+    private static final int EPISODE_MAX_ROWS = 4;
+    private static final int EPISODE_MAX_COLUMNS = 6;
+
     private ActivityVideoBinding mBinding;
     private VideoViewModel mViewModel;
     private VodPlaybackController mVod;
@@ -129,6 +133,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private boolean webFullscreen;
     private boolean externalPlaybackCompleted;
     private boolean useParse;
+    private int mEpisodeRowHeight;
 
     public static void push(FragmentActivity activity, String text) {
         if (TextUtils.isEmpty(text)) return;
@@ -383,7 +388,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.array.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                if (mEpisodeAdapter.getItemCount() > 20 && position > 1) mBinding.episode.setSelectedPosition((position - 2) * 20);
+                if (mBinding.array.hasFocus() && mEpisodeAdapter.getItemCount() > 20 && position > 1) mBinding.episode.setSelectedPosition((position - 2) * 20);
             }
         });
     }
@@ -393,7 +398,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.flag.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.flag.setAdapter(mFlagAdapter = new FlagAdapter(this));
         mBinding.episode.setHorizontalSpacing(ResUtil.dp2px(8));
-        mBinding.episode.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
+        mBinding.episode.setVerticalSpacing(ResUtil.dp2px(6));
+        mBinding.episode.setWindowAlignmentOffsetPercent(15f);
         mBinding.episode.setAdapter(mEpisodeAdapter = new EpisodeAdapter(this));
         mBinding.quality.setHorizontalSpacing(ResUtil.dp2px(8));
         mBinding.quality.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -881,9 +887,48 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void setEpisodeAdapter(List<Episode> items) {
         mBinding.episode.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
+        updateEpisodeLayout(items);
         mEpisodeAdapter.addAll(items);
         setArrayAdapter(items.size());
         setR2Callback();
+    }
+
+    private void updateEpisodeLayout(List<Episode> items) {
+        int spanCount = getEpisodeSpanCount(items);
+        int hSpacing = ResUtil.dp2px(8);
+        int vSpacing = ResUtil.dp2px(6);
+        int available = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
+        int columnWidth = spanCount <= 1 ? ViewGroup.LayoutParams.WRAP_CONTENT : (available - hSpacing * (spanCount - 1)) / spanCount;
+        int rows = items.isEmpty() ? 0 : (items.size() + spanCount - 1) / spanCount;
+        int visibleRows = Math.min(rows, EPISODE_MAX_ROWS);
+        int height = visibleRows == 0 ? 0 : visibleRows * getEpisodeRowHeight() + (visibleRows - 1) * vSpacing;
+        ViewGroup.LayoutParams params = mBinding.episode.getLayoutParams();
+        if (params != null && params.height != height) {
+            params.height = height;
+            mBinding.episode.setLayoutParams(params);
+        }
+        mBinding.episode.setNumColumns(spanCount);
+        mBinding.episode.setColumnWidth(columnWidth);
+        mEpisodeAdapter.setLayout(spanCount, columnWidth);
+    }
+
+    private int getEpisodeSpanCount(List<Episode> items) {
+        if (items.size() <= 1) return 1;
+        int maxWidth = 0;
+        for (Episode item : items) maxWidth = Math.max(maxWidth, ResUtil.getTextWidth(item.getDesc().concat(item.getName()), 16));
+        int spacing = ResUtil.dp2px(8);
+        int available = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
+        int itemWidth = maxWidth + ResUtil.dp2px(40);
+        int columns = (available + spacing) / (itemWidth + spacing);
+        return Math.clamp(columns, 2, EPISODE_MAX_COLUMNS);
+    }
+
+    private int getEpisodeRowHeight() {
+        if (mEpisodeRowHeight > 0) return mEpisodeRowHeight;
+        AdapterEpisodeBinding sample = AdapterEpisodeBinding.inflate(getLayoutInflater(), mBinding.episode, false);
+        sample.text.setText("Hg");
+        sample.text.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        return mEpisodeRowHeight = sample.text.getMeasuredHeight();
     }
 
     @Override
@@ -913,23 +958,28 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private int findFocusDown(int index) {
-        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.episode, R.id.array, R.id.part, R.id.quick);
+        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.array, R.id.episode, R.id.part, R.id.quick);
         for (int i = 0; i < orders.size(); i++) if (i > index) if (isVisible(findViewById(orders.get(i)))) return orders.get(i);
         return 0;
     }
 
     private int findFocusUp(int index) {
-        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.episode, R.id.array, R.id.part, R.id.quick);
+        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.array, R.id.episode, R.id.part, R.id.quick);
         for (int i = orders.size() - 1; i >= 0; i--) if (i < index) if (isVisible(findViewById(orders.get(i)))) return orders.get(i);
         return 0;
     }
 
     private void updateFocus() {
         mPartAdapter.setNextFocusUp(findFocusUp(4));
-        mEpisodeAdapter.setNextFocusUp(findFocusUp(2));
+        mEpisodeAdapter.setNextFocusUp(findFocusUp(3));
+        mEpisodeAdapter.setNextFocusDown(findFocusDown(3));
+        mArrayAdapter.setNextFocusUp(findFocusUp(2));
+        mArrayAdapter.setNextFocusDown(findFocusDown(2));
+        mQualityAdapter.setNextFocusDown(findFocusDown(1));
         mFlagAdapter.setNextFocusDown(findFocusDown(0));
-        mEpisodeAdapter.setNextFocusDown(findFocusDown(2));
         notifyItemChanged(mBinding.episode, mEpisodeAdapter);
+        notifyItemChanged(mBinding.array, mArrayAdapter);
+        notifyItemChanged(mBinding.quality, mQualityAdapter);
         notifyItemChanged(mBinding.part, mPartAdapter);
         notifyItemChanged(mBinding.flag, mFlagAdapter);
     }
