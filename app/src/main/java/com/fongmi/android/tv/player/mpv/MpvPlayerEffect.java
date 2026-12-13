@@ -18,11 +18,9 @@ public final class MpvPlayerEffect implements PlayerEffect {
 
     private boolean previewVideoEffect;
     private boolean previewAudioEffect;
-    private boolean audioEffectFailed;
 
     public MpvPlayerEffect(MpvPlayer player) {
         this.player = player;
-        player.setAudioFilterListener(this::onAudioFilterApplied);
     }
 
     @Override
@@ -63,7 +61,7 @@ public final class MpvPlayerEffect implements PlayerEffect {
 
     @Override
     public boolean supportsAudioEffect() {
-        return player.getAudioEffectsSupport() == MpvPlayer.AUDIO_EFFECTS_SUPPORTED && !audioEffectFailed;
+        return player.getAudioEffectsSupport() == MpvPlayer.AUDIO_EFFECTS_SUPPORTED && !player.hasAudioEffectError();
     }
 
     @Override
@@ -75,7 +73,7 @@ public final class MpvPlayerEffect implements PlayerEffect {
     public int getAudioEffectError() {
         return switch (player.getAudioEffectsSupport()) {
             case MpvPlayer.AUDIO_EFFECTS_UNAVAILABLE -> 0;
-            case MpvPlayer.AUDIO_EFFECTS_SUPPORTED -> audioEffectFailed ? R.string.error_audio_effect_apply : 0;
+            case MpvPlayer.AUDIO_EFFECTS_SUPPORTED -> player.hasAudioEffectError() ? R.string.error_audio_effect_apply : 0;
             case MpvPlayer.AUDIO_EFFECTS_UNSUPPORTED_PASSTHROUGH -> R.string.error_audio_effect_passthrough;
             default -> R.string.error_audio_effect_unsupported;
         };
@@ -89,7 +87,7 @@ public final class MpvPlayerEffect implements PlayerEffect {
     }
 
     public void clearAudioEffect() {
-        if (!player.setAudioEffectParameters(AudioEffectParameters.DEFAULT)) audioEffectFailed = true;
+        player.setAudioEffectParameters(AudioEffectParameters.DEFAULT);
     }
 
     @Override
@@ -110,10 +108,6 @@ public final class MpvPlayerEffect implements PlayerEffect {
     private void applyAudioConfig(int channelCount) {
         if (channelCount == Format.NO_VALUE) return;
         AudioEffectParameters config = getAudioConfig(channelCount);
-        if (!player.setAudioEffectParameters(config)) audioEffectFailed = true;
-    }
-
-    private void onAudioFilterApplied(boolean success) {
-        audioEffectFailed = !success;
+        player.setAudioEffectParameters(config);
     }
 }

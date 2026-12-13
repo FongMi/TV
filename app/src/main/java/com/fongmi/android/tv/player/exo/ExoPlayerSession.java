@@ -47,8 +47,6 @@ import com.fongmi.android.tv.setting.SubtitleSetting;
 import com.google.common.base.Function;
 
 import java.io.File;
-import java.util.ArrayList;
-import java.util.List;
 
 final class ExoPlayerSession {
 
@@ -67,7 +65,6 @@ final class ExoPlayerSession {
     private final DefaultPreloadManager preloadManager;
     private final NextMediaItemPreload nextPreload;
     private final PreloadAudioTrackSelection preloadAudioSelection = new PreloadAudioTrackSelection();
-    private final List<DecodeTrackSelector> trackSelectors = new ArrayList<>(2);
     private boolean audioPassThrough;
     private @DolbyVisionOutputPolicy.Mode int dolbyVisionOutputPolicy;
     private final boolean decoderPrewarmingEnabled;
@@ -83,6 +80,7 @@ final class ExoPlayerSession {
         DecoderMode audioMode = DecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_AUDIO));
         DecoderMode videoMode = DecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO));
         this.decoderManager = new DecoderManager(audioMode, videoMode);
+        this.decoderManager.setTunnelingEnabled(OutputSetting.isTunnelingEnabled());
         TrackSelector.Factory decodeTrackSelectorFactory = context -> createTrackSelector();
         SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory = new SecondaryTextTrackSelector.Factory(decodeTrackSelectorFactory);
         SecondaryTextOutput secondaryTextOutput = new SecondaryTextOutput();
@@ -147,7 +145,7 @@ final class ExoPlayerSession {
     }
 
     void setTunnelingEnabled(boolean enabled) {
-        for (DecodeTrackSelector selector : trackSelectors) selector.setParameters(selector.buildUponParameters().setTunnelingEnabled(enabled));
+        decoderManager.setTunnelingEnabled(enabled);
     }
 
     private boolean isTunnelingEnabled() {
@@ -158,7 +156,6 @@ final class ExoPlayerSession {
         DecodeTrackSelector selector = preloadAudioSelection.createTrackSelector(App.get());
         decoderManager.registerTrackSelector(selector);
         ExoUtil.configureTrackSelector(selector);
-        trackSelectors.add(selector);
         return selector;
     }
 

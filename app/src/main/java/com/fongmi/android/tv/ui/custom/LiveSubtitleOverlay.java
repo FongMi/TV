@@ -4,33 +4,26 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.text.Cue;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.SubtitleView;
+import androidx.media3.ui.SubtitleViewOverlay;
 
 import com.fongmi.android.tv.setting.SubtitleSetting;
 
-import java.lang.ref.WeakReference;
 import java.util.List;
 
 public final class LiveSubtitleOverlay {
 
     private static final String TAG = "liveSubtitleTranslation";
 
-    private WeakReference<PlayerView> host = new WeakReference<>(null);
-    private WeakReference<SubtitleView> captions = new WeakReference<>(null);
+    private final SubtitleViewOverlay captions = new SubtitleViewOverlay(this::initialize);
     private String text = "";
     private boolean secondary;
 
     public void bind(@Nullable PlayerView view) {
-        PlayerView previous = host.get();
-        if (previous == view) return;
-        SubtitleView current = captions.get();
-        if (previous != null && current != null) previous.removeSubtitleView(current);
-        captions.clear();
-        host = new WeakReference<>(view);
-        render();
+        captions.bind(view);
     }
 
     public void unbind(PlayerView view) {
-        if (host.get() == view) bind(null);
+        captions.unbind(view);
     }
 
     public void show(String text) {
@@ -41,7 +34,8 @@ public final class LiveSubtitleOverlay {
         if (this.text.equals(text) && this.secondary == secondary) return;
         this.text = text;
         this.secondary = secondary;
-        render();
+        updatePosition(captions.getSubtitleView());
+        captions.setCues(text.isEmpty() ? List.of() : List.of(new Cue.Builder().setText(text).build()));
     }
 
     public boolean hasText() {
@@ -49,29 +43,18 @@ public final class LiveSubtitleOverlay {
     }
 
     public void applyStyle() {
-        SubtitleView view = captions.get();
+        SubtitleView view = captions.getSubtitleView();
         SubtitleSetting.applyStyle(view);
+        updatePosition(view);
+    }
+
+    private void updatePosition(@Nullable SubtitleView view) {
         if (view != null) view.setBottomPosition(SubtitleSetting.getBottomPosition(secondary));
     }
 
-    private void render() {
-        PlayerView view = host.get();
-        if (view == null) return;
-        SubtitleView current = captions.get();
-        if (current == null) {
-            if (text.isEmpty()) return;
-            current = createCaptions(view);
-            captions = new WeakReference<>(current);
-        }
-        current.setBottomPosition(SubtitleSetting.getBottomPosition(secondary));
-        current.setCues(text.isEmpty() ? List.of() : List.of(new Cue.Builder().setText(text).build()));
-    }
-
-    private static SubtitleView createCaptions(PlayerView view) {
-        SubtitleView captions = new SubtitleView(view.getContext());
-        captions.setTag(TAG);
-        SubtitleSetting.applyStyle(captions);
-        view.addSubtitleView(captions);
-        return captions;
+    private void initialize(SubtitleView view) {
+        view.setTag(TAG);
+        SubtitleSetting.applyStyle(view);
+        updatePosition(view);
     }
 }
