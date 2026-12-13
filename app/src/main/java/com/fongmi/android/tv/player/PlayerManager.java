@@ -17,6 +17,8 @@ import androidx.media3.common.MediaEdition;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.common.PlaybackPreparationTimeout;
+import androidx.media3.common.PlaybackSpeedOverride;
 import androidx.media3.common.Player;
 import androidx.media3.common.PlayerTransferState.PlaybackSnapshot;
 import androidx.media3.common.TrackSelectionOverride;
@@ -24,6 +26,7 @@ import androidx.media3.common.Tracks;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
+import androidx.media3.common.util.Clock;
 import androidx.media3.common.util.TrackSelectionRestorer;
 import androidx.media3.common.util.TrackSelectionUtil;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
@@ -107,7 +110,7 @@ import java.util.function.BooleanSupplier;
 public class PlayerManager implements ParseCallback {
 
     private final PlayerEffectManager effects;
-    private final Runnable runnable;
+    private final PlaybackPreparationTimeout startupTimeout = new PlaybackPreparationTimeout(Clock.DEFAULT);
     private final Callback callback;
     private final TimeshiftPlayback timeshift;
     private final SubtitleTranslation subtitleTranslation;
@@ -133,10 +136,11 @@ public class PlayerManager implements ParseCallback {
     @Nullable private PlaySpec translatedTrackSpec;
     @Nullable private Track originalPrimarySubtitle;
     @Nullable private Track originalSecondarySubtitle;
-    private float speedBeforePress = Float.NaN;
+    private final PlaybackSpeedOverride speedOverride = new PlaybackSpeedOverride();
     private long danmakuTimeOffsetMs;
 
     private long pendingStartPositionMs;
+    private long startupTimeoutMs = Constant.TIMEOUT_PLAY;
     private Result browseResult;
     private boolean browsePreparing;
     private boolean browseItemReady;
@@ -160,7 +164,6 @@ public class PlayerManager implements ParseCallback {
         this.subtitleTranslation = subtitleTranslation;
         this.liveSubtitleTranslation = liveSubtitleTranslation;
         this.prefetchedAudioTranslation = prefetchedAudioTranslation;
-        this.runnable = this::onPlayTimeout;
         this.pendingStartPositionMs = C.TIME_UNSET;
         this.engine = PlayerEngineFactory.create(listener);
         this.effects = new PlayerEffectManager(() -> engine);
@@ -170,14 +173,14 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void release() {
+        startupTimeout.cancel();
         advanceSubtitleSelectionRevision();
         cancelSubtitleTranslation();
         trackSelectionRestorer.clear();
         liveSubtitleOverlay.bind(null);
         timeshift.clear();
-        App.removeCallbacks(runnable);
         stopParse();
-        clearSpeedPressState();
+        speedOverride.clear();
         if (player != null) player.removeListener(listener);
         if (engine != null) engine.release();
         subtitleTranslation.retainPublications(List.of());
@@ -218,6 +221,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void beginPlaybackAttempt(boolean newMedia) {
+        startupTimeout.cancel();
         cancelTextSubtitleTranslation();
         cancelAudioTranslationForSourceChange();
         if (newMedia || playbackId == null) resetPlaybackAttempt();
@@ -264,7 +268,8 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void setPlayer(Player player) {
-        clearSpeedPressState();
+        startupTimeout.cancel();
+        speedOverride.clear();
         trackSelectionRestorer.clear();
         this.player = player;
         callback.onPlayerRebuild(player);
@@ -440,7 +445,7 @@ public class PlayerManager implements ParseCallback {
         change.run();
         if (recover && player.getPlaybackState() == Player.STATE_IDLE) {
             player.prepare();
-            App.post(runnable, Constant.TIMEOUT_PLAY);
+            watchPreparation(Constant.TIMEOUT_PLAY);
         }
         callback.onDecodeChanged();
     }
@@ -524,7 +529,7 @@ public class PlayerManager implements ParseCallback {
         if (!reloaded) return;
         initTrack = false;
         trackSelectionRestorer.clear();
-        if (player.getPlaybackState() == Player.STATE_BUFFERING) App.post(runnable, Constant.TIMEOUT_PLAY);
+        if (player.getPlaybackState() == Player.STATE_BUFFERING) watchPreparation(Constant.TIMEOUT_PLAY);
     }
 
     public boolean canSetTunneling() {
@@ -1370,7 +1375,7 @@ public class PlayerManager implements ParseCallback {
 
     public float setSpeed(float speed) {
         if (!applySpeed(speed)) return getSpeed();
-        clearSpeedPressState();
+        speedOverride.clear();
         float applied = getSpeed();
         MediaItem item = player.getCurrentMediaItem();
         if (item != null && !isEmpty() && item.mediaId.equals(getKey()) && !isLive()) callback.onSpeedChanged(applied);
@@ -1384,21 +1389,11 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean startSpeedPress(float speed) {
-        float previous = getSpeed();
-        if (!applySpeed(speed)) return false;
-        if (Float.isNaN(speedBeforePress)) speedBeforePress = previous;
-        return true;
+        return speedOverride.start(player, SpeedSetting.clamp(speed));
     }
 
     public void endSpeedPress() {
-        if (Float.isNaN(speedBeforePress)) return;
-        float speed = speedBeforePress;
-        clearSpeedPressState();
-        applySpeed(speed);
-    }
-
-    private void clearSpeedPressState() {
-        speedBeforePress = Float.NaN;
+        speedOverride.restore(player);
     }
 
     public float toggleSpeed() {
@@ -1522,6 +1517,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void stopPlayback() {
+        startupTimeout.cancel();
         advanceSubtitleSelectionRevision();
         timeshift.clear();
         endSpeedPress();
@@ -1531,6 +1527,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clearMediaItems() {
+        startupTimeout.cancel();
         advanceSubtitleSelectionRevision();
         cancelSubtitleTranslation();
         timeshift.clear();
@@ -1596,7 +1593,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void reset() {
-        App.removeCallbacks(runnable);
+        startupTimeout.cancel();
         refreshAttempted = false;
     }
 
@@ -1660,6 +1657,7 @@ public class PlayerManager implements ParseCallback {
         engine.prepareForNewMedia();
         beginPlaybackAttempt(false);
         engine.start(spec.checkUa(), snapshot.getResumePositionMs(false));
+        watchPreparation(startupTimeoutMs);
         restorePlaybackSettings(snapshot);
     }
 
@@ -1697,8 +1695,12 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void onPlayTimeout() {
-        callback.onError(ResUtil.getString(R.string.error_play_timeout));
         stop();
+        callback.onError(ResUtil.getString(R.string.error_play_timeout));
+    }
+
+    private void watchPreparation(long timeoutMs) {
+        startupTimeout.start(player, timeoutMs, this::onPlayTimeout);
     }
 
     private void ensureEngine(PlaySpec spec) {
@@ -1741,8 +1743,8 @@ public class PlayerManager implements ParseCallback {
             parse(spec.getKey(), result, result.isUseParse(), spec.getMetadata(), pendingStartPositionMs);
             browsePreparing = true;
         } else if (!browsePreparing && (result == null || browseItemReady) && player.getPlaybackState() == Player.STATE_IDLE) {
-            App.post(runnable, Constant.TIMEOUT_PLAY);
             player.prepare();
+            watchPreparation(startupTimeoutMs);
             callback.onPrepare();
         }
     }
@@ -1794,6 +1796,7 @@ public class PlayerManager implements ParseCallback {
 
     private void startMediaItem(long timeout, long startPositionMs, boolean newMedia, boolean prepare) {
         endSpeedPress();
+        startupTimeoutMs = timeout;
         if (newMedia && refreshAttempted) spec.refresh();
         if (newMedia) mpvDrmExoFallback = false;
         MediaItem current = player.getCurrentMediaItem();
@@ -1809,7 +1812,7 @@ public class PlayerManager implements ParseCallback {
         loadMediaItem(startPositionMs, newMedia, prepare, playWhenReady);
         notifyDanmakuSourceChanged();
         if (prepare) {
-            App.post(runnable, timeout);
+            watchPreparation(timeout);
             callback.onPrepare();
         }
     }
@@ -2195,7 +2198,6 @@ public class PlayerManager implements ParseCallback {
 
         @Override
         public void onPlaybackStateChanged(int state) {
-            if (state == Player.STATE_READY || state == Player.STATE_ENDED) App.removeCallbacks(runnable);
             if (state == Player.STATE_ENDED) {
                 advanceSubtitleSelectionRevision();
                 rememberAudioTranslationForEpisode();
@@ -2211,7 +2213,6 @@ public class PlayerManager implements ParseCallback {
         @Override
         public void onDiscMenuStateChanged(@NonNull DiscMenuState state) {
             if (state.phase == DiscMenuState.PHASE_OPENING) {
-                App.removeCallbacks(runnable);
                 clearPreload();
             }
         }
@@ -2252,7 +2253,7 @@ public class PlayerManager implements ParseCallback {
                 return;
             }
             PlayerEngine.ErrorAction action = engine.handleError(e);
-            if (action != PlayerEngine.ErrorAction.RECOVERED) App.removeCallbacks(runnable);
+            if (action != PlayerEngine.ErrorAction.RECOVERED) startupTimeout.cancel();
             switch (action) {
                 case REFRESH -> handleRefreshError(e);
                 case RECOVERED -> notifyDanmakuSourceChanged();

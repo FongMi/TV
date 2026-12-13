@@ -32,7 +32,6 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener;
 import androidx.media3.exoplayer.audio.CapturingAudioProcessor;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
 import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
-import androidx.media3.exoplayer.source.EndTrimMediaSource;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
 import androidx.media3.exoplayer.source.preload.PreloadedMediaItemQueue;
@@ -74,7 +73,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     private final Runnable logListener = () -> App.post(updateLog);
     @Nullable private Runnable audioOutputListener;
     private EventLogger eventLogger;
-    private EndTrimMediaSource endingSource;
 
     public ExoPlayerEngine(Player.Listener listener) {
         this(listener, RealtimeAudioTranslation::openSocket);
@@ -273,10 +271,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         MediaSource source = navigation.prepareMediaSource(App.get(),
                 session.createMediaSource(item), ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
         if (source == null) return false;
-        endingSource = IsoDiscPreparation.isIso(item) ? null : new EndTrimMediaSource(source, spec.getEnding());
-        if (endingSource != null) source = endingSource;
         effect.clearAudioEffect();
-        player.setMediaSource(source, startPositionMs);
+        session.nextPreload().setPlaybackSource(source, startPositionMs, spec.getEnding(), !IsoDiscPreparation.isIso(item));
         preload.start(player, item);
         return true;
     }
@@ -335,17 +331,17 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public void setEnding(long endingMs) {
         session.nextPreload().setEndTrimDurationMs(endingMs);
-        if (endingSource != null) endingSource.setEndTrimDurationMs(endingMs);
+        session.nextPreload().setCurrentEndTrimDurationMs(endingMs);
     }
 
     @Override
     public boolean isEndingManaged() {
-        return endingSource != null && endingSource.isEndTrimActive();
+        return session.nextPreload().isCurrentEndTrimActive();
     }
 
     @Override
     public long getOriginalDurationMs() {
-        return endingSource == null ? C.TIME_UNSET : endingSource.getOriginalDurationMs();
+        return session.nextPreload().getCurrentOriginalDurationMs();
     }
 
     @Override
@@ -370,9 +366,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     @Nullable
     public PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position) {
-        PreloadedMediaItemQueue.Transition transition = session.nextPreload().consume(previousPosition, position, endingSource);
+        PreloadedMediaItemQueue.Transition transition = session.nextPreload().consume(previousPosition, position);
         if (transition == null) return null;
-        endingSource = transition.source;
         prepareForNewMedia();
         effect.applyAudioEffect();
         preload.start(player, transition.source.getMediaItem());

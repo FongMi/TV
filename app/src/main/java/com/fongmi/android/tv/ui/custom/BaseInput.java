@@ -77,10 +77,6 @@ public abstract class BaseInput<T extends BaseInput.Listener> extends GestureDet
         return seekTime = time;
     }
 
-    protected final long offsetSeekTime(long offset) {
-        return seekTime += offset;
-    }
-
     protected final long consumeSeekTime() {
         long time = seekTime;
         seekTime = 0;

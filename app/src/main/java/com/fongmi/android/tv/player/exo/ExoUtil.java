@@ -76,7 +76,6 @@ public final class ExoUtil {
 
     static void configureTrackSelector(DecodeTrackSelector trackSelector) {
         DefaultTrackSelector.Parameters.Builder builder = trackSelector.buildUponParameters();
-        builder.setTunnelingEnabled(OutputSetting.isTunnelingEnabled());
         trackSelector.setParameters(TrackUtil.buildSelectionParameters(builder));
     }
 
