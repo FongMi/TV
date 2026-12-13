@@ -48,12 +48,10 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
 
     public void setNextFocusDown(int nextFocusDown) {
         this.nextFocusDown = nextFocusDown;
-        notifyDataSetChanged();
     }
 
     public void setNextFocusUp(int nextFocusUp) {
         this.nextFocusUp = nextFocusUp;
-        notifyDataSetChanged();
     }
 
     @Override

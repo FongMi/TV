@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.adapter;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -51,7 +52,6 @@ public class FlagAdapter extends RecyclerView.Adapter<FlagAdapter.ViewHolder> {
 
     public void setNextFocusDown(int nextFocusDown) {
         this.nextFocusDown = nextFocusDown;
-        notifyDataSetChanged();
     }
 
     @Override
@@ -70,7 +70,7 @@ public class FlagAdapter extends RecyclerView.Adapter<FlagAdapter.ViewHolder> {
         Flag item = mItems.get(position);
         holder.binding.text.setText(item.getShow());
         holder.binding.text.setSelected(item.isSelected());
-        holder.binding.text.setNextFocusDownId(nextFocusDown);
+        holder.binding.text.setNextFocusDownId(nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
     }
 
