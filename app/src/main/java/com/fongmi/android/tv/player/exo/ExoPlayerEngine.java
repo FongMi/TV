@@ -173,6 +173,10 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
         session.setTunnelingEnabled(enabled);
     }
 
+    public boolean canRetryAfterTunnelingChange(@Nullable PlaybackException error, boolean enabled) {
+        return session.decoderManager().canRetryAfterTunnelingChange(error, enabled);
+    }
+
     @Override
     public Player getPlayer() {
         return navigation.getPlayer();
@@ -257,6 +261,11 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
         session.setDecoderMode(trackType, androidx.media3.exoplayer.DecoderMode.fromCommonDecoderMode(mode));
+    }
+
+    @Override
+    public boolean canRetryAfterDecoderChange(@Nullable PlaybackException error, @C.TrackType int trackType, DecoderMode mode) {
+        return session.decoderManager().canRetryAfterDecoderChange(error, trackType, androidx.media3.exoplayer.DecoderMode.fromCommonDecoderMode(mode));
     }
 
     @Override

@@ -107,6 +107,10 @@ final class ExoPlayerSession {
         return player;
     }
 
+    DecoderManager decoderManager() {
+        return decoderManager;
+    }
+
     FfmpegMotionInterpolationController motionController() {
         return motionController;
     }
