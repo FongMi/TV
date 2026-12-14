@@ -220,8 +220,13 @@ final class ExoPlayerSession {
 
     MediaSource createMediaSource(MediaItem mediaItem) {
         preloadAudioSelection.clear();
-        MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem);
-        if (preloaded != null) return preloaded;
+        MediaItem registered = nextPreload.getRegisteredMediaItem();
+        if (registered != null && !ExoUtil.extractHeaders(registered).equals(ExoUtil.extractHeaders(mediaItem))) {
+            nextPreload.clear();
+        } else {
+            MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem);
+            if (preloaded != null) return preloaded;
+        }
         return mediaSourceFactorySupplier.get().createMediaSource(mediaItem);
     }
 
