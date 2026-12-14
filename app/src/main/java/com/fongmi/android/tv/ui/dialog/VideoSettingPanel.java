@@ -185,9 +185,8 @@ final class VideoSettingPanel implements Player.Listener {
     private void updateMpvOutput() {
         Boolean gpuNext = player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.GPU_NEXT);
         Boolean vulkan = player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.VULKAN);
-        boolean switchingOutput = gpuNext != null || vulkan != null;
-        boolean motionPending = !switchingOutput && isMpvMotionPending();
-        boolean pending = switchingOutput || motionPending;
+        boolean switchingOutput = eventSource instanceof MpvPlayer mpv && mpv.isVideoOutputChangePending();
+        boolean pending = isMpvMotionPending();
         if (!pending && isMpvOutputPreparing()) return;
         boolean available = switchingOutput || isMpvOutputAvailable();
         boolean visible = available || (pending && binding.mpvOutput.getRoot().getVisibility() == View.VISIBLE);
@@ -206,15 +205,11 @@ final class VideoSettingPanel implements Player.Listener {
     }
 
     private boolean isMpvOutputAvailable() {
-        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutput() && !MpvUtil.isMotionEnabled();
+        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutput();
     }
 
     private boolean canChangeMpvOutput() {
-        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutputOption() && !MpvUtil.isMotionEnabled();
-    }
-
-    private boolean isMpvGpuOutputPending() {
-        return player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.GPU_NEXT) != null || player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.VULKAN) != null;
+        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutputOption();
     }
 
     private boolean isMpvMotionPending() {
@@ -222,7 +217,7 @@ final class VideoSettingPanel implements Player.Listener {
     }
 
     private boolean isMpvOutputPreparing() {
-        return eventSource instanceof MpvPlayer mpv && mpv.getPlaybackState() == Player.STATE_BUFFERING && mpv.getVideoEffectsSupport() == MpvPlayer.VIDEO_EFFECTS_UNAVAILABLE;
+        return eventSource instanceof MpvPlayer mpv && mpv.isVideoOutputPreparing();
     }
 
     private void onMpvGpuNextClicked(View view) {
@@ -375,7 +370,7 @@ final class VideoSettingPanel implements Player.Listener {
     }
 
     private void updateControls() {
-        if (isMpvGpuOutputPending() || isMpvMotionPending() || isMpvOutputPreparing()) return;
+        if (isMpvMotionPending() || isMpvOutputPreparing()) return;
         boolean mpv = isMpv();
         boolean sharpnessSupported = supportsSharpness();
         effectsSupported = canSetVideoSetting();

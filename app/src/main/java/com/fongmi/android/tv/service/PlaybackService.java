@@ -17,6 +17,7 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackCompletion;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
+import androidx.media3.common.SeekPosition;
 import androidx.media3.session.CommandButton;
 import androidx.media3.session.DefaultMediaNotificationProvider;
 import androidx.media3.session.LibraryResult;
@@ -232,7 +233,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public boolean canRemoteSeek() {
-        return hasRemotePlayback() && player.canSeek() && player.getDuration() > 0;
+        return hasRemotePlayback() && player.canSeek() && player.getSeekDuration() > 0;
     }
 
     public boolean canRemoteSetSpeed() {
@@ -274,7 +275,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
             }
             case "seek" -> {
                 if (position < 0 || !canRemoteSeek()) return false;
-                player.seekTo(Math.min(position, player.getDuration()));
+                player.seekTo(SeekPosition.offsetMs(0, player.getSeekDuration(), position));
             }
             case "speed" -> {
                 if (!canRemoteSetSpeed()) return false;

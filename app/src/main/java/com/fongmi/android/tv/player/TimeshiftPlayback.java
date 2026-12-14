@@ -60,8 +60,8 @@ public final class TimeshiftPlayback {
         return session.isReplaying();
     }
 
-    void onSourceRestart() {
-        session.onSourceRestart();
+    long onSourceRestart(long sourcePositionMs) {
+        return session.onSourceRestart(sourcePositionMs);
     }
 
     long getDuration() {

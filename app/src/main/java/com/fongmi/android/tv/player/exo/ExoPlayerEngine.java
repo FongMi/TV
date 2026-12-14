@@ -355,10 +355,9 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {
-        if (navigation.isStarted() || player.getMediaItemCount() == 0 || player.isCurrentMediaItemLive()) return false;
         MediaItem item = MediaItemFactory.from(spec);
-        if (IsoDiscPreparation.isIso(item)) return false;
-        session.preload(item, startPositionMs, spec.getEnding(), onError);
+        if (!navigation.canPreload(item)) return false;
+        session.preload(item, startPositionMs, spec.getEnding(), () -> navigation.canPreload(item), onError);
         return true;
     }
 
