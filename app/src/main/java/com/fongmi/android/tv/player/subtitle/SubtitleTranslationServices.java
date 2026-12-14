@@ -279,8 +279,7 @@ final class SubtitleTranslationServices {
 
     static boolean isPermanentFailure(Exception error) {
         if (error instanceof HttpException http) return http.status == HttpURLConnection.HTTP_NOT_FOUND;
-        return error instanceof SubtitleTranslationProvider.ConfigurationException || error instanceof ChatGptSubtitleTranslation.PlanUnavailableException
-                || error instanceof ChatGptSubtitleTranslation.UsageLimitException || error instanceof CustomServiceException;
+        return error instanceof SubtitleTranslationProvider.ConfigurationException || error instanceof ChatGptSubtitleTranslation.PlanUnavailableException || error instanceof ChatGptSubtitleTranslation.UsageLimitException || error instanceof CustomServiceException;
     }
 
     private static void checkCustomResponse(HttpUrl url, Response response) throws CustomServiceException {

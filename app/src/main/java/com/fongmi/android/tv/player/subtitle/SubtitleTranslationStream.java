@@ -137,20 +137,15 @@ final class SubtitleTranslationStream extends Reader {
         return new IOException("OpenAI subtitle stream failed");
     }
 
-    private static String readCloudflareEvent(JsonObject event) throws IOException {
+    private String readCloudflareEvent(JsonObject event) throws IOException {
         if (event.has("error")) throw new IOException("Workers AI subtitle stream failed");
         JsonArray choices = event.getAsJsonArray("choices");
         if (choices == null || choices.isEmpty()) return "";
         JsonObject choice = choices.get(0).getAsJsonObject();
         SubtitleTranslationApi.checkFinishReason(choice);
-        return readDelta(choice.getAsJsonObject("delta"));
-    }
-
-    private static String readDelta(JsonObject delta) throws IOException {
+        JsonObject delta = choice.getAsJsonObject("delta");
         JsonElement content = delta == null ? null : delta.get("content");
-        if (content == null || content.isJsonNull()) return "";
-        if (!content.isJsonPrimitive() || !content.getAsJsonPrimitive().isString()) throw new IOException("Invalid Workers AI subtitle content");
-        return content.getAsString();
+        return content == null || content.isJsonNull() ? "" : readText(content);
     }
 
     @Override

@@ -174,7 +174,7 @@ public final class LiveSubtitleTranslation {
             current.output.accept(cached);
             return;
         }
-        long budgetMs = Math.min(MAX_CUE_REQUEST_MS, current.remainingCueMs.applyAsLong(text));
+        long budgetMs = current.requestBudgetMs(text);
         Request request = budgetMs > 0 ? new Request(current, cue, budgetMs, null) : null;
         pending = request;
         current.output.accept(text);
@@ -186,7 +186,7 @@ public final class LiveSubtitleTranslation {
         if (cached != null) {
             current.output.accept(cached);
         } else if (pending.cue.equals(cue)) {
-            pending.promote(current.remainingCueMs.applyAsLong(cue.text()));
+            pending.promote(current.requestBudgetMs(cue.text()));
             current.output.accept(cue.text());
         } else {
             return false;
@@ -292,6 +292,10 @@ public final class LiveSubtitleTranslation {
             this.onStopped = onStopped;
         }
 
+        private long requestBudgetMs(String text) {
+            return Math.min(MAX_CUE_REQUEST_MS, remainingCueMs.applyAsLong(text));
+        }
+
         @Nullable
         private Cue readCue() {
             String text = input.get();
@@ -322,9 +326,8 @@ public final class LiveSubtitleTranslation {
             this.task = new FutureTask<>(() -> translate(current, this), null);
         }
 
-        private void promote(long remainingCueMs) {
+        private void promote(long budgetMs) {
             upcoming = null;
-            long budgetMs = Math.min(MAX_CUE_REQUEST_MS, remainingCueMs);
             if (budgetMs <= 0) {
                 cancelPending(true);
             } else if (budgetMs < cancel.remainingMillis()) {
