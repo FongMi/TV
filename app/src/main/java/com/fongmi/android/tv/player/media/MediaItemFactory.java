@@ -25,6 +25,7 @@ import com.fongmi.android.tv.utils.SubtitleFile;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
@@ -110,10 +111,11 @@ public final class MediaItemFactory {
     }
 
     private static int findPreferredSubtitleIndex(List<Sub> subs) {
+        Locale preference = Locale.getDefault();
         int bestIndex = C.INDEX_UNSET;
         int bestScore = 0;
         for (int i = 0; i < subs.size(); i++) {
-            int score = LangUtil.getPreferredTextLanguageScore(subs.get(i).getLang());
+            int score = LangUtil.getMatchScore(preference, subs.get(i).getLang());
             if (score > bestScore) {
                 bestIndex = i;
                 bestScore = score;

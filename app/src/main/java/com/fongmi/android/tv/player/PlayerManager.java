@@ -21,6 +21,7 @@ import androidx.media3.common.PlaybackPreparationTimeout;
 import androidx.media3.common.PlaybackSpeedOverride;
 import androidx.media3.common.Player;
 import androidx.media3.common.PlayerTransferState.PlaybackSnapshot;
+import androidx.media3.common.SeekPosition;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.text.SubtitleContent;
@@ -433,19 +434,22 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
-        if (getDecoderMode(trackType) == null || !getSupportedDecoderModes(trackType).contains(mode)) return;
-        changeDecoder(() -> {
+        DecoderMode previous = getDecoderMode(trackType);
+        if (previous == null || previous == mode || !getSupportedDecoderModes(trackType).contains(mode)) return;
+        PlaybackException error = player.getPlayerError();
+        changeDecoder(engine.canRetryAfterDecoderChange(error, trackType, mode) ? error : null, () -> {
             engine.setDecoderMode(trackType, mode);
             PlayerSetting.putDecoderMode(getEngine(), trackType, mode);
         });
     }
 
-    private void changeDecoder(Runnable change) {
-        boolean recover = player.getPlayerError() != null;
+    private void changeDecoder(@Nullable PlaybackException failure, Runnable change) {
+        Player source = player;
+        long attempt = playbackAttempt;
         change.run();
-        if (recover && player.getPlaybackState() == Player.STATE_IDLE) {
-            player.prepare();
-            watchPreparation(Constant.TIMEOUT_PLAY);
+        if (failure != null && source == player && attempt == playbackAttempt && source.getPlayerError() == failure && source.getPlaybackState() == Player.STATE_IDLE && source.isCommandAvailable(Player.COMMAND_PREPARE)) {
+            source.prepare();
+            if (source == player && attempt == playbackAttempt) watchPreparation(Constant.TIMEOUT_PLAY);
         }
         callback.onDecodeChanged();
     }
@@ -539,14 +543,19 @@ public class PlayerManager implements ParseCallback {
     public void setTunnelingEnabled(boolean enabled) {
         if (!canSetTunneling() || enabled == OutputSetting.isTunnelingEnabled()) return;
         ExoPlayerEngine exo = (ExoPlayerEngine) engine;
-        changeDecoder(() -> {
+        PlaybackException error = player.getPlayerError();
+        changeDecoder(exo.canRetryAfterTunnelingChange(error, enabled) ? error : null, () -> {
             exo.setTunnelingEnabled(enabled);
             OutputSetting.putTunnel(enabled);
         });
     }
 
     public String getPositionTime(long delta) {
-        return Util.timeMs(Math.clamp(getPosition() + delta, 0, Math.max(0, getDuration())));
+        return Util.timeMs(Math.max(0, SeekPosition.offsetMs(getPosition(), getSeekDuration(), delta)));
+    }
+
+    public long getSeekDuration() {
+        return timeshift.isActive() ? timeshift.getDuration() : player.getDuration();
     }
 
     public long getDuration() {

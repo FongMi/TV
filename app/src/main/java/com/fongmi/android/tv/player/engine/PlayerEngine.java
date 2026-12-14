@@ -88,6 +88,10 @@ public interface PlayerEngine {
     default void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
     }
 
+    default boolean canRetryAfterDecoderChange(@Nullable PlaybackException error, @C.TrackType int trackType, DecoderMode mode) {
+        return false;
+    }
+
     default void prepareForNewMedia() {
     }
 
