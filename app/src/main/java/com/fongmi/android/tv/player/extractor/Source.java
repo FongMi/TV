@@ -67,6 +67,18 @@ public class Source {
         return !SourceUrl.isResolved(uri.toString()) && getExtractor(uri) == null;
     }
 
+    public void resolvePreload(Result result) throws Exception {
+        if (result.hasMsg()) return;
+        Uri uri = result.getUrl().uri();
+        if (!YouTube.isYouTube(uri) || !(getExtractor(uri) instanceof YouTube youtube)) return;
+        begin();
+        try {
+            result.setUrl(youtube.fetch(result));
+        } finally {
+            end();
+        }
+    }
+
     private synchronized void begin() {
         if (Thread.currentThread().isInterrupted()) throw new CancellationException();
         sequence++;
