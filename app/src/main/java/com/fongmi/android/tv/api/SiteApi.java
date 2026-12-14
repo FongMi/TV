@@ -213,8 +213,7 @@ public class SiteApi {
     public static Result playerContent(@NonNull String key, @NonNull String flag, @NonNull String id, boolean builtin, int qualityPosition) throws Exception {
         SpiderDebug.log("player", "key=%s,flag=%s,id=%s", key, flag, id);
         Source.get().prepareVodPlayback();
-        Result result = loadPlayerContent(key, flag, id, builtin);
-        if (qualityPosition >= 0 && !result.getUrl().getValues().isEmpty()) result.getUrl().set(qualityPosition);
+        Result result = loadPlayerContent(key, flag, id, builtin, qualityPosition);
         return resolvePlayerContent(key, id, result);
     }
 
@@ -234,8 +233,22 @@ public class SiteApi {
 
     @NonNull
     public static Result preloadContent(@NonNull String key, @NonNull String flag, @NonNull String id, boolean builtin) throws Exception {
+        return preloadContent(key, flag, id, builtin, -1);
+    }
+
+    @NonNull
+    public static Result preloadContent(@NonNull String key, @NonNull String flag, @NonNull String id, boolean builtin, int qualityPosition) throws Exception {
         SpiderDebug.log("preload", "key=%s,flag=%s,id=%s", key, flag, id);
-        return loadPlayerContent(key, flag, id, builtin);
+        Result result = loadPlayerContent(key, flag, id, builtin, qualityPosition);
+        Source.get().resolvePreload(result);
+        return result;
+    }
+
+    @NonNull
+    private static Result loadPlayerContent(String key, String flag, String id, boolean builtin, int qualityPosition) throws Exception {
+        Result result = loadPlayerContent(key, flag, id, builtin);
+        if (qualityPosition >= 0 && !result.getUrl().getValues().isEmpty()) result.getUrl().set(qualityPosition);
+        return result;
     }
 
     @NonNull

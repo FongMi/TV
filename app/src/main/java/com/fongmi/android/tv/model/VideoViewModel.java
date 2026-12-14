@@ -104,7 +104,7 @@ public class VideoViewModel extends SiteViewModel implements VodDataSource {
 
     private PlaybackResult<VodPlayRequest> getPlaybackResult(VodPlayRequest request, TaskType type) throws Exception {
         Result result = type == TaskType.PRELOAD
-                ? SiteApi.preloadContent(request.getKey(), request.getFlag(), request.getId(), request.isBuiltin())
+                ? SiteApi.preloadContent(request.getKey(), request.getFlag(), request.getId(), request.isBuiltin(), request.getQualityPosition())
                 : SiteApi.playerContent(request.getKey(), request.getFlag(), request.getId(), request.isBuiltin(), request.getQualityPosition());
         return new PlaybackResult<>(request, result);
     }
