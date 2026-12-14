@@ -122,7 +122,7 @@ public final class LiveSubtitleTranslation {
     }
 
     private void clearCue(@Nullable Session previous) {
-        cancelPending();
+        cancelPending(false);
         if (previous != null) previous.output.accept("");
     }
 
@@ -159,7 +159,7 @@ public final class LiveSubtitleTranslation {
 
     public void cancelPrefetch() {
         if (session != null) session.failedPrefetches.clear();
-        if (pending != null && pending.prefetch) cancelPending();
+        if (pending != null && pending.prefetch) cancelPending(false);
     }
 
     private void request(Session current, Cue cue) {
@@ -167,7 +167,7 @@ public final class LiveSubtitleTranslation {
         String text = cue.text();
         String cached = text.isEmpty() ? "" : current.cache.get(cue);
         if (reusePrefetch(current, cue, cached)) return;
-        cancelPending();
+        cancelPending(false);
         if (cached != null) {
             current.output.accept(cached);
             return;
@@ -245,10 +245,10 @@ public final class LiveSubtitleTranslation {
         return session == current && pending == request && current.isCurrent.getAsBoolean();
     }
 
-    private void cancelPending() {
+    private void cancelPending(boolean timedOut) {
         Request request = finishPending();
         if (request == null) return;
-        request.cancel.cancel();
+        request.cancel.cancel(timedOut);
         request.task.cancel(true);
     }
 
@@ -312,7 +312,7 @@ public final class LiveSubtitleTranslation {
             this.timeout = () -> {
                 if (pending != this) return;
                 recordPrefetchFailure(current);
-                cancelPending();
+                cancelPending(true);
             };
             this.task = new FutureTask<>(() -> translate(current, this), null);
         }

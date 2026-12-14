@@ -67,9 +67,10 @@ final class FallbackSubtitleTranslation implements SubtitleTranslationProvider {
                     return result;
                 } catch (IOException e) {
                     recordProviderError(index, provider, e);
+                    boolean leave = !cancellation.wasAborted() && shouldLeaveProvider(index, provider, e, cancellation);
                     cancellation.check();
                     failure = e;
-                    if (shouldLeaveProvider(index, provider, e, cancellation)) break;
+                    if (leave) break;
                     if (cancellation.isLive()) throw e;
                 }
             }
@@ -120,7 +121,9 @@ final class FallbackSubtitleTranslation implements SubtitleTranslationProvider {
 
     private void reserveFallbackTime(int index, int remainingProviders, TranslationCancellation cancellation) {
         if (!cancellation.isLive()) return;
-        boolean canReserve = cancellation.remainingMillis() >= FALLBACK_RESERVE_MS + MIN_LIVE_ATTEMPT_MS && hasReadyFallback(index, remainingProviders);
+        boolean canReserve = providers.get(index).failures.willReachLimit()
+                && cancellation.remainingMillis() >= FALLBACK_RESERVE_MS + MIN_LIVE_ATTEMPT_MS
+                && hasReadyFallback(index, remainingProviders);
         cancellation.reserveTimeForFallback(canReserve ? FALLBACK_RESERVE_MS : 0);
     }
 

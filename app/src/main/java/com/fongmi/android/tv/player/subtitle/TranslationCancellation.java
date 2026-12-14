@@ -13,6 +13,7 @@ final class TranslationCancellation {
     private final long cueBudgetNanos;
     private long callDeadlineNanos;
     private volatile boolean cancelled;
+    private volatile boolean timedOut;
     private final Map<Thread, Call> calls = new HashMap<>();
 
     TranslationCancellation() {
@@ -52,7 +53,12 @@ final class TranslationCancellation {
         for (Call call : calls.values()) call.cancel();
     }
 
-    synchronized void cancel() {
+    void cancel() {
+        cancel(false);
+    }
+
+    synchronized void cancel(boolean timedOut) {
+        this.timedOut = timedOut;
         cancelled = true;
         cancelCalls();
         notifyAll();
@@ -60,6 +66,10 @@ final class TranslationCancellation {
 
     boolean isCancelled() {
         return cancelled;
+    }
+
+    boolean wasAborted() {
+        return (cancelled || Thread.currentThread().isInterrupted()) && !timedOut;
     }
 
     void check() throws InterruptedIOException {

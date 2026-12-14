@@ -339,10 +339,14 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void skipFailedWindow(Job window, long positionMs) {
-            skipWindow(scanSpeech ? window.endMs : Math.max(window.endMs, positionMs));
-            closeWindow();
+            skipCurrentWindow(window, positionMs);
             show("");
             scheduleUpdate(0);
+        }
+
+        private void skipCurrentWindow(Job window, long positionMs) {
+            skipWindow(scanSpeech ? window.endMs : Math.max(window.endMs, positionMs));
+            closeWindow();
         }
 
         private void prefetchFollowingWindows(long positionMs, long durationMs, boolean prefetch) {
@@ -397,13 +401,12 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private boolean discardExpiredSpeechWindow(long positionMs) {
-            if (contains(prepared, nextMs) && prepared.failure == null && prepared.hasExpired(positionMs)) {
-                skipWindow(prepared.endMs);
-                discardPreparedWindow();
-                return true;
-            }
             SpeechAudioWindows.Window window = scanned.get(nextMs);
             if (window == null || window.clipEndMs() > positionMs) return false;
+            if (contains(prepared, nextMs)) {
+                if (prepared.failure != null) return false;
+                discardPreparedWindow();
+            }
             scanned.remove(nextMs);
             skipWindow(window.endMs());
             return true;
@@ -488,6 +491,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void startCurrentWindow(long durationMs) {
+            SpeechAudioWindows.Window speech = scanSpeech ? scanned.remove(nextMs) : null;
             if (contains(prepared, nextMs)) {
                 Job window = prepared;
                 prepared = null;
@@ -498,7 +502,7 @@ public final class PrefetchedAudioSubtitleTranslation {
             }
             discardPreparedWindow();
             if (scanSpeech) {
-                job = takeSpeechWindow(nextMs, first);
+                if (speech != null) job = createSpeechJob(speech, first);
                 return;
             }
             job = createWindow(nextMs, durationMs, first);
@@ -509,7 +513,8 @@ public final class PrefetchedAudioSubtitleTranslation {
             long startMs = scanSpeech ? nextSpeechWindowStart(job.endMs) : Math.max(job.endMs, positionMs);
             if (startMs >= durationMs || startMs > positionMs + lookaheadMs() || windowAt(startMs) != null) return;
             if (scanSpeech) {
-                prepared = takeSpeechWindow(startMs, false);
+                SpeechAudioWindows.Window speech = scanned.get(startMs);
+                if (speech != null) prepared = createSpeechJob(speech, false);
                 return;
             }
             prepared = createWindow(startMs, durationMs, false);
@@ -519,12 +524,6 @@ public final class PrefetchedAudioSubtitleTranslation {
         private long nextSpeechWindowStart(long startMs) {
             for (CachedWindow window = windowAt(startMs); window != null && window.silent(); window = windowAt(startMs)) startMs = window.endMs();
             return startMs;
-        }
-
-        @Nullable
-        private Job takeSpeechWindow(long startMs, boolean opening) {
-            SpeechAudioWindows.Window ready = scanned.remove(startMs);
-            return ready == null ? null : createSpeechJob(ready, opening);
         }
 
         private Job createSpeechJob(SpeechAudioWindows.Window ready, boolean opening) {
@@ -784,8 +783,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void skipRateLimitedWindow(Job window, long positionMs) {
-            skipWindow(Math.max(window.endMs, positionMs));
-            closeWindow();
+            skipCurrentWindow(window, positionMs);
             Log.i(TAG, "provider=" + Objects.requireNonNull(window.provider).translator.service() + " action=skip_rate_limited_window mediaStartMs=" + window.startMs);
             scheduleUpdate(0);
         }
@@ -828,12 +826,8 @@ public final class PrefetchedAudioSubtitleTranslation {
         }
 
         private void discardExpiredWindow(Job window, long positionMs) {
-            if (window == job) {
-                skipWindow(positionMs);
-                closeWindow();
-            } else {
-                discardPreparedWindow();
-            }
+            if (window == job) skipCurrentWindow(window, positionMs);
+            else discardPreparedWindow();
             scheduleUpdate(0);
         }
 
@@ -887,6 +881,7 @@ public final class PrefetchedAudioSubtitleTranslation {
                 advanceTo(scanSpeech ? window.endMs : Math.max(window.endMs, positionMs));
                 closeWindow();
             } else {
+                if (scanSpeech) scanned.remove(window.startMs);
                 discardPreparedWindow();
             }
         }

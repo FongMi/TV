@@ -33,7 +33,7 @@ final class GeminiAudioTranscription {
         String type = audio.getName().endsWith(".wav") ? "audio/wav" : "audio/m4a";
         String data = Base64.getEncoder().encodeToString(Files.readAllBytes(audio.toPath()));
         Map<String, ?> config = Map.of("transcription_config", Map.of("mode", Map.of("type", "verbatim", "timestamp_granularities", List.of("word"))));
-        Map<String, ?> body = Map.of("model", "gemini-3.5-transcribe", "input", List.of(Map.of("type", "audio", "data", data, "mime_type", type)),
+        Map<String, ?> body = Map.of("model", "gemini-transcribe-1", "input", List.of(Map.of("type", "audio", "data", data, "mime_type", type)),
                 "generation_config", config, "store", false);
         return new Request.Builder().url(URL).header("x-goog-api-key", key).post(RequestBody.create(GSON.toJson(body), JSON)).build();
     }

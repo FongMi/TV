@@ -2,6 +2,7 @@ package com.fongmi.android.tv.player.subtitle;
 
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
+import com.fongmi.android.tv.utils.TranslationRetryAfter;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -87,7 +88,7 @@ final class ChatGptSubtitleTranslation implements SubtitleTranslationProvider {
             throw new ConfigurationException();
         }
         ResponseBody body = response.body();
-        if (!response.isSuccessful()) throw serviceError(readError(body), status);
+        if (!response.isSuccessful()) throw serviceError(readError(body), status, TranslationRetryAfter.delayMillis(response.headers()));
         if (body == null) throw new IOException("Missing ChatGPT response");
         return body;
     }
@@ -136,9 +137,9 @@ final class ChatGptSubtitleTranslation implements SubtitleTranslationProvider {
                     if (text.toString().isBlank()) throw new IOException("Empty ChatGPT translation");
                     yield true;
                 }
-                case "response.failed" -> throw serviceError(errorCode(event.getAsJsonObject("response")), 0);
+                case "response.failed" -> throw serviceError(errorCode(event.getAsJsonObject("response")), 0, -1);
                 case "response.incomplete" -> throw new IOException("Incomplete ChatGPT translation");
-                case "error" -> throw serviceError(field(event, "code"), 0);
+                case "error" -> throw serviceError(field(event, "code"), 0, -1);
                 default -> false;
             };
         } catch (RuntimeException e) {
@@ -146,13 +147,14 @@ final class ChatGptSubtitleTranslation implements SubtitleTranslationProvider {
         }
     }
 
-    private static IOException serviceError(String code, int status) {
+    private static IOException serviceError(String code, int status, long retryDelayMs) {
         return switch (code) {
-            case "subscription_sharing_usage_limit_exceeded", "rate_limit_exceeded" -> new UsageLimitException();
+            case "subscription_sharing_usage_limit_exceeded" -> new UsageLimitException();
+            case "rate_limit_exceeded" -> new RateLimitedException(retryDelayMs, true);
             case "subscription_sharing_user_not_eligible", "subscription_sharing_not_enabled", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context" -> new PlanUnavailableException();
             default -> switch (status) {
                 case HttpURLConnection.HTTP_FORBIDDEN -> new ConfigurationException(Service.CHATGPT);
-                case 429 -> new UsageLimitException();
+                case 429 -> new RateLimitedException(retryDelayMs, true);
                 default -> new IOException(status == 0 ? "ChatGPT stream failed" : "ChatGPT translation HTTP " + status);
             };
         };
