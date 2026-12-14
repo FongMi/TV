@@ -21,7 +21,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
 
     private static final int FLING_DISTANCE_PX = 100;
 
-    private enum ScrollAction {PENDING, NONE, SEEK, BRIGHTNESS, VOLUME}
+    private enum ScrollAction {PENDING, NONE, SEEK, BRIGHTNESS, VOLUME, CANCELED}
 
     private final ScaleGestureDetector scaleDetector;
     private final PinchScale pinchScale = new PinchScale();
@@ -33,6 +33,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
     private ScrollAction scrollAction = ScrollAction.PENDING;
     private boolean scaling;
     private boolean doubleTap;
+    private boolean touchEnded;
     private boolean multiTouch;
     private boolean animating;
     private boolean locked;
@@ -61,6 +62,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
             finishSpeedPress();
+            touchEnded = false;
             multiTouch = false;
             doubleTap = false;
         }
@@ -82,6 +84,17 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
     public void setLock(boolean locked) {
         this.locked = locked;
         if (locked) cancelSeekTaps();
+    }
+
+    public void cancelSeek() {
+        cancelSeekTaps();
+        if (scrollAction != ScrollAction.PENDING && scrollAction != ScrollAction.SEEK) return;
+        boolean seeking = scrollAction == ScrollAction.SEEK;
+        resetSeekTime();
+        scrollAction = ScrollAction.CANCELED;
+        cancelDetectedGesture();
+        finishSpeedPress();
+        if (seeking) notifyTouchEnd();
     }
 
     public boolean isScaled() {
@@ -112,10 +125,16 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
         finishSpeedPress();
         if (commitSeek && scrollAction == ScrollAction.SEEK) listener.onSeekEnd(consumeSeekTime());
         else resetSeekTime();
-        listener.onTouchEnd();
+        notifyTouchEnd();
         scrollAction = ScrollAction.PENDING;
         doubleTap = false;
         multiTouch = false;
+    }
+
+    private void notifyTouchEnd() {
+        if (touchEnded) return;
+        touchEnded = true;
+        listener.onTouchEnd();
     }
 
     @Override
@@ -127,7 +146,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
 
     @Override
     public void onLongPress(@NonNull MotionEvent e) {
-        if (doubleTap || multiTouch || isEdgeTouch(e) || scaling || locked || isSeekTapActive()) return;
+        if (doubleTap || multiTouch || isEdgeTouch(e) || scaling || locked || isSeekTapActive() || scrollAction == ScrollAction.CANCELED) return;
         beginSpeedPress();
     }
 
@@ -145,7 +164,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
 
     @Override
     protected boolean acceptTap(MotionEvent e) {
-        return !multiTouch && !isMultiTouch(e) && !isEdgeTouch(e) && !scaling;
+        return !multiTouch && !isMultiTouch(e) && !isEdgeTouch(e) && !scaling && scrollAction != ScrollAction.CANCELED;
     }
 
     @Override

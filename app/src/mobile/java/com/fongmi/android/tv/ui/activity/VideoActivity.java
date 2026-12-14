@@ -636,6 +636,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void stopVideoPlayback(boolean episodeTransition) {
+        mInput.cancelSeek();
         if (!isBindingOwner()) return;
         stopPlaybackForRefresh(episodeTransition);
         mClock.setCallback(null);
@@ -1581,6 +1582,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     protected void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {
+        mInput.cancelSeek();
         if (tag instanceof VodPlayRequest request) mVod.onPreloadTransition(request, oldPositionMs, oldDurationMs);
     }
 
@@ -1847,7 +1849,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     @Override
     public void onSeeking(long time) {
         mBinding.widget.statusIcon.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
-        mBinding.widget.time.setText(player().getPositionTime(time));
+        setSeekPreviewTime(mBinding.widget.time, time);
         mBinding.widget.seek.setVisibility(View.VISIBLE);
         hideProgress();
     }

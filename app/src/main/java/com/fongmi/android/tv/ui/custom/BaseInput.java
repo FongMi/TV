@@ -61,6 +61,16 @@ public abstract class BaseInput<T extends BaseInput.Listener> extends GestureDet
         seekTapUntil = 0;
     }
 
+    protected final void cancelDetectedGesture() {
+        if (currentDownTime == 0) return;
+        MotionEvent event = MotionEvent.obtain(currentDownTime, SystemClock.uptimeMillis(), MotionEvent.ACTION_CANCEL, downX, downY, 0);
+        try {
+            detector.onTouchEvent(event);
+        } finally {
+            event.recycle();
+        }
+    }
+
     protected final boolean isSeekTapActive() {
         return isSeekTapActive(SystemClock.uptimeMillis());
     }
