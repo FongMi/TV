@@ -295,14 +295,13 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
         int mode = SubtitleSetting.getSecondaryMode();
-        applySecondarySubtitleMode(mode);
-        if (mode != SubtitleSetting.SECONDARY_MODE_DEFAULT) player.setSecondaryTextTrackSelectionOverride(selection);
+        if (mode == SubtitleSetting.SECONDARY_MODE_DEFAULT) player.resetSecondaryTextTrackSelection();
+        else player.setSecondaryTextTrackSelection(mode == SubtitleSetting.SECONDARY_MODE_AUTO, selection);
     }
 
     @Override
     public void restoreSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
-        player.setSecondaryTextTrackAutoSelectionEnabled(false);
-        player.setSecondaryTextTrackSelectionOverride(selection);
+        player.setSecondaryTextTrackSelection(false, selection);
     }
 
     @Override
@@ -373,6 +372,11 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     public void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
         if (!getSupportedDecoderModes(trackType).contains(mode)) return;
         player.setVideoDecoderMode(MpvDecoderMode.fromCommonDecoderMode(mode));
+    }
+
+    @Override
+    public boolean canRetryAfterDecoderChange(@Nullable PlaybackException error, @C.TrackType int trackType, DecoderMode mode) {
+        return getSupportedDecoderModes(trackType).contains(mode) && player.canRetryAfterVideoDecoderChange(error, MpvDecoderMode.fromCommonDecoderMode(mode));
     }
 
     @Override

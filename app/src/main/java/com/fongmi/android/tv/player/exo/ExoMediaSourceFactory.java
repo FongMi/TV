@@ -23,14 +23,11 @@ import androidx.media3.exoplayer.source.ContentTypeResolvingMediaSource;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier;
-import androidx.media3.exoplayer.text.SubtitleTranscript;
-import androidx.media3.exoplayer.text.SubtitleTranscriptParserFactory;
 import androidx.media3.exoplayer.text.SubtitleTranscriptSession;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.ExtractorsFactory;
 import androidx.media3.extractor.mkv.MatroskaExtractor;
-import androidx.media3.extractor.text.SubtitleParser;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
@@ -173,35 +170,20 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     @Override
     public MediaSource createMediaSource(@NonNull MediaItem mediaItem) {
         List<MediaSegment> segments = ConcatenatingUrl.parse(mediaItem.localConfiguration.uri.toString(), UriUtil::uri);
-        SubtitleTranscript transcript = new SubtitleTranscript(mediaItem);
-        MediaSource.Factory factory = createMediaSourceFactory(mediaItem, transcript);
-        MediaSource source = segments.isEmpty() ? factory.createMediaSource(mediaItem) : ConcatenatingMediaSource2.createFromSegments(mediaItem, factory, segments);
-        return subtitleTranscriptSession.bindToSource(source, transcript);
-    }
-
-    private MediaSource.Factory createMediaSourceFactory(MediaItem mediaItem, SubtitleTranscript transcript) {
         ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory().setMp4ClearKeys(
                 LocalClearKeyLicense.parse(mediaItem.localConfiguration.drmConfiguration));
-        SubtitleParser.Factory subtitleParserFactory;
-        DefaultMediaSourceFactory.SideloadedSubtitleReplacementListener replacementListener = transcript::replaceExternalSubtitle;
-        if (libassPlaybackSession.isAvailable()) {
-            LibassPlaybackSession.MediaComponents components = libassPlaybackSession.createMediaComponentsForSource(extractorsFactory, transcript);
-            extractorsFactory = components.extractorsFactory;
-            subtitleParserFactory = components.subtitleParserFactory;
-            replacementListener = components::replaceExternalSubtitle;
-        } else {
-            subtitleParserFactory = new SubtitleTranscriptParserFactory(transcript);
-        }
         DataSource.Factory upstream = upstreamFactory == null ? createUpstreamDataSourceFactory(ExoUtil.extractHeaders(mediaItem), ExoUtil.extractAuth(mediaItem)) : upstreamFactory;
         DataSource.Factory dataSourceFactory = ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache);
+        return libassPlaybackSession.createMediaSource(mediaItem, dataSourceFactory, extractorsFactory, subtitleTranscriptSession,
+                factory -> createConfiguredSource(factory, dataSourceFactory, mediaItem, segments));
+    }
+
+    private MediaSource createConfiguredSource(DefaultMediaSourceFactory factory, DataSource.Factory dataSourceFactory, MediaItem mediaItem, List<MediaSegment> segments) {
         boolean live = Integer.valueOf(MediaMetadata.MEDIA_TYPE_TV_CHANNEL).equals(mediaItem.mediaMetadata.mediaType);
-        MediaSource.Factory factory = new DefaultMediaSourceFactory(dataSourceFactory, extractorsFactory)
-                .setLoadErrorHandlingPolicy(loadErrorHandlingPolicy)
-                .setProgressiveLiveEnabled(live)
-                .setSubtitleParserFactory(subtitleParserFactory)
-                .enableSideloadedSubtitleAddition(transcript::registerExternalSubtitle, replacementListener);
+        factory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy).setProgressiveLiveEnabled(live);
         if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
-        return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
+        MediaSource.Factory resolving = new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
+        return segments.isEmpty() ? resolving.createMediaSource(mediaItem) : ConcatenatingMediaSource2.createFromSegments(mediaItem, resolving, segments);
     }
 
     private static DefaultExtractorsFactory createDefaultExtractorsFactory() {

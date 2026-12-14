@@ -40,6 +40,7 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackCompletion;
 import androidx.media3.common.Player;
+import androidx.media3.common.SeekPosition;
 import androidx.media3.common.VideoSize;
 import androidx.media3.session.MediaController;
 import androidx.media3.ui.PlayerSeekView;
@@ -577,20 +578,18 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected void setSeekPreviewTime(TextView durationView, TextView positionView, long deltaMs) {
-        long durationMs = Math.max(0, getActivePlaybackDuration());
-        long previewMs = getSeekPreviewPosition(deltaMs, durationMs);
-        durationView.setText(Util.timeMs(durationMs));
-        positionView.setText(Util.timeMs(previewMs));
+        durationView.setText(Util.timeMs(Math.max(0, getActivePlaybackDuration())));
+        setSeekPreviewTime(positionView, deltaMs);
     }
 
     protected void setSeekPreviewTime(TextView positionView, long deltaMs) {
-        long durationMs = Math.max(0, getActivePlaybackDuration());
-        positionView.setText(Util.timeMs(getSeekPreviewPosition(deltaMs, durationMs)));
+        long previewMs = SeekPosition.offsetMs(getActivePlaybackPosition(), getSeekPreviewDuration(), deltaMs);
+        positionView.setText(Util.timeMs(Math.max(0, previewMs)));
     }
 
-    private long getSeekPreviewPosition(long deltaMs, long durationMs) {
-        long positionMs = getActivePlaybackPosition();
-        return positionMs < 0 ? 0 : Math.clamp(positionMs + deltaMs, 0, durationMs);
+    private long getSeekPreviewDuration() {
+        if (isWebPlaybackActive()) return Math.max(0, getActivePlaybackDuration());
+        return isPlaybackCurrent() ? player().getSeekDuration() : C.TIME_UNSET;
     }
 
     protected void seekTo(long deltaMs) {
@@ -598,17 +597,18 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
             long positionMs = getActivePlaybackPosition();
             long durationMs = getActivePlaybackDuration();
             if (positionMs < 0 || durationMs <= 0) return;
-            long targetMs = Math.max(0, positionMs + deltaMs);
+            long targetMs = SeekPosition.offsetMs(positionMs, durationMs, deltaMs);
             boolean seekToEnd = targetMs >= durationMs;
-            webView.seekVideo(seekToEnd ? durationMs : targetMs);
+            webView.seekVideo(targetMs);
             if (!seekToEnd) webView.resumeVideo();
             return;
         }
         PlayerManager player = player();
-        long targetMs = Math.max(0, player.getPosition() + deltaMs);
-        long durationMs = player.getDuration();
+        long durationMs = player.getSeekDuration();
+        long targetMs = SeekPosition.offsetMs(player.getPosition(), durationMs, deltaMs);
+        if (targetMs == C.TIME_UNSET) return;
         boolean seekToEnd = durationMs > 0 && targetMs >= durationMs;
-        mController.seekTo(seekToEnd ? durationMs : targetMs);
+        mController.seekTo(targetMs);
         if (!seekToEnd) mController.play();
     }
 

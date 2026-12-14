@@ -2,12 +2,14 @@ package com.fongmi.android.tv.player.subtitle;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
+import androidx.media3.common.audio.Pcm16MonoConverter;
 import androidx.media3.exoplayer.audio.TeeAudioProcessor;
 
 import com.github.catvod.runtime.SileroRuntime;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -38,7 +40,7 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
     private final Consumer<Exception> failed;
     private final float[] mono = new float[FRAME_SAMPLES];
     private final float[] probabilities;
-    private byte[] pcm;
+    private ByteBuffer pcm;
     private int channels;
     private int samples;
     private int clipFrom;
@@ -76,7 +78,7 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
             fail(new IOException("Unsupported speech PCM format"));
         } else if (pcm == null) {
             channels = channelCount;
-            pcm = new byte[Math.multiplyExact(capacity, channels * Short.BYTES)];
+            pcm = ByteBuffer.allocate(Math.multiplyExact(capacity, channels * Short.BYTES)).order(ByteOrder.LITTLE_ENDIAN);
         }
     }
 
@@ -97,7 +99,7 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
 
     private void appendPcm(ByteBuffer input, int stride) {
         int count = Math.min(capacity - samples, Math.min(FRAME_SAMPLES - samples % FRAME_SAMPLES, input.remaining() / stride));
-        input.get(pcm, samples * stride, count * stride);
+        input.get(pcm.array(), samples * stride, count * stride);
         samples += count;
     }
 
@@ -116,15 +118,8 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
     }
 
     private void mixFrame(int frameSamples) {
-        int offset = (samples - frameSamples) * channels * Short.BYTES;
-        for (int index = 0; index < frameSamples; index++) {
-            int sum = 0;
-            for (int channel = 0; channel < channels; channel++) {
-                sum += (short) ((pcm[offset] & 255) | (pcm[offset + 1] << 8));
-                offset += Short.BYTES;
-            }
-            mono[index] = sum / (32768f * channels);
-        }
+        pcm.position((samples - frameSamples) * channels * Short.BYTES);
+        Pcm16MonoConverter.mixToFloat(pcm, channels, mono, frameSamples);
         Arrays.fill(mono, frameSamples, FRAME_SAMPLES, 0f);
     }
 
@@ -159,7 +154,7 @@ final class SpeechAudioWindows implements TeeAudioProcessor.AudioBufferSink {
     private void emitWindow(int to) {
         SpeechAudioAlignment alignment = SpeechAudioAlignment.from(clipStartMs, probabilities, clipFrom, to);
         int stride = channels * Short.BYTES;
-        ByteBuffer data = ByteBuffer.wrap(pcm, clipFrom * stride, (to - clipFrom) * stride).slice().asReadOnlyBuffer();
+        ByteBuffer data = ByteBuffer.wrap(pcm.array(), clipFrom * stride, (to - clipFrom) * stride).slice().asReadOnlyBuffer();
         var audio = new SpeechAudioFile.Pcm(data, SAMPLE_RATE, channels);
         ready.accept(new Window(audio, time(start), time(end), time(clipFrom), time(to), alignment));
     }
