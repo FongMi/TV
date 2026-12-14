@@ -1996,16 +1996,14 @@ public class PlayerManager implements ParseCallback {
     private final class LiveTextTranslation implements Player.Listener {
 
         private static final long PREFETCH_INTERVAL_MS = 400;
-        private static final long PREFETCH_LEAD_US = 3_000_000;
         private static final long MAX_DIALOGUE_GAP_US = 4_000_000;
-        private static final int PREFETCH_CUE_COUNT = 2;
 
         private final TrackSelectionOverride selection;
         private final Player source = player;
         private final Runnable update = this::update;
         @Nullable private Runnable detach;
         private boolean observing;
-        private String text = "";
+        private LiveSubtitleTranslation.Cue cue = new LiveSubtitleTranslation.Cue("");
 
         private LiveTextTranslation(TrackSelectionOverride selection) {
             this.selection = selection;
@@ -2022,14 +2020,14 @@ public class PlayerManager implements ParseCallback {
         }
 
         private void onTextChanged(String text) {
-            this.text = text;
+            cue = new LiveSubtitleTranslation.Cue(text);
             liveSubtitleTranslation.onInputChanged();
             scheduleUpdate(0);
         }
 
         @Nullable
         private String getText() {
-            return text.isEmpty() || player.getPlaybackState() == Player.STATE_READY ? text : null;
+            return cue.text().isEmpty() || player.getPlaybackState() == Player.STATE_READY ? cue.text() : null;
         }
 
         private long remainingCueMs(String currentText) {
@@ -2065,18 +2063,19 @@ public class PlayerManager implements ParseCallback {
         private LiveSubtitleTranslation.Cue currentDialogue(String text) {
             SubtitleContent content = engine.getSubtitleContent(selection);
             int index = content.getCurrentTextIndex(source.getCurrentPosition() * 1_000, text);
-            return index == C.INDEX_UNSET ? new LiveSubtitleTranslation.Cue(text) : dialogue(content.entries, index);
+            return index == C.INDEX_UNSET ? cue : dialogue(content.entries, index);
         }
 
         private List<LiveSubtitleTranslation.Cue> findUpcomingTexts() {
+            if (!observing || source != player || !source.isPlaying() || source.isCurrentMediaItemLive()) return List.of();
             SubtitleContent content = engine.getSubtitleContent(selection);
             long positionUs = source.getCurrentPosition() * 1_000;
-            long deadlineUs = positionUs + (long) (PREFETCH_LEAD_US * source.getPlaybackParameters().speed);
+            long deadlineUs = positionUs + (long) (LiveSubtitleTranslation.PREFETCH_WINDOW_MS * 1_000 * source.getPlaybackParameters().speed);
             List<SubtitleContent.Entry> entries = content.entries;
-            List<LiveSubtitleTranslation.Cue> upcoming = new ArrayList<>(PREFETCH_CUE_COUNT);
-            for (int index = firstUpcomingCue(entries, positionUs); index < entries.size() && upcoming.size() < PREFETCH_CUE_COUNT; index++) {
+            List<LiveSubtitleTranslation.Cue> upcoming = new ArrayList<>(LiveSubtitleTranslation.PREFETCH_CUE_COUNT);
+            for (int index = firstUpcomingCue(entries, positionUs); index < entries.size() && upcoming.size() < LiveSubtitleTranslation.PREFETCH_CUE_COUNT; index++) {
                 SubtitleContent.Entry entry = entries.get(index);
-                if (entry.startTimeUs > deadlineUs) break;
+                if (entry.startTimeUs >= deadlineUs) break;
                 if (entry.image || entry.text.isBlank()) continue;
                 LiveSubtitleTranslation.Cue cue = dialogue(entries, index);
                 if (!upcoming.contains(cue)) upcoming.add(cue);

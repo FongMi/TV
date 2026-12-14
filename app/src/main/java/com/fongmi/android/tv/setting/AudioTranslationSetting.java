@@ -161,8 +161,7 @@ public final class AudioTranslationSetting {
 
     private static ServiceOption resolveGemini(SharedPreferences values, Group subtitles, Provider provider, Credentials credentials) {
         Config shared = SubtitleTranslationSetting.getConfig(SubtitleTranslationSetting.Service.GEMINI, subtitles);
-        var url = shared.getUrl();
-        boolean official = url != null && url.isHttps() && url.port() == 443 && "generativelanguage.googleapis.com".equals(url.host());
+        boolean official = Config.isOfficialGemini(shared.getUrl());
         boolean inheritedKey = credentials.key().isEmpty() && official && shared.validate() == null;
         if (inheritedKey) credentials = new Credentials(shared.key(), "");
         String model = provider.getModel();
@@ -256,6 +255,10 @@ public final class AudioTranslationSetting {
         if (selection.service() == AudioTranslationService.CLOUDFLARE) return cloudflareConfig(selection.account(), selection.key(), selection.model());
         if (selection.service() == AudioTranslationService.GEMINI) return new Config(SubtitleTranslationSetting.Service.GEMINI, "", selection.key(), selection.model());
         return new Config(SubtitleTranslationSetting.Service.OPENAI, "", selection.key(), "");
+    }
+
+    public static List<String> getGeminiVocabulary() {
+        return configuredServices().getAudioTranslation().getProvider(AudioTranslationService.GEMINI.name()).getCustomVocabulary();
     }
 
     public static boolean usesConfiguredOrder() {

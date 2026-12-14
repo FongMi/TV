@@ -83,6 +83,8 @@ public final class Service {
         private JsonElement accountId;
         @SerializedName("model")
         private JsonElement model;
+        @SerializedName("customVocabulary")
+        private JsonElement customVocabulary;
 
         public String getKey() {
             return string(key);
@@ -98,6 +100,11 @@ public final class Service {
 
         public String getModel() {
             return string(model);
+        }
+
+        public List<String> getCustomVocabulary() {
+            if (customVocabulary == null || !customVocabulary.isJsonArray()) return List.of();
+            return customVocabulary.getAsJsonArray().asList().stream().map(Service::string).filter(term -> !term.isEmpty()).distinct().limit(1_000).toList();
         }
     }
 
