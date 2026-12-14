@@ -713,17 +713,20 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void preparePlaybackForRefresh() {
+        mInput.cancelSeek();
         player().prepareForReplacement();
     }
 
     @Override
     public void stopPlaybackForRefresh() {
+        mInput.cancelSeek();
         stopWebPlayback();
         stopPlayer();
     }
 
     @Override
     public void startPlayback(Result result, long position, MediaMetadata metadata) {
+        mInput.cancelSeek();
         mPlaybackKey = result.getRealUrl();
         if (startWebPlayback(result)) return;
         startPlayer(mPlaybackKey, result, false, getHome().getTimeout(), position, metadata);
@@ -1138,7 +1141,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void onSeeking(long time) {
-        if (!player().canSeek()) return;
+        if (!canSeekPlayback()) return;
         mBinding.widget.statusIcon.setImageResource(time > 0 ? R.drawable.ic_widget_forward : R.drawable.ic_widget_rewind);
         setSeekPreviewTime(mBinding.widget.time, time);
         mBinding.widget.seek.setVisibility(View.VISIBLE);
@@ -1147,8 +1150,12 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void onSeekEnd(long time) {
-        if (!player().canSeek()) return;
+        if (!canSeekPlayback()) return;
         seekTo(time);
+    }
+
+    private boolean canSeekPlayback() {
+        return isWebPlaybackActive() ? canTrackActivePlaybackProgress() : isPlaybackCurrent() && player().canSeek();
     }
 
     @Override
