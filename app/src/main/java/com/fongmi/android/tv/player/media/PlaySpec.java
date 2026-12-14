@@ -36,7 +36,8 @@ public class PlaySpec {
     private String format;
     private String key;
     private String url;
-    private Drm drm;
+    private final Drm drm;
+    @Nullable private Drm timeshiftDrm;
     private Auth.Context auth;
     private Timeshift timeshift;
     private long endingMs;
@@ -127,6 +128,13 @@ public class PlaySpec {
         return timeshift;
     }
 
+    public void applyTimeshiftSource(Result source) {
+        url = source.getRealUrl();
+        format = source.getFormat();
+        headers = new HashMap<>(source.getHeader());
+        timeshiftDrm = source.getDrm();
+    }
+
     public int getIsoEditionIndex() {
         return isoEditionIndex;
     }
@@ -164,7 +172,7 @@ public class PlaySpec {
     }
 
     public Drm getDrm() {
-        return drm;
+        return timeshiftDrm == null ? drm : timeshiftDrm;
     }
 
     public List<Sub> getSubs() {

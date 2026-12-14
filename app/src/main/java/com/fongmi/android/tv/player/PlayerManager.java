@@ -63,6 +63,7 @@ import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
 import com.fongmi.android.tv.player.exo.ExoCommand;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.player.exo.ExoPlayerEngine;
+import com.fongmi.android.tv.player.exo.ExoUtil;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
@@ -147,7 +148,7 @@ public class PlayerManager implements ParseCallback {
     private boolean browseItemReady;
     private boolean danmakuEnabled;
     private boolean refreshAttempted;
-    private boolean mpvDrmExoFallback;
+    @Nullable private MediaItem mpvDrmFailedItem;
     private boolean initTrack;
     private final TrackSelectionRestorer trackSelectionRestorer = new TrackSelectionRestorer();
 
@@ -272,6 +273,7 @@ public class PlayerManager implements ParseCallback {
         startupTimeout.cancel();
         speedOverride.clear();
         trackSelectionRestorer.clear();
+        initTrack = false;
         this.player = player;
         callback.onPlayerRebuild(player);
     }
@@ -1660,38 +1662,35 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void fallbackToExoForDrm() {
-        mpvDrmExoFallback = true;
         PlaybackSnapshot snapshot = capturePlaybackSnapshot();
+        PlaySpec source = spec.checkUa();
+        mpvDrmFailedItem = MediaItemFactory.from(source);
+        long startPositionMs = prepareSourceRestart(snapshot, false);
         replaceEngine(PlayerEngineFactory.create(PlayerEngine.Type.EXO, listener));
         engine.prepareForNewMedia();
         beginPlaybackAttempt(false);
-        engine.start(spec.checkUa(), snapshot.getResumePositionMs(false));
-        watchPreparation(startupTimeoutMs);
+        boolean sourceReady = engine.setMediaItem(source, startPositionMs);
         restorePlaybackSettings(snapshot);
+        if (sourceReady) player.prepare();
+        watchPreparation(startupTimeoutMs);
     }
 
     private void restartCurrent() {
         if (spec == null || spec.getUrl() == null) return;
         endSpeedPress();
         PlayerEngine.Type previousType = engine.getType();
-        boolean replaying = timeshift.isReplaying();
         PlaybackSnapshot snapshot = capturePlaybackSnapshot();
         spec.setIsoEditionIndex(IsoDiscPreparation.isIso(MediaItemFactory.from(spec)) ? snapshot.selectedEditionIndex : C.INDEX_UNSET);
         ensureEngine(spec.checkUa());
-        boolean engineTypeChanged = previousType != engine.getType();
-        long startPositionMs = snapshot.getResumePositionMs(engineTypeChanged && !replaying);
-        long timeshiftMediaPositionMs = replaying ? snapshot.sourcePositionMs : C.TIME_UNSET;
-        restartMedia(engineTypeChanged, startPositionMs, timeshiftMediaPositionMs);
+        long startPositionMs = prepareSourceRestart(snapshot, previousType != engine.getType());
+        setMediaItem(Constant.TIMEOUT_PLAY, startPositionMs, false);
         restorePlaybackSettings(snapshot);
     }
 
-    private void restartMedia(boolean engineTypeChanged, long startPositionMs, long timeshiftMediaPositionMs) {
-        if (!engineTypeChanged && timeshift.isActive()) {
-            timeshift.onSourceRestart();
-            setMediaItem(Constant.TIMEOUT_PLAY, timeshiftMediaPositionMs, false);
-        } else {
-            startCurrent(startPositionMs);
-        }
+    private long prepareSourceRestart(PlaybackSnapshot snapshot, boolean useLiveDefaultPosition) {
+        if (!timeshift.isActive()) return snapshot.getResumePositionMs(useLiveDefaultPosition);
+        timeshift.onSourceRestart();
+        return timeshift.isReplaying() ? snapshot.sourcePositionMs : C.TIME_UNSET;
     }
 
     private PlaybackSnapshot capturePlaybackSnapshot() {
@@ -1713,12 +1712,23 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void ensureEngine(PlaySpec spec) {
-        if (mpvDrmExoFallback) {
+        if (isMpvDrmFailedSource(spec)) {
             if (engine.getType() != PlayerEngine.Type.EXO || engine.needsRebuild()) replaceEngine(PlayerEngineFactory.create(PlayerEngine.Type.EXO, listener));
             return;
         }
+        mpvDrmFailedItem = null;
         if (PlayerEngineFactory.matches(engine, spec)) return;
         replaceEngine(PlayerEngineFactory.create(spec, listener));
+    }
+
+    private boolean isMpvDrmFailedSource(PlaySpec spec) {
+        if (mpvDrmFailedItem == null) return false;
+        MediaItem item = MediaItemFactory.from(spec);
+        MediaItem.LocalConfiguration source = item.localConfiguration;
+        MediaItem.LocalConfiguration failed = mpvDrmFailedItem.localConfiguration;
+        if (source == null || failed == null) return false;
+        if (!source.uri.equals(failed.uri) || source.tag != failed.tag || !Objects.equals(source.mimeType, failed.mimeType)) return false;
+        return Objects.equals(source.drmConfiguration, failed.drmConfiguration) && ExoUtil.extractHeaders(item).equals(ExoUtil.extractHeaders(mpvDrmFailedItem));
     }
 
     private void replaceEngine(PlayerEngine replacement) {
@@ -1807,7 +1817,7 @@ public class PlayerManager implements ParseCallback {
         endSpeedPress();
         startupTimeoutMs = timeout;
         if (newMedia && refreshAttempted) spec.refresh();
-        if (newMedia) mpvDrmExoFallback = false;
+        if (newMedia) mpvDrmFailedItem = null;
         MediaItem current = player.getCurrentMediaItem();
         boolean newContent = newMedia && (current == null || !TextUtils.equals(current.mediaId, spec.getKey()));
         boolean playWhenReady = player.getPlayWhenReady();
@@ -1858,19 +1868,14 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void startCurrent() {
-        startCurrent(getPosition());
+        long positionMs = getPosition();
+        if (timeshift.isActive()) timeshift.seekTo(positionMs);
+        else setMediaItem(Constant.TIMEOUT_PLAY, positionMs, false);
     }
 
-    private void startCurrent(long startPositionMs) {
-        if (timeshift.isActive()) timeshift.seekTo(startPositionMs);
-        else setMediaItem(Constant.TIMEOUT_PLAY, startPositionMs, false);
-    }
-
-    void applyTimeshift(String url, String format, Map<String, String> headers) {
+    void applyTimeshift(Result source) {
         boolean playWhenReady = player.getPlayWhenReady();
-        spec.setUrl(url);
-        spec.setFormat(format);
-        spec.setHeaders(new HashMap<>(headers));
+        spec.applyTimeshiftSource(source);
         setMediaItem(Constant.TIMEOUT_PLAY, C.TIME_UNSET, false);
         player.setPlayWhenReady(playWhenReady);
     }
@@ -2257,7 +2262,7 @@ public class PlayerManager implements ParseCallback {
             if (LogSession.get().isRunning()) Log.e("TV-Playback", "player=" + Integer.toHexString(System.identityHashCode(player)) + " event=playerError playbackId=" + playbackId + " attempt=" + playbackAttempt + " code=" + e.getErrorCodeName());
             if (spec == null) return;
             clearPreload();
-            if (engine.getType() == PlayerEngine.Type.MPV && e.errorCode == PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED && !mpvDrmExoFallback) {
+            if (engine.getType() == PlayerEngine.Type.MPV && e.errorCode == PlaybackException.ERROR_CODE_DRM_LICENSE_ACQUISITION_FAILED) {
                 fallbackToExoForDrm();
                 return;
             }
