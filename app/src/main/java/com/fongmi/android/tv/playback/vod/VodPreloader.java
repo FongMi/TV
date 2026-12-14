@@ -83,10 +83,7 @@ final class VodPreloader {
     void onResult(PlaybackResult<VodPlayRequest> preload) {
         VodPlaybackState.PreloadEntry pending = state.getPreload();
         if (preload == null || pending == null || !pending.isPending() || pending.request() != preload.request()) return;
-        VodPlayRequest request = preload.request();
-        Result result = preload.result();
-        if (result != null && !result.getUrl().getValues().isEmpty()) result.getUrl().set(request.getQualityPosition());
-        prepare(request, result, C.TIME_UNSET);
+        prepare(preload.request(), preload.result(), C.TIME_UNSET);
     }
 
     void onOpeningChanged() {
