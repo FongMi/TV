@@ -6,6 +6,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.preload.DiskPreloadManager;
 
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
+import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.github.catvod.utils.Auth;
 
@@ -51,7 +52,8 @@ final class ExoDiskPreload {
     }
 
     private DiskPreloadManager createManager(Map<String, String> headers, Auth.Context auth) {
-        return new DiskPreloadManager.Builder(ExoMediaSourceFactory.getCache(), ExoMediaSourceFactory.createUpstreamDataSourceFactory(headers, auth), ExoUtil.buildRenderersFactory()).setPriorityTaskManager(priorityTaskManager).build();
+        return new DiskPreloadManager.Builder(ExoMediaSourceFactory.getCache(), ExoMediaSourceFactory.createUpstreamDataSourceFactory(headers, auth), ExoUtil.buildRenderersFactory())
+                .setCacheKeyFactory(PlaybackCacheKey.create(headers, auth)).setPriorityTaskManager(priorityTaskManager).build();
     }
 
     private DiskPreloadManager.Options createOptions() {

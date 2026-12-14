@@ -8,7 +8,6 @@ import androidx.media3.common.Player;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.ProgressiveIsoCache;
 import androidx.media3.datasource.cache.Cache;
-import androidx.media3.datasource.cache.CacheDataSource;
 import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.mpvplayer.MpvAndroidOptions;
 import androidx.media3.mpvplayer.MpvDecoderMode;
@@ -20,6 +19,7 @@ import androidx.media3.ui.CaptionStyleCompat;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
+import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.player.subtitle.SubtitleFileContent;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
@@ -122,8 +122,7 @@ public final class MpvUtil {
 
     private static DataSource.Factory createDataSourceFactory() {
         Cache cache = ExoMediaSourceFactory.getCache();
-        CacheDataSource.Factory factory = new CacheDataSource.Factory().setCache(cache).setUpstreamDataSourceFactory(new OkHttpDataSource.Factory(OkHttp.player())).setCacheWriteDataSinkFactory(null).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
-        return ProgressiveIsoCache.withDiskCache(factory, cache);
+        return ProgressiveIsoCache.withReadOnlyCache(new OkHttpDataSource.Factory(OkHttp.player()), cache, PlaybackCacheKey.create(null, null));
     }
 
     static MpvPlayerConfig buildConfig(VideoOptions videoOptions) {
