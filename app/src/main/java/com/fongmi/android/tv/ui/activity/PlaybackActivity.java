@@ -16,7 +16,6 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.widget.TextView;
@@ -323,14 +322,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected boolean dispatchDiscMenuTouch(MotionEvent event) {
-        DiscMenuController menu = discMenu();
-        if (isLock() || menu == null || !menu.isActive() || !menu.supportsPointer()) return false;
-        if (event.getActionMasked() == MotionEvent.ACTION_CANCEL || event.getPointerCount() != 1) return true;
-        View surface = getPlayerView().getVideoSurfaceView();
-        if (surface == null || surface.getWidth() <= 0 || surface.getHeight() <= 0) return true;
-        if (event.getActionMasked() == MotionEvent.ACTION_UP && event.getEventTime() - event.getDownTime() >= ViewConfiguration.getLongPressTimeout()) onDiscMenuLongPress();
-        else if (event.getActionMasked() == MotionEvent.ACTION_DOWN || event.getActionMasked() == MotionEvent.ACTION_MOVE || event.getActionMasked() == MotionEvent.ACTION_UP) getPlayerView().dispatchDiscMenuTouchEvent(event);
-        return true;
+        return !isLock() && discMenu() != null && getPlayerView().dispatchDiscMenuTouchEvent(event, this::onDiscMenuLongPress);
     }
 
     protected void onDiscMenuLongPress() {
@@ -668,6 +660,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     private void stopNativePlaybackForWeb() {
+        getSeekView().cancelScrubbing();
         discMenuKeys.reset();
         PlayerManager player = player();
         player.reset();
@@ -729,6 +722,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected boolean stopWebPlayback() {
         if (!isWebPlaybackActive()) return false;
+        getSeekView().cancelScrubbing();
         webView.stopPlayback();
         resumeWebPlaybackOnResume = false;
         webPlaybackState = Player.STATE_IDLE;
@@ -932,6 +926,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void onPlaybackReplaced() {
         playbackReplaced = true;
+        getSeekView().cancelScrubbing();
         playbackPlayerState.setValue(null);
         pendingResume = null;
         if (isWebPlaybackActive()) pauseWebPlaybackForResume();
@@ -1125,6 +1120,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         @Override
         public void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {
             if (!isNativePlaybackCurrent()) return;
+            getSeekView().cancelScrubbing();
             playbackCompletion.reset();
             PlaybackActivity.this.onPreloadTransition(tag, oldPositionMs, oldDurationMs);
         }
@@ -1176,6 +1172,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         @Override
         public void onPlayerRebuild(Player player) {
             if (!isNativePlaybackOwner()) return;
+            getSeekView().cancelScrubbing();
             discMenuKeys.reset();
             syncPlayerView(player);
             if (initialized && isBindingOwner() && playbackPlayerState.getValue() != null) playbackPlayerState.setValue(player());
@@ -1208,7 +1205,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     protected void initView(Bundle savedInstanceState) {
         super.initView(savedInstanceState);
         configurePlayerView();
-        getSeekView().setDurationSupplier(this::getActivePlaybackDuration);
+        getSeekView().setDisplayedDurationSupplier(this::getActivePlaybackDuration);
         bindPlaybackService();
         addSeekListener();
     }
@@ -1325,6 +1322,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void releaseWebView(boolean destroy) {
         if (webView == null) return;
+        getSeekView().cancelScrubbing();
         BrowserWebView current = webView;
         current.pauseVideo();
         current.hideCustomView();
@@ -1425,16 +1423,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (!supportsWebSeek()) return;
         PlayerSeekView seekView = getSeekView();
         seekView.setVisibility(state.isSeekable() ? View.VISIBLE : View.GONE);
-        if (!state.isSeekable() || scrubbing) return;
-        TimeBar timeBar = seekView.getTimeBar();
-        timeBar.setKeyTimeIncrement(getKeyTimeIncrementMs(state.durationMs()));
-        timeBar.setDuration(state.durationMs());
-        timeBar.setPosition(state.positionMs());
-        timeBar.setBufferedPosition(state.positionMs());
-        TextView position = seekView.findViewById(androidx.media3.ui.R.id.exo_position);
-        TextView duration = seekView.findViewById(androidx.media3.ui.R.id.exo_duration);
-        if (position != null) position.setText(Util.timeMs(state.positionMs()));
-        if (duration != null) duration.setText(Util.timeMs(state.durationMs()));
+        if (!state.isSeekable()) return;
+        seekView.getTimeBar().setKeyTimeIncrement(getKeyTimeIncrementMs(state.durationMs()));
+        seekView.setExternalProgress(state.positionMs(), state.positionMs(), state.durationMs());
     }
 
     private final class ServiceReadyObserver<T> implements Observer<T> {

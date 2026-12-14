@@ -45,6 +45,7 @@ import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.SubtitleSetting;
 
 import com.google.common.base.Function;
+import com.google.common.base.Supplier;
 
 import java.io.File;
 
@@ -181,9 +182,9 @@ final class ExoPlayerSession {
         else if (trackType == C.TRACK_TYPE_VIDEO) decoderManager.selectVideoDecoder(mode);
     }
 
-    void preload(MediaItem mediaItem, long startPositionMs, long endingMs, Runnable onError) {
+    void preload(MediaItem mediaItem, long startPositionMs, long endingMs, Supplier<Boolean> canStart, Runnable onError) {
         preloadAudioSelection.clear();
-        nextPreload.preload(mediaItem, startPositionMs, endingMs, error -> onPreloadError(error, onError));
+        nextPreload.preload(mediaItem, startPositionMs, endingMs, canStart, error -> onPreloadError(error, onError));
     }
 
     NextMediaItemPreload nextPreload() {
@@ -220,14 +221,12 @@ final class ExoPlayerSession {
 
     MediaSource createMediaSource(MediaItem mediaItem) {
         preloadAudioSelection.clear();
-        MediaItem registered = nextPreload.getRegisteredMediaItem();
-        if (registered != null && !ExoUtil.extractHeaders(registered).equals(ExoUtil.extractHeaders(mediaItem))) {
-            nextPreload.clear();
-        } else {
-            MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem);
-            if (preloaded != null) return preloaded;
-        }
-        return mediaSourceFactorySupplier.get().createMediaSource(mediaItem);
+        MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem, registered -> matchesRequest(registered, mediaItem));
+        return preloaded != null ? preloaded : mediaSourceFactorySupplier.get().createMediaSource(mediaItem);
+    }
+
+    private static boolean matchesRequest(MediaItem registered, MediaItem item) {
+        return ExoUtil.extractAuth(registered) == ExoUtil.extractAuth(item) && ExoUtil.extractHeaders(registered).equals(ExoUtil.extractHeaders(item));
     }
 
     void clearPreload() {

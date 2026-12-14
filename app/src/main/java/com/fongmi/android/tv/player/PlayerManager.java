@@ -34,6 +34,7 @@ import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
+import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
 import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
 import androidx.media3.exoplayer.text.SideloadedSubtitleRequests;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo;
@@ -366,7 +367,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean canPreloadNext() {
-        return PreloadSetting.shouldPreloadNextEpisode() && engine != null && engine.getType() == PlayerEngine.Type.EXO && !player.isCurrentMediaItemLive() && !player.getDiscMenuState().navigationPlaybackOngoing && (spec == null || !IsoDiscPreparation.isIso(MediaItemFactory.from(spec)));
+        return PreloadSetting.shouldPreloadNextEpisode() && engine != null && engine.getType() == PlayerEngine.Type.EXO && IsoNavigationPlayerController.canPreloadNext(player);
     }
 
     public boolean isPortrait() {
@@ -386,7 +387,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean haveTrack(int type) {
-        return TrackUtil.count(getCurrentTracks(), type) > 0;
+        return getCurrentTracks().containsType(type);
     }
 
     public boolean haveEdition() {
@@ -1443,14 +1444,23 @@ public class PlayerManager implements ParseCallback {
     private void setPrimaryTrack(Track track) {
         TrackSelectionOverride selection = TrackUtil.findRestorationOverride(player.getCurrentTracks(), track);
         if (selection == null) return;
-        clearPendingTrackRestore(track.getType(), track.getRole());
         if (track.getType() == C.TRACK_TYPE_TEXT) {
+            clearPendingTrackRestore(track.getType(), track.getRole());
             setPrimarySubtitleTrack(track, selection);
         } else {
-            TrackUtil.setTrackSelection(player, selection);
-            track.key(getKey()).save();
-            if (track.getType() == C.TRACK_TYPE_AUDIO) refreshPreloadAudioSelection();
+            setMediaTrack(track, selection);
         }
+    }
+
+    private void setMediaTrack(Track track, TrackSelectionOverride selection) {
+        Player source = player;
+        PlaySpec current = spec;
+        long attempt = playbackAttempt;
+        if (!TrackUtil.setTrackSelection(source, selection)) return;
+        if (source != player || current != spec || attempt != playbackAttempt) return;
+        clearPendingTrackRestore(track.getType(), track.getRole());
+        track.key(getKey()).save();
+        if (track.getType() == C.TRACK_TYPE_AUDIO) refreshPreloadAudioSelection();
     }
 
     private void setPrimarySubtitleTrack(Track track, TrackSelectionOverride selection) {
@@ -1687,9 +1697,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private long prepareSourceRestart(PlaybackSnapshot snapshot, boolean useLiveDefaultPosition) {
-        if (!timeshift.isActive()) return snapshot.getResumePositionMs(useLiveDefaultPosition);
-        timeshift.onSourceRestart();
-        return timeshift.isReplaying() ? snapshot.sourcePositionMs : C.TIME_UNSET;
+        return timeshift.isActive() ? timeshift.onSourceRestart(snapshot.sourcePositionMs) : snapshot.getResumePositionMs(useLiveDefaultPosition);
     }
 
     private PlaybackSnapshot capturePlaybackSnapshot() {
