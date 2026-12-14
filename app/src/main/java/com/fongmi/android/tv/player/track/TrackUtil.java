@@ -10,6 +10,7 @@ import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.TrackSelectionMatcher;
 import androidx.media3.common.util.TrackSelectionRestorer;
+import androidx.media3.common.util.TrackSelectionUtil;
 
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.setting.OutputSetting;
@@ -38,10 +39,6 @@ public class TrackUtil {
         if (format.channelCount != C.LENGTH_UNSET) joiner.add(String.valueOf(format.channelCount));
         if (format.bitrate != Format.NO_VALUE) joiner.add(String.valueOf(format.bitrate));
         return joiner.toString();
-    }
-
-    public static int count(Tracks tracks, int type) {
-        return tracks.getGroups().stream().filter(trackGroup -> trackGroup.getType() == type).mapToInt(trackGroup -> trackGroup.length).sum();
     }
 
     public static Track createTrack(int type, String name, Format format, int ordinal) {
@@ -93,8 +90,11 @@ public class TrackUtil {
         return TrackSelectionMatcher.find(tracks, track.getType(), track.getOrdinal(), track.getLabel(), track.getLanguage(), track.getMimeType(), format -> signature != null && signature.equals(describeFormat(format)));
     }
 
-    public static void setTrackSelection(Player player, TrackSelectionOverride override) {
+    public static boolean setTrackSelection(Player player, TrackSelectionOverride override) {
+        if (override.trackIndices.size() == 1) return TrackSelectionUtil.selectTrack(player, override.mediaTrackGroup, override.trackIndices.get(0));
+        if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return false;
         player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setOverrideForType(override).build());
+        return true;
     }
 
     @Nullable
