@@ -155,6 +155,10 @@ public final class SubtitleTranslationSetting {
             return endpoint != null && "api.openai.com".equals(endpoint.host());
         }
 
+        public static boolean isOfficialGemini(@Nullable HttpUrl endpoint) {
+            return endpoint != null && endpoint.isHttps() && endpoint.port() == 443 && "generativelanguage.googleapis.com".equals(endpoint.host());
+        }
+
         private static boolean isCloudflareAccount(String account) {
             return account.matches("[0-9a-fA-F]{32}");
         }

@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.player.subtitle;
 
+import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -15,17 +16,23 @@ final class SubtitleTranslationStream extends Reader {
     private static final int MAX_BUFFER_LENGTH = 512 * 1024;
 
     private final BufferedSource source;
-    private final boolean responses;
+    private final Service service;
     private final String provider;
     private String text = "";
     private int offset;
     private int textLength;
     private boolean done;
+    private int geminiOutput = -1;
 
-    SubtitleTranslationStream(BufferedSource source, boolean responses) {
+    SubtitleTranslationStream(BufferedSource source, Service service) {
         this.source = source;
-        this.responses = responses;
-        provider = responses ? "OpenAI" : "Workers AI";
+        this.service = service;
+        provider = switch (service) {
+            case OPENAI -> "OpenAI";
+            case GEMINI -> "Gemini";
+            case CLOUDFLARE -> "Workers AI";
+            default -> throw new IllegalArgumentException("Unsupported subtitle stream");
+        };
     }
 
     @Override
@@ -35,7 +42,7 @@ final class SubtitleTranslationStream extends Reader {
         while (offset == text.length() && !done) {
             String data = readEvent().strip();
             if (data.isEmpty()) continue;
-            done = !responses && "[DONE]".equals(data);
+            done = service == Service.CLOUDFLARE && "[DONE]".equals(data);
             if (done) break;
             text = readContent(data);
             textLength += text.length();
@@ -65,21 +72,53 @@ final class SubtitleTranslationStream extends Reader {
     private String readContent(String data) throws IOException {
         try {
             JsonObject event = JsonParser.parseString(data).getAsJsonObject();
-            return responses ? readOpenAiEvent(event) : readCloudflareEvent(event);
+            return switch (service) {
+                case OPENAI -> readOpenAiEvent(event);
+                case GEMINI -> readGeminiEvent(event);
+                case CLOUDFLARE -> readCloudflareEvent(event);
+                default -> throw new IllegalArgumentException("Unsupported subtitle stream");
+            };
         } catch (RuntimeException malformed) {
             throw new IOException("Invalid " + provider + " subtitle stream", malformed);
         }
     }
 
-    private String readOpenAiEvent(JsonObject event) throws IOException {
-        return switch (event.get("type").getAsString()) {
-            case "response.output_text.delta" -> readOpenAiDelta(event.get("delta"));
-            case "response.completed" -> {
-                JsonObject response = event.getAsJsonObject("response");
-                if (!"completed".equals(response.get("status").getAsString())) throw new IOException("Incomplete OpenAI subtitle stream");
-                done = true;
+    private String readGeminiEvent(JsonObject event) throws IOException {
+        return switch (event.get("event_type").getAsString()) {
+            case "step.start" -> {
+                if ("model_output".equals(event.getAsJsonObject("step").get("type").getAsString())) geminiOutput = event.get("index").getAsInt();
                 yield "";
             }
+            case "step.delta" -> readGeminiDelta(event);
+            case "step.stop" -> {
+                if (event.get("index").getAsInt() == geminiOutput) geminiOutput = -1;
+                yield "";
+            }
+            case "interaction.completed" -> {
+                if (geminiOutput >= 0) throw new IOException("Incomplete Gemini output");
+                yield complete(event.getAsJsonObject("interaction"));
+            }
+            case "error" -> throw new IOException("Gemini subtitle stream failed");
+            default -> "";
+        };
+    }
+
+    private String readGeminiDelta(JsonObject event) throws IOException {
+        if (geminiOutput < 0 || event.get("index").getAsInt() != geminiOutput) return "";
+        JsonObject delta = event.getAsJsonObject("delta");
+        return "text".equals(delta.get("type").getAsString()) ? readText(delta.get("text")) : "";
+    }
+
+    private String complete(JsonObject response) throws IOException {
+        if (!"completed".equals(response.get("status").getAsString())) throw new IOException("Incomplete " + provider + " subtitle stream");
+        done = true;
+        return "";
+    }
+
+    private String readOpenAiEvent(JsonObject event) throws IOException {
+        return switch (event.get("type").getAsString()) {
+            case "response.output_text.delta" -> readText(event.get("delta"));
+            case "response.completed" -> complete(event.getAsJsonObject("response"));
             case "response.incomplete", "response.refusal.delta", "response.refusal.done" -> throw new IOException("Incomplete OpenAI subtitle stream");
             case "response.failed" -> throw openAiError(event.getAsJsonObject("response").getAsJsonObject("error"));
             case "error" -> throw openAiError(event);
@@ -87,8 +126,8 @@ final class SubtitleTranslationStream extends Reader {
         };
     }
 
-    private static String readOpenAiDelta(JsonElement delta) throws IOException {
-        if (delta == null || !delta.isJsonPrimitive() || !delta.getAsJsonPrimitive().isString()) throw new IOException("Invalid OpenAI subtitle content");
+    private String readText(JsonElement delta) throws IOException {
+        if (delta == null || !delta.isJsonPrimitive() || !delta.getAsJsonPrimitive().isString()) throw new IOException("Invalid " + provider + " subtitle content");
         return delta.getAsString();
     }
 
@@ -98,20 +137,15 @@ final class SubtitleTranslationStream extends Reader {
         return new IOException("OpenAI subtitle stream failed");
     }
 
-    private static String readCloudflareEvent(JsonObject event) throws IOException {
+    private String readCloudflareEvent(JsonObject event) throws IOException {
         if (event.has("error")) throw new IOException("Workers AI subtitle stream failed");
         JsonArray choices = event.getAsJsonArray("choices");
         if (choices == null || choices.isEmpty()) return "";
         JsonObject choice = choices.get(0).getAsJsonObject();
         SubtitleTranslationApi.checkFinishReason(choice);
-        return readDelta(choice.getAsJsonObject("delta"));
-    }
-
-    private static String readDelta(JsonObject delta) throws IOException {
+        JsonObject delta = choice.getAsJsonObject("delta");
         JsonElement content = delta == null ? null : delta.get("content");
-        if (content == null || content.isJsonNull()) return "";
-        if (!content.isJsonPrimitive() || !content.getAsJsonPrimitive().isString()) throw new IOException("Invalid Workers AI subtitle content");
-        return content.getAsString();
+        return content == null || content.isJsonNull() ? "" : readText(content);
     }
 
     @Override

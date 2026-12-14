@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -29,12 +30,14 @@ final class GeminiAudioTranscription {
     private GeminiAudioTranscription() {
     }
 
-    static Request request(String key, File audio) throws IOException {
+    static Request request(String key, File audio, List<String> vocabulary) throws IOException {
         String type = audio.getName().endsWith(".wav") ? "audio/wav" : "audio/m4a";
         String data = Base64.getEncoder().encodeToString(Files.readAllBytes(audio.toPath()));
-        Map<String, ?> config = Map.of("transcription_config", Map.of("mode", Map.of("type", "verbatim", "timestamp_granularities", List.of("word"))));
+        Map<String, Object> transcription = new HashMap<>();
+        transcription.put("mode", Map.of("type", "verbatim", "timestamp_granularities", List.of("word")));
+        if (!vocabulary.isEmpty()) transcription.put("custom_vocabulary", vocabulary);
         Map<String, ?> body = Map.of("model", "gemini-transcribe-1", "input", List.of(Map.of("type", "audio", "data", data, "mime_type", type)),
-                "generation_config", config, "store", false);
+                "generation_config", Map.of("transcription_config", transcription), "store", false);
         return new Request.Builder().url(URL).header("x-goog-api-key", key).post(RequestBody.create(GSON.toJson(body), JSON)).build();
     }
 
