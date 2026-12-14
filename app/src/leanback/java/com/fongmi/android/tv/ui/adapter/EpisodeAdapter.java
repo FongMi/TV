@@ -121,6 +121,13 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
     }
 
+    @Override
+    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
+        super.onViewAttachedToWindow(holder);
+        int position = holder.getBindingAdapterPosition();
+        if (position != RecyclerView.NO_POSITION) applyFocus(holder.binding.text, position);
+    }
+
     public interface OnClickListener {
 
         void onItemClick(Episode item);

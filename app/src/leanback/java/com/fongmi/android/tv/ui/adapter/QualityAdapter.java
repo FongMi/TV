@@ -42,6 +42,10 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.ViewHold
         this.nextFocusDown = nextFocusDown;
     }
 
+    public void applyFocus(View view) {
+        view.setNextFocusDownId(nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
+    }
+
     @Override
     public int getItemCount() {
         return result.getUrl().getValues().size();
@@ -58,7 +62,13 @@ public class QualityAdapter extends RecyclerView.Adapter<QualityAdapter.ViewHold
         holder.binding.text.setText(result.getUrl().n(position));
         holder.binding.text.setOnClickListener(v -> onItemClick(position));
         holder.binding.text.setSelected(result.getUrl().getPosition() == position);
-        holder.binding.text.setNextFocusDownId(nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
+        applyFocus(holder.binding.text);
+    }
+
+    @Override
+    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
+        super.onViewAttachedToWindow(holder);
+        applyFocus(holder.binding.text);
     }
 
     private void onItemClick(int position) {

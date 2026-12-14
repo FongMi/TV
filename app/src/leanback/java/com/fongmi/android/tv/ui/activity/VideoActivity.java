@@ -106,6 +106,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, VodInput.Listener, ParseDialog.Listener, ArrayAdapter.OnClickListener, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, Clock.Callback {
 
@@ -1022,19 +1023,15 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mArrayAdapter.setNextFocusDown(arrayDown);
         mQualityAdapter.setNextFocusDown(qualityDown);
         mFlagAdapter.setNextFocusDown(flagDown);
-        syncFocus(mBinding.flag, -1, flagDown);
-        syncFocus(mBinding.quality, -1, qualityDown);
-        syncFocus(mBinding.array, arrayUp, arrayDown);
-        syncFocus(mBinding.part, partUp, -1);
+        syncFocus(mBinding.flag, mFlagAdapter::applyFocus);
+        syncFocus(mBinding.quality, mQualityAdapter::applyFocus);
+        syncFocus(mBinding.array, mArrayAdapter::applyFocus);
+        syncFocus(mBinding.part, mPartAdapter::applyFocus);
         syncEpisodeFocus();
     }
 
-    private void syncFocus(RecyclerView view, int upId, int downId) {
-        for (int i = 0; i < view.getChildCount(); i++) {
-            View child = view.getChildAt(i);
-            if (upId >= 0) child.setNextFocusUpId(upId != 0 ? upId : View.NO_ID);
-            if (downId >= 0) child.setNextFocusDownId(downId != 0 ? downId : View.NO_ID);
-        }
+    private void syncFocus(RecyclerView view, Consumer<View> applier) {
+        for (int i = 0; i < view.getChildCount(); i++) applier.accept(view.getChildAt(i));
     }
 
     private void syncEpisodeFocus() {

@@ -54,6 +54,11 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
         this.nextFocusUp = nextFocusUp;
     }
 
+    public void applyFocus(View view) {
+        view.setNextFocusUpId(nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
+        view.setNextFocusDownId(nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
+    }
+
     @Override
     public int getItemCount() {
         return mItems.size();
@@ -69,11 +74,16 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         String text = mItems.get(position);
         holder.binding.text.setText(text);
-        holder.binding.text.setNextFocusUpId(nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
-        holder.binding.text.setNextFocusDownId(nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
+        applyFocus(holder.binding.text);
         if (text.equals(reverse)) holder.binding.getRoot().setOnClickListener(view -> mListener.onRevSort());
         else if (text.equals(backward) || text.equals(forward)) holder.binding.getRoot().setOnClickListener(view -> mListener.onRevPlay(holder.binding.text));
         else holder.binding.getRoot().setOnClickListener(null);
+    }
+
+    @Override
+    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
+        super.onViewAttachedToWindow(holder);
+        applyFocus(holder.binding.text);
     }
 
     public interface OnClickListener {

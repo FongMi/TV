@@ -41,6 +41,10 @@ public class PartAdapter extends RecyclerView.Adapter<PartAdapter.ViewHolder> {
         this.nextFocusUp = nextFocusUp;
     }
 
+    public void applyFocus(View view) {
+        view.setNextFocusUpId(nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
+    }
+
     @Override
     public int getItemCount() {
         return mItems.size();
@@ -57,8 +61,14 @@ public class PartAdapter extends RecyclerView.Adapter<PartAdapter.ViewHolder> {
         String text = mItems.get(position);
         holder.binding.text.setText(text);
         holder.binding.text.setMaxWidth(maxWidth);
-        holder.binding.text.setNextFocusUpId(nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
+        applyFocus(holder.binding.text);
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(text));
+    }
+
+    @Override
+    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
+        super.onViewAttachedToWindow(holder);
+        applyFocus(holder.binding.text);
     }
 
     public interface OnClickListener {
