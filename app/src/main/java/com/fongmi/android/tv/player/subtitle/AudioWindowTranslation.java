@@ -3,6 +3,7 @@ package com.fongmi.android.tv.player.subtitle;
 import androidx.annotation.Nullable;
 import androidx.media3.common.util.Util;
 
+import com.fongmi.android.tv.setting.AudioTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.github.catvod.net.OkHttp;
@@ -72,6 +73,7 @@ final class AudioWindowTranslation {
     private final Call.Factory calls;
     private final String sourceLanguage;
     private final String transcriptionLanguage;
+    private final List<String> vocabulary;
     private final Semaphore speechRequests = new Semaphore(SPEECH_REQUESTS_IN_FLIGHT, true);
     @Nullable private final CustomSubtitleTranslation customTranslation;
     final AudioTranslationRateLimit rateLimit;
@@ -86,6 +88,7 @@ final class AudioWindowTranslation {
         this.calls = calls == null ? HTTP : calls;
         this.sourceLanguage = sourceLanguage;
         transcriptionLanguage = transcriptionLanguage(service(), sourceLanguage);
+        vocabulary = service() == Service.GEMINI ? AudioTranslationSetting.getGeminiVocabulary() : List.of();
         rateLimit = new AudioTranslationRateLimit(SubtitleTranslationCache.hash(service().name(), endpoint.toString(), this.config.key()));
         customTranslation = service() == Service.CUSTOM ? new CustomSubtitleTranslation(this.calls, this.config, sourceLanguage, rateLimit) : null;
     }
@@ -133,12 +136,11 @@ final class AudioWindowTranslation {
 
     List<Caption> translateOpening(List<Caption> source, String language, List<String> context, TranslationCancellation cancellation,
                                    Consumer<Caption> progress) throws IOException {
-        boolean responses = usesOpenAiResponsesStream();
-        if (source.isEmpty() || !responses && service() != Service.CLOUDFLARE) return translate(source, language, context, cancellation);
+        if (source.isEmpty() || !supportsOpeningStream()) return translate(source, language, context, cancellation);
         cancellation.check();
         Request request = SubtitleTranslationApi.timedRequest(config, endpoint, makeDialogue(source, context), language, source.size(), true);
         return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body -> {
-            try (var stream = new SubtitleTranslationStream(body.source(), responses)) {
+            try (var stream = new SubtitleTranslationStream(body.source(), service())) {
                 return readCaptions(source, new JsonReader(stream), progress);
             } catch (SubtitleTranslationProvider.RateLimitedException error) {
                 rateLimit.record(error.retryDelayMs);
@@ -147,8 +149,13 @@ final class AudioWindowTranslation {
         });
     }
 
-    private boolean usesOpenAiResponsesStream() {
-        return service() == Service.OPENAI && Config.isOfficialOpenAi(endpoint);
+    private boolean supportsOpeningStream() {
+        return switch (service()) {
+            case OPENAI -> Config.isOfficialOpenAi(endpoint);
+            case GEMINI -> Config.isOfficialGemini(endpoint);
+            case CLOUDFLARE -> true;
+            default -> false;
+        };
     }
 
     private static List<Caption> readCaptions(List<Caption> source, JsonReader reply, @Nullable Consumer<Caption> progress) throws IOException {
@@ -330,7 +337,7 @@ final class AudioWindowTranslation {
     private Request makeTranscriptionRequest(File audio, boolean opening, boolean hasSpeechAlignment) throws IOException {
         return switch (service()) {
             case CUSTOM -> customTranscriptionRequest(audio);
-            case GEMINI -> GeminiAudioTranscription.request(config.key(), audio);
+            case GEMINI -> GeminiAudioTranscription.request(config.key(), audio, vocabulary);
             case CLOUDFLARE -> cloudflareTranscriptionRequest(audio, opening, hasSpeechAlignment);
             case OPENAI -> openAiTranscriptionRequest(audio);
             default -> throw new IOException("Unsupported audio transcription service");

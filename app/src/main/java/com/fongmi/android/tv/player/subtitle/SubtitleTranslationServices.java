@@ -143,7 +143,7 @@ final class SubtitleTranslationServices {
         public boolean supportsDialogueContext() {
             return switch (service()) {
                 case CLOUDFLARE, DEEPL -> true;
-                case GEMINI -> "generativelanguage.googleapis.com".equals(endpoint.host());
+                case GEMINI -> Config.isOfficialGemini(endpoint);
                 case OPENAI -> Config.isOfficialOpenAi(endpoint);
                 default -> false;
             };
