@@ -1,0 +1,38 @@
+name: 問題回報
+description: 回報 TV 的播放、接口或其他 App 問題。
+body:
+  - type: input
+    id: app-version
+    attributes:
+      label: App 版本
+      description: 請填寫版本號，並註明使用手機版或電視版。
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 裝置型號與 Android 版本
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 重現步驟
+      description: 請列出操作步驟，並說明實際結果與預期結果。若與播放有關，請註明使用的播放器。
+    validations:
+      required: true
+
+  - type: markdown
+    attributes:
+      value: |
+        回報播放問題前，請先讓 AI 擷取出錯前後的日誌。[日誌說明](https://fongmi.github.io/TV/local/#logs)
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 截圖、播放日誌、影片檔或接口配置
+      description: 至少提供一項。接口配置需能重現問題。
+    validations:
+      required: true
