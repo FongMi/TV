@@ -31,6 +31,7 @@ import androidx.media3.extractor.mkv.MatroskaExtractor;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
+import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Auth;
@@ -109,11 +110,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     public static DataSource.Factory createDataSourceFactory(Map<String, String> headers, Auth.Context auth) {
-        return createCachedDataSourceFactory(createUpstreamDataSourceFactory(headers, auth));
-    }
-
-    private static DataSource.Factory createCachedDataSourceFactory(DataSource.Factory upstream) {
-        return ProgressiveIsoCache.withReadOnlyCache(upstream, getCache());
+        return ProgressiveIsoCache.withReadOnlyCache(createUpstreamDataSourceFactory(headers, auth), getCache(), PlaybackCacheKey.create(headers, auth));
     }
 
     public static DataSource.Factory createDataSourceFactoryForMediaItem(MediaItem item) {
@@ -121,9 +118,11 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     public static DataSource.Factory createDataSourceFactoryForMediaItem(MediaItem item, UnaryOperator<Call> track) {
-        Call.Factory client = OkHttp.player(ExoUtil.extractAuth(item));
+        Map<String, String> headers = ExoUtil.extractHeaders(item);
+        Auth.Context auth = ExoUtil.extractAuth(item);
+        Call.Factory client = OkHttp.player(auth);
         Call.Factory calls = request -> track.apply(client.newCall(request));
-        return createCachedDataSourceFactory(createUpstreamDataSourceFactory(ExoUtil.extractHeaders(item), calls));
+        return ProgressiveIsoCache.withReadOnlyCache(createUpstreamDataSourceFactory(headers, calls), getCache(), PlaybackCacheKey.create(headers, auth));
     }
 
     public static synchronized Cache getCache() {
@@ -172,8 +171,10 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         List<MediaSegment> segments = ConcatenatingUrl.parse(mediaItem.localConfiguration.uri.toString(), UriUtil::uri);
         ExtractorsFactory extractorsFactory = createDefaultExtractorsFactory().setMp4ClearKeys(
                 LocalClearKeyLicense.parse(mediaItem.localConfiguration.drmConfiguration));
-        DataSource.Factory upstream = upstreamFactory == null ? createUpstreamDataSourceFactory(ExoUtil.extractHeaders(mediaItem), ExoUtil.extractAuth(mediaItem)) : upstreamFactory;
-        DataSource.Factory dataSourceFactory = ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache);
+        Map<String, String> headers = ExoUtil.extractHeaders(mediaItem);
+        Auth.Context auth = ExoUtil.extractAuth(mediaItem);
+        DataSource.Factory upstream = upstreamFactory == null ? createUpstreamDataSourceFactory(headers, auth) : upstreamFactory;
+        DataSource.Factory dataSourceFactory = ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache, PlaybackCacheKey.create(headers, auth));
         return libassPlaybackSession.createMediaSource(mediaItem, dataSourceFactory, extractorsFactory, subtitleTranscriptSession,
                 factory -> createConfiguredSource(factory, dataSourceFactory, mediaItem, segments));
     }
