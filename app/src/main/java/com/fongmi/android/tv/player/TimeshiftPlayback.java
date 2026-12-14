@@ -39,7 +39,7 @@ public final class TimeshiftPlayback {
         this.owner = owner;
         this.requests = requests;
         this.clock = clock;
-        this.session = new TimeshiftSession<>(owner.getPlayer().getApplicationLooper(), clock, owner::onTimeshiftChanged, this::applySource, owner::onTimeshiftError);
+        this.session = new TimeshiftSession<>(owner.getPlayer().getApplicationLooper(), clock, owner::onTimeshiftChanged, owner::applyTimeshift, owner::onTimeshiftError);
     }
 
     void start(PlaySpec spec) {
@@ -118,9 +118,4 @@ public final class TimeshiftPlayback {
         if (result.hasMsg() || result.needParse() || result.getRealUrl().isEmpty()) throw new IOException("Missing direct timeshift source");
         return result;
     }
-
-    private void applySource(Result result) {
-        owner.applyTimeshift(result.getRealUrl(), result.getFormat(), result.getHeader());
-    }
-
 }
