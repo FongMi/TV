@@ -75,9 +75,20 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
         String text = mItems.get(position);
         holder.binding.text.setText(text);
         applyFocus(holder.binding.text);
-        if (text.equals(reverse)) holder.binding.getRoot().setOnClickListener(view -> mListener.onRevSort());
-        else if (text.equals(backward) || text.equals(forward)) holder.binding.getRoot().setOnClickListener(view -> mListener.onRevPlay(holder.binding.text));
-        else holder.binding.getRoot().setOnClickListener(null);
+        if (text.equals(reverse)) {
+            holder.binding.text.setOnFocusChangeListener(null);
+            holder.binding.getRoot().setOnClickListener(view -> mListener.onRevSort());
+        } else if (text.equals(backward) || text.equals(forward)) {
+            holder.binding.text.setOnFocusChangeListener(null);
+            holder.binding.getRoot().setOnClickListener(view -> mListener.onRevPlay(holder.binding.text));
+        } else {
+            holder.binding.text.setOnFocusChangeListener((view, hasFocus) -> {
+                if (!hasFocus) return;
+                int index = holder.getBindingAdapterPosition();
+                if (index > 1) mListener.onArrayFocus(index);
+            });
+            holder.binding.getRoot().setOnClickListener(null);
+        }
     }
 
     @Override
@@ -91,6 +102,8 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
         void onRevSort();
 
         void onRevPlay(TextView view);
+
+        void onArrayFocus(int position);
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
