@@ -108,7 +108,6 @@ import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -123,6 +122,15 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private static final int EPISODE_GRID_COLUMNS = 2;
     private static final int EPISODE_GRID_MAX_ROWS = 4;
     private static final int EPISODE_LIST_CACHE_LIMIT = 16;
+    private static final int[] FOCUS_ORDER = {
+            R.id.flag,
+            R.id.quality,
+            R.id.episode,
+            R.id.array,
+            R.id.episodeGrid,
+            R.id.part,
+            R.id.quick
+    };
 
     private final Map<EpisodeListKey, EpisodeListMetrics> mEpisodeListCache = createEpisodeListCache();
     private final Runnable mEpisodeRefreshRunnable = this::runPendingEpisodeRefresh;
@@ -132,7 +140,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private BaseGridView mEpisodeFocusView;
     private String mEpisodeMeasureEnvKey;
     private int mEpisodeAvailableWidth;
-    private int mEpisodeListGeneration;
     private int mEpisodeMetricsVersion = -1;
     private int mEpisodeFocusToken;
     private boolean mEpisodePendingConfigRefresh;
@@ -399,7 +406,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         super.onNewIntent(intent);
         if (TextUtils.isEmpty(intent.getStringExtra("id")) || (isSameVideo(intent) && !intent.hasExtra("history") && TextUtils.isEmpty(intent.getStringExtra("playId")))) return;
         cancelPendingEpisodeFocus();
-        mEpisodeListGeneration++;
         mInput.cancelSeek();
         externalPlaybackCompleted = false;
         saveHistory(true);
@@ -662,7 +668,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public void prepareSource(Vod item) {
         cancelPendingEpisodeFocus();
-        mEpisodeListGeneration++;
         mInput.cancelSeek();
         ExternalPlayback.clearOptions(getIntent());
         getIntent().putExtra("key", item.getSiteKey());
@@ -1004,7 +1009,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void setEpisodeAdapter(List<Episode> items, boolean restoreSelection) {
         cancelPendingEpisodeFocus();
-        mEpisodeListGeneration++;
         setArrayAdapter(items.size());
         applyEpisodeLayout(items, true, restoreSelection, -1, false);
     }
@@ -1060,6 +1064,23 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         cancelPendingEpisodeFocus();
         int available = getEpisodeAvailableWidth();
         mEpisodeAvailableWidth = available;
+        boolean useGrid = resolveEpisodeMetrics(items, reloadAdapter, available);
+        BaseGridView active = useGrid ? mBinding.episodeGrid : mBinding.episode;
+        BaseGridView inactive = useGrid ? mBinding.episode : mBinding.episodeGrid;
+        boolean switched = active.getAdapter() != mEpisodeAdapter;
+        applyEpisodeGridLayout(items, useGrid, available, active, inactive, switched);
+        if (reloadAdapter) {
+            mEpisodeAdapter.addAll(items);
+        } else {
+            syncFocus(active, mEpisodeAdapter::applyLayout);
+            active.requestLayout();
+        }
+        mEpisodeMetricsVersion = mEpisodeAdapter.getVersion();
+        restoreEpisodePosition(active, items, reloadAdapter, restoreSelection, switched, browsePosition, restoreFocus);
+        updateFocus();
+    }
+
+    private boolean resolveEpisodeMetrics(List<Episode> items, boolean reloadAdapter, int available) {
         if (mEpisodeMeasureEnvKey != null && !getEpisodeMeasureEnvKey().equals(mEpisodeMeasureEnvKey)) {
             mEpisodeMeasureBinding = null;
             mEpisodeListCache.clear();
@@ -1071,9 +1092,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         }
         boolean useGrid = items.size() >= 2 && mEpisodeMetrics.avgItemWidth > available / 4;
         if (useGrid && mEpisodeMetrics.rowHeight <= 0) mEpisodeMetrics.rowHeight = measureEpisodeRowHeight(mEpisodeMetrics.titleCounts.keySet());
-        BaseGridView active = useGrid ? mBinding.episodeGrid : mBinding.episode;
-        BaseGridView inactive = useGrid ? mBinding.episode : mBinding.episodeGrid;
-        boolean switched = active.getAdapter() != mEpisodeAdapter;
+        return useGrid;
+    }
+
+    private void applyEpisodeGridLayout(List<Episode> items, boolean useGrid, int available, BaseGridView active, BaseGridView inactive, boolean switched) {
         mBinding.episode.setVisibility(!items.isEmpty() && !useGrid ? View.VISIBLE : View.GONE);
         mBinding.episodeGrid.setVisibility(!items.isEmpty() && useGrid ? View.VISIBLE : View.GONE);
         if (switched) {
@@ -1082,39 +1104,34 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         }
         if (!useGrid) {
             mEpisodeAdapter.setLayout(false, 1, ViewGroup.LayoutParams.WRAP_CONTENT, available);
-        } else {
-            int hSpacing = ResUtil.dp2px(this, 8);
-            int vSpacing = ResUtil.dp2px(this, 16);
-            mBinding.episodeGrid.setHorizontalSpacing(hSpacing);
-            mBinding.episodeGrid.setVerticalSpacing(vSpacing);
-            int rows = (items.size() + EPISODE_GRID_COLUMNS - 1) / EPISODE_GRID_COLUMNS;
-            int visibleRows = Math.min(rows, EPISODE_GRID_MAX_ROWS);
-            int height = visibleRows * mEpisodeMetrics.rowHeight + (visibleRows - 1) * vSpacing;
-            ViewGroup.LayoutParams params = mBinding.episodeGrid.getLayoutParams();
-            if (params != null && params.height != height) {
-                params.height = height;
-                mBinding.episodeGrid.setLayoutParams(params);
-            }
-            mEpisodeAdapter.setLayout(true, EPISODE_GRID_COLUMNS, mEpisodeMetrics.rowHeight, available);
+            return;
         }
-        if (reloadAdapter) {
-            mEpisodeAdapter.addAll(items);
-        } else {
-            syncFocus(active, mEpisodeAdapter::applyLayout);
-            active.requestLayout();
+        int hSpacing = ResUtil.dp2px(this, 8);
+        int vSpacing = ResUtil.dp2px(this, 16);
+        mBinding.episodeGrid.setHorizontalSpacing(hSpacing);
+        mBinding.episodeGrid.setVerticalSpacing(vSpacing);
+        int rows = (items.size() + EPISODE_GRID_COLUMNS - 1) / EPISODE_GRID_COLUMNS;
+        int visibleRows = Math.min(rows, EPISODE_GRID_MAX_ROWS);
+        int height = visibleRows * mEpisodeMetrics.rowHeight + (visibleRows - 1) * vSpacing;
+        ViewGroup.LayoutParams params = mBinding.episodeGrid.getLayoutParams();
+        if (params != null && params.height != height) {
+            params.height = height;
+            mBinding.episodeGrid.setLayoutParams(params);
         }
-        mEpisodeMetricsVersion = mEpisodeAdapter.getVersion();
-        int selected = mEpisodeAdapter.findSelectedPosition();
+        mEpisodeAdapter.setLayout(true, EPISODE_GRID_COLUMNS, mEpisodeMetrics.rowHeight, available);
+    }
+
+    private void restoreEpisodePosition(BaseGridView active, List<Episode> items, boolean reloadAdapter, boolean restoreSelection, boolean switched, int browsePosition, boolean restoreFocus) {
         if (!reloadAdapter) {
-            int target = browsePosition >= 0 && browsePosition < items.size() ? browsePosition : selected;
+            int target = browsePosition >= 0 && browsePosition < items.size() ? browsePosition : mEpisodeAdapter.findSelectedPosition();
             if (target >= 0 && (switched || active.getSelectedPosition() != target)) active.setSelectedPosition(target);
             if (restoreFocus && target >= 0 && target < items.size()) focusEpisodePosition(active, target, items.get(target));
-        } else if ((restoreSelection || switched) && selected >= 0) {
-            active.setSelectedPosition(selected);
-        } else if (restoreSelection && selected < 0 && !items.isEmpty()) {
-            active.setSelectedPosition(0);
+            return;
         }
-        updateFocus();
+        if (!restoreSelection && !switched) return;
+        int selected = mEpisodeAdapter.findSelectedPosition();
+        if (selected >= 0) active.setSelectedPosition(selected);
+        else if (restoreSelection && !items.isEmpty()) active.setSelectedPosition(0);
     }
 
     private void cancelPendingEpisodeFocus() {
@@ -1129,7 +1146,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private void focusEpisodePosition(BaseGridView view, int position, Episode targetEpisode) {
         cancelPendingEpisodeFocus();
         int token = mEpisodeFocusToken;
-        int listGeneration = mEpisodeListGeneration;
         int adapterVersion = mEpisodeAdapter.getVersion();
         if (position >= 0 && position < mEpisodeAdapter.getItemCount()) view.setSelectedPosition(position);
         boolean focusedSync = view.requestFocus();
@@ -1138,7 +1154,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
                 mEpisodeFocusView = null;
                 mEpisodeFocusRunnable = null;
             }
-            if (token != mEpisodeFocusToken || listGeneration != mEpisodeListGeneration || adapterVersion != mEpisodeAdapter.getVersion()) return;
+            if (token != mEpisodeFocusToken || adapterVersion != mEpisodeAdapter.getVersion()) return;
             if (isFinishing() || isDestroyed() || !isVisible(view) || view.getAdapter() != mEpisodeAdapter) return;
             List<Episode> currentItems = mEpisodeAdapter.getItems();
             if (position < 0 || position >= currentItems.size() || currentItems.get(position) != targetEpisode) return;
@@ -1296,27 +1312,34 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mArrayAdapter.addAll(items);
     }
 
-    private int findFocusDown(int index) {
-        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.episode, R.id.array, R.id.episodeGrid, R.id.part, R.id.quick);
-        for (int i = 0; i < orders.size(); i++) if (i > index) if (isVisible(findViewById(orders.get(i)))) return orders.get(i);
+    private int indexOfFocusOrder(int viewId) {
+        for (int i = 0; i < FOCUS_ORDER.length; i++) if (FOCUS_ORDER[i] == viewId) return i;
+        return -1;
+    }
+
+    private int findFocusDown(int viewId) {
+        int index = indexOfFocusOrder(viewId);
+        if (index < 0) return 0;
+        for (int i = index + 1; i < FOCUS_ORDER.length; i++) if (isVisible(findViewById(FOCUS_ORDER[i]))) return FOCUS_ORDER[i];
         return 0;
     }
 
-    private int findFocusUp(int index) {
-        List<Integer> orders = Arrays.asList(R.id.flag, R.id.quality, R.id.episode, R.id.array, R.id.episodeGrid, R.id.part, R.id.quick);
-        for (int i = orders.size() - 1; i >= 0; i--) if (i < index) if (isVisible(findViewById(orders.get(i)))) return orders.get(i);
+    private int findFocusUp(int viewId) {
+        int index = indexOfFocusOrder(viewId);
+        if (index < 0) return 0;
+        for (int i = index - 1; i >= 0; i--) if (isVisible(findViewById(FOCUS_ORDER[i]))) return FOCUS_ORDER[i];
         return 0;
     }
 
     private void updateFocus() {
-        int episodeIndex = isVisible(mBinding.episodeGrid) ? 4 : 2;
-        int flagDown = findFocusDown(0);
-        int qualityDown = findFocusDown(1);
-        int arrayUp = findFocusUp(3);
-        int arrayDown = findFocusDown(3);
-        int episodeUp = findFocusUp(episodeIndex);
-        int episodeDown = findFocusDown(episodeIndex);
-        int partUp = findFocusUp(5);
+        int episodeId = isVisible(mBinding.episodeGrid) ? R.id.episodeGrid : R.id.episode;
+        int flagDown = findFocusDown(R.id.flag);
+        int qualityDown = findFocusDown(R.id.quality);
+        int arrayUp = findFocusUp(R.id.array);
+        int arrayDown = findFocusDown(R.id.array);
+        int episodeUp = findFocusUp(episodeId);
+        int episodeDown = findFocusDown(episodeId);
+        int partUp = findFocusUp(R.id.part);
         mPartAdapter.setNextFocusUp(partUp);
         mEpisodeAdapter.setNextFocusUp(episodeUp);
         mEpisodeAdapter.setNextFocusDown(episodeDown);
