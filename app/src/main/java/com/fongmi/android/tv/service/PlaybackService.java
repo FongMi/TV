@@ -46,6 +46,7 @@ import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.player.media.ArtworkBitmapLoader;
+import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.setting.SpeedSetting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
@@ -734,6 +735,8 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
             session.sendError(new SessionError(SessionError.ERROR_UNKNOWN, result.getMsg()));
         } else if (Source.isPush(result.getUrl().v())) {
             redirectPush(result.getUrl().v());
+        } else if (!ConcatenatingUrl.isValid(result.getRealUrl())) {
+            session.sendError(new SessionError(SessionError.ERROR_UNKNOWN, ResUtil.getString(R.string.error_play_url)));
         } else {
             if (!player.browse(result, item.mediaId, item.mediaMetadata, startPositionMs)) return false;
             if (binding != null) binding.onReplaced().run();
@@ -792,6 +795,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     @Override
     public void onError(String msg) {
+        if (session != null && getBrowsePlayback() != null && player.getPlayer().getPlayerError() == null) session.sendError(new SessionError(SessionError.ERROR_UNKNOWN, msg));
         playerCallbacks.forEach(callback -> callback.onError(msg));
     }
 

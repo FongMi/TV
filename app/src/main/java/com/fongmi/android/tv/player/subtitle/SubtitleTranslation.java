@@ -13,6 +13,7 @@ import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.text.SubtitleContent;
+import androidx.media3.exoplayer.text.DefaultSubtitleContentLoader;
 import androidx.media3.exoplayer.text.MatroskaSubtitleFileReader;
 
 import com.fongmi.android.tv.App;
@@ -76,7 +77,7 @@ public final class SubtitleTranslation {
     public record EmbeddedSource(int trackNumber, String mimeType) {
 
         public boolean isBitmap() {
-            return MimeTypes.APPLICATION_PGS.equals(mimeType) || MimeTypes.APPLICATION_DVBSUBS.equals(mimeType);
+            return MatroskaSubtitleFileReader.supportsBitmapMimeType(mimeType);
         }
     }
 
@@ -89,11 +90,7 @@ public final class SubtitleTranslation {
     }
 
     public static boolean supports(MediaItem.SubtitleConfiguration source) {
-        return source.id != null && !isTranslated(source.id) && SubtitleFileContent.supports(source.uri) && isTextFile(source.mimeType);
-    }
-
-    private static boolean isTextFile(@Nullable String mimeType) {
-        return MimeTypes.APPLICATION_SUBRIP.equals(mimeType) || MimeTypes.TEXT_VTT.equals(mimeType) || MimeTypes.TEXT_SSA.equals(mimeType) || MimeTypes.APPLICATION_TTML.equals(mimeType);
+        return source.id != null && !isTranslated(source.id) && SubtitleFileContent.supports(source.uri) && DefaultSubtitleContentLoader.supportsMimeType(source.mimeType);
     }
 
     @Nullable

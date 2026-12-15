@@ -168,20 +168,6 @@ final class ExoPlayerSession {
         return motionController.isSupported() ? motionController.getTargetFps() : initialMotionFps;
     }
 
-    @Nullable
-    DecoderMode decoderMode(@C.TrackType int trackType) {
-        return switch (trackType) {
-            case C.TRACK_TYPE_AUDIO -> decoderManager.getAudioMode();
-            case C.TRACK_TYPE_VIDEO -> decoderManager.getVideoMode();
-            default -> null;
-        };
-    }
-
-    void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
-        if (trackType == C.TRACK_TYPE_AUDIO) decoderManager.selectAudioDecoder(mode);
-        else if (trackType == C.TRACK_TYPE_VIDEO) decoderManager.selectVideoDecoder(mode);
-    }
-
     void preload(MediaItem mediaItem, long startPositionMs, long endingMs, Supplier<Boolean> canStart, Runnable onError) {
         preloadAudioSelection.clear();
         nextPreload.preload(mediaItem, startPositionMs, endingMs, canStart, error -> onPreloadError(error, onError));

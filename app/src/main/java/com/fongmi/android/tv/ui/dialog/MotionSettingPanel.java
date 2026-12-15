@@ -115,9 +115,10 @@ final class MotionSettingPanel {
         int fps = getTargetFps();
         int index = getOptionIndex(fps);
         checkOption(index);
-        for (Chip option : options) {
-            option.setEnabled(supported);
-            option.setClickable(supported);
+        for (int i = 0; i < options.length; i++) {
+            boolean enabled = mpv.canSetMotionInterpolationFps(OutputSetting.getMotionFps(i));
+            options[i].setEnabled(enabled);
+            options[i].setClickable(enabled);
         }
         updateStatus(getStatus(supported, fps, index));
     }
@@ -155,7 +156,7 @@ final class MotionSettingPanel {
 
     private boolean canChangeMotion(int fps) {
         if (released || isUpdatePending()) return false;
-        return mpv != null ? mpv.canSetMotionInterpolationFps() : exo != null && exo.canSetTargetFps(fps);
+        return mpv != null ? mpv.canSetMotionInterpolationFps(fps) : exo != null && exo.canSetTargetFps(fps);
     }
 
     private boolean isUpdatePending() {

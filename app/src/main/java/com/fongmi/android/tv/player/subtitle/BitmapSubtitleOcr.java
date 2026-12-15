@@ -3,7 +3,6 @@ package com.fongmi.android.tv.player.subtitle;
 import android.graphics.Bitmap;
 import android.net.Uri;
 
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.text.Cue;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.exoplayer.text.MatroskaSubtitleFileReader;
@@ -37,11 +36,7 @@ final class BitmapSubtitleOcr {
         cancellation.check();
         try (OcrRuntime.Session recognizer = open(model, revision)) {
             BitmapSubtitleOcr ocr = new BitmapSubtitleOcr(recognizer, cancellation, progress);
-            switch (source.mimeType()) {
-                case MimeTypes.APPLICATION_DVBSUBS -> MatroskaSubtitleFileReader.readDvb(uri, source.trackNumber(), ocr::addPresentation);
-                case MimeTypes.APPLICATION_PGS -> MatroskaSubtitleFileReader.readPgs(uri, source.trackNumber(), ocr::addPresentation);
-                default -> throw new IOException("Unsupported bitmap subtitle type");
-            }
+            MatroskaSubtitleFileReader.readBitmap(uri, source.trackNumber(), source.mimeType(), ocr::addPresentation);
             return new SubtitleContent(ocr.entries, SubtitleContent.State.COMPLETE);
         } catch (LinkageError e) {
             throw new IOException("Unable to run subtitle OCR", e);

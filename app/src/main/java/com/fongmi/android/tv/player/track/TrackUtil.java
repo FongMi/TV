@@ -10,7 +10,6 @@ import androidx.media3.common.TrackSelectionParameters;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.util.TrackSelectionMatcher;
 import androidx.media3.common.util.TrackSelectionRestorer;
-import androidx.media3.common.util.TrackSelectionUtil;
 
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.setting.OutputSetting;
@@ -52,31 +51,14 @@ public class TrackUtil {
 
     @Nullable
     public static Track fromSelection(Tracks tracks, TrackSelectionOverride selection, int role) {
-        if (selection.trackIndices.size() != 1) return null;
-        int selectionIndex = selection.trackIndices.get(0);
-        int ordinal = 0;
-        for (Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != selection.getType()) continue;
-            for (int i = 0; i < group.length; i++) {
-                if (group.getMediaTrackGroup().equals(selection.mediaTrackGroup) && i == selectionIndex) return createSelectedTrack(group, i, ordinal, role);
-                ordinal++;
-            }
-        }
-        return null;
-    }
-
-    private static Track createSelectedTrack(Tracks.Group group, int index, int ordinal, int role) {
-        Format format = group.getTrackFormat(index);
+        int ordinal = TrackSelectionMatcher.getTrackOrdinal(tracks, selection);
+        if (ordinal == C.INDEX_UNSET) return null;
+        Format format = TrackSelectionMatcher.getFormat(selection);
         String name = format.label == null ? "" : format.label;
-        Track track = createTrack(group.getType(), name, format, ordinal);
+        Track track = createTrack(selection.getType(), name, format, ordinal);
         track.setRole(role);
         track.setSelected(true);
         return track;
-    }
-
-    public static void reset(Player player) {
-        TrackSelectionParameters parameters = player.getTrackSelectionParameters().buildUpon().clearOverrides().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, false).setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false).setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build();
-        player.setTrackSelectionParameters(parameters);
     }
 
     @Nullable
@@ -88,13 +70,6 @@ public class TrackUtil {
     private static TrackSelectionOverride findSelection(Tracks tracks, Track track) {
         String signature = track.getFormat();
         return TrackSelectionMatcher.find(tracks, track.getType(), track.getOrdinal(), track.getLabel(), track.getLanguage(), track.getMimeType(), format -> signature != null && signature.equals(describeFormat(format)));
-    }
-
-    public static boolean setTrackSelection(Player player, TrackSelectionOverride override) {
-        if (override.trackIndices.size() == 1) return TrackSelectionUtil.selectTrack(player, override.mediaTrackGroup, override.trackIndices.get(0));
-        if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return false;
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon().setOverrideForType(override).build());
-        return true;
     }
 
     @Nullable

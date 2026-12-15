@@ -248,24 +248,23 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public List<DecoderMode> getSupportedDecoderModes(@C.TrackType int trackType) {
-        return getDecoderMode(trackType) == null ? List.of() : List.of(DecoderMode.values());
+        return androidx.media3.exoplayer.DecoderMode.getSupportedModes(trackType);
     }
 
     @Override
     @Nullable
     public DecoderMode getDecoderMode(@C.TrackType int trackType) {
-        androidx.media3.exoplayer.DecoderMode mode = session.decoderMode(trackType);
-        return mode == null ? null : mode.toCommonDecoderMode();
+        return session.decoderManager().getDecoderMode(trackType);
     }
 
     @Override
     public void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
-        session.setDecoderMode(trackType, androidx.media3.exoplayer.DecoderMode.fromCommonDecoderMode(mode));
+        session.decoderManager().setDecoderMode(trackType, mode);
     }
 
     @Override
     public boolean canRetryAfterDecoderChange(@Nullable PlaybackException error, @C.TrackType int trackType, DecoderMode mode) {
-        return session.decoderManager().canRetryAfterDecoderChange(error, trackType, androidx.media3.exoplayer.DecoderMode.fromCommonDecoderMode(mode));
+        return session.decoderManager().canRetryWithDecoderMode(error, trackType, mode);
     }
 
     @Override
@@ -315,9 +314,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Nullable
     @Override
     public Uri getExternalSubtitleUri(TrackSelectionOverride selection) {
-        Format format = selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
-        MediaItem.SubtitleConfiguration source = session.subtitleTranscriptSession().getExternalSubtitle(format);
-        return source == null ? null : source.uri;
+        return session.subtitleTranscriptSession().getExternalSubtitleUri(selection);
     }
 
     @Override
@@ -328,7 +325,6 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public boolean addSubtitleTrack(MediaItem.SubtitleConfiguration subtitle, boolean select, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
         if (navigation.isStarted()) return false;
-        if (select) subtitle = subtitle.buildUpon().setSelectionFlags(C.SELECTION_FLAG_AUTOSELECT).build();
         return player.addSubtitleTrack(subtitle, select, onCompleted);
     }
 
