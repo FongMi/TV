@@ -1480,18 +1480,19 @@ public class PlayerManager implements ParseCallback {
         invalidateSubtitleTranslationSelection();
         currentEngine.cancelPendingSubtitleSelection();
         updateSubtitleOutputVisibility();
-        if (promotion != null) {
-            clearPendingTrackRestore(C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
-            Track primary = TrackUtil.fromSelection(tracks, promotion, Track.ROLE_PRIMARY);
-            Track secondary = TrackUtil.fromSelection(tracks, promotion, Track.ROLE_SECONDARY);
-            if (primary != null && secondary != null) {
-                secondary.setSelected(false);
-                secondary.key(key).save();
-                primary.key(key).save();
-                return;
-            }
-        }
+        if (promotion != null && savePromotedSubtitle(tracks, promotion, key)) return;
         track.key(key).save();
+    }
+
+    private boolean savePromotedSubtitle(Tracks tracks, TrackSelectionOverride promotion, @Nullable String key) {
+        clearPendingTrackRestore(C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
+        Track primary = TrackUtil.fromSelection(tracks, promotion, Track.ROLE_PRIMARY);
+        Track secondary = TrackUtil.fromSelection(tracks, promotion, Track.ROLE_SECONDARY);
+        if (primary == null || secondary == null) return false;
+        secondary.setSelected(false);
+        secondary.key(key).save();
+        primary.key(key).save();
+        return true;
     }
 
     public void setVideoSetting(int preset) {

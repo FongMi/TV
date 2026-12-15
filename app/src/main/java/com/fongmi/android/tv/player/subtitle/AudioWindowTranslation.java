@@ -43,6 +43,7 @@ import okhttp3.MultipartBody;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
+import okhttp3.ResponseBody;
 import okio.BufferedSink;
 
 final class AudioWindowTranslation {
@@ -139,14 +140,16 @@ final class AudioWindowTranslation {
         if (source.isEmpty() || !supportsOpeningStream()) return translate(source, language, context, cancellation);
         cancellation.check();
         Request request = SubtitleTranslationApi.timedRequest(config, endpoint, makeDialogue(source, context), language, source.size(), true);
-        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body -> {
-            try (var stream = new SubtitleTranslationStream(body.source(), service())) {
-                return readCaptions(source, new JsonReader(stream), progress);
-            } catch (SubtitleTranslationProvider.RateLimitedException error) {
-                rateLimit.record(error.retryDelayMs);
-                throw error;
-            }
-        });
+        return SubtitleTranslationServices.readResponse(calls, service(), request, cancellation, rateLimit, body -> readOpeningCaptions(body, source, progress));
+    }
+
+    private List<Caption> readOpeningCaptions(ResponseBody body, List<Caption> source, Consumer<Caption> progress) throws IOException {
+        try (var stream = new SubtitleTranslationStream(body.source(), service())) {
+            return readCaptions(source, new JsonReader(stream), progress);
+        } catch (SubtitleTranslationProvider.RateLimitedException error) {
+            rateLimit.record(error.retryDelayMs);
+            throw error;
+        }
     }
 
     private boolean supportsOpeningStream() {
