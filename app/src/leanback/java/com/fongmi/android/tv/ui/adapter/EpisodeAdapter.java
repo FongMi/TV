@@ -1,7 +1,10 @@
 package com.fongmi.android.tv.ui.adapter;
 
+import android.view.Gravity;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -17,30 +20,55 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
 
     private final OnClickListener mListener;
     private final List<Episode> mItems;
-    private final int maxWidth;
+    private final int defaultMaxWidth;
+    private int maxWidth;
     private int nextFocusDown;
     private int nextFocusUp;
+    private boolean verticalGrid;
+    private int rowHeight;
+    private int spanCount;
+    private int version;
 
     public EpisodeAdapter(OnClickListener listener) {
         mListener = listener;
         mItems = new ArrayList<>();
-        maxWidth = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
+        defaultMaxWidth = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
+        maxWidth = defaultMaxWidth;
+        rowHeight = ViewGroup.LayoutParams.WRAP_CONTENT;
+        spanCount = 1;
     }
 
     public void addAll(List<Episode> items) {
-        mItems.clear();
-        mItems.addAll(items);
+        version++;
+        if (mItems != items) {
+            mItems.clear();
+            mItems.addAll(items);
+        }
         notifyDataSetChanged();
     }
 
     public void clear() {
+        version++;
         mItems.clear();
         notifyDataSetChanged();
     }
 
-    public int getPosition() {
+    public int getVersion() {
+        return version;
+    }
+
+    public List<Episode> getItems() {
+        return mItems;
+    }
+
+    public int findSelectedPosition() {
         for (int i = 0; i < mItems.size(); i++) if (mItems.get(i).isSelected()) return i;
-        return 0;
+        return -1;
+    }
+
+    public int getPosition() {
+        int selected = findSelectedPosition();
+        return selected >= 0 ? selected : 0;
     }
 
     public Episode getActivated() {
@@ -60,14 +88,41 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         return mItems.get(current);
     }
 
+    public void setLayout(boolean verticalGrid, int spanCount, int rowHeight, int maxWidth) {
+        this.verticalGrid = verticalGrid;
+        this.spanCount = Math.max(1, spanCount);
+        this.rowHeight = rowHeight;
+        this.maxWidth = maxWidth > 0 ? maxWidth : defaultMaxWidth;
+    }
+
     public void setNextFocusDown(int nextFocusDown) {
         this.nextFocusDown = nextFocusDown;
-        notifyDataSetChanged();
     }
 
     public void setNextFocusUp(int nextFocusUp) {
         this.nextFocusUp = nextFocusUp;
-        notifyDataSetChanged();
+    }
+
+    public void applyFocus(View view, int position) {
+        boolean canExitUp = !verticalGrid || position < spanCount;
+        boolean canExitDown = !verticalGrid || position + spanCount >= getItemCount();
+        view.setNextFocusUpId(canExitUp && nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
+        view.setNextFocusDownId(canExitDown && nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
+    }
+
+    public void applyLayout(View view) {
+        int targetWidth = verticalGrid ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
+        int targetHeight = verticalGrid && rowHeight > 0 ? rowHeight : ViewGroup.LayoutParams.WRAP_CONTENT;
+        ViewGroup.LayoutParams params = view.getLayoutParams();
+        if (params != null && (params.width != targetWidth || params.height != targetHeight)) {
+            params.width = targetWidth;
+            params.height = targetHeight;
+            view.setLayoutParams(params);
+        }
+        if (view instanceof TextView textView) {
+            textView.setMaxWidth(verticalGrid ? Integer.MAX_VALUE : maxWidth);
+            textView.setGravity(verticalGrid ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER);
+        }
     }
 
     @Override
@@ -84,12 +139,19 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Episode item = mItems.get(position);
-        holder.binding.text.setMaxWidth(maxWidth);
-        holder.binding.text.setNextFocusUpId(nextFocusUp);
-        holder.binding.text.setNextFocusDownId(nextFocusDown);
+        applyLayout(holder.binding.text);
+        applyFocus(holder.binding.text, position);
         holder.binding.text.setSelected(item.isSelected());
         holder.binding.text.setText(item.getDesc().concat(item.getName()));
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
+    }
+
+    @Override
+    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
+        super.onViewAttachedToWindow(holder);
+        applyLayout(holder.binding.text);
+        int position = holder.getBindingAdapterPosition();
+        if (position != RecyclerView.NO_POSITION) applyFocus(holder.binding.text, position);
     }
 
     public interface OnClickListener {

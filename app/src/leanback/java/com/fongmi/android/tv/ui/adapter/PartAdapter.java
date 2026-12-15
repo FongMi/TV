@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.adapter;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -38,7 +39,10 @@ public class PartAdapter extends RecyclerView.Adapter<PartAdapter.ViewHolder> {
 
     public void setNextFocusUp(int nextFocusUp) {
         this.nextFocusUp = nextFocusUp;
-        notifyDataSetChanged();
+    }
+
+    public void applyFocus(View view) {
+        view.setNextFocusUpId(nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
     }
 
     @Override
@@ -57,8 +61,14 @@ public class PartAdapter extends RecyclerView.Adapter<PartAdapter.ViewHolder> {
         String text = mItems.get(position);
         holder.binding.text.setText(text);
         holder.binding.text.setMaxWidth(maxWidth);
-        holder.binding.text.setNextFocusUpId(nextFocusUp);
+        applyFocus(holder.binding.text);
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(text));
+    }
+
+    @Override
+    public void onViewAttachedToWindow(@NonNull ViewHolder holder) {
+        super.onViewAttachedToWindow(holder);
+        applyFocus(holder.binding.text);
     }
 
     public interface OnClickListener {
