@@ -27,6 +27,7 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     private boolean verticalGrid;
     private int rowHeight;
     private int spanCount;
+    private int version;
 
     public EpisodeAdapter(OnClickListener listener) {
         mListener = listener;
@@ -38,6 +39,7 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     }
 
     public void addAll(List<Episode> items) {
+        version++;
         if (mItems != items) {
             mItems.clear();
             mItems.addAll(items);
@@ -46,8 +48,13 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     }
 
     public void clear() {
+        version++;
         mItems.clear();
         notifyDataSetChanged();
+    }
+
+    public int getVersion() {
+        return version;
     }
 
     public List<Episode> getItems() {
