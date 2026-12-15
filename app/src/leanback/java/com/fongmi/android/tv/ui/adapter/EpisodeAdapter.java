@@ -24,10 +24,8 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     private int maxWidth;
     private int nextFocusDown;
     private int nextFocusUp;
-    private boolean verticalGrid;
     private int rowHeight;
-    private int spanCount;
-    private int version;
+    private int columns;
 
     public EpisodeAdapter(OnClickListener listener) {
         mListener = listener;
@@ -35,26 +33,15 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         defaultMaxWidth = ResUtil.getScreenWidth() - ResUtil.dp2px(48);
         maxWidth = defaultMaxWidth;
         rowHeight = ViewGroup.LayoutParams.WRAP_CONTENT;
-        spanCount = 1;
+        columns = 1;
     }
 
     public void addAll(List<Episode> items) {
-        version++;
         if (mItems != items) {
             mItems.clear();
             mItems.addAll(items);
         }
         notifyDataSetChanged();
-    }
-
-    public void clear() {
-        version++;
-        mItems.clear();
-        notifyDataSetChanged();
-    }
-
-    public int getVersion() {
-        return version;
     }
 
     public List<Episode> getItems() {
@@ -88,9 +75,8 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         return mItems.get(current);
     }
 
-    public void setLayout(boolean verticalGrid, int spanCount, int rowHeight, int maxWidth) {
-        this.verticalGrid = verticalGrid;
-        this.spanCount = Math.max(1, spanCount);
+    public void setLayout(int columns, int rowHeight, int maxWidth) {
+        this.columns = columns;
         this.rowHeight = rowHeight;
         this.maxWidth = maxWidth > 0 ? maxWidth : defaultMaxWidth;
     }
@@ -103,16 +89,32 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         this.nextFocusUp = nextFocusUp;
     }
 
+    private boolean isGrid() {
+        return columns > 1;
+    }
+
+    public int getHorizontalPosition(int position, boolean forward) {
+        int next = position + (forward ? 1 : -1);
+        if (next < 0 || next >= getItemCount() || (isGrid() && position / columns != next / columns)) return RecyclerView.NO_POSITION;
+        return next;
+    }
+
+    public int getVerticalPosition(int position, boolean down) {
+        int next = position + (down ? columns : -columns);
+        return isGrid() && next >= 0 && next < getItemCount() ? next : RecyclerView.NO_POSITION;
+    }
+
     public void applyFocus(View view, int position) {
-        boolean canExitUp = !verticalGrid || position < spanCount;
-        boolean canExitDown = !verticalGrid || position + spanCount >= getItemCount();
-        view.setNextFocusUpId(canExitUp && nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
-        view.setNextFocusDownId(canExitDown && nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
+        boolean rtl = view.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        view.setNextFocusLeftId(isGrid() && getHorizontalPosition(position, rtl) == RecyclerView.NO_POSITION ? view.getId() : View.NO_ID);
+        view.setNextFocusRightId(isGrid() && getHorizontalPosition(position, !rtl) == RecyclerView.NO_POSITION ? view.getId() : View.NO_ID);
+        view.setNextFocusUpId(getVerticalPosition(position, false) == RecyclerView.NO_POSITION && nextFocusUp != 0 ? nextFocusUp : View.NO_ID);
+        view.setNextFocusDownId(getVerticalPosition(position, true) == RecyclerView.NO_POSITION && nextFocusDown != 0 ? nextFocusDown : View.NO_ID);
     }
 
     public void applyLayout(View view) {
-        int targetWidth = verticalGrid ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
-        int targetHeight = verticalGrid && rowHeight > 0 ? rowHeight : ViewGroup.LayoutParams.WRAP_CONTENT;
+        int targetWidth = isGrid() ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.WRAP_CONTENT;
+        int targetHeight = isGrid() && rowHeight > 0 ? rowHeight : ViewGroup.LayoutParams.WRAP_CONTENT;
         ViewGroup.LayoutParams params = view.getLayoutParams();
         if (params != null && (params.width != targetWidth || params.height != targetHeight)) {
             params.width = targetWidth;
@@ -120,8 +122,8 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
             view.setLayoutParams(params);
         }
         if (view instanceof TextView textView) {
-            textView.setMaxWidth(verticalGrid ? Integer.MAX_VALUE : maxWidth);
-            textView.setGravity(verticalGrid ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER);
+            textView.setMaxWidth(isGrid() ? Integer.MAX_VALUE : maxWidth);
+            textView.setGravity(isGrid() ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.CENTER);
         }
     }
 
