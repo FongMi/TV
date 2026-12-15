@@ -2,6 +2,7 @@ package com.fongmi.android.tv.playback.vod;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 
 import com.fongmi.android.tv.bean.Episode;
@@ -78,7 +79,12 @@ public interface VodPlaybackHost {
         stopPlaybackForRefresh();
     }
 
-    void resetPlaybackForError(String msg);
+    @Nullable
+    default PlaybackException getNativePlaybackError() {
+        return null;
+    }
+
+    void resetPlaybackForError(String msg, boolean resetTracks);
 
     void replay(long position);
 

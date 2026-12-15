@@ -31,6 +31,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.mkv.MatroskaExtractor;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.setting.PreloadSetting;
@@ -192,13 +193,16 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         Map<String, String> headers = PlaybackRequestHeaders.from(mediaItem);
         Auth.Context auth = ExoUtil.extractAuth(mediaItem);
         DataSource.Factory upstream = upstreamFactory == null ? createUpstreamDataSourceFactory(headers, auth) : upstreamFactory;
+        if (mediaItem.localConfiguration.tag instanceof SabrSource sabr) return SabrDataSource.wrap(upstream, sabr);
         return ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache, PlaybackCacheKey.create(headers, auth));
     }
 
     private MediaSource createConfiguredSource(LibassPlaybackSession.SourceFactory factories, DataSource.Factory upstream, MediaItem mediaItem) {
-        DataSource.Factory dataSourceFactory = ContentTypeResolvingMediaSource.withManifestReuse(upstream);
+        boolean sabr = mediaItem.localConfiguration.tag instanceof SabrSource;
+        DataSource.Factory dataSourceFactory = sabr ? upstream : ContentTypeResolvingMediaSource.withManifestReuse(upstream);
         DefaultMediaSourceFactory factory = factories.create(dataSourceFactory);
-        factory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy).setProgressiveLiveFromMediaItem(mediaItem);
+        LoadErrorHandlingPolicy policy = sabr ? SabrDataSource.LOAD_POLICY : loadErrorHandlingPolicy;
+        factory.setLoadErrorHandlingPolicy(policy).setProgressiveLiveFromMediaItem(mediaItem);
         if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory).setMediaUriResolver(UrlUtil::resolveProxy).createMediaSource(mediaItem);
     }

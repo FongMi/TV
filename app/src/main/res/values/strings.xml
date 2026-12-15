@@ -295,6 +295,7 @@
     <string name="module_description_quickjs">Runs QuickJS-based sources.</string>
     <string name="module_description_thunder">Plays videos from magnet links, torrent files, and Thunder, ED2K, or FTP links.</string>
     <string name="module_description_silero">Detects speech in audio tracks for translation.</string>
+    <string name="module_description_newpipe">Extracts YouTube videos, playlists and subtitles for native playback.</string>
     <string name="module_status_version" translatable="false">%1$s · %2$s</string>
     <string name="module_installing">Installing…</string>
     <string name="module_cancelling">Cancelling…</string>
@@ -410,6 +411,9 @@
     <string name="error_episode_missing">Cannot restore the saved episode. Select another episode.</string>
     <string name="error_episode_not_found">Cannot find the requested episode. Select another episode.</string>
     <string name="error_play_flag">No flag data</string>
+    <string name="error_youtube_verification">YouTube requires verification to continue playback</string>
+    <string name="error_youtube_pending">YouTube playback verification is still pending</string>
+    <string name="error_youtube_quality">%1$s. Select %2$s to resume playback.</string>
     <string name="error_play_timeout">Timed out</string><string name="error_audio_effect_unsupported">Audio settings are unavailable for the current playback mode</string>
     <string name="bdj_preparing">Preparing BD-J menu</string>
     <string name="error_bdj_prepare">ISO menu check or BD-J setup failed: %1$s</string>

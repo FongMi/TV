@@ -38,6 +38,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.PlaybackCompletion;
+import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.SeekPosition;
 import androidx.media3.common.VideoSize;
@@ -433,6 +434,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected boolean isNativePlaybackCurrent() {
         return isPlaybackCurrent() && !isWebPlaybackActive();
+    }
+
+    @Nullable
+    public PlaybackException getNativePlaybackError() {
+        Player current = isNativePlaybackOwner() ? player().getPlayer() : null;
+        return current == null ? null : current.getPlayerError();
     }
 
     @Nullable

@@ -7,6 +7,7 @@ import android.content.IntentFilter;
 
 import androidx.core.content.ContextCompat;
 
+import com.fongmi.android.tv.browse.BrowseTree;
 import com.github.catvod.utils.RuntimeModule;
 
 import java.util.Arrays;
@@ -26,7 +27,9 @@ public class RuntimeReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (intent.getData() == null) return;
         String packageName = intent.getData().getSchemeSpecificPart();
-        if (isRuntimePackage(packageName)) RuntimeModule.refresh();
+        if (!isRuntimePackage(packageName)) return;
+        RuntimeModule.refresh();
+        if (RuntimeModule.NEWPIPE.getPackageName().equals(packageName)) BrowseTree.clearVod();
     }
 
     private boolean isRuntimePackage(String packageName) {

@@ -45,6 +45,7 @@ import com.fongmi.android.tv.player.audio.AudioSubtitleTranslation;
 import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
+import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.server.LogSession;
@@ -482,6 +483,11 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public ErrorAction handleError(PlaybackException e) {
+        var verification = SabrSource.verificationError(e);
+        if (verification != null) {
+            if (eventLogger != null) Log.i("TV-Playback", "event=youtubeVerification status=" + (verification.isRequired() ? "required" : "pending") + " positionMs=" + player.getCurrentPosition());
+            return ErrorAction.FATAL;
+        }
         if (LiveWindowRecovery.maybeRecover(player, e)) return ErrorAction.RECOVERED;
         return e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS ? ErrorAction.REFRESH : ErrorAction.FATAL;
     }

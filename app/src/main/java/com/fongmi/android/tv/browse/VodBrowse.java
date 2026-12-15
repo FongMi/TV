@@ -70,7 +70,7 @@ class VodBrowse {
         if (history == null) return ImmutableList.of();
         Vod vod = getOrFetchVod(key, history);
         if (vod == null) return ImmutableList.of();
-        Flag flag = findFlag(vod, history.getVodFlag());
+        Flag flag = findResumeFlag(vod, history);
         if (flag == null || flag.getEpisodes().isEmpty()) return ImmutableList.of();
         synchronized (VodBrowse.class) {
             if (buildEpIndex(key, flag, history, generation) == C.INDEX_UNSET) return ImmutableList.of();
@@ -182,7 +182,7 @@ class VodBrowse {
         if (TextUtils.isEmpty(vod.getId()) || vod.getFlags().isEmpty()) return null;
         vodCache.put(historyKey, vod);
         History history = createHistory(historyKey, vod);
-        Flag resumeFlag = findFlag(vod, history.getVodFlag());
+        Flag resumeFlag = findResumeFlag(vod, history);
         if (resumeFlag == null || resumeFlag.getEpisodes().isEmpty()) return null;
         int currentIdx = buildEpIndex(historyKey, resumeFlag, history, generation);
         return epNavMap.get(epNavKey(historyKey, resumeFlag.getFlag(), currentIdx));
@@ -215,7 +215,7 @@ class VodBrowse {
         if (history == null) return null;
         Vod vod = getOrFetchVod(historyKey, history);
         if (vod == null) return null;
-        Flag flag = findFlag(vod, history.getVodFlag());
+        Flag flag = findResumeFlag(vod, history);
         if (flag == null || flag.getEpisodes().isEmpty()) return null;
         int currentIdx = buildEpIndex(historyKey, flag, history, generation);
         return epNavMap.get(epNavKey(historyKey, flag.getFlag(), currentIdx));
@@ -305,7 +305,7 @@ class VodBrowse {
         if (vod == null) return null;
         String flagName = mediaId.substring(flagSeparator + 1, indexSeparator);
         Flag flag = vod.getFlags().stream().filter(item -> item.getFlag().equals(flagName)).findFirst().orElse(null);
-        if (flag == null) return null;
+        if (flag == null || flag.getEpisodes().isEmpty()) return null;
         if (buildEpIndex(historyKey, flag, history, generation) == C.INDEX_UNSET) return null;
         return epEntries.get(mediaId);
     }
@@ -365,6 +365,12 @@ class VodBrowse {
         boolean builtin = SiteApi.PUSH.equals(history.getSiteKey()) && Source.isBuiltin(history.getVodId());
         Vod vod = SiteApi.detailContent(history.getSiteKey(), history.getVodId(), builtin).getVod();
         return TextUtils.isEmpty(vod.getId()) ? null : vod;
+    }
+
+    @Nullable
+    private static Flag findResumeFlag(Vod vod, History history) {
+        Flag flag = findFlag(vod, history.getVodFlag());
+        return flag != null && flag.isBlockedByMissingNewPipe() ? Flag.firstWithEpisodes(vod.getFlags()) : flag;
     }
 
     @Nullable

@@ -5,6 +5,7 @@ import android.os.Parcelable;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -14,6 +15,7 @@ import com.fongmi.android.tv.gson.HeaderAdapter;
 import com.fongmi.android.tv.gson.MsgAdapter;
 import com.fongmi.android.tv.gson.SkipAdapter;
 import com.fongmi.android.tv.gson.UrlAdapter;
+import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.Auth;
@@ -62,6 +64,9 @@ public class Result implements Parcelable {
     private Map<String, String> header;
 
     private transient Auth.Context auth;
+    private transient SabrSource sabr;
+    private transient String sabrUrl;
+    private transient String youTubeDirectQuality;
     private transient String rtspRange;
     private transient List<Episode> resolvedEpisodes;
     private transient File torrentFile;
@@ -229,6 +234,12 @@ public class Result implements Parcelable {
     }
 
     public void setUrl(String url) {
+        if ((youTubeDirectQuality != null || getSabr() != null) && !getUrl().v().equals(url)) {
+            if (youTubeDirectQuality != null) this.url = null;
+            youTubeDirectQuality = null;
+            sabr = null;
+            sabrUrl = null;
+        }
         this.url = getUrl().replace(url);
     }
 
@@ -275,6 +286,36 @@ public class Result implements Parcelable {
 
     public void setAuth(Auth.Context auth) {
         this.auth = auth;
+    }
+
+    public SabrSource getSabr() {
+        return sabrUrl != null && sabrUrl.equals(getUrl().v()) ? sabr : null;
+    }
+
+    public void useYouTubeSource(@Nullable SabrSource sabr, @Nullable Url qualities) {
+        setDirect();
+        this.sabr = sabr;
+        if (qualities == null) {
+            sabrUrl = sabr == null ? null : getUrl().v();
+            youTubeDirectQuality = null;
+        } else {
+            url = qualities;
+            sabrUrl = qualities.v(1);
+            youTubeDirectQuality = qualities.n(0);
+        }
+        header = null;
+        auth = null;
+        click = null;
+        format = null;
+    }
+
+    public void selectYouTubeQuality(int position) {
+        if (youTubeDirectQuality != null && position >= 0) getUrl().set(position);
+    }
+
+    @Nullable
+    public String getYouTubeDirectQuality() {
+        return youTubeDirectQuality;
     }
 
     public void setHeader(Map<String, String> header) {

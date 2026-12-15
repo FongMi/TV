@@ -27,6 +27,8 @@ dependencyResolutionManagement {
 
 rootProject.name = 'runtime'
 
+if (providers.gradleProperty('tvRuntimeModule').getOrElse('') == 'newpipe') includeBuild '../newpipe'
+
 include ':catvod'
 project(':catvod').projectDir = file('../catvod')
 def engines = [python: 'chaquo', nodejs: 'nodejs', quickjs: 'quickjs', thunder: 'thunder']
