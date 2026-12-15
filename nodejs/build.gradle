@@ -39,10 +39,6 @@ dependencies {
     implementation libs.annotation
     implementation libs.nanohttpd
     coreLibraryDesugaring libs.desugar
-    testImplementation project(':catvod')
-    testImplementation libs.junit
-    testImplementation libs.okhttp.mockwebserver
-    testImplementation libs.robolectric
-    testImplementation libs.mockito
-    testImplementation libs.json.test
 }
+
+if (file('test.gradle').isFile()) apply from: 'test.gradle'
