@@ -410,15 +410,7 @@ public final class TranslationServiceForm {
         switch (error) {
             case ENDPOINT -> showEndpointError();
             case KEY -> TranslationServiceControls.showFieldError(binding.translationKeyInput, R.string.translation_invalid_key);
-            case MODEL -> {
-                if (selectedModel == null) {
-                    TranslationServiceControls.showFieldError(binding.translationCustomModelInput, R.string.translation_invalid_model);
-                } else {
-                    Util.hideKeyboard(binding.translationModelValue);
-                    binding.translationModelValue.requestFocus();
-                    binding.translationModelValue.showDropDown();
-                }
-            }
+            case MODEL -> showModelError();
         }
     }
 
@@ -426,6 +418,17 @@ public final class TranslationServiceForm {
         if (service == Service.CUSTOM) TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_custom_invalid_url);
         else if (service == Service.CLOUDFLARE) TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_cloudflare_invalid_account);
         else showFeedback(context.getString(R.string.content_translation_check_settings), true);
+    }
+
+    private void showModelError() {
+        if (selectedModel == null) {
+            TranslationServiceControls.showFieldError(binding.translationCustomModelInput, R.string.translation_invalid_model);
+            return;
+        }
+        var model = binding.translationModelValue;
+        Util.hideKeyboard(model);
+        model.requestFocus();
+        model.showDropDown();
     }
 
     public void close() {
