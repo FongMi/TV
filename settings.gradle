@@ -23,3 +23,5 @@ dependencyResolutionManagement {
 include ':app'
 include ':catvod'
 rootProject.name = "TV"
+
+if (file('test.gradle').isFile()) apply from: 'test.gradle'
