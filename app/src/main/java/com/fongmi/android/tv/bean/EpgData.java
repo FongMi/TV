@@ -112,10 +112,6 @@ public class EpgData {
         }
     }
 
-    public String getRange() {
-        return "clock=" + Formatters.EPG_RANGE.format(Instant.ofEpochMilli(getStartTime())) + "-" + Formatters.EPG_RANGE.format(Instant.ofEpochMilli(getEndTime()));
-    }
-
     public void checkDay(ZoneId zoneId) {
         setEndTime(Instant.ofEpochMilli(getEndTime()).atZone(zoneId).plusDays(1).toInstant().toEpochMilli());
     }

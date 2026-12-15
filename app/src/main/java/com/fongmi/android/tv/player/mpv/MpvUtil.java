@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.player.mpv;
 
-import android.content.pm.PackageManager;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -30,7 +29,6 @@ import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.SubtitleSetting;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.github.catvod.Proxy;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Path;
 import com.github.catvod.utils.RuntimeModule;
@@ -43,20 +41,9 @@ import java.util.List;
 
 public final class MpvUtil {
 
-    private static final List<String> SUBTITLE_LAYOUT_OPTIONS = List.of(
-            "sub-font", "sub-font-file", "sub-font-size", "sub-font-size-em", "sub-font-provider", "sub-fonts-dir", "embeddedfonts",
-            "sub-color", "sub-back-color", "sub-border-style", "sub-outline-color", "sub-outline-size", "sub-shadow-offset",
-            "sub-spacing", "sub-line-spacing", "sub-blur", "sub-bold", "sub-italic", "sub-align-x", "sub-align-y", "sub-justify",
-            "sub-margin-x", "sub-margin-y", "sub-margin-y-offset", "sub-use-margins", "sub-ass-force-margins",
-            "sub-scale", "sub-scale-signs", "sub-scale-by-window", "sub-scale-with-window", "sub-ass-scale-with-window",
-            "sub-pos", "sub-offset-y", "secondary-sub-pos", "secondary-sub-offset-y", "secondary-sub-scale",
-            "sub-ass", "sub-ass-override", "secondary-sub-ass-override", "sub-ass-style-overrides", "sub-ass-styles", "sub-ass-justify",
-            "sub-ass-use-video-data", "sub-ass-video-aspect-override", "sub-ass-vsfilter-color-compat", "sub-vsfilter-bidi-compat", "sub-hinting", "sub-shaper");
-
     private static final String ASSET_CA_FILE = "cacert.pem";
     private static final int SUBTITLE_REFERENCE_HEIGHT = 720;
     private static final int SUBTITLE_BOTTOM_MARGIN = 29;
-    private static final int VULKAN_1_2 = 0x00402000;
     private static String runtimeError;
 
     public static boolean checkInstalled() {
@@ -92,7 +79,7 @@ public final class MpvUtil {
     }
 
     public static boolean isVulkanSupported() {
-        return App.get().getPackageManager().hasSystemFeature(PackageManager.FEATURE_VULKAN_HARDWARE_VERSION, VULKAN_1_2);
+        return MpvAndroidOptions.supportsVulkan(App.get());
     }
 
     public static boolean isMotionEnabled() {
@@ -100,11 +87,7 @@ public final class MpvUtil {
     }
 
     static int getMotionFps() {
-        return getMotionFps(isVulkanSupported());
-    }
-
-    private static int getMotionFps(boolean vulkanSupported) {
-        return vulkanSupported ? OutputSetting.getMotionFps() : 0;
+        return isVulkanSupported() ? OutputSetting.getMotionFps() : 0;
     }
 
     static MpvPlayer buildPlayer(Player.Listener listener, MpvPlayerConfig config) {
@@ -125,18 +108,23 @@ public final class MpvUtil {
         return ProgressiveIsoCache.withReadOnlyCache(new OkHttpDataSource.Factory(OkHttp.player()), cache, PlaybackCacheKey.create(null, null));
     }
 
-    static MpvPlayerConfig buildConfig(VideoOptions videoOptions) {
+    static int getPreloadSeconds() {
+        return PreloadSetting.isEnabled() ? PreloadSetting.getTimeSeconds() : 0;
+    }
+
+    static MpvPlayerConfig buildConfig(boolean gpuNext, boolean vulkan, int preloadSeconds, String proxyUrl) {
         ExternalFont.Item font = SubtitleSetting.getFont();
         File cacheDir = Path.mpvCache();
         File defaultFontsDirectory = ExternalFont.getDirectory();
         ExternalFont.prepareAndroidFontConfig();
         MpvPlayerConfig.Builder builder = new MpvPlayerConfig.Builder().setDataSourceFactory(createDataSourceFactory()).setDefaultFontDirectories(defaultFontsDirectory, defaultFontsDirectory).addConfigDirectory(Path.mpv());
         builder.setSecondarySubtitleAutoSelectionExclusion(subtitle -> SubtitleTranslation.isTranslated(subtitle.id));
-        builder.setSubtitleLayoutDefaults(SUBTITLE_LAYOUT_OPTIONS, SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION, SUBTITLE_BOTTOM_MARGIN);
-        addAndroidOptions(builder, cacheDir, videoOptions);
-        builder.setProxyUrl("http://127.0.0.1:" + Proxy.getPort() + "/proxy?");
+        builder.setAndroidSubtitleLayoutDefaults(SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION, SUBTITLE_BOTTOM_MARGIN);
+        MpvAndroidOptions.Builder android = new MpvAndroidOptions.Builder().setShaderCacheDirectory(cacheDir).setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough()).setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());
+        builder.addAndroidPlaybackDefaults(android, gpuNext, vulkan, OutputSetting.getMotionFps(), isVulkanSupported());
+        builder.setProxyUrl(proxyUrl);
         builder.addTlsCaFileFromAsset(App.get(), ASSET_CA_FILE, Path.files(ASSET_CA_FILE)).addAndroidSubtitleOptions(App.get(), buildSubtitleOptions(font));
-        if (PreloadSetting.isEnabled()) builder.addDiskCacheOptions(cacheDir, PreloadSetting.getTimeSeconds());
+        if (preloadSeconds > 0) builder.addDiskCacheOptions(cacheDir, preloadSeconds);
         return builder.build();
     }
 
@@ -148,22 +136,6 @@ public final class MpvUtil {
             return List.of();
         }
     }
-
-    static VideoOptions getVideoOptions() {
-        boolean vulkanSupported = isVulkanSupported();
-        int fps = getMotionFps(vulkanSupported);
-        boolean motion = fps > 0;
-        return new VideoOptions(fps, OutputSetting.isMpvGpuNext() || motion, vulkanSupported && (OutputSetting.isMpvVulkan() || motion), vulkanSupported);
-    }
-
-    static void addAndroidOptions(MpvPlayerConfig.Builder config, File shaderCacheDirectory, VideoOptions videoOptions) {
-        MpvAndroidOptions.Builder options = new MpvAndroidOptions.Builder().setShaderCacheDirectory(shaderCacheDirectory).setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough()).setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());
-        options.setGpuNextEnabled(videoOptions.gpuNext());
-        options.setVulkanEnabled(videoOptions.vulkan());
-        config.addAndroidDefaults(options.build()).setMotionInterpolationFps(videoOptions.motionFps()).setAllowMotionInterpolationOutputChange(videoOptions.vulkanSupported());
-    }
-
-    record VideoOptions(int motionFps, boolean gpuNext, boolean vulkan, boolean vulkanSupported) {}
 
     static MpvSubtitleOptions buildSubtitleOptions(@Nullable ExternalFont.Item font) {
         MpvSubtitleOptions.Builder builder = new MpvSubtitleOptions.Builder();

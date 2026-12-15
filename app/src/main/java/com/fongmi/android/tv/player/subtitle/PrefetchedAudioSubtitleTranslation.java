@@ -1,16 +1,13 @@
 package com.fongmi.android.tv.player.subtitle;
 
-import android.net.Uri;
 import android.os.Handler;
 import android.os.SystemClock;
-import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MediaItem;
-import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
 import androidx.media3.common.Timeline;
 import androidx.media3.common.TrackSelectionOverride;
@@ -18,13 +15,13 @@ import androidx.media3.common.util.Util;
 import androidx.media3.datasource.DataSource;
 import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
 import androidx.media3.exoplayer.source.MediaSource;
-import androidx.media3.extractor.mkv.MatroskaExtractor.CueIndex;
 import androidx.media3.transformer.AudioClipReader;
 import androidx.media3.transformer.ExportException;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.TranslationFailureStreak;
+import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.github.catvod.utils.RuntimeModule;
@@ -61,7 +58,7 @@ public final class PrefetchedAudioSubtitleTranslation {
 
     @Nullable private final Call.Factory calls;
     @Nullable private final BooleanSupplier speechModuleAvailable;
-    @Nullable private CueIndex playbackCueIndex;
+    private AudioClipReader.Source clipSource = new AudioClipReader.Source();
     @Nullable private Session session;
     private long subtitleOffsetMs;
 
@@ -106,7 +103,7 @@ public final class PrefetchedAudioSubtitleTranslation {
     }
 
     public void resetCueIndex() {
-        playbackCueIndex = null;
+        clipSource = new AudioClipReader.Source();
     }
 
     public record Route(int index, Config config, String sourceLanguage) {
@@ -123,36 +120,13 @@ public final class PrefetchedAudioSubtitleTranslation {
             return false;
         }
         List<Provider> providers = compatibleProviders(routes, audioChannels, scanSpeech);
-        MediaItem clipItem = resolveClipItem(player, item, format);
+        MediaItem clipItem = AudioClipReader.resolveClipItem(player, item, format);
         Session next = new Session(player, clipItem, dataSource, audioTrack, audioChannels, providers, language, current, output, stopped, failed, scanSpeech);
         cancel();
         session = next;
         player.addListener(next);
         next.scheduleUpdate(0);
         return true;
-    }
-
-    static MediaItem resolveClipItem(Player player, MediaItem item, Format format) {
-        MediaItem.LocalConfiguration local = item.localConfiguration;
-        if (local == null || !MimeTypes.isMatroska(format.containerMimeType)) return item;
-        if (!isHttpSource(local.uri)) return item;
-        if (!TextUtils.isEmpty(local.mimeType) && !MimeTypes.APPLICATION_OCTET_STREAM.equals(local.mimeType)) return item;
-        if (Util.inferContentType(local.uri) != C.CONTENT_TYPE_OTHER || player.getCurrentManifest() != null) return item;
-        return item.buildUpon().setMimeType(format.containerMimeType).build();
-    }
-
-    @Nullable
-    private CueIndex getPlaybackCueIndex(MediaItem item) {
-        MediaItem.LocalConfiguration local = item.localConfiguration;
-        if (local == null || !isHttpSource(local.uri)) return null;
-        Uri uri = local.uri;
-        if (playbackCueIndex == null || !playbackCueIndex.uri.equals(uri)) playbackCueIndex = new CueIndex(uri);
-        return playbackCueIndex;
-    }
-
-    private static boolean isHttpSource(Uri uri) {
-        String scheme = uri.getScheme();
-        return "http".equals(scheme) || "https".equals(scheme);
     }
 
     private List<Provider> compatibleProviders(List<Route> routes, int audioChannels, boolean scanSpeech) {
@@ -178,7 +152,7 @@ public final class PrefetchedAudioSubtitleTranslation {
         private final MediaItem item;
         private final DataSource.Factory dataSource;
         private final HlsPlaybackTimeline hlsTimeline;
-        @Nullable private final CueIndex cueIndex;
+        private final AudioClipReader.Source source;
         @Nullable private final File speechCacheDir;
         private final TrackSelectionOverride audioTrack;
         private final int audioChannels;
@@ -210,8 +184,8 @@ public final class PrefetchedAudioSubtitleTranslation {
             this.player = player;
             this.item = item;
             this.dataSource = dataSource;
-            hlsTimeline = new HlsPlaybackTimeline(player, item);
-            cueIndex = getPlaybackCueIndex(item);
+            hlsTimeline = new HlsPlaybackTimeline(player, item, MediaItemFactory.isProxy(item));
+            source = clipSource;
             this.speechCacheDir = scanSpeech ? App.get().getCacheDir() : null;
             this.audioTrack = audioTrack;
             this.audioChannels = audioChannels;
@@ -263,7 +237,8 @@ public final class PrefetchedAudioSubtitleTranslation {
                     restartAt(player.getCurrentPosition());
                 }
                 case UNAVAILABLE -> {
-                    fail(R.string.content_translation_failed, false);
+                    if (hlsTimeline.hasRequiredManifest()) fail(R.string.content_translation_failed, false);
+                    else cancel();
                 }
             }
         }
@@ -286,7 +261,7 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private boolean usable() {
             int state = player.getPlaybackState();
-            return state != Player.STATE_IDLE && state != Player.STATE_ENDED && current.getAsBoolean();
+            return state != Player.STATE_IDLE && state != Player.STATE_ENDED && hlsTimeline.hasRequiredManifest() && current.getAsBoolean();
         }
 
         private void update() {
@@ -562,7 +537,7 @@ public final class PrefetchedAudioSubtitleTranslation {
 
         private AudioClipReader createClipReader() throws IOException {
             int bitrate = audioChannels == 1 || audioChannels == 2 ? 64_000 : C.LENGTH_UNSET;
-            MediaSource.Factory factory = hlsTimeline.createMediaSourceFactory(dataSource, () -> AudioClipReader.createSourceFactory(dataSource, cueIndex));
+            MediaSource.Factory factory = hlsTimeline.createMediaSourceFactory(dataSource, () -> source.createFactory(dataSource, item));
             return new AudioClipReader(App.get(), factory, SpeechAudioWindows.SAMPLE_RATE, bitrate, audioTrack);
         }
 

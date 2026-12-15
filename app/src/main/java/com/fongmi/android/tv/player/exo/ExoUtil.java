@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.player.exo;
 
 import android.content.Context;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -31,6 +30,7 @@ import androidx.media3.exoplayer.trackselection.DecodeTrackSelector;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
@@ -38,9 +38,6 @@ import com.fongmi.android.tv.setting.SpeedSetting;
 import com.github.catvod.utils.Auth;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 public final class ExoUtil {
 
@@ -64,14 +61,11 @@ public final class ExoUtil {
                 .build();
     }
 
-    public static Map<String, String> extractHeaders(MediaItem item) {
-        Bundle extras = item.requestMetadata.extras;
-        if (extras == null) return new HashMap<>();
-        return extras.keySet().stream().filter(key -> extras.getString(key) != null).collect(Collectors.toMap(key -> key, extras::getString));
-    }
-
     public static Auth.Context extractAuth(MediaItem item) {
-        return item.localConfiguration != null && item.localConfiguration.tag instanceof Auth.Context auth ? auth : null;
+        if (item.localConfiguration == null) return null;
+        Object tag = item.localConfiguration.tag;
+        if (tag instanceof MediaItemFactory.CmgTag cmg) return cmg.auth();
+        return tag instanceof Auth.Context auth ? auth : null;
     }
 
     static void configureTrackSelector(DecodeTrackSelector trackSelector) {
@@ -104,10 +98,9 @@ public final class ExoUtil {
             this.audioProcessor = audioProcessor;
             this.secondaryTextOutput = secondaryTextOutput;
             this.libassPlaybackSession = libassPlaybackSession;
-            if (decoderManager != null) setDecoderManager(decoderManager);
-            setEnableDecoderFallback(decoderManager != null);
+            if (decoderManager == null) setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON);
+            else setDecoderManager(decoderManager);
             setEnableSurfaceControlFrameRetention(true);
-            setExtensionRendererMode(EXTENSION_RENDERER_MODE_ON);
             setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough());
             setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());
         }

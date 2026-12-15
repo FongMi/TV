@@ -62,6 +62,7 @@ public class Result implements Parcelable {
     private Map<String, String> header;
 
     private transient Auth.Context auth;
+    private transient String rtspRange;
     private transient List<Episode> resolvedEpisodes;
     private transient File torrentFile;
     private transient boolean direct;
@@ -387,6 +388,14 @@ public class Result implements Parcelable {
 
     public void setDrm(Drm drm) {
         this.drm = drm;
+    }
+
+    public String getRtspRange() {
+        return rtspRange;
+    }
+
+    public void setRtspRange(String rtspRange) {
+        this.rtspRange = rtspRange;
     }
 
     public Timeshift getTimeshift() {

@@ -2,10 +2,11 @@ package com.fongmi.android.tv.player.exo;
 
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PriorityTaskManager;
+import androidx.media3.common.util.PlaybackRequestHeaders;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.preload.DiskPreloadManager;
 
-import com.fongmi.android.tv.player.media.ConcatenatingUrl;
+import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.github.catvod.utils.Auth;
@@ -24,11 +25,12 @@ final class ExoDiskPreload {
     }
 
     void start(ExoPlayer player, MediaItem mediaItem) {
-        if (!PreloadSetting.isEnabled() || ConcatenatingUrl.matches(mediaItem.localConfiguration.uri.toString())) {
+        if (!PreloadSetting.isEnabled() || !MediaItemFactory.canReadIndependently(mediaItem) || MediaItemFactory.getCmgConfiguration(mediaItem.localConfiguration.uri) != null) {
             release();
             return;
         }
-        Map<String, String> headers = ExoUtil.extractHeaders(mediaItem);
+        ExoMediaSourceFactory.updateCacheLimit();
+        Map<String, String> headers = PlaybackRequestHeaders.from(mediaItem);
         Auth.Context auth = ExoUtil.extractAuth(mediaItem);
         if (manager == null || !headers.equals(this.headers) || auth != this.auth) {
             release();
@@ -36,7 +38,7 @@ final class ExoDiskPreload {
             this.headers = headers;
             this.auth = auth;
         }
-        manager.start(player, mediaItem, createOptions());
+        manager.start(player, mediaItem, createOptions(), MediaItemFactory.isProxy(mediaItem) ? manifest -> manifest.canReadFromSnapshot(mediaItem) : null);
     }
 
     void stop() {

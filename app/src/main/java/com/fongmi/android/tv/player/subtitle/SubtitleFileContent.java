@@ -18,7 +18,7 @@ import java.util.Set;
 
 public final class SubtitleFileContent implements MpvSubtitleContentLoader {
 
-    private static final Set<String> SUPPORTED_SCHEMES = Set.of("file", "content", "http", "https");
+    private static final Set<String> SUPPORTED_SCHEMES = Set.of("file", "content", "http", "https", "proxy");
 
     @Override
     public SubtitleContent load(MediaItem item, Uri uri, Format format) throws IOException {

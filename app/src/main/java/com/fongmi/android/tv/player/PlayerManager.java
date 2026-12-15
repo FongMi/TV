@@ -28,6 +28,7 @@ import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Clock;
+import androidx.media3.common.util.PlaybackRequestHeaders;
 import androidx.media3.common.util.TrackSelectionRestorer;
 import androidx.media3.common.util.TrackSelectionUtil;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
@@ -64,7 +65,6 @@ import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
 import com.fongmi.android.tv.player.exo.ExoCommand;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.player.exo.ExoPlayerEngine;
-import com.fongmi.android.tv.player.exo.ExoUtil;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
@@ -90,6 +90,7 @@ import com.fongmi.android.tv.ui.custom.LiveSubtitleOverlay;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
+import com.fongmi.android.tv.utils.UrlUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.runtime.OcrRuntime;
 import com.github.catvod.utils.RuntimeModule;
@@ -832,8 +833,8 @@ public class PlayerManager implements ParseCallback {
     private TrackSelectionOverride getPrefetchAudioTrack(@Nullable Player source) {
         if (source == null || spec == null || (source == player && timeshift.isActive())) return null;
         MediaItem item = source.getCurrentMediaItem();
-        if (item == null || item.localConfiguration == null || ConcatenatingUrl.matches(item.localConfiguration.uri.toString()) || !HlsPlaybackTimeline.canRead(source, item)) return null;
-        return AudioClipReader.getPlaybackAudioTrack(source, item);
+        if (item == null || !MediaItemFactory.canReadIndependently(item) || !HlsPlaybackTimeline.canRead(source, item)) return null;
+        return AudioClipReader.getPlaybackAudioTrack(source, item, UrlUtil::resolveProxy);
     }
 
     @Nullable
@@ -1736,7 +1737,7 @@ public class PlayerManager implements ParseCallback {
         MediaItem.LocalConfiguration failed = mpvDrmFailedItem.localConfiguration;
         if (source == null || failed == null) return false;
         if (!source.uri.equals(failed.uri) || source.tag != failed.tag || !Objects.equals(source.mimeType, failed.mimeType)) return false;
-        return Objects.equals(source.drmConfiguration, failed.drmConfiguration) && ExoUtil.extractHeaders(item).equals(ExoUtil.extractHeaders(mpvDrmFailedItem));
+        return Objects.equals(source.drmConfiguration, failed.drmConfiguration) && PlaybackRequestHeaders.from(item).equals(PlaybackRequestHeaders.from(mpvDrmFailedItem));
     }
 
     private void replaceEngine(PlayerEngine replacement) {

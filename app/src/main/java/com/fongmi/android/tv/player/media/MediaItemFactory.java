@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.player.media;
 
 import android.net.Uri;
-import android.os.Bundle;
 import android.text.TextUtils;
 
 import androidx.annotation.Nullable;
@@ -9,9 +8,11 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.util.LocalClearKeyLicense;
+import androidx.media3.common.util.PlaybackRequestHeaders;
 import androidx.media3.common.util.TrackLanguage;
 import androidx.media3.common.util.Util;
 import androidx.media3.datasource.IsoUri;
+import androidx.media3.exoplayer.hls.CmgConfiguration;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.BuildConfig;
@@ -21,12 +22,13 @@ import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.SubtitleFile;
+import com.fongmi.android.tv.utils.UrlUtil;
+import com.github.catvod.utils.Auth;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
@@ -60,28 +62,54 @@ public final class MediaItemFactory {
     }
 
     public static MediaItem from(PlaySpec spec) {
-        Uri uri = spec.getUri();
+        Uri source = spec.getUri();
+        Uri uri = source;
         if (spec.getIsoEditionIndex() != C.INDEX_UNSET) uri = IsoUri.withEditionIndex(uri, spec.getIsoEditionIndex());
-        return new MediaItem.Builder().setUri(uri)
+        MediaItem item = new MediaItem.Builder().setUri(uri)
                 .setTag(spec.getAuth())
                 .setSubtitleConfigurations(buildSubtitleConfigs(spec))
                 .setDrmConfiguration(buildDrmConfig(spec.getDrm()))
-                .setRequestMetadata(buildRequestMetadata(spec))
+                .setRequestMetadata(buildRequestMetadata(spec, source))
                 .setMediaMetadata(spec.getMetadata())
                 .setAdblock(Setting.isAdblock())
                 .setMimeType(spec.getFormat())
                 .setImageDurationMs(15000)
                 .setMediaId(spec.getKey()).build();
+        return withProxyConfiguration(item);
     }
 
-    private static MediaItem.RequestMetadata buildRequestMetadata(PlaySpec spec) {
-        return new MediaItem.RequestMetadata.Builder().setMediaUri(spec.getUri()).setExtras(toBundle(spec.getHeaders())).build();
+    public static MediaItem withProxyConfiguration(MediaItem item) {
+        MediaItem.LocalConfiguration local = item.localConfiguration;
+        if (!isProxy(item) || local.tag != null && !(local.tag instanceof Auth.Context)) return item;
+        CmgConfiguration cmg = getCmgConfiguration(local.uri);
+        return cmg == null ? item : item.buildUpon().setTag(new CmgTag((Auth.Context) local.tag, cmg)).build();
     }
 
-    private static Bundle toBundle(Map<String, String> headers) {
-        Bundle bundle = new Bundle();
-        if (headers != null) headers.forEach(bundle::putString);
-        return bundle;
+    @Nullable
+    public static CmgConfiguration getCmgConfiguration(Uri uri) {
+        return ConcatenatingUrl.matches(uri.toString()) ? null : CmgConfiguration.fromMediaUri(UrlUtil.resolveProxy(uri));
+    }
+
+    public static boolean isProxy(MediaItem item) {
+        return item.localConfiguration != null && "proxy".equals(item.localConfiguration.uri.getScheme());
+    }
+
+    public static boolean canReadIndependently(MediaItem item) {
+        MediaItem.LocalConfiguration local = item.localConfiguration;
+        if (local == null || ConcatenatingUrl.matches(local.uri.toString())) return false;
+        return !isProxy(item) || local.tag == null || local.tag instanceof Auth.Context;
+    }
+
+    public record CmgTag(Auth.Context auth, CmgConfiguration configuration) implements CmgConfiguration.Provider {
+
+        @Override
+        public CmgConfiguration getCmgConfiguration() {
+            return configuration;
+        }
+    }
+
+    private static MediaItem.RequestMetadata buildRequestMetadata(PlaySpec spec, Uri source) {
+        return new MediaItem.RequestMetadata.Builder().setMediaUri(source).setRtspRange(spec.getRtspRange()).setExtras(PlaybackRequestHeaders.toBundle(spec.getHeaders())).build();
     }
 
     private static List<MediaItem.SubtitleConfiguration> buildSubtitleConfigs(PlaySpec spec) {

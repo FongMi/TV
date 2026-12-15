@@ -69,6 +69,7 @@ public class Source {
 
     public void resolvePreload(Result result) throws Exception {
         if (result.hasMsg()) return;
+        BaseLoader.get().requireProxy(result.getRealUrl());
         Uri uri = result.getUrl().uri();
         if (!YouTube.isYouTube(uri) || !(getExtractor(uri) instanceof YouTube youtube)) return;
         begin();

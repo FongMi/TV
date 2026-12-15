@@ -221,12 +221,8 @@ final class ExoPlayerSession {
 
     MediaSource createMediaSource(MediaItem mediaItem) {
         preloadAudioSelection.clear();
-        MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem, registered -> matchesRequest(registered, mediaItem));
+        MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem);
         return preloaded != null ? preloaded : mediaSourceFactorySupplier.get().createMediaSource(mediaItem);
-    }
-
-    private static boolean matchesRequest(MediaItem registered, MediaItem item) {
-        return ExoUtil.extractAuth(registered) == ExoUtil.extractAuth(item) && ExoUtil.extractHeaders(registered).equals(ExoUtil.extractHeaders(item));
     }
 
     void clearPreload() {
