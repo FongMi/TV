@@ -292,6 +292,7 @@
     <string name="module_description_quickjs">執行 QuickJS 片源。</string>
     <string name="module_description_thunder">透過磁力連結、種子檔、迅雷、ED2K 或 FTP 播放影片。</string>
     <string name="module_description_silero">偵測音軌中的語音片段，供翻譯使用。</string>
+    <string name="module_description_newpipe">解析 YouTube 影片、播放清單和字幕，供原生播放器使用。</string>
     <string name="module_installing">安裝中…</string>
     <string name="module_cancelling">取消中…</string>
     <string name="module_cancelled">已取消</string>
@@ -406,6 +407,9 @@
     <string name="error_episode_missing">無法恢復上次的播放項目，請重新選集</string>
     <string name="error_episode_not_found">找不到指定的播放項目，請重新選集</string>
     <string name="error_play_flag">暫無線路資料</string>
+    <string name="error_youtube_verification">YouTube 要求驗證才能繼續播放</string>
+    <string name="error_youtube_pending">YouTube 尚未完成播放驗證</string>
+    <string name="error_youtube_quality">%1$s，可切換至 %2$s 繼續播放</string>
     <string name="error_play_timeout">連線逾時</string>
     <string name="bdj_preparing">正在準備 BD-J 選單</string>
     <string name="error_bdj_prepare">ISO 選單檢查或 BD-J 準備失敗：%1$s</string>

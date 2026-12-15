@@ -644,9 +644,10 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     @Override
-    public void resetPlaybackForError(String msg) {
+    public void resetPlaybackForError(String msg, boolean resetTracks) {
         mBinding.swipeLayout.setEnabled(true);
-        PlaybackReset.afterError(player(), () -> mClock.setCallback(null));
+        mClock.setCallback(null);
+        PlaybackReset.afterError(player(), resetTracks);
         showError(msg);
     }
 

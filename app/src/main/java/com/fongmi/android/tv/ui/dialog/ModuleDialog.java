@@ -109,6 +109,7 @@ public class ModuleDialog extends BaseAlertDialog {
             case QUICKJS -> R.string.module_description_quickjs;
             case THUNDER -> R.string.module_description_thunder;
             case SILERO -> R.string.module_description_silero;
+            case NEWPIPE -> R.string.module_description_newpipe;
         };
     }
 

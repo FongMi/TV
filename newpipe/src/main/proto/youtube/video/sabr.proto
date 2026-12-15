@@ -1,0 +1,68 @@
+syntax = "proto2";
+
+package youtube.video.sabr;
+
+option java_outer_classname = "Sabr";
+option java_package = "org.schabi.newpipe.extractor.services.youtube.protos.video";
+option optimize_for = LITE_RUNTIME;
+
+message Format {
+  required int32 itag = 1;
+  optional int64 last_modified = 2;
+  optional string xtags = 3;
+}
+
+message Playback {
+  optional int32 width = 18;
+  optional int32 height = 19;
+  optional int32 preferred_height = 21;
+  optional int64 position_ms = 28;
+  optional int32 state = 34;
+  optional float speed = 35;
+  optional int64 audio_budget = 74;
+  optional int64 video_budget = 75;
+}
+
+message Client {
+  required int32 id = 16;
+  required string version = 17;
+}
+
+message Context {
+  required Client client = 1;
+  optional bytes continuation = 3;
+}
+
+message Request {
+  required Playback playback = 1;
+  repeated Format selected = 2;
+  optional int64 position_ms = 4;
+  required bytes config = 5;
+  required Format audio = 16;
+  required Format video = 17;
+  required Context context = 19;
+}
+
+message MediaHeader {
+  required int32 id = 1;
+  optional string video_id = 2;
+  optional int32 itag = 3;
+  optional int32 compression = 7;
+  optional bool initialization = 8;
+  optional int32 sequence = 9;
+  optional Format format = 13;
+  optional int64 length = 14;
+}
+
+message NextRequest {
+  optional int32 delay_ms = 4;
+  optional bytes continuation = 7;
+}
+
+message Protection {
+  optional int32 status = 1;
+}
+
+message Redirect {
+  required string url = 1;
+}

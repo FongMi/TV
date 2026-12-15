@@ -5,6 +5,7 @@ import androidx.media3.common.util.StuckPlayerException;
 import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
 
@@ -13,6 +14,8 @@ import java.nio.charset.StandardCharsets;
 public class ExoErrorMessageProvider {
 
     public String get(PlaybackException e) {
+        var verification = SabrSource.verificationError(e);
+        if (verification != null) return ResUtil.getString(verification.isRequired() ? R.string.error_youtube_verification : R.string.error_youtube_pending);
         return switch (e.errorCode) {
             case PlaybackException.ERROR_CODE_TIMEOUT -> timeout(e);
             case PlaybackException.ERROR_CODE_UNSPECIFIED -> "Unspecified";

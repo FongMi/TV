@@ -1,0 +1,123 @@
+import java.security.MessageDigest
+
+plugins {
+    id 'java-library'
+    id 'org.jetbrains.kotlin.jvm' version '2.4.21'
+    id 'com.google.protobuf' version '0.10.1'
+}
+
+group = 'net.newpipe'
+version = '2e4b071eecc2b1a77ea8dd678de2400e9d270da2'
+
+repositories {
+    mavenCentral()
+    google()
+    maven { url = 'https://jitpack.io' }
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = 'https://codeload.github.com'
+                patternLayout { artifact '[organisation]/[module]/zip/[revision]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule 'TeamNewPipe', 'NewPipeExtractor' }
+    }
+}
+
+configurations {
+    upstream {
+        canBeConsumed = false
+        transitive = false
+    }
+}
+
+dependencies {
+    upstream "TeamNewPipe:NewPipeExtractor:$version@zip"
+    implementation 'com.github.TeamNewPipe:nanojson:e9d656ddb49a412a5a0a5d5ef20ca7ef09549996'
+    implementation 'org.jsoup:jsoup:1.24.1'
+    implementation 'com.google.code.findbugs:jsr305:3.0.2'
+    implementation 'com.google.protobuf:protobuf-javalite:4.36.2'
+    implementation 'org.mozilla:rhino:1.8.1'
+    implementation 'org.mozilla:rhino-engine:1.8.1'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(17)
+}
+
+def sources = tasks.register('prepareExtractor', PrepareExtractor) {
+    archive.set(layout.file(configurations.upstream.elements.map { it.iterator().next().asFile }))
+    checksum.set('6337752cd75e553f7e88bcf15f70c4a93ad6d4f1732abc68844fb6dc04e41e33')
+    changes.set(layout.projectDirectory.file('youtube.patch'))
+    output.set(layout.buildDirectory.dir('upstream'))
+}
+
+def upstream = layout.buildDirectory.dir('upstream')
+sourceSets.main {
+    java.srcDir files(upstream.map { it.dir('extractor/src/main/java') }).builtBy(sources)
+    kotlin.srcDir files(upstream.map { it.dir('extractor/src/main/kotlin') }).builtBy(sources)
+    kotlin.srcDir files(upstream.map { it.dir('timeago-parser/src/main/kotlin') }).builtBy(sources)
+    proto.srcDir files(upstream.map { it.dir('extractor/src/main/proto') }).builtBy(sources)
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+protobuf {
+    protoc { artifact = 'com.google.protobuf:protoc:4.36.2' }
+    generateProtoTasks {
+        all().configureEach { task ->
+            task.builtins { java { option 'lite' } }
+        }
+    }
+}
+
+tasks.jar {
+    dependsOn sources
+    exclude '**/*.proto'
+    from(upstream.map { it.file('LICENSE') }) { into 'META-INF/newpipe' }
+}
+
+abstract class PrepareExtractor extends DefaultTask {
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getArchive()
+
+    @Input
+    abstract Property<String> getChecksum()
+
+    @InputFile @PathSensitive(PathSensitivity.NONE)
+    abstract RegularFileProperty getChanges()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutput()
+
+    @Inject
+    abstract ArchiveOperations getArchives()
+
+    @Inject
+    abstract FileSystemOperations getFiles()
+
+    @Inject
+    abstract ExecOperations getCommands()
+
+    @TaskAction
+    void prepare() {
+        File zip = archive.get().asFile
+        if (MessageDigest.getInstance('SHA-256').digest(zip.bytes).encodeHex().toString() != checksum.get()) throw new GradleException('NewPipeExtractor source checksum mismatch')
+        files.sync {
+            from archives.zipTree(zip)
+            into output
+            include '*/extractor/src/main/**', '*/timeago-parser/src/main/**', '*/LICENSE'
+            includeEmptyDirs = false
+            eachFile { entry -> entry.relativePath = new RelativePath(true, entry.relativePath.segments.drop(1) as String[]) }
+        }
+        commands.exec {
+            workingDir output.get().asFile
+            environment 'GIT_CEILING_DIRECTORIES', output.get().asFile.parent
+            commandLine 'git', 'apply', '--no-index', '-'
+            standardInput = new ByteArrayInputStream(changes.get().asFile.getText('UTF-8').replace('\r\n', '\n').getBytes('UTF-8'))
+        }
+    }
+}

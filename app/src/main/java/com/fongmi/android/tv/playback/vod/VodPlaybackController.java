@@ -19,6 +19,7 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.SkipSegment;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.playback.PlaybackResult;
+import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SourceUrl;
@@ -168,7 +169,7 @@ public class VodPlaybackController {
     private void applyPlaybackResult(Result result, VodPlayRequest request) {
         Episode episode = findEpisode(request);
         if (episode == null) return;
-        result.getUrl().set(request.getQualityPosition());
+        state.applyQuality(request, result);
         if (redirectPush(result)) return;
         if (!result.getResolvedEpisodes().isEmpty()) {
             resolveEpisodes(result, request);
@@ -248,7 +249,6 @@ public class VodPlaybackController {
         state.setQuality(result);
         state.setPlayingRequest(request);
         state.setUseParse(result.isUseParse());
-        state.setQualityPosition(request.getQualityPosition());
         if (request.getStartPositionMs() != C.TIME_UNSET) state.getHistory().setPosition(request.getStartPositionMs());
         else if (result.hasPosition()) state.getHistory().setPosition(result.getPosition());
         if (!result.getList().isEmpty()) updateVod(result.getVod());
@@ -381,10 +381,14 @@ public class VodPlaybackController {
     }
 
     public void playbackError(String msg) {
+        Result quality = state.getQuality();
+        boolean verification = quality.getSabr() != null && SabrSource.verificationError(host.getNativePlaybackError()) != null;
+        String direct = verification ? quality.getYouTubeDirectQuality() : null;
         preloader.clear();
         if (isResolvedPlayback()) cancelResolvedPlayback();
-        host.resetPlaybackForError(msg);
-        fallbackPolicy.playbackError();
+        if (direct != null) msg = ResUtil.getString(R.string.error_youtube_quality, msg, direct);
+        host.resetPlaybackForError(msg, !verification);
+        if (!verification) fallbackPolicy.playbackError();
     }
 
     private boolean isResolvedPlayback() {
@@ -769,7 +773,7 @@ public class VodPlaybackController {
         if (history != null && state.hasFlags()) bindFlag(resolveFlag(history.getFlag()));
         preloader.clear();
         cancelResolvedPlayback();
-        host.resetPlaybackForError(ResUtil.getString(message));
+        host.resetPlaybackForError(ResUtil.getString(message), true);
     }
 
     private boolean restorePlaybackSelection(VodPlayRequest request) {
@@ -789,7 +793,7 @@ public class VodPlaybackController {
     private void requestPlayer(Flag flag, Episode episode, long startPositionMs) {
         clearSkipState();
         historyPolicy.updateEpisode(state.getHistory(), flag, episode);
-        VodPlayRequest request = VodPlayRequest.create(host.getVodKey(), flag, episode, state.isBuiltin(), state.getQualityPosition(), startPositionMs);
+        VodPlayRequest request = state.createRequest(host.getVodKey(), flag, episode, startPositionMs);
         state.setPendingRequest(request);
         publishPlaybackMetadata(episode);
         dataSource.playerContent(request);

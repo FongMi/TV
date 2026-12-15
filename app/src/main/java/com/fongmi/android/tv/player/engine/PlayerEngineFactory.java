@@ -35,7 +35,7 @@ public final class PlayerEngineFactory {
     }
 
     public static boolean canPreload(PlayerEngine engine, PlaySpec spec) {
-        return !isCmg(spec) && engine.getType() == resolve(spec) && engine.canReuseForPreload();
+        return spec.getSabr() == null && !isCmg(spec) && engine.getType() == resolve(spec) && engine.canReuseForPreload();
     }
 
     private static PlayerEngine.Type resolve(PlaySpec spec) {
@@ -47,6 +47,7 @@ public final class PlayerEngineFactory {
     }
 
     static boolean requiresExo(PlaySpec spec) {
+        if (spec.getSabr() != null) return true;
         if (spec.getRtspRange() != null || isCmg(spec) || "smb".equals(UriUtil.scheme(spec.getUrl()))) return true;
         return spec.getDrm() != null && !MpvPlayer.supportsDrm(MediaItemFactory.from(spec));
     }
