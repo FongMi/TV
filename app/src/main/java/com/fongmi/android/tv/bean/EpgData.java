@@ -105,15 +105,13 @@ public class EpgData {
     private static String formatTime(String time) {
         if (time.isEmpty()) return time;
         if (time.equals("24:00:00")) return "24:00";
+        // 完整日期時間只顯示時刻，面板不顯示日期
+        if (time.length() >= 16) return time.substring(11, 16);
         try {
             return LocalTime.parse(time).format(Formatters.TIME);
         } catch (DateTimeParseException e) {
             return time;
         }
-    }
-
-    public String getRange() {
-        return "clock=" + Formatters.EPG_RANGE.format(Instant.ofEpochMilli(getStartTime())) + "-" + Formatters.EPG_RANGE.format(Instant.ofEpochMilli(getEndTime()));
     }
 
     public void checkDay(ZoneId zoneId) {
