@@ -33,12 +33,7 @@ dependencies {
     api libs.smbj
     api libs.startup
     api libs.zxing.core
-    testImplementation libs.okhttp.mockwebserver
-    testImplementation libs.okhttp.tls
     coreLibraryDesugaring libs.desugar
-    testImplementation libs.junit
-    testImplementation libs.jsoup
-    testImplementation libs.robolectric
 }
 
 if (file('test.gradle').isFile()) apply from: 'test.gradle'

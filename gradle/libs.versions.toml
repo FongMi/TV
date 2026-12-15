@@ -49,10 +49,8 @@ glide-compiler = { group = "com.github.bumptech.glide", name = "compiler", versi
 glide-okhttp3-integration = { group = "com.github.bumptech.glide", name = "okhttp3-integration", version.ref = "glide" }
 gson = "com.google.code.gson:gson:2.15.0"
 guava = "com.google.guava:guava:33.8.0-android"
-json-test = "org.json:json:20260814"
 jsoup = "org.jsoup:jsoup:1.24.1"
 juniversalchardet = "com.googlecode.juniversalchardet:juniversalchardet:1.0.3"
-junit = "junit:junit:4.13.2"
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 mlkit-text-recognition-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkitTextRecognition" }
 mlkit-text-recognition-japanese = { group = "com.google.mlkit", name = "text-recognition-japanese", version.ref = "mlkitTextRecognition" }
@@ -62,20 +60,16 @@ logger = "com.orhanobut:logger:2.2.0"
 lottie = "com.airbnb.android:lottie:6.7.1"
 material = "com.google.android.material:material:1.14.0"
 materialdesigncolors = "com.github.bassaer:materialdesigncolors:1.0.0"
-mockito = "org.mockito:mockito-core:5.25.0"
 nanohttpd = "org.nanohttpd:nanohttpd:2.3.1"
 newpipeextractor = { module = "net.newpipe:extractor" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-dnsoverhttps = { group = "com.squareup.okhttp3", name = "okhttp-dnsoverhttps", version.ref = "okhttp" }
-okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
-okhttp-tls = { group = "com.squareup.okhttp3", name = "okhttp-tls", version.ref = "okhttp" }
 onnxruntime-android = "com.microsoft.onnxruntime:onnxruntime-android:1.32.0"
 protobuf-javalite = "com.google.protobuf:protobuf-javalite:4.36.2"
 org-jupnp = { group = "org.jupnp", name = "org.jupnp", version.ref = "jupnp" }
 org-jupnp-android = { group = "org.jupnp", name = "org.jupnp.android", version.ref = "jupnp" }
 org-jupnp-support = { group = "org.jupnp", name = "org.jupnp.support", version.ref = "jupnp" }
 permissionx = "com.guolindev.permissionx:permissionx:1.8.1"
-robolectric = "org.robolectric:robolectric:4.18.1"
 sardine = "com.github.thegrizzlylabs:sardine-android:0.9"
 simple-xml = "org.simpleframework:simple-xml:2.7.1"
 smbj = "com.hierynomus:smbj:0.15.0"

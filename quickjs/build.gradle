@@ -25,11 +25,6 @@ dependencies {
     compileOnly project(':catvod')
     api files('libs/wrapper-java.jar')
     coreLibraryDesugaring libs.desugar
-    testImplementation libs.junit
-    testImplementation libs.mockito
-    testImplementation libs.robolectric
-    testImplementation libs.json.test
-    testImplementation project(':catvod')
 }
 
 if (file('test.gradle').isFile()) apply from: 'test.gradle'
