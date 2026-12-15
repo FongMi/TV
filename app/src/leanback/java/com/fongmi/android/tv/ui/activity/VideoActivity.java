@@ -1258,19 +1258,36 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private boolean handleEpisodeGridKey(KeyEvent event) {
-        if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+        if (!KeyUtil.isActionDown(event)) return false;
         int keyCode = event.getKeyCode();
-        if (keyCode != KeyEvent.KEYCODE_DPAD_DOWN && keyCode != KeyEvent.KEYCODE_DPAD_UP) return false;
+        boolean vertical = keyCode == KeyEvent.KEYCODE_DPAD_DOWN || keyCode == KeyEvent.KEYCODE_DPAD_UP;
+        boolean horizontal = KeyUtil.isLeftKey(event) || KeyUtil.isRightKey(event);
+        if (!vertical && !horizontal) return false;
         View focused = mBinding.episodeGrid.findFocus();
         if (focused == null) return false;
-        int position = mBinding.episodeGrid.getChildAdapterPosition(focused);
+        View itemView = mBinding.episodeGrid.findContainingItemView(focused);
+        int position = itemView != null ? mBinding.episodeGrid.getChildAdapterPosition(itemView) : RecyclerView.NO_POSITION;
         if (position == RecyclerView.NO_POSITION) return false;
+        if (horizontal) return handleEpisodeGridHorizontalKey(keyCode, position);
         int nextPosition = keyCode == KeyEvent.KEYCODE_DPAD_DOWN ? position + EPISODE_GRID_COLUMNS : position - EPISODE_GRID_COLUMNS;
         if (nextPosition < 0 || nextPosition >= mEpisodeAdapter.getItemCount()) return false;
         int direction = keyCode == KeyEvent.KEYCODE_DPAD_DOWN ? View.FOCUS_DOWN : View.FOCUS_UP;
         View next = mBinding.episodeGrid.focusSearch(focused, direction);
         if (next == focused) return true;
         return next != null && isDescendantOf(next, mBinding.episodeGrid) && next.requestFocus(direction);
+    }
+
+    private boolean handleEpisodeGridHorizontalKey(int keyCode, int position) {
+        boolean rtl = mBinding.episodeGrid.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int delta = (keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl ? 1 : -1;
+        int nextCol = position % EPISODE_GRID_COLUMNS + delta;
+        int nextPosition = position + delta;
+        if (nextCol < 0 || nextCol >= EPISODE_GRID_COLUMNS || nextPosition < 0 || nextPosition >= mEpisodeAdapter.getItemCount()) return true;
+        int direction = keyCode == KeyEvent.KEYCODE_DPAD_RIGHT ? View.FOCUS_RIGHT : View.FOCUS_LEFT;
+        RecyclerView.ViewHolder holder = mBinding.episodeGrid.findViewHolderForAdapterPosition(nextPosition);
+        if (holder != null) holder.itemView.requestFocus(direction);
+        else mBinding.episodeGrid.setSelectedPosition(nextPosition);
+        return true;
     }
 
     private boolean isDescendantOf(View view, ViewGroup ancestor) {
