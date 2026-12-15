@@ -92,8 +92,8 @@ public class Epg {
     }
 
     private void setTime(EpgData item, ZoneId zoneId) {
-        item.setStartTime(parseEpgTime(getDate().concat(item.getStart()), zoneId));
-        item.setEndTime(parseEpgTime(getDate().concat(item.getEnd()), zoneId));
+        item.setStartTime(parseEpgTime(item.getStart(), zoneId));
+        item.setEndTime(parseEpgTime(item.getEnd(), zoneId));
         if (item.getEndTime() < item.getStartTime()) item.checkDay(zoneId);
         item.trans();
     }
@@ -120,8 +120,12 @@ public class Epg {
         return -1;
     }
 
-    private long parseEpgTime(String source, ZoneId zoneId) {
+    // start/end 寫完整日期時間時用自己的日期；只寫時刻時拼表頭 date，維持舊行為
+    private long parseEpgTime(String time, ZoneId zoneId) {
         try {
+            if (time.length() >= 19) return LocalDateTime.parse(time, Formatters.EPG_FULL_LONG).atZone(zoneId).toInstant().toEpochMilli();
+            if (time.length() == 16) return LocalDateTime.parse(time, Formatters.EPG_FULL_SHORT).atZone(zoneId).toInstant().toEpochMilli();
+            String source = getDate().concat(time);
             var fmt = source.length() > 16 ? Formatters.EPG_DT_LONG : Formatters.EPG_DT_SHORT;
             return LocalDateTime.parse(source, fmt).atZone(zoneId).toInstant().toEpochMilli();
         } catch (Exception ignored) {
