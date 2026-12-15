@@ -68,7 +68,7 @@ public final class MediaItemFactory {
         CmgConfiguration cmg = getCmgConfiguration(source);
         if (spec.getIsoEditionIndex() != C.INDEX_UNSET) uri = IsoUri.withEditionIndex(uri, spec.getIsoEditionIndex());
         return new MediaItem.Builder().setUri(uri)
-                .setTag(cmg == null ? spec.getAuth() : new CmgTag(spec.getAuth(), cmg))
+                .setTag(getTag(spec, cmg))
                 .setSubtitleConfigurations(buildSubtitleConfigs(spec))
                 .setDrmConfiguration(buildDrmConfig(spec.getDrm()))
                 .setRequestMetadata(buildRequestMetadata(spec, source))
@@ -77,6 +77,12 @@ public final class MediaItemFactory {
                 .setMimeType(spec.getFormat())
                 .setImageDurationMs(15000)
                 .setMediaId(spec.getKey()).build();
+    }
+
+    @Nullable
+    private static Object getTag(PlaySpec spec, @Nullable CmgConfiguration cmg) {
+        if (spec.getSabr() != null) return spec.getSabr();
+        return cmg == null ? spec.getAuth() : new CmgTag(spec.getAuth(), cmg);
     }
 
     @Nullable

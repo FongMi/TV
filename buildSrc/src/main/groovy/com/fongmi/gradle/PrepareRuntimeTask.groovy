@@ -110,6 +110,7 @@ abstract class PrepareRuntimeTask extends DefaultTask {
     }
 
     private void collectRuntimeFiles(File output, String module, String abi, List<Map> files) {
+        if (module == 'newpipe') return
         if (module == 'bdj') files.add(writeFile(output, AbiApkPackaging.RUNTIME_PROFILES.bdj.archive, inputArchive.get().asFile))
         else if (module == 'ocr') readOcrPayloads(abi, files)
         else prepareArchive(output, module, abi, files)
@@ -187,28 +188,33 @@ abstract class PrepareRuntimeTask extends DefaultTask {
         def paths = files.collect { it.path }.toSet()
         if (paths.size() != files.size()) throw new GradleException('Duplicate runtime payload')
         def profile = AbiApkPackaging.RUNTIME_PROFILES[module]
-        def path = module == 'bdj' ? profile.archive : "lib/${abi}/${profile.library}".toString()
-        def entry = files.find { it.path == path }
-        if (!entry) throw new GradleException("Missing ${module} payload ${path}")
-        if (module != 'bdj') {
+        def metadata = [module: module, packageName: profile.packageName,
+                        versionCode: versionCode.get(), versionName: versionName.get(),
+                        compatibilityId: profile.compatibilityId, abi: abi]
+        if (module != 'newpipe') addPrimaryPayload(metadata, profile, module, abi, files)
+        if (profile.library != null) {
             def names = nativeLibraries(module)
             if (paths.findAll { it.startsWith('lib/') } != names.collect { "lib/${abi}/${it}".toString() }.toSet()) throw new GradleException("Invalid ${module} native libraries for ${abi}")
         }
         verifyBridgeAssets(module, paths)
-        def metadata = [module: module, packageName: profile.packageName,
-                        versionCode: versionCode.get(), versionName: versionName.get(),
-                        compatibilityId: profile.compatibilityId, abi: abi,
-                        sha256: entry.sha256, size: entry.size]
         if (profile.entryClass != null) {
             metadata.entryClass = profile.entryClass
             metadata.javaApi = 1
         }
-        metadata[module == 'bdj' ? 'archive' : 'library'] = path
         if (module == 'mpv') metadata.hostLibraries = hostLibraries
         metadata.files = files.sort { it.path }
         def bytes = JsonOutput.toJson(metadata).getBytes('UTF-8')
         if (bytes.length > 64 * 1024) throw new GradleException("Runtime metadata too large for ${module}")
         writeBytes(output, 'assets/runtime.json', bytes)
+    }
+
+    private static void addPrimaryPayload(Map metadata, Map profile, String module, String abi, List<Map> files) {
+        def path = module == 'bdj' ? profile.archive : "lib/${abi}/${profile.library}".toString()
+        def entry = files.find { it.path == path }
+        if (!entry) throw new GradleException("Missing ${module} payload ${path}")
+        metadata[module == 'bdj' ? 'archive' : 'library'] = path
+        metadata.sha256 = entry.sha256
+        metadata.size = entry.size
     }
 
     private static void verifyBridgeAssets(String module, Set<String> paths) {

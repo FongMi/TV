@@ -74,6 +74,7 @@ android {
             arm32.manifest.srcFile 'src/ocr/AndroidManifest.xml'
         }
     }
+    if (module == 'newpipe') sourceSets.main.java.srcDir 'src/newpipe/java'
     if (module == 'silero') sourceSets.main.java.srcDir 'src/silero/java'
     if (module in ['python', 'quickjs']) {
         sourceSets.main.java {
@@ -105,6 +106,7 @@ android {
         signingConfig = signingConfigs.release
         minifyEnabled = true
         shrinkResources = true
+        if (module == 'newpipe') proguardFile 'newpipe-rules.pro'
         proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
 
@@ -130,6 +132,11 @@ dependencies {
         implementation libs.mlkit.text.recognition.chinese
         implementation libs.mlkit.text.recognition.japanese
         implementation libs.mlkit.text.recognition.korean
+    }
+    if (module == 'newpipe') {
+        implementation libs.newpipeextractor
+        implementation libs.protobuf.javalite
+        implementation libs.brotli
     }
     if (module == 'silero') implementation libs.onnxruntime.android
 }

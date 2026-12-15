@@ -29,6 +29,7 @@ import com.fongmi.android.tv.utils.ModuleUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.RuntimeInstaller;
 import com.github.catvod.net.Download;
+import com.github.catvod.runtime.NewPipeRuntime;
 import com.github.catvod.runtime.OcrRuntime;
 import com.github.catvod.runtime.PythonRuntime;
 import com.github.catvod.runtime.QuickJsRuntime;
@@ -171,6 +172,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             case MPV -> R.drawable.ic_module_mpv;
             case OCR -> R.drawable.ic_module_ocr;
             case SILERO -> R.drawable.ic_module_silero;
+            case NEWPIPE -> R.drawable.ic_module_newpipe;
         };
     }
 
@@ -244,6 +246,7 @@ public final class ModuleViewModel extends AndroidViewModel {
             case MPV -> MpvUtil.loadRuntime();
             case OCR -> module.entry(OcrRuntime.class, module.requireRevision()).check();
             case SILERO -> module.entry(SileroRuntime.class, module.requireRevision()).check();
+            case NEWPIPE -> NewPipeRuntime.get().check();
         }
         signal.throwIfCanceled();
         return version;

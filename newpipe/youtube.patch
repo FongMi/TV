@@ -1,0 +1,263 @@
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/ClientsConstants.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/ClientsConstants.java
+index fbbc929..72af4cd 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/ClientsConstants.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/ClientsConstants.java
+@@ -32,6 +32,9 @@ final class ClientsConstants {
+     static final String WEB_MUSIC_ANALYTICS_CLIENT_NAME = "WEB_MUSIC_ANALYTICS";
+     static final String WEB_MUSIC_ANALYTICS_CLIENT_VERSION = "2.0";
+
++    static final String MWEB_CLIENT_NAME = "MWEB";
++    static final String MWEB_CLIENT_ID = "2";
++
+     // visionOS client fields
+
+     static final String VISIONOS_CLIENT_ID = "101";
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/InnertubeClientRequestInfo.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/InnertubeClientRequestInfo.java
+index 1fe7348..896266a 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/InnertubeClientRequestInfo.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/InnertubeClientRequestInfo.java
+@@ -5,6 +5,8 @@ import javax.annotation.Nullable;
+
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.DESKTOP_CLIENT_PLATFORM;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.MOBILE_CLIENT_PLATFORM;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.MWEB_CLIENT_ID;
++import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.MWEB_CLIENT_NAME;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.VISIONOS_CLIENT_ID;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.VISIONOS_CLIENT_NAME;
+ import static org.schabi.newpipe.extractor.services.youtube.ClientsConstants.VISIONOS_CLIENT_VERSION;
+@@ -108,6 +110,13 @@ public final class InnertubeClientRequestInfo {
+                         null, null, -1));
+     }
+
++    @Nonnull
++    public static InnertubeClientRequestInfo ofMobileWebClient(@Nonnull final String version) {
++        return new InnertubeClientRequestInfo(
++                new ClientInfo(MWEB_CLIENT_NAME, version, MWEB_CLIENT_ID, null, null),
++                new DeviceInfo(MOBILE_CLIENT_PLATFORM, null, null, null, null, -1));
++    }
++
+     @Nonnull
+     public static InnertubeClientRequestInfo ofVisionOsClient() {
+         return new InnertubeClientRequestInfo(
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeStreamHelper.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeStreamHelper.java
+index ad60ca2..af78155 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeStreamHelper.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeStreamHelper.java
+@@ -103,6 +103,32 @@ public final class YoutubeStreamHelper {
+                 getDownloader().postWithContentTypeJson(url, headers, body, localization)));
+     }
+
++    @Nonnull
++    public static JsonObject getMobileWebPlayerResponse(
++            @Nonnull final ContentCountry contentCountry,
++            @Nonnull final Localization localization,
++            @Nonnull final String videoId,
++            @Nonnull final String cpn,
++            @Nonnull final InnertubeClientRequestInfo client) throws IOException, ExtractionException {
++        final JsonBuilder<JsonObject> builder = prepareJsonBuilder(localization, contentCountry,
++                client, null)
++                .object("playbackContext")
++                    .object("contentPlaybackContext")
++                        .value("html5Preference", "HTML5_PREF_WANTS")
++                        .value("signatureTimestamp",
++                                YoutubeJavaScriptPlayerManager.getSignatureTimestamp(videoId))
++                    .end()
++                .end()
++                .value(VIDEO_ID, videoId)
++                .value(CPN, cpn);
++        final byte[] body = JsonWriter.string(builder.done()).getBytes(StandardCharsets.UTF_8);
++        final Map<String, List<String>> headers = YoutubeParsingHelper.getClientHeaders(
++                client.clientInfo.clientId, client.clientInfo.clientVersion);
++        return JsonUtils.toJsonObject(getValidJsonResponseBody(
++                getDownloader().postWithContentTypeJson(YOUTUBEI_V1_URL + PLAYER + "?"
++                        + DISABLE_PRETTY_PRINT_PARAMETER, headers, body, localization)));
++    }
++
+     private static void addVideoIdCpnAndOkChecks(@Nonnull final JsonBuilder<JsonObject> builder,
+                                                  @Nonnull final String videoId,
+                                                  @Nullable final String cpn) {
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeThrottlingParameterUtils.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeThrottlingParameterUtils.java
+index fd269b7..11a9fc4 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeThrottlingParameterUtils.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/YoutubeThrottlingParameterUtils.java
+@@ -130,7 +130,7 @@ final class YoutubeThrottlingParameterUtils {
+         // Assert the extracted deobfuscation function is valid
+         JavaScript.compileOrThrow(deobfuscationFunction);
+
+-        return buildHelperFunction(javaScriptPlayerCode, deobfuscationFunction);
++        return buildHelperFunction(javaScriptPlayerCode, functionName);
+     }
+
+     /**
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
+index b858e17..246a7d4 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
+@@ -999,7 +999,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+
+         return new SabrData(ustreamerConfig,
+                 Integer.parseInt(playerResponseAndClientInfo.clientInfo.clientId),
+-                playerResponseAndClientInfo.clientInfo.clientVersion);
++                playerResponseAndClientInfo.clientInfo.clientVersion,
++                playerResponseAndClientInfo.contentPlaybackNonce);
+     }
+
+     private void addAdaptiveStreams(@Nonnull final List<Stream> streams,
+@@ -1353,7 +1354,15 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+         mainPlayerResponse = YoutubeStreamHelper.getVisionOsPlayerResponse(contentCountry,
+                 localization, videoId, visionOsCpn);
+
+-        checkPlayabilityStatus(mainPlayerResponse.getObject(PLAYABILITY_STATUS));
++        final JsonObject status = mainPlayerResponse.getObject(PLAYABILITY_STATUS);
++        if ("UNPLAYABLE".equals(status.getString("status"))
++                && "This video is not available".equals(status.getString("reason"))
++                && !isPlayerResponseNotValid(mainPlayerResponse, videoId)) {
++            fetchMobileWebClient(localization, contentCountry, videoId);
++            return;
++        }
++
++        checkPlayabilityStatus(status);
+         if (isPlayerResponseNotValid(mainPlayerResponse, videoId)) {
+             throw new ExtractionException("VISIONOS player response is not valid");
+         }
+@@ -1368,6 +1377,34 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+                 headers, visionOsCpn, null));
+     }
+
++    private void fetchMobileWebClient(@Nonnull final Localization localization,
++                                      @Nonnull final ContentCountry contentCountry,
++                                      @Nonnull final String videoId)
++            throws IOException, ExtractionException {
++        final InnertubeClientRequestInfo client = InnertubeClientRequestInfo.ofMobileWebClient(
++                YoutubeParsingHelper.getClientVersion());
++        final String cpn = generateContentPlaybackNonce();
++        final JsonObject response = YoutubeStreamHelper.getMobileWebPlayerResponse(contentCountry,
++                localization, videoId, cpn, client);
++        final JsonObject status = response.getObject(PLAYABILITY_STATUS);
++        checkPlayabilityStatus(status);
++        if (!"OK".equals(status.getString("status"))
++                || isPlayerResponseNotValid(response, videoId)) {
++            throw new ExtractionException("MWEB player response is not valid");
++        }
++        final JsonObject streamingData = response.getObject(STREAMING_DATA);
++        final String sabrUrl = streamingData.getString("serverAbrStreamingUrl");
++        if (!isNullOrEmpty(sabrUrl)) {
++            streamingData.put("serverAbrStreamingUrl",
++                    YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(
++                            videoId, sabrUrl));
++        }
++        mainPlayerResponse = response;
++        playerResponseAndClientInfos.add(new PlayerResponseAndClientInfo(response,
++                client.clientInfo, client.deviceInfo, YoutubeParsingHelper.getClientHeaders(
++                        client.clientInfo.clientId, client.clientInfo.clientVersion), cpn, null));
++    }
++
+     private void fetchWebClientMetadataAndSetThumbnails(
+             @Nonnull final Localization localization,
+             @Nonnull final ContentCountry contentCountry,
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
+index 3d2bbac..c9905a5 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
+@@ -18,6 +18,7 @@ public final class SabrData implements Serializable {
+     private final int clientId;
+     @Nonnull
+     private final String clientVersion;
++    private final String contentPlaybackNonce;
+
+     /**
+      * Construct a new {@link SabrData} instance.
+@@ -32,9 +33,36 @@ public final class SabrData implements Serializable {
+     public SabrData(@Nonnull final String ustreamerConfig,
+                     final int clientId,
+                     @Nonnull final String clientVersion) {
++        this(ustreamerConfig, clientId, clientVersion, "");
++    }
++
++    public SabrData(@Nonnull final String ustreamerConfig,
++                    final int clientId,
++                    @Nonnull final String clientVersion,
++                    @Nonnull final String contentPlaybackNonce) {
+         this.ustreamerConfig = ustreamerConfig;
+         this.clientId = clientId;
+         this.clientVersion = clientVersion;
++        this.contentPlaybackNonce = contentPlaybackNonce;
++    }
++
++    @Nonnull
++    public String getUstreamerConfig() {
++        return ustreamerConfig;
++    }
++
++    public int getClientId() {
++        return clientId;
++    }
++
++    @Nonnull
++    public String getClientVersion() {
++        return clientVersion;
++    }
++
++    @Nonnull
++    public String getContentPlaybackNonce() {
++        return contentPlaybackNonce;
+     }
+
+     @Override
+@@ -45,7 +73,8 @@ public final class SabrData implements Serializable {
+
+         return clientId == that.clientId
+                 && ustreamerConfig.equals(that.ustreamerConfig)
+-                && clientVersion.equals(that.clientVersion);
++                && clientVersion.equals(that.clientVersion)
++                && contentPlaybackNonce.equals(that.contentPlaybackNonce);
+     }
+
+     @Override
+@@ -53,6 +82,7 @@ public final class SabrData implements Serializable {
+         int result = ustreamerConfig.hashCode();
+         result = 31 * result + clientId;
+         result = 31 * result + clientVersion.hashCode();
++        result = 31 * result + contentPlaybackNonce.hashCode();
+         return result;
+     }
+
+diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/YoutubeSabrStream.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/YoutubeSabrStream.java
+index c46a424..bdabf4b 100644
+--- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/YoutubeSabrStream.java
++++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/YoutubeSabrStream.java
+@@ -3,10 +3,8 @@ package org.schabi.newpipe.extractor.services.youtube.stream;
+ import org.schabi.newpipe.extractor.stream.StreamingProtocol;
+ import org.schabi.newpipe.extractor.stream.deliverysource.DeliverySource;
+ import org.schabi.newpipe.extractor.stream.impl.UriManifestStream;
+-import org.schabi.newpipe.extractor.stream.interfaces.base.BaseAudioStream;
+ import org.schabi.newpipe.extractor.stream.interfaces.base.BaseMuxedStream;
+ import org.schabi.newpipe.extractor.stream.interfaces.base.BaseSubtitlesStream;
+-import org.schabi.newpipe.extractor.stream.interfaces.base.BaseVideoStream;
+
+ import javax.annotation.Nonnull;
+ import javax.annotation.Nullable;
+@@ -71,16 +69,21 @@ public final class YoutubeSabrStream extends UriManifestStream implements BaseMu
+
+     @Nonnull
+     @Override
+-    public List<? extends BaseAudioStream> getDemuxedAudioStreams() {
++    public List<YoutubeBaseAudioDemuxedStream> getDemuxedAudioStreams() {
+         return audioStreams;
+     }
+
+     @Nonnull
+     @Override
+-    public List<? extends BaseVideoStream> getDemuxedVideoStreams() {
++    public List<YoutubeBaseVideoDemuxedStream> getDemuxedVideoStreams() {
+         return videoStreams;
+     }
+
++    @Nonnull
++    public SabrData getSabrData() {
++        return sabrData;
++    }
++
+     @Nonnull
+     @Override
+     public List<? extends BaseSubtitlesStream> getDemuxedSubtitlesStreams() {

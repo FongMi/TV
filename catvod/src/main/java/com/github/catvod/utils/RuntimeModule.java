@@ -43,7 +43,8 @@ public enum RuntimeModule {
     MPV("mpv", "MPV", "libplayer.so"),
     BDJ("bdj", "BD-J", ""),
     OCR("ocr", "OCR", "libmlkit_google_ocr_pipeline.so"),
-    SILERO("silero", "Silero", "libonnxruntime4j_jni.so");
+    SILERO("silero", "Silero", "libonnxruntime4j_jni.so"),
+    NEWPIPE("newpipe", "NewPipe", "");
 
     private static final String OCR_MODEL_PREFIX = "assets/mlkit-google-ocr-models/";
     private static final List<String> SILERO_ASSETS = List.of("assets/speech/silero.onnx", "assets/speech/LICENSE.txt");
@@ -88,6 +89,7 @@ public enum RuntimeModule {
             case BDJ -> "libbluray-1.4.1-openjdk8-zero-v1";
             case OCR -> "subtitle-ocr-mlkit-v1";
             case SILERO -> "speech-silero-v1";
+            case NEWPIPE -> "youtube-newpipe-v1";
         };
     }
 
@@ -129,6 +131,7 @@ public enum RuntimeModule {
     public PackageInfo validate(File file) throws IOException {
         PackageInfo info = Runtime.context().getPackageManager().getPackageArchiveInfo(file.getPath(), signatureFlags() | PackageManager.GET_SIGNATURES);
         Metadata metadata = readMetadata(file, info);
+        if (this == NEWPIPE) return info;
         verifyHostLibrary(metadata);
         try (ZipFile apk = new ZipFile(file)) {
             if (!getEntryClass().isEmpty()) verifyDex(apk);
@@ -162,6 +165,7 @@ public enum RuntimeModule {
             case THUNDER -> "com.xunlei.downloadlib.RuntimeEntry";
             case OCR -> "com.fongmi.ocr.RuntimeEntry";
             case SILERO -> "com.fongmi.silero.RuntimeEntry";
+            case NEWPIPE -> "com.fongmi.newpipe.RuntimeEntry";
             default -> "";
         };
     }
@@ -472,6 +476,7 @@ public enum RuntimeModule {
         verifyMetadata(json, info, abi);
         List<Payload> files = readPayloads(json, abi);
         verifyJavaRuntime(json, info);
+        if (this == NEWPIPE) verifyDex(apk);
         String hostCppSha256 = this == MPV ? readHostCppSha256(json.getJSONObject("hostLibraries")) : null;
         String digest = hash(new ByteArrayInputStream(bytes));
         if (this == BDJ || this == OCR || this == SILERO) verifyPayloadSizes(apk, files);
@@ -488,7 +493,7 @@ public enum RuntimeModule {
     private void verifyMetadata(JSONObject json, PackageInfo info, String abi) throws IOException, JSONException {
         if (!id.equals(json.getString("module")) || !getPackageName().equals(json.getString("packageName")) || versionCode(info) != json.getLong("versionCode") || !json.getString("versionName").equals(info.versionName) || !getCompatibilityId().equals(json.getString("compatibilityId"))) throw new IOException("Incompatible runtime metadata");
         if (!abi.equals(json.getString("abi"))) throw new IOException("Incompatible runtime ABI");
-        if (this != BDJ && !("lib/" + abi + "/" + library).equals(json.getString("library"))) throw new IOException("Incompatible runtime ABI");
+        if (!library.isEmpty() && !("lib/" + abi + "/" + library).equals(json.getString("library"))) throw new IOException("Incompatible runtime ABI");
     }
 
     private void verifyJavaRuntime(JSONObject json, PackageInfo info) throws IOException, JSONException {
@@ -507,14 +512,15 @@ public enum RuntimeModule {
         }
     }
 
-    private static void verifyDex(ZipFile apk) throws IOException {
+    private void verifyDex(ZipFile apk) throws IOException {
         var files = new HashSet<String>();
         for (var entries = apk.entries(); entries.hasMoreElements();) verifyDexEntry(apk, entries.nextElement(), files);
         if (!files.contains("classes.dex")) throw new IOException("Java runtime DEX is missing");
     }
 
-    private static void verifyDexEntry(ZipFile apk, ZipEntry entry, HashSet<String> files) throws IOException {
+    private void verifyDexEntry(ZipFile apk, ZipEntry entry, HashSet<String> files) throws IOException {
         String name = entry.getName();
+        if (this == NEWPIPE && name.startsWith("lib/")) throw new IOException("Unexpected NewPipe native library");
         if (!name.endsWith(".dex")) return;
         if (!name.matches("classes(?:[2-9]|1[0-6])?\\.dex") || !files.add(name) || entry.getSize() < 112 || entry.getSize() > 64 * 1024 * 1024) throw new IOException("Invalid runtime DEX");
         try (DataInputStream input = new DataInputStream(apk.getInputStream(entry))) {
@@ -541,10 +547,14 @@ public enum RuntimeModule {
     }
 
     private List<Payload> readPayloads(JSONObject json, String abi) throws IOException, JSONException {
-        var files = new ArrayList<Payload>();
-        Payload primary = new Payload(json.getString(this == BDJ ? "archive" : "library"), json.getString("sha256"), json.getLong("size"));
         JSONArray entries = json.optJSONArray("files");
         if (entries == null) throw new IOException("Runtime payload list is missing");
+        if (this == NEWPIPE) {
+            if (entries.length() != 0 || json.has("library") || json.has("archive") || json.has("sha256") || json.has("size")) throw new IOException("Invalid NewPipe payload metadata");
+            return List.of();
+        }
+        var files = new ArrayList<Payload>();
+        Payload primary = new Payload(json.getString(this == BDJ ? "archive" : "library"), json.getString("sha256"), json.getLong("size"));
         for (int i = 0; i < entries.length(); i++) {
             JSONObject item = entries.getJSONObject(i);
             files.add(new Payload(item.getString("path"), item.getString("sha256"), item.getLong("size")));
@@ -624,6 +634,7 @@ public enum RuntimeModule {
                 case NODEJS -> name.startsWith("fi.iki.elonen.");
                 case QUICKJS -> name.startsWith("org.jsoup.");
                 case OCR -> name.startsWith("com.fongmi.ocr.") || name.startsWith("kotlin.") || name.startsWith("kotlinx.");
+                case NEWPIPE -> name.startsWith("com.fongmi.newpipe.") || name.startsWith("org.schabi.newpipe.") || name.startsWith("org.mozilla.") || name.startsWith("org.jsoup.") || name.startsWith("com.google.protobuf.") || name.startsWith("org.brotli.") || name.startsWith("com.grack.nanojson.") || name.startsWith("kotlin.");
                 case SILERO -> name.startsWith("com.fongmi.silero.") || name.startsWith("ai.onnxruntime.");
                 default -> false;
             };
@@ -740,6 +751,7 @@ public enum RuntimeModule {
     }
 
     private String[] libraries() {
+        if (this == NEWPIPE) return new String[0];
         if (this == NODEJS) return new String[]{"libnode.so", "libnodebridge.so"};
         if (this == PYTHON) return new String[]{"libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so", "libcrypto_chaquopy.so", "libssl_chaquopy.so", "libsqlite3_chaquopy.so", "libpython3.10.so", "libpython3.so", "libchaquopy_java.so"};
         if (this == THUNDER) return new String[]{"libxl_stat.so", "libxl_thunder_sdk.so"};

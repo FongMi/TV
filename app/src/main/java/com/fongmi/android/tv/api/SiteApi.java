@@ -214,7 +214,9 @@ public class SiteApi {
         SpiderDebug.log("player", "key=%s,flag=%s,id=%s", key, flag, id);
         Source.get().prepareVodPlayback();
         Result result = loadPlayerContent(key, flag, id, builtin, qualityPosition);
-        return resolvePlayerContent(key, id, result);
+        resolvePlayerContent(key, id, result);
+        result.selectYouTubeQuality(qualityPosition);
+        return result;
     }
 
     @NonNull
@@ -241,6 +243,7 @@ public class SiteApi {
         SpiderDebug.log("preload", "key=%s,flag=%s,id=%s", key, flag, id);
         Result result = loadPlayerContent(key, flag, id, builtin, qualityPosition);
         Source.get().resolvePreload(result);
+        result.selectYouTubeQuality(qualityPosition);
         return result;
     }
 

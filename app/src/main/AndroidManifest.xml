@@ -27,6 +27,7 @@
         <package android:name="com.fongmi.runtime.mpv" />
         <package android:name="com.fongmi.runtime.ocr" />
         <package android:name="com.fongmi.runtime.silero" />
+        <package android:name="com.fongmi.runtime.newpipe" />
         <intent>
             <action android:name="android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION" />
             <data android:scheme="package" />
