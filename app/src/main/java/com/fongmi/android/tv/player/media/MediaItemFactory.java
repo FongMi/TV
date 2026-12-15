@@ -12,6 +12,7 @@ import androidx.media3.common.util.LocalClearKeyLicense;
 import androidx.media3.common.util.TrackLanguage;
 import androidx.media3.common.util.Util;
 import androidx.media3.datasource.IsoUri;
+import androidx.media3.exoplayer.hls.CmgConfiguration;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.BuildConfig;
@@ -21,6 +22,8 @@ import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.SubtitleFile;
+import com.fongmi.android.tv.utils.UrlUtil;
+import com.github.catvod.utils.Auth;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -60,13 +63,15 @@ public final class MediaItemFactory {
     }
 
     public static MediaItem from(PlaySpec spec) {
-        Uri uri = spec.getUri();
+        Uri source = spec.getUri();
+        Uri uri = source;
+        CmgConfiguration cmg = getCmgConfiguration(source);
         if (spec.getIsoEditionIndex() != C.INDEX_UNSET) uri = IsoUri.withEditionIndex(uri, spec.getIsoEditionIndex());
         return new MediaItem.Builder().setUri(uri)
-                .setTag(spec.getAuth())
+                .setTag(cmg == null ? spec.getAuth() : new CmgTag(spec.getAuth(), cmg))
                 .setSubtitleConfigurations(buildSubtitleConfigs(spec))
                 .setDrmConfiguration(buildDrmConfig(spec.getDrm()))
-                .setRequestMetadata(buildRequestMetadata(spec))
+                .setRequestMetadata(buildRequestMetadata(spec, source))
                 .setMediaMetadata(spec.getMetadata())
                 .setAdblock(Setting.isAdblock())
                 .setMimeType(spec.getFormat())
@@ -74,8 +79,23 @@ public final class MediaItemFactory {
                 .setMediaId(spec.getKey()).build();
     }
 
-    private static MediaItem.RequestMetadata buildRequestMetadata(PlaySpec spec) {
-        return new MediaItem.RequestMetadata.Builder().setMediaUri(spec.getUri()).setExtras(toBundle(spec.getHeaders())).build();
+    @Nullable
+    public static CmgConfiguration getCmgConfiguration(Uri uri) {
+        return CmgConfiguration.fromMediaUri(UrlUtil.resolveProxy(uri));
+    }
+
+    public record CmgTag(Auth.Context auth, CmgConfiguration configuration) implements CmgConfiguration.Provider {
+
+        @Override
+        public CmgConfiguration getCmgConfiguration() {
+            return configuration;
+        }
+    }
+
+    private static MediaItem.RequestMetadata buildRequestMetadata(PlaySpec spec, Uri source) {
+        Bundle headers = toBundle(spec.getHeaders());
+        headers.remove(MediaItem.RequestMetadata.EXTRA_RTSP_RANGE);
+        return new MediaItem.RequestMetadata.Builder().setMediaUri(source).setRtspRange(spec.getRtspRange()).setExtras(headers).build();
     }
 
     private static Bundle toBundle(Map<String, String> headers) {

@@ -6,7 +6,7 @@ import androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.github.catvod.Proxy;
+import com.fongmi.android.tv.utils.UrlUtil;
 
 import java.nio.charset.StandardCharsets;
 
@@ -63,7 +63,7 @@ public class ExoErrorMessageProvider {
     }
 
     private String proxyMessage(InvalidResponseCodeException error) {
-        if (!error.dataSpec.uri.toString().startsWith(Proxy.getUrl(true) + "?")) return "";
+        if (!error.dataSpec.uri.toString().startsWith(UrlUtil.getProxyPrefix())) return "";
         boolean marked = error.headerFields.entrySet().stream().anyMatch(entry -> "X-TV-Proxy-Error".equalsIgnoreCase(entry.getKey()) && entry.getValue().contains("1"));
         boolean plain = error.headerFields.entrySet().stream().anyMatch(entry -> "Content-Type".equalsIgnoreCase(entry.getKey()) && entry.getValue().stream().anyMatch(value -> "text/plain".equalsIgnoreCase(value.split(";", 2)[0].trim())));
         if (!marked || !plain) return "";

@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.player.exo;
 
 import android.content.Context;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -11,6 +10,7 @@ import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.audio.AudioProcessor;
+import androidx.media3.common.util.PlaybackRequestHeaders;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionRenderersFactory;
 import androidx.media3.exoplayer.DecoderManager;
 import androidx.media3.exoplayer.DefaultLoadControl;
@@ -31,6 +31,7 @@ import androidx.media3.exoplayer.trackselection.DecodeTrackSelector;
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
@@ -38,9 +39,7 @@ import com.fongmi.android.tv.setting.SpeedSetting;
 import com.github.catvod.utils.Auth;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 public final class ExoUtil {
 
@@ -65,13 +64,14 @@ public final class ExoUtil {
     }
 
     public static Map<String, String> extractHeaders(MediaItem item) {
-        Bundle extras = item.requestMetadata.extras;
-        if (extras == null) return new HashMap<>();
-        return extras.keySet().stream().filter(key -> extras.getString(key) != null).collect(Collectors.toMap(key -> key, extras::getString));
+        return PlaybackRequestHeaders.from(item);
     }
 
     public static Auth.Context extractAuth(MediaItem item) {
-        return item.localConfiguration != null && item.localConfiguration.tag instanceof Auth.Context auth ? auth : null;
+        if (item.localConfiguration == null) return null;
+        Object tag = item.localConfiguration.tag;
+        if (tag instanceof MediaItemFactory.CmgTag cmg) return cmg.auth();
+        return tag instanceof Auth.Context auth ? auth : null;
     }
 
     static void configureTrackSelector(DecodeTrackSelector trackSelector) {

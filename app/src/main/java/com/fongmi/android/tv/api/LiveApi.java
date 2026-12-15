@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.api;
 
 import androidx.annotation.NonNull;
+import androidx.media3.exoplayer.rtsp.RtspMediaSource;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
@@ -56,7 +57,7 @@ public class LiveApi {
         result.setTimeshift(null);
         result.setUrl(item.getCatchup().format(result.getRealUrl(), data));
         BaseLoader.get().requireProxy(result.getRealUrl());
-        if (item.isRtsp()) result.getHeader().put("rtsp_range", data.getRange());
+        if (item.isRtsp()) result.setRtspRange(RtspMediaSource.formatClockRange(data.getStartTime(), data.getEndTime()));
         item.applyAuth(result);
         return result;
     }
