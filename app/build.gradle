@@ -86,6 +86,10 @@ android {
         disable 'ExpiredTargetSdkVersion'
     }
 
+    testOptions {
+        unitTests.includeAndroidResources = true
+    }
+
     compileOptions {
         coreLibraryDesugaringEnabled = true
         sourceCompatibility JavaVersion.VERSION_21
@@ -140,6 +144,10 @@ dependencies {
     annotationProcessor libs.eventbus.annotation.processor
     annotationProcessor libs.glide.compiler
     coreLibraryDesugaring libs.desugar
+    testImplementation libs.test.junit
+    testImplementation libs.test.mockito
+    testImplementation libs.test.mockwebserver
+    testImplementation libs.test.robolectric
 }
 
 if (file('test.gradle').isFile()) apply from: 'test.gradle'
