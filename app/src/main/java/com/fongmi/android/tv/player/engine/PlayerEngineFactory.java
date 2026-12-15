@@ -40,6 +40,7 @@ public final class PlayerEngineFactory {
     }
 
     public static boolean canPreload(PlayerEngine engine, PlaySpec spec) {
+        if (spec.getSabr() != null) return false;
         SourceType source = getSourceType(spec.getUri());
         if (source == SourceType.CMG) return false;
         return engine.getType() == (requiresExo(spec, source) ? EXO : resolve()) && engine.canReuseForPreload();
@@ -54,7 +55,7 @@ public final class PlayerEngineFactory {
     }
 
     static boolean requiresExo(PlaySpec spec) {
-        return requiresExo(spec, getSourceType(spec.getUri()));
+        return spec.getSabr() != null || requiresExo(spec, getSourceType(spec.getUri()));
     }
 
     private static boolean requiresExo(PlaySpec spec, SourceType source) {

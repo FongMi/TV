@@ -590,8 +590,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
-    public void resetPlaybackForError(String msg) {
-        PlaybackReset.afterError(player(), () -> mClock.setCallback(null));
+    public void resetPlaybackForError(String msg, boolean resetTracks) {
+        mClock.setCallback(null);
+        PlaybackReset.afterError(player(), resetTracks);
         showError(msg);
     }
 

@@ -19,11 +19,12 @@ class AbiApkPackaging {
         bdj: [packageName: 'com.fongmi.runtime.bdj', compatibilityId: 'libbluray-1.4.1-openjdk8-zero-v1', archive: 'assets/bdj/runtime.zip', label: 'BD-J', property: 'tvBdj'],
         mpv: [packageName: 'com.fongmi.runtime.mpv', compatibilityId: 'mpv-jni-ffmpeg-shared-v1', library: 'libplayer.so', label: 'mpv', property: 'tvMpv'],
         ocr: [packageName: 'com.fongmi.runtime.ocr', compatibilityId: 'subtitle-ocr-mlkit-v1', entryClass: 'com.fongmi.ocr.RuntimeEntry', library: 'libmlkit_google_ocr_pipeline.so', label: 'OCR', property: 'tvOcr'],
-        silero: [packageName: 'com.fongmi.runtime.silero', compatibilityId: 'speech-silero-v1', entryClass: 'com.fongmi.silero.RuntimeEntry', library: 'libonnxruntime4j_jni.so', label: 'Silero', property: 'tvSilero']
+        silero: [packageName: 'com.fongmi.runtime.silero', compatibilityId: 'speech-silero-v1', entryClass: 'com.fongmi.silero.RuntimeEntry', library: 'libonnxruntime4j_jni.so', label: 'Silero', property: 'tvSilero'],
+        newpipe: [packageName: 'com.fongmi.runtime.newpipe', compatibilityId: 'youtube-newpipe-v1', entryClass: 'com.fongmi.newpipe.RuntimeEntry', label: 'NewPipe', property: 'tvNewPipe']
     ].asImmutable()
 
     static boolean stagesRuntimeJni(String module) {
-        return !(module in ['python', 'nodejs', 'thunder', 'ocr', 'silero'])
+        return !(module in ['python', 'nodejs', 'thunder', 'ocr', 'silero', 'newpipe'])
     }
 
     static void configure(Project project, Object apkArtifact) {

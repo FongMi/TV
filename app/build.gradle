@@ -128,7 +128,6 @@ dependencies {
     implementation libs.materialdesigncolors
     implementation libs.jsoup
     implementation libs.nanohttpd
-    implementation libs.newpipeextractor
     implementation libs.permissionx
     implementation libs.protobuf.javalite
     implementation libs.simple.xml

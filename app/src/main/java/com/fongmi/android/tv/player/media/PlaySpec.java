@@ -14,6 +14,7 @@ import com.fongmi.android.tv.bean.Drm;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Timeshift;
+import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.setting.Setting;
 import com.github.catvod.utils.Auth;
@@ -41,6 +42,7 @@ public class PlaySpec {
     private final Drm drm;
     @Nullable private Drm timeshiftDrm;
     private Auth.Context auth;
+    private SabrSource sabr;
     private Timeshift timeshift;
     private String rtspRange;
     private long endingMs;
@@ -71,6 +73,7 @@ public class PlaySpec {
 
     public static PlaySpec from(Result result, String key, MediaMetadata metadata) {
         PlaySpec spec = new PlaySpec(key, result.getRealUrl(), result.getHeader(), result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
+        spec.sabr = result.getSabr();
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
         spec.rtspRange = result.getRtspRange();
@@ -118,6 +121,11 @@ public class PlaySpec {
 
     public void setUrl(String url) {
         this.url = url;
+        sabr = null;
+    }
+
+    public SabrSource getSabr() {
+        return sabr;
     }
 
     public Uri getUri() {
@@ -140,6 +148,7 @@ public class PlaySpec {
 
     public void applyTimeshiftSource(Result source) {
         url = source.getRealUrl();
+        sabr = source.getSabr();
         format = source.getFormat();
         headers = new HashMap<>(source.getHeader());
         timeshiftDrm = source.getDrm();
@@ -175,6 +184,7 @@ public class PlaySpec {
 
     @Nullable
     public String getFormat() {
+        if (sabr != null) return MimeTypes.APPLICATION_MPD;
         String mime = format == null ? "" : format.trim();
         return mime.isEmpty() || MimeTypes.APPLICATION_OCTET_STREAM.equalsIgnoreCase(mime) ? null : normalizeFormat(mime);
     }

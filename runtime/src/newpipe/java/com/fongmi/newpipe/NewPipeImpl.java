@@ -1,4 +1,4 @@
-package com.fongmi.android.tv.impl;
+package com.fongmi.newpipe;
 
 import androidx.annotation.NonNull;
 
@@ -16,17 +16,9 @@ import java.util.Map;
 import okhttp3.RequestBody;
 import okhttp3.ResponseBody;
 
-public final class NewPipeImpl extends Downloader {
+final class NewPipeImpl extends Downloader {
 
-    public static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
-
-    private static class Loader {
-        static volatile NewPipeImpl INSTANCE = new NewPipeImpl();
-    }
-
-    public static NewPipeImpl get() {
-        return Loader.INSTANCE;
-    }
+    private static final String USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0";
 
     @Override
     public Response execute(@NonNull Request request) throws IOException, ReCaptchaException {

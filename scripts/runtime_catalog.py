@@ -22,6 +22,7 @@ MODULES = {
     "mpv": ("mpv-jni-ffmpeg-shared-v1", "libplayer.so"),
     "ocr": ("subtitle-ocr-mlkit-v1", "libmlkit_google_ocr_pipeline.so"),
     "silero": ("speech-silero-v1", "libonnxruntime4j_jni.so"),
+    "newpipe": ("youtube-newpipe-v1", None),
 }
 LIBRARIES = {
     "python": ("libcrypto_python.so", "libssl_python.so", "libsqlite3_python.so", "libcrypto_chaquopy.so", "libssl_chaquopy.so", "libsqlite3_chaquopy.so", "libpython3.10.so", "libpython3.so", "libchaquopy_java.so"),
@@ -40,6 +41,7 @@ JAVA_ENTRIES = {
     "thunder": "com.xunlei.downloadlib.RuntimeEntry",
     "ocr": "com.fongmi.ocr.RuntimeEntry",
     "silero": "com.fongmi.silero.RuntimeEntry",
+    "newpipe": "com.fongmi.newpipe.RuntimeEntry",
 }
 OCR_ASSET_PREFIX = "assets/mlkit-google-ocr-models/"
 SILERO_ASSET_PREFIX = "assets/speech/"
@@ -149,6 +151,10 @@ def input_modules(directory):
 
 
 def read_payloads(file, metadata, module, abi):
+    if module == "newpipe":
+        if metadata.get("files") != [] or {"library", "archive", "size", "sha256"} & metadata.keys():
+            raise ValueError(f"{file.name}: invalid NewPipe payload metadata")
+        return []
     path = BDJ_ARCHIVE if module == "bdj" else f"lib/{abi}/{MODULES[module][1]}"
     primary = {"path": path, "size": metadata.get("size"), "sha256": metadata.get("sha256")}
     if metadata.get("archive" if module == "bdj" else "library") != path or module == "bdj" and "library" in metadata:
@@ -331,6 +337,8 @@ def verify_apk_payloads(file, apk, metadata, module, abi):
     if module in JAVA_ENTRIES:
         verify_java_runtime(file, apk, metadata, module)
     payloads = read_payloads(file, metadata, module, abi)
+    if module == "newpipe" and any(name.startswith("lib/") for name in apk.namelist()):
+        raise ValueError(f"{file.name}: unexpected NewPipe native library")
     if asset_prefix := EXACT_ASSET_PREFIXES.get(module):
         verify_packaged_payload_paths(file, apk, payloads, module, asset_prefix)
     for payload in payloads:
@@ -363,7 +371,7 @@ def read_manifest(file, module, abi, code, name, aapt2):
     if match is None or int(match[1]) <= 0:
         raise ValueError(f"{file.name}: invalid manifest minSdk")
     native = next((line for line in lines if line.startswith("native-code:")), "")
-    if re.findall(r"'([^']*)'", native) != ([] if module == "bdj" else [abi]):
+    if re.findall(r"'([^']*)'", native) != ([] if MODULES[module][1] is None else [abi]):
         raise ValueError(f"{file.name}: manifest native ABI mismatch")
     return int(match[1])
 
@@ -446,7 +454,7 @@ def publish(directory, output, aapt2="aapt2", url_base=DEFAULT_URL, base_catalog
     if url.scheme not in ("https", "http") or not url.netloc or url.query or url.fragment:
         raise ValueError("URL base must be an HTTP(S) directory without query or fragment")
     selected = input_modules(directory) if base_catalog is not None else MODULES
-    allow_missing = {"silero"} | ({"ocr"} if "ocr" in selected else set())
+    allow_missing = {"silero", "newpipe"} | ({"ocr"} if "ocr" in selected else set())
     catalog = read_catalog(base_catalog, allow_missing) if base_catalog is not None else {"schema": 1, "modules": []}
     modules = {module["id"]: module for module in catalog["modules"]}
     copies = []

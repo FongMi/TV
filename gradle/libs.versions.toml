@@ -64,7 +64,7 @@ material = "com.google.android.material:material:1.14.0"
 materialdesigncolors = "com.github.bassaer:materialdesigncolors:1.0.0"
 mockito = "org.mockito:mockito-core:5.25.0"
 nanohttpd = "org.nanohttpd:nanohttpd:2.3.1"
-newpipeextractor = "com.github.TeamNewPipe:NewPipeExtractor:v0.26.5"
+newpipeextractor = { module = "net.newpipe:extractor" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-dnsoverhttps = { group = "com.squareup.okhttp3", name = "okhttp-dnsoverhttps", version.ref = "okhttp" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
