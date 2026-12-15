@@ -23,8 +23,6 @@ import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.net.OkHttp;
-import com.github.catvod.utils.Path;
-import com.github.catvod.utils.Util;
 
 import java.io.IOException;
 
@@ -66,11 +64,13 @@ public class CastDialog extends DeviceDialog {
 
     public CastDialog history(History history) {
         String id = history.getVodId();
-        String fd = history.getVodId();
-        if (fd.startsWith("/")) fd = Server.get().getAddress() + "/file" + fd.replace(Path.rootPath(), "");
-        if (fd.startsWith("file")) fd = Server.get().getAddress() + "/" + fd.replace(Path.rootPath(), "").replace("://", "");
-        if (fd.contains("127.0.0.1")) fd = fd.replace("127.0.0.1", Util.getIp());
-        requireArguments().putString("history", history.toString().replace(id, fd));
+        String url = CastVideo.toRemoteUrl(id.startsWith("/") ? "file://" + id : id);
+        if (!id.equals(url)) {
+            history = history.copy();
+            history.setKey(history.getKey().replace(id, url));
+            if (id.equals(history.getEpisodeUrl())) history.setEpisodeUrl(url);
+        }
+        requireArguments().putString("history", history.toString());
         return this;
     }
 
@@ -95,7 +95,7 @@ public class CastDialog extends DeviceDialog {
 
     @Override
     protected boolean includeDlnaDevices() {
-        return true;
+        return video != null && video.supportsDlna();
     }
 
     @Override
