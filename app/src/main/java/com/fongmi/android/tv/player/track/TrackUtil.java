@@ -52,23 +52,11 @@ public class TrackUtil {
 
     @Nullable
     public static Track fromSelection(Tracks tracks, TrackSelectionOverride selection, int role) {
-        if (selection.trackIndices.size() != 1) return null;
-        int selectionIndex = selection.trackIndices.get(0);
-        int ordinal = 0;
-        for (Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != selection.getType()) continue;
-            for (int i = 0; i < group.length; i++) {
-                if (group.getMediaTrackGroup().equals(selection.mediaTrackGroup) && i == selectionIndex) return createSelectedTrack(group, i, ordinal, role);
-                ordinal++;
-            }
-        }
-        return null;
-    }
-
-    private static Track createSelectedTrack(Tracks.Group group, int index, int ordinal, int role) {
-        Format format = group.getTrackFormat(index);
+        int ordinal = TrackSelectionMatcher.getTrackOrdinal(tracks, selection);
+        if (ordinal == C.INDEX_UNSET) return null;
+        Format format = selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
         String name = format.label == null ? "" : format.label;
-        Track track = createTrack(group.getType(), name, format, ordinal);
+        Track track = createTrack(selection.getType(), name, format, ordinal);
         track.setRole(role);
         track.setSelected(true);
         return track;

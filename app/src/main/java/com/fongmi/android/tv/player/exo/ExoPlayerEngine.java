@@ -248,7 +248,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public List<DecoderMode> getSupportedDecoderModes(@C.TrackType int trackType) {
-        return getDecoderMode(trackType) == null ? List.of() : List.of(DecoderMode.values());
+        return androidx.media3.exoplayer.DecoderMode.getSupportedModes(trackType);
     }
 
     @Override
