@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.exo;
 
+import android.net.Uri;
+
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -8,9 +10,11 @@ import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MediaSegment;
 import androidx.media3.database.StandaloneDatabaseProvider;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.datasource.DataSpec;
 import androidx.media3.datasource.DefaultDataSource;
 import androidx.media3.datasource.HttpDataSource;
 import androidx.media3.datasource.ProgressiveIsoCache;
+import androidx.media3.datasource.ResolvingDataSource;
 import androidx.media3.datasource.cache.Cache;
 import androidx.media3.datasource.cache.LeastRecentlyUsedCacheEvictor;
 import androidx.media3.datasource.cache.SimpleCache;
@@ -29,8 +33,10 @@ import androidx.media3.extractor.mkv.MatroskaExtractor;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
+import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.setting.PreloadSetting;
+import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.Path;
@@ -49,6 +55,8 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
 
     private static StandaloneDatabaseProvider databaseProvider;
     private static Cache cache;
+    private static LeastRecentlyUsedCacheEvictor evictor;
+    private static long cacheLimit;
 
     private final DefaultMediaSourceFactory defaultMediaSourceFactory;
     private final LibassPlaybackSession libassPlaybackSession;
@@ -100,7 +108,12 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     private static DataSource.Factory createUpstreamDataSourceFactory(Map<String, String> headers, Call.Factory calls) {
         HttpDataSource.Factory factory = new OkHttpDataSource.Factory(calls);
         factory.setDefaultRequestProperties(headers == null ? Map.of() : headers);
-        return new DefaultDataSource.Factory(App.get(), factory);
+        return new ResolvingDataSource.Factory(new DefaultDataSource.Factory(App.get(), factory), ExoMediaSourceFactory::resolveProxy);
+    }
+
+    private static DataSpec resolveProxy(DataSpec dataSpec) {
+        Uri uri = UrlUtil.resolveProxy(dataSpec.uri);
+        return uri == dataSpec.uri ? dataSpec : dataSpec.withUri(uri);
     }
 
     public static DataSource.Factory createDataSourceFactory(Map<String, String> headers) {
@@ -126,7 +139,16 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     public static synchronized Cache getCache() {
         if (cache != null) return cache;
         File dir = Path.exoCache();
-        return cache = new SimpleCache(dir, new LeastRecentlyUsedCacheEvictor(getMaxCacheSize(dir)), getDatabaseProvider());
+        cacheLimit = PreloadSetting.getSizeBytes();
+        evictor = new LeastRecentlyUsedCacheEvictor(getMaxCacheSize(dir, cacheLimit));
+        return cache = new SimpleCache(dir, evictor, getDatabaseProvider());
+    }
+
+    static synchronized void updateCacheLimit() {
+        long limit = PreloadSetting.getSizeBytes();
+        if (cache == null || limit == cacheLimit) return;
+        evictor.setMaxBytes(getMaxCacheSize(Path.exoCache(), limit));
+        cacheLimit = limit;
     }
 
     private static StandaloneDatabaseProvider getDatabaseProvider() {
@@ -134,9 +156,8 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         return databaseProvider;
     }
 
-    private static long getMaxCacheSize(File dir) {
+    private static long getMaxCacheSize(File dir, long maxCacheBytes) {
         long availableBytes = Math.max(0, Path.available(dir));
-        long maxCacheBytes = PreloadSetting.getSizeBytes();
         if (availableBytes >= maxCacheBytes * 100 / CACHE_SPACE_PERCENT) return maxCacheBytes;
         long usedBytes = Path.size(dir);
         long storageBudget = (usedBytes + availableBytes) * CACHE_SPACE_PERCENT / 100;
@@ -170,7 +191,8 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         Map<String, String> headers = ExoUtil.extractHeaders(mediaItem);
         Auth.Context auth = ExoUtil.extractAuth(mediaItem);
         DataSource.Factory upstream = upstreamFactory == null ? createUpstreamDataSourceFactory(headers, auth) : upstreamFactory;
-        DataSource.Factory dataSourceFactory = ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache, PlaybackCacheKey.create(headers, auth));
+        DataSource.Factory cached = ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache, PlaybackCacheKey.create(headers, auth));
+        DataSource.Factory dataSourceFactory = segments.isEmpty() ? ContentTypeResolvingMediaSource.withManifestReuse(cached) : cached;
         return libassPlaybackSession.createMediaSource(mediaItem, dataSourceFactory, createDefaultExtractorsFactory(), subtitleTranscriptSession,
                 factory -> createConfiguredSource(factory, dataSourceFactory, mediaItem, segments));
     }
@@ -179,7 +201,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         boolean live = Integer.valueOf(MediaMetadata.MEDIA_TYPE_TV_CHANNEL).equals(mediaItem.mediaMetadata.mediaType);
         factory.setLoadErrorHandlingPolicy(loadErrorHandlingPolicy).setProgressiveLiveEnabled(live);
         if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
-        MediaSource.Factory resolving = new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
+        MediaSource.Factory resolving = new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory).setManifestMimeTypeHintProvider(PlaySpec::getManifestHint);
         return segments.isEmpty() ? resolving.createMediaSource(mediaItem) : ConcatenatingMediaSource2.createFromSegments(mediaItem, resolving, segments);
     }
 

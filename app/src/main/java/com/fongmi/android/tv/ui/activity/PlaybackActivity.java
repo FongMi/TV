@@ -50,6 +50,11 @@ import androidx.media3.ui.TimeBar;
 import androidx.media3.ui.danmaku.Danmaku;
 import androidx.media3.ui.danmaku.DanmakuConfig;
 import androidx.media3.ui.danmaku.DanmakuPlayerViewController;
+import androidx.media3.ui.danmaku.fetcher.BiliFetcher;
+import androidx.media3.ui.danmaku.fetcher.IQIYIFetcher;
+import androidx.media3.ui.danmaku.fetcher.MGTVFetcher;
+import androidx.media3.ui.danmaku.fetcher.QQFetcher;
+import androidx.media3.ui.danmaku.fetcher.YoukuFetcher;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
@@ -100,7 +105,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private final ActivityResultLauncher<Intent> subtitleExport = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onSubtitleExportResult);
     @Nullable private PendingSubtitleExport pendingSubtitleExport;
-    private final DanmakuPlayerViewController danmakuController = new DanmakuPlayerViewController();
+    private final DanmakuPlayerViewController danmakuController = new DanmakuPlayerViewController(List.of(BiliFetcher.INSTANCE, IQIYIFetcher.INSTANCE, MGTVFetcher.INSTANCE, QQFetcher.INSTANCE, YoukuFetcher.INSTANCE));
     private final LiveDanmaku liveDanmaku = new LiveDanmaku(danmakuController::post, this::onDanmakuState);
     private final List<ServiceReadyObserver<?>> serviceReadyObservers = new ArrayList<>();
     private final MutableLiveData<PlayerManager> playbackPlayerState = new MutableLiveData<>(null);
@@ -1014,7 +1019,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private void setDanmakuSource(@Nullable Uri uri) {
         boolean live = LiveDanmaku.isLive(uri);
         liveDanmaku.setDataSource(live && getPlayerView().getPlayer() != null ? uri : null);
-        danmakuController.setDataSource(live ? null : uri);
+        danmakuController.setDataSource(live ? null : UrlUtil.resolveProxy(uri));
     }
 
     private void onDanmakuState(String state, String msg) {

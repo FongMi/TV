@@ -15,6 +15,7 @@ import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Timeshift;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.setting.Setting;
+import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.UriUtil;
 import com.google.common.net.HttpHeaders;
@@ -23,9 +24,15 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class PlaySpec {
+
+    private static final List<String> MANIFEST_KEYS = List.of("format", "type", "ext", "output", "fmt", "manifest_type");
+    private static final Pattern LEGACY_MANIFEST_HINT = Pattern.compile("(?:^|&)[^&=]+=(m3u8|mpd)(?=-|&|$)");
 
     private Map<String, String> headers;
     private final List<Danmaku> danmakus;
@@ -40,6 +47,7 @@ public class PlaySpec {
     @Nullable private Drm timeshiftDrm;
     private Auth.Context auth;
     private Timeshift timeshift;
+    private String rtspRange;
     private long endingMs;
     private Float initialSpeed;
     private int isoEditionIndex = C.INDEX_UNSET;
@@ -70,6 +78,7 @@ public class PlaySpec {
         PlaySpec spec = new PlaySpec(key, result.getRealUrl(), result.getHeader(), result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
+        spec.rtspRange = result.getRtspRange();
         return spec;
     }
 
@@ -77,6 +86,7 @@ public class PlaySpec {
         PlaySpec spec = new PlaySpec(key, null, null, result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
+        spec.rtspRange = result.getRtspRange();
         return spec;
     }
 
@@ -124,6 +134,14 @@ public class PlaySpec {
         return auth;
     }
 
+    @Nullable
+    public String getRtspRange() {
+        String range = rtspRange == null && headers != null ? headers.get(MediaItem.RequestMetadata.EXTRA_RTSP_RANGE) : rtspRange;
+        if (range == null || range.isEmpty()) return null;
+        String scheme = UriUtil.scheme(url);
+        return "rtsp".equals(scheme) || "rtspt".equals(scheme) ? range : null;
+    }
+
     public Timeshift getTimeshift() {
         return timeshift;
     }
@@ -133,6 +151,7 @@ public class PlaySpec {
         format = source.getFormat();
         headers = new HashMap<>(source.getHeader());
         timeshiftDrm = source.getDrm();
+        rtspRange = source.getRtspRange();
     }
 
     public int getIsoEditionIndex() {
@@ -162,9 +181,39 @@ public class PlaySpec {
         headers.put(HttpHeaders.CACHE_CONTROL, "no-cache");
     }
 
+    @Nullable
     public String getFormat() {
-        if ((format == null || format.isEmpty()) && url != null && url.contains("/proxy/mpd/")) return MimeTypes.APPLICATION_MPD;
-        return format;
+        String mime = format == null ? "" : format.trim();
+        if (!mime.isEmpty() && !MimeTypes.APPLICATION_OCTET_STREAM.equalsIgnoreCase(mime)) return normalizeFormat(mime);
+        if (url == null) return null;
+        Uri uri = UrlUtil.resolveProxy(UriUtil.uri(url));
+        if (!uri.isHierarchical()) return null;
+        String path = uri.getPath();
+        return path != null && path.contains("/proxy/mpd/") ? MimeTypes.APPLICATION_MPD : null;
+    }
+
+    @Nullable
+    public static String getManifestHint(Uri uri) {
+        uri = UrlUtil.resolveProxy(uri);
+        if (!uri.isHierarchical()) return null;
+        String query = uri.getEncodedQuery();
+        if (query == null) return null;
+        for (String key : MANIFEST_KEYS) {
+            String hint = uri.getQueryParameter(key);
+            if (hint == null) continue;
+            String type = normalizeFormat(hint);
+            if (MimeTypes.APPLICATION_M3U8.equals(type) || MimeTypes.APPLICATION_MPD.equals(type)) return type;
+        }
+        Matcher matcher = LEGACY_MANIFEST_HINT.matcher(query);
+        return matcher.find() ? normalizeFormat(matcher.group(1)) : null;
+    }
+
+    private static String normalizeFormat(String format) {
+        return switch (format.toLowerCase(Locale.ROOT)) {
+            case "hls", "m3u8", "application/x-mpegurl", "application/vnd.apple.mpegurl", "audio/x-mpegurl", "audio/mpegurl" -> MimeTypes.APPLICATION_M3U8;
+            case "dash", "mpd", "application/dash+xml" -> MimeTypes.APPLICATION_MPD;
+            default -> format;
+        };
     }
 
     public void setFormat(String format) {

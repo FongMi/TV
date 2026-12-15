@@ -7,7 +7,7 @@ import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Site;
-import com.github.catvod.Proxy;
+import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.crawler.Spider;
 import com.github.catvod.crawler.SpiderNull;
 import com.github.catvod.utils.Crypto;
@@ -177,8 +177,8 @@ public class BaseLoader {
     }
 
     private Uri getProxyUri(String url) {
-        String prefix = Proxy.getUrl(true) + "?";
-        if (url.startsWith("proxy://")) url = prefix + url.substring(8);
+        String prefix = UrlUtil.getProxyPrefix();
+        url = UrlUtil.resolveProxy(url);
         return url.startsWith(prefix) ? Uri.parse(url) : null;
     }
 

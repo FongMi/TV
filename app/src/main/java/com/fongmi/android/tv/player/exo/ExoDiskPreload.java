@@ -6,6 +6,7 @@ import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.source.preload.DiskPreloadManager;
 
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
+import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.github.catvod.utils.Auth;
@@ -24,10 +25,11 @@ final class ExoDiskPreload {
     }
 
     void start(ExoPlayer player, MediaItem mediaItem) {
-        if (!PreloadSetting.isEnabled() || ConcatenatingUrl.matches(mediaItem.localConfiguration.uri.toString())) {
+        if (!PreloadSetting.isEnabled() || mediaItem.localConfiguration.tag instanceof MediaItemFactory.CmgTag || ConcatenatingUrl.matches(mediaItem.localConfiguration.uri.toString())) {
             release();
             return;
         }
+        ExoMediaSourceFactory.updateCacheLimit();
         Map<String, String> headers = ExoUtil.extractHeaders(mediaItem);
         Auth.Context auth = ExoUtil.extractAuth(mediaItem);
         if (manager == null || !headers.equals(this.headers) || auth != this.auth) {

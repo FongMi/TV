@@ -20,6 +20,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.player.media.PlaybackCacheKey;
+import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.player.subtitle.SubtitleFileContent;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
@@ -30,7 +31,6 @@ import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.SubtitleSetting;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.github.catvod.Proxy;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Path;
 import com.github.catvod.utils.RuntimeModule;
@@ -110,6 +110,7 @@ public final class MpvUtil {
     static MpvPlayer buildPlayer(Player.Listener listener, MpvPlayerConfig config) {
         MpvDecoderMode mode = MpvDecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_MPV, C.TRACK_TYPE_VIDEO));
         MpvPlayer player = new MpvPlayer.Builder(App.get()).setVideoDecoderMode(mode).setConfig(config).build();
+        player.setManifestMimeTypeHintProvider(PlaySpec::getManifestHint);
         player.setSubtitleContentLoader(new SubtitleFileContent());
         player.setTrackSelectionParameters(TrackUtil.buildSelectionParameters(player.getTrackSelectionParameters().buildUpon()));
         player.addListener(listener);
@@ -125,7 +126,11 @@ public final class MpvUtil {
         return ProgressiveIsoCache.withReadOnlyCache(new OkHttpDataSource.Factory(OkHttp.player()), cache, PlaybackCacheKey.create(null, null));
     }
 
-    static MpvPlayerConfig buildConfig(VideoOptions videoOptions) {
+    static int getPreloadSeconds() {
+        return PreloadSetting.isEnabled() ? PreloadSetting.getTimeSeconds() : 0;
+    }
+
+    static MpvPlayerConfig buildConfig(VideoOptions videoOptions, int preloadSeconds, String proxyUrl) {
         ExternalFont.Item font = SubtitleSetting.getFont();
         File cacheDir = Path.mpvCache();
         File defaultFontsDirectory = ExternalFont.getDirectory();
@@ -134,9 +139,9 @@ public final class MpvUtil {
         builder.setSecondarySubtitleAutoSelectionExclusion(subtitle -> SubtitleTranslation.isTranslated(subtitle.id));
         builder.setSubtitleLayoutDefaults(SUBTITLE_LAYOUT_OPTIONS, SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION, SUBTITLE_BOTTOM_MARGIN);
         addAndroidOptions(builder, cacheDir, videoOptions);
-        builder.setProxyUrl("http://127.0.0.1:" + Proxy.getPort() + "/proxy?");
+        builder.setProxyUrl(proxyUrl);
         builder.addTlsCaFileFromAsset(App.get(), ASSET_CA_FILE, Path.files(ASSET_CA_FILE)).addAndroidSubtitleOptions(App.get(), buildSubtitleOptions(font));
-        if (PreloadSetting.isEnabled()) builder.addDiskCacheOptions(cacheDir, PreloadSetting.getTimeSeconds());
+        if (preloadSeconds > 0) builder.addDiskCacheOptions(cacheDir, preloadSeconds);
         return builder.build();
     }
 

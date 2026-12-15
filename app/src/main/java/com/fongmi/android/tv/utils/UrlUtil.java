@@ -4,7 +4,10 @@ import android.content.ContentResolver;
 import android.net.Uri;
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
+
 import com.fongmi.android.tv.server.Server;
+import com.github.catvod.Proxy;
 import com.github.catvod.utils.Path;
 import com.github.catvod.utils.UriUtil;
 import com.google.common.net.HttpHeaders;
@@ -30,12 +33,25 @@ public class UrlUtil {
         return "file://" + path.substring(root.length() + 1);
     }
 
+    public static String getProxyPrefix() {
+        return Proxy.getUrl(true) + "?";
+    }
+
+    public static String resolveProxy(String url) {
+        return url.startsWith("proxy://") ? getProxyPrefix() + url.substring(8) : url;
+    }
+
+    @Nullable
+    public static Uri resolveProxy(@Nullable Uri uri) {
+        return uri != null && "proxy".equals(uri.getScheme()) ? Uri.parse(resolveProxy(uri.toString())) : uri;
+    }
+
     public static String convert(String url) {
         String scheme = UriUtil.scheme(url);
         String prefix = scheme + "://";
         return switch (scheme) {
             case "assets" -> url.replace(prefix, Server.get().getAddress("/"));
-            case "proxy" -> url.replace(prefix, Server.get().getAddress("/proxy?"));
+            case "proxy" -> resolveProxy(url);
             case "file" -> Server.get().getAddress("/file/") + Uri.encode(url.substring((prefix).length()), "/");
             default -> url;
         };
