@@ -34,7 +34,6 @@ import androidx.media3.extractor.mkv.MatroskaExtractor;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
-import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.utils.UrlUtil;
@@ -208,7 +207,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         LoadErrorHandlingPolicy policy = mediaItem.localConfiguration.tag instanceof SabrSource ? SabrDataSource.LOAD_POLICY : loadErrorHandlingPolicy;
         factory.setLoadErrorHandlingPolicy(policy).setProgressiveLiveEnabled(live);
         if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
-        MediaSource.Factory resolving = new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory).setManifestMimeTypeHintProvider(PlaySpec::getManifestHint);
+        MediaSource.Factory resolving = new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory);
         return segments.isEmpty() ? resolving.createMediaSource(mediaItem) : ConcatenatingMediaSource2.createFromSegments(mediaItem, resolving, segments);
     }
 
