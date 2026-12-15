@@ -24,7 +24,6 @@ dependencies {
     api libs.chaquopy
     compileOnly project(':catvod')
     coreLibraryDesugaring libs.desugar
-    testImplementation project(':catvod')
-    testImplementation libs.junit
-    testImplementation libs.mockito
 }
+
+if (file('test.gradle').isFile()) apply from: 'test.gradle'
