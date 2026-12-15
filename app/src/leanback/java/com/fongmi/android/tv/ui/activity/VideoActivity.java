@@ -138,6 +138,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private EpisodeListMetrics mEpisodeMetrics;
     private Runnable mEpisodeFocusRunnable;
     private BaseGridView mEpisodeFocusView;
+    private BaseGridView.OnLayoutCompletedListener mEpisodeFocusLayoutListener;
+    private OnChildViewHolderSelectedListener mEpisodeFocusSelectedListener;
+    private Flag mFocusFlag;
+    private Episode mFocusEpisode;
     private String mEpisodeMeasureEnvKey;
     private int mEpisodeAvailableWidth;
     private int mEpisodeMetricsVersion = -1;
@@ -406,6 +410,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         super.onNewIntent(intent);
         if (TextUtils.isEmpty(intent.getStringExtra("id")) || (isSameVideo(intent) && !intent.hasExtra("history") && TextUtils.isEmpty(intent.getStringExtra("playId")))) return;
         cancelPendingEpisodeFocus();
+        clearFullscreenEpisodeFocus();
         mInput.cancelSeek();
         externalPlaybackCompleted = false;
         saveHistory(true);
@@ -668,6 +673,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public void prepareSource(Vod item) {
         cancelPendingEpisodeFocus();
+        clearFullscreenEpisodeFocus();
         mInput.cancelSeek();
         ExternalPlayback.clearOptions(getIntent());
         getIntent().putExtra("key", item.getSiteKey());
@@ -833,6 +839,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public void renderEpisodeSelection(Episode item) {
         cancelPendingEpisodeFocus();
+        if (isFullscreen() && mFocusEpisode != null && item != null) {
+            mFocusFlag = getCurrentFlag();
+            mFocusEpisode = item;
+        }
         BaseGridView view = getEpisodeView();
         notifyItemChanged(view, mEpisodeAdapter);
         view.setSelectedPosition(mEpisodeAdapter.getPosition());
@@ -1134,45 +1144,94 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         else if (restoreSelection && !items.isEmpty()) active.setSelectedPosition(0);
     }
 
-    private void cancelPendingEpisodeFocus() {
-        mEpisodeFocusToken++;
-        if (mEpisodeFocusView != null && mEpisodeFocusRunnable != null) {
-            mEpisodeFocusView.removeCallbacks(mEpisodeFocusRunnable);
+    private void detachPendingEpisodeFocus() {
+        if (mEpisodeFocusView != null) {
+            if (mEpisodeFocusRunnable != null) mEpisodeFocusView.removeCallbacks(mEpisodeFocusRunnable);
+            if (mEpisodeFocusLayoutListener != null) mEpisodeFocusView.removeOnLayoutCompletedListener(mEpisodeFocusLayoutListener);
+            if (mEpisodeFocusSelectedListener != null) mEpisodeFocusView.removeOnChildViewHolderSelectedListener(mEpisodeFocusSelectedListener);
         }
         mEpisodeFocusView = null;
         mEpisodeFocusRunnable = null;
+        mEpisodeFocusLayoutListener = null;
+        mEpisodeFocusSelectedListener = null;
+    }
+
+    private void cancelPendingEpisodeFocus() {
+        mEpisodeFocusToken++;
+        detachPendingEpisodeFocus();
+    }
+
+    private void clearPendingEpisodeFocus(BaseGridView view, int token) {
+        if (mEpisodeFocusView == view && mEpisodeFocusToken == token) detachPendingEpisodeFocus();
+    }
+
+    private boolean canApplyPendingEpisodeFocus(BaseGridView view, boolean focusedSync, View expectedFocus, int position) {
+        View currentFocus = getCurrentFocus();
+        if (currentFocus == view) return true;
+        if (!focusedSync && currentFocus == expectedFocus) return true;
+        if (currentFocus == null || !isDescendantOf(currentFocus, view)) return false;
+        View focusedItem = view.findContainingItemView(currentFocus);
+        int focusedPosition = focusedItem != null ? view.getChildAdapterPosition(focusedItem) : RecyclerView.NO_POSITION;
+        if (focusedPosition == RecyclerView.NO_POSITION) return true;
+        if (focusedPosition == position) mFocus1 = focusedItem;
+        return false;
     }
 
     private void focusEpisodePosition(BaseGridView view, int position, Episode targetEpisode) {
         cancelPendingEpisodeFocus();
+        if (position < 0 || position >= mEpisodeAdapter.getItemCount()) return;
+        view.setSelectedPosition(position);
+        RecyclerView.ViewHolder ready = !view.hasPendingAdapterUpdates() ? view.findViewHolderForAdapterPosition(position) : null;
+        if (ready != null && ready.itemView.isAttachedToWindow() && ready.itemView.isShown()) {
+            mFocus1 = ready.itemView;
+            ready.itemView.requestFocus();
+            return;
+        }
         int token = mEpisodeFocusToken;
         int adapterVersion = mEpisodeAdapter.getVersion();
-        if (position >= 0 && position < mEpisodeAdapter.getItemCount()) view.setSelectedPosition(position);
         boolean focusedSync = view.requestFocus();
+        View expectedFocus = getCurrentFocus();
         Runnable restore = () -> {
-            if (mEpisodeFocusView == view && mEpisodeFocusToken == token) {
-                mEpisodeFocusView = null;
-                mEpisodeFocusRunnable = null;
+            if (token != mEpisodeFocusToken || adapterVersion != mEpisodeAdapter.getVersion()) {
+                clearPendingEpisodeFocus(view, token);
+                return;
             }
-            if (token != mEpisodeFocusToken || adapterVersion != mEpisodeAdapter.getVersion()) return;
-            if (isFinishing() || isDestroyed() || !isVisible(view) || view.getAdapter() != mEpisodeAdapter) return;
+            if (isFinishing() || isDestroyed() || isFullscreen() || !isVisible(view) || view.getAdapter() != mEpisodeAdapter) {
+                clearPendingEpisodeFocus(view, token);
+                return;
+            }
             List<Episode> currentItems = mEpisodeAdapter.getItems();
-            if (position < 0 || position >= currentItems.size() || currentItems.get(position) != targetEpisode) return;
-            if (view.getSelectedPosition() != position) return;
-            View currentFocus = getCurrentFocus();
-            if (currentFocus != null && currentFocus != view) {
-                if (!isDescendantOf(currentFocus, view)) return;
-                View focusedItem = view.findContainingItemView(currentFocus);
-                if (focusedItem != null && view.getChildAdapterPosition(focusedItem) != RecyclerView.NO_POSITION) return;
-            } else if (focusedSync && !view.hasFocus()) {
+            if (position < 0 || position >= currentItems.size() || currentItems.get(position) != targetEpisode) {
+                clearPendingEpisodeFocus(view, token);
+                return;
+            }
+            if (view.getSelectedPosition() != position) {
+                clearPendingEpisodeFocus(view, token);
+                return;
+            }
+            if (!canApplyPendingEpisodeFocus(view, focusedSync, expectedFocus, position)) {
+                clearPendingEpisodeFocus(view, token);
                 return;
             }
             RecyclerView.ViewHolder holder = view.findViewHolderForAdapterPosition(position);
-            if (holder != null) holder.itemView.requestFocus();
-            else view.requestFocus();
+            if (holder == null || !holder.itemView.isAttachedToWindow()) return;
+            clearPendingEpisodeFocus(view, token);
+            mFocus1 = holder.itemView;
+            holder.itemView.requestFocus();
+        };
+        BaseGridView.OnLayoutCompletedListener layoutListener = state -> restore.run();
+        OnChildViewHolderSelectedListener selectedListener = new OnChildViewHolderSelectedListener() {
+            @Override
+            public void onChildViewHolderSelectedAndPositioned(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int selectedPos, int subposition) {
+                if (selectedPos == position && child != null) restore.run();
+            }
         };
         mEpisodeFocusView = view;
         mEpisodeFocusRunnable = restore;
+        mEpisodeFocusLayoutListener = layoutListener;
+        mEpisodeFocusSelectedListener = selectedListener;
+        view.addOnLayoutCompletedListener(layoutListener);
+        view.addOnChildViewHolderSelectedListener(selectedListener);
         view.post(restore);
     }
 
@@ -1403,9 +1462,52 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return enter;
     }
 
+    private Flag getCurrentFlag() {
+        if (mFlagAdapter == null || mFlagAdapter.getItemCount() == 0) return null;
+        int position = mFlagAdapter.getPosition();
+        return position >= 0 && position < mFlagAdapter.getItemCount() ? mFlagAdapter.get(position) : null;
+    }
+
+    private void clearFullscreenEpisodeFocus() {
+        mFocusFlag = null;
+        mFocusEpisode = null;
+    }
+
+    private void captureFullscreenFocus() {
+        mFocus1 = getCurrentFocus();
+        clearFullscreenEpisodeFocus();
+        if (mFocus1 == null) return;
+        BaseGridView view = getEpisodeView();
+        if (!isDescendantOf(mFocus1, view)) return;
+        View itemView = view.findContainingItemView(mFocus1);
+        int position = itemView != null ? view.getChildAdapterPosition(itemView) : RecyclerView.NO_POSITION;
+        List<Episode> items = mEpisodeAdapter.getItems();
+        if (position < 0 || position >= items.size()) return;
+        mFocusFlag = getCurrentFlag();
+        mFocusEpisode = items.get(position);
+    }
+
+    private int findFocusEpisodePosition(List<Episode> items, Episode target) {
+        for (int i = 0; i < items.size(); i++) if (items.get(i) == target) return i;
+        for (int i = 0; i < items.size(); i++) if (Objects.equals(items.get(i), target)) return i;
+        return -1;
+    }
+
+    private boolean restoreFullscreenEpisodeFocus() {
+        if (mFocusEpisode == null) return false;
+        if (!Objects.equals(getCurrentFlag(), mFocusFlag)) return false;
+        BaseGridView view = getEpisodeView();
+        if (!isVisible(view) || view.getAdapter() != mEpisodeAdapter) return false;
+        List<Episode> items = mEpisodeAdapter.getItems();
+        int position = findFocusEpisodePosition(items, mFocusEpisode);
+        if (position < 0) return false;
+        focusEpisodePosition(view, position, items.get(position));
+        return true;
+    }
+
     private void enterFullscreen() {
         cancelPendingEpisodeFocus();
-        mFocus1 = getCurrentFocus();
+        captureFullscreenFocus();
         mBinding.video.requestFocus();
         mBinding.video.setForeground(null);
         mBinding.video.setLayoutParams(new RelativeLayout.LayoutParams(RelativeLayout.LayoutParams.MATCH_PARENT, RelativeLayout.LayoutParams.MATCH_PARENT));
@@ -1419,11 +1521,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         cancelPendingEpisodeFocus();
         mBinding.video.setForeground(ResUtil.getDrawable(R.drawable.selector_video));
         mBinding.video.setLayoutParams(mFrameParams);
-        getFocus1().requestFocus();
         mInput.setFullscreen(false);
         setFullscreen(false);
         mFocus2 = null;
         hideInfo();
+        boolean restored = restoreFullscreenEpisodeFocus();
+        clearFullscreenEpisodeFocus();
+        if (!restored) getFocus1().requestFocus();
     }
 
     private void onContent() {
@@ -2214,6 +2318,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     protected void onDestroy() {
         cancelPendingEpisodeFocus();
+        clearFullscreenEpisodeFocus();
         mBinding.scroll.removeCallbacks(mEpisodeRefreshRunnable);
         mEpisodeMeasureBinding = null;
         mEpisodeMetrics = null;
