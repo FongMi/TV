@@ -10,6 +10,7 @@ import androidx.media3.common.audio.AudioProcessor.AudioFormat;
 import androidx.media3.common.audio.Pcm16MonoConverter;
 import androidx.media3.common.audio.TimedPcmBuffer;
 import androidx.media3.common.util.TimestampConsumer;
+import androidx.media3.common.util.Util;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.utils.TranslationRetryAfter;
@@ -390,7 +391,7 @@ public final class RealtimeAudioTranslation {
         AudioClock clock = audioClock;
         long mediaDuration = chunk.endUs() - chunk.startUs();
         long frames = chunk.pcm().length / format.bytesPerFrame;
-        long sampleDuration = frames * C.MICROS_PER_SECOND / format.sampleRate;
+        long sampleDuration = Util.sampleCountToDurationUs(frames, format.sampleRate);
         long startUs = clock == null ? chunk.startUs() : clock.startUs();
         if (!isContinuous(clock, chunk) || Math.abs(mediaDuration - sampleDuration) > PCM_CLOCK_TOLERANCE_US) startUs = C.TIME_UNSET;
         audioClock = new AudioClock(startUs, chunk.endUs());
