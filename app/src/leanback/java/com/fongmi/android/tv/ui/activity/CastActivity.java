@@ -13,7 +13,7 @@ import android.view.View;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
-import androidx.media3.ui.PlayerSeekView;
+import com.fongmi.android.tv.ui.custom.PlayerSeekView;
 import androidx.media3.ui.PlayerView;
 import androidx.viewbinding.ViewBinding;
 
@@ -30,8 +30,6 @@ import com.fongmi.android.tv.service.DLNARendererService;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.custom.VodInput;
-import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
-import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Clock;
@@ -127,8 +125,6 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         mBinding.control.action.speed.setUpListener(this::onSpeedAdd);
         mBinding.control.action.speed.setDownListener(this::onSpeedSub);
         mBinding.control.action.reset.setOnClickListener(view -> onReset());
-        mBinding.control.action.player.setOnClickListener(view -> onPlayer());
-        mBinding.control.action.decoder.setOnClickListener(view -> onDecoder());
         mBinding.control.action.speed.setOnLongClickListener(view -> onSpeedLong());
         mBinding.video.setOnTouchListener((view, event) -> mInput.onTouchEvent(event));
     }
@@ -137,7 +133,6 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         setSeekNextFocusDown(R.id.reset);
         setScale(scale = PlayerSetting.getScale());
         setActionFocusBoundary(mBinding.control.action.getRoot());
-        PlayerEngineDialog.setText(mBinding.control.action.player);
     }
 
     private String getName() {
@@ -186,7 +181,6 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void setPlaybackMode() {
-        PlayerEngineDialog.setText(mBinding.control.action.player, player());
     }
 
     private void setScale(int scale) {
@@ -221,16 +215,6 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         if (player().isEmpty()) return;
         position = player().getPosition();
         start();
-    }
-
-    private void onPlayer() {
-        PlayerEngineDialog.show(this);
-        hideControl();
-    }
-
-    private void onDecoder() {
-        DecoderSettingDialog.create().show(this);
-        hideControl();
     }
 
     private void onTrack(View view) {
@@ -315,7 +299,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     private void setTrackVisible() {
         mBinding.control.action.text.setVisibility(player().haveTrack(C.TRACK_TYPE_TEXT) || player().isVod() ? View.VISIBLE : View.GONE);
-        mBinding.control.action.audio.setVisibility(player().haveTrack(C.TRACK_TYPE_AUDIO) || player().isAudioSubtitleTranslationEnabled() ? View.VISIBLE : View.GONE);
+        mBinding.control.action.audio.setVisibility(player().haveTrack(C.TRACK_TYPE_AUDIO) ? View.VISIBLE : View.GONE);
         mBinding.control.action.video.setVisibility(player().haveTrack(C.TRACK_TYPE_VIDEO) ? View.VISIBLE : View.GONE);
     }
 

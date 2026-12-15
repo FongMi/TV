@@ -2,8 +2,8 @@ package com.fongmi.android.tv.playback.vod;
 
 import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
-import androidx.media3.common.PlaybackRegionObserver;
-import androidx.media3.common.PlaybackRegionObserver.Region;
+import com.fongmi.android.tv.player.PlaybackRegionObserver;
+import com.fongmi.android.tv.player.PlaybackRegionObserver.Region;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.Clock;
 
@@ -241,7 +241,6 @@ public class VodPlaybackController {
         host.renderQuality(result, result.getUrl().isMulti());
         if (result.hasDesc()) host.renderDescription(result.getDesc());
         host.renderArtwork(VodPlaybackMedia.artwork(history, result));
-        host.loadDanmaku(result, history, episode);
     }
 
     private void applyPlaybackState(Result result, VodPlayRequest request) {

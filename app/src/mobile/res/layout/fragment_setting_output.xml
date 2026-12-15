@@ -30,6 +30,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/render"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
@@ -57,6 +58,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/dolbyVisionOutput"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
@@ -84,6 +86,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/audioPassThrough"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
@@ -138,6 +141,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/motion"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
@@ -165,6 +169,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/mpvGpuNext"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"
@@ -192,6 +197,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/mpvVulkan"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="16dp"

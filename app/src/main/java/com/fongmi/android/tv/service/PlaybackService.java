@@ -3,7 +3,6 @@ package com.fongmi.android.tv.service;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.media.session.MediaController;
-import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.IBinder;
@@ -14,10 +13,10 @@ import androidx.media3.common.C;
 import androidx.media3.common.ForwardingSimpleBasePlayer;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
-import androidx.media3.common.PlaybackCompletion;
+import com.fongmi.android.tv.player.PlaybackCompletion;
 import androidx.media3.common.PlaybackParameters;
 import androidx.media3.common.Player;
-import androidx.media3.common.SeekPosition;
+import com.fongmi.android.tv.player.SeekPosition;
 import androidx.media3.session.CommandButton;
 import androidx.media3.session.DefaultMediaNotificationProvider;
 import androidx.media3.session.LibraryResult;
@@ -29,12 +28,10 @@ import androidx.media3.session.SessionCommands;
 import androidx.media3.session.SessionError;
 import androidx.media3.session.SessionResult;
 import androidx.media3.session.SessionToken;
-import androidx.media3.ui.danmaku.DanmakuConfig;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.bean.Danmaku;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
@@ -244,12 +241,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     public boolean dispatchRemoteSubtitle(Sub sub) {
         if (!hasRemotePlayback() || player.isLive()) return false;
         player.setSub(sub);
-        return true;
-    }
-
-    public boolean dispatchRemoteDanmaku(Danmaku danmaku) {
-        if (!hasRemotePlayback() || player.isLive()) return false;
-        player.setDanmaku(danmaku);
         return true;
     }
 
@@ -758,16 +749,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     @Override
-    public void onPreloadError(Object tag) {
-        playerCallbacks.forEach(callback -> callback.onPreloadError(tag));
-    }
-
-    @Override
-    public void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {
-        playerCallbacks.forEach(callback -> callback.onPreloadTransition(tag, oldPositionMs, oldDurationMs));
-    }
-
-    @Override
     public void onPrepare() {
         if (binding != null && getBrowsePlayback() == null) browsePlayback = null;
         playerCallbacks.forEach(PlayerCallback::onPrepare);
@@ -810,26 +791,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     public void onPlayerRebuild(Player newPlayer) {
         sessionPlayer.replacePlayer(newPlayer);
         playerCallbacks.forEach(callback -> callback.onPlayerRebuild(newPlayer));
-    }
-
-    @Override
-    public void onDanmakuSourceChanged(@Nullable Uri uri) {
-        playerCallbacks.forEach(callback -> callback.onDanmakuSourceChanged(uri));
-    }
-
-    @Override
-    public void onDanmakuConfigChanged(DanmakuConfig config) {
-        playerCallbacks.forEach(callback -> callback.onDanmakuConfigChanged(config));
-    }
-
-    @Override
-    public void onDanmakuEnabledChanged(boolean enabled) {
-        playerCallbacks.forEach(callback -> callback.onDanmakuEnabledChanged(enabled));
-    }
-
-    @Override
-    public void onDanmakuSent(String text) {
-        playerCallbacks.forEach(callback -> callback.onDanmakuSent(text));
     }
 
     private final PlaybackCompletion browseCompletion = new PlaybackCompletion();
@@ -956,18 +917,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         }
 
         default void onPlayerRebuild(Player player) {
-        }
-
-        default void onDanmakuSourceChanged(@Nullable Uri uri) {
-        }
-
-        default void onDanmakuConfigChanged(DanmakuConfig config) {
-        }
-
-        default void onDanmakuEnabledChanged(boolean enabled) {
-        }
-
-        default void onDanmakuSent(String text) {
         }
     }
 

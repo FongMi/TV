@@ -3,7 +3,7 @@ package com.fongmi.android.tv.ui.custom;
 import android.content.Context;
 import android.view.KeyEvent;
 
-import androidx.media3.ui.SeekKeyDispatcher;
+import com.fongmi.android.tv.ui.custom.SeekKeyDispatcher;
 
 import com.fongmi.android.tv.Constant;
 

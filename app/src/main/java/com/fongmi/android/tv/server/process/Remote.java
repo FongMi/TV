@@ -49,7 +49,6 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -125,7 +124,7 @@ public class Remote implements Process {
             PlaybackService service = Server.get().getService();
             if (control && (service == null || !service.dispatchRemoteControl(type, position, speed))) return response(Status.CONFLICT, "Playback unavailable");
             if (media && (service == null || !mediaKey.equals(Crypto.md5(PlaybackSnapshot.capture(service.player()).url())))) return response(Status.CONFLICT, "Playback unavailable");
-            if (subtitle && !service.dispatchRemoteSubtitle(sub) || danmaku && !service.dispatchRemoteDanmaku(comments)) return response(Status.CONFLICT, "Playback unavailable");
+            if (danmaku || subtitle && !service.dispatchRemoteSubtitle(sub)) return response(Status.CONFLICT, "Playback unavailable");
             JsonObject body = playback(service, url.equals("/log/info"));
             if (url.equals("/log/info")) body = buildLogInfo(service, body);
             return response(Status.OK, body.toString());

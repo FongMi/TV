@@ -30,6 +30,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/engine"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:background="@drawable/shape_item"
@@ -56,6 +57,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/mpvConf"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -92,6 +94,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/preload"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -110,6 +113,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/danmaku"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
@@ -146,6 +150,7 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/translationService"
+            android:visibility="gone"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"

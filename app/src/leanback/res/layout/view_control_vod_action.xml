@@ -35,12 +35,14 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/player"
+            android:visibility="gone"
             style="@style/Control"
             android:layout_marginEnd="8dp"
             android:text="@string/play_exo" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/decoder"
+            android:visibility="gone"
             style="@style/Control"
             android:layout_marginEnd="8dp"
             android:text="@string/decoder_action" />
@@ -142,11 +144,6 @@
             android:nextFocusRight="@id/next"
             android:text="@string/play_ed" />
 
-        <com.fongmi.android.tv.ui.custom.PlaybackButtonsView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:nextFocusLeft="@id/ending"
-            android:nextFocusRight="@id/next" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 </com.fongmi.android.tv.ui.custom.CustomHorizontalScrollView>

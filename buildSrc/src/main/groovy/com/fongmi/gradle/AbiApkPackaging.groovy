@@ -34,28 +34,21 @@ class AbiApkPackaging {
         components.onVariants(components.selector().all()) { variant ->
             def device = variant.productFlavors.find { it.first == 'device' }?.second
             if (!device) throw new GradleException("Missing device flavor for ${variant.name}")
-            def abis = variant.outputs.collect { output -> configureOutput(variant, device, output) }
-            configureNativeLibraries(project, variant, abis)
+            variant.outputs.each { output -> configureOutput(variant, device, output) }
+            configureNativeLibraries(variant)
             if (variant.buildType == 'release') configureReleaseExport(project, variant, device, apkArtifact)
         }
     }
 
-    private static String configureOutput(def variant, String device, def output) {
+    private static void configureOutput(def variant, String device, def output) {
         def abi = output.filters.find { it.filterType.toString() == 'ABI' }?.identifier
         if (!ABI_FLAVORS.containsValue(abi)) throw new GradleException("Missing or unsupported ABI for ${variant.name}")
         output.outputFileName.set(hostFileName(device, abi, variant.buildType))
-        return abi
     }
 
-    private static void configureNativeLibraries(Project project, def variant, List<String> abis) {
+    private static void configureNativeLibraries(def variant) {
         variant.packaging.jniLibs.excludes.addAll((THUNDER_LIBRARIES + MPV_LIBRARIES + [RUNTIME_PROFILES.nodejs.library, RUNTIME_PROFILES.quickjs.library]).collect { "**/${it}".toString() })
         variant.packaging.jniLibs.keepDebugSymbols.add('**/libc++_shared.so')
-        def validation = project.tasks.register("verify${variant.name.capitalize()}MpvNative", VerifyMpvNativeTask) { task ->
-            task.mpvArchive.set(project.layout.projectDirectory.file('libs/lib-mpvplayer-release.aar'))
-            task.ffmpegArchive.set(project.layout.projectDirectory.file('libs/lib-decoder-ffmpeg-release.aar'))
-            task.abis.set(abis)
-        }
-        project.tasks.matching { it.name == "merge${variant.name.capitalize()}NativeLibs" }.configureEach { it.dependsOn(validation) }
     }
 
     private static void configureReleaseExport(Project project, def variant, String device, Object apkArtifact) {

@@ -5,9 +5,7 @@ import android.text.TextUtils;
 import android.util.Base64;
 
 import androidx.annotation.Nullable;
-import androidx.media3.common.C;
 import androidx.media3.common.MimeTypes;
-import androidx.media3.exoplayer.DecoderMode;
 import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 
 import com.fongmi.android.tv.R;
@@ -18,7 +16,6 @@ import com.fongmi.android.tv.bean.Url;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.exception.ExtractException;
 import com.fongmi.android.tv.setting.OutputSetting;
-import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.runtime.NewPipeRuntime;
 import com.github.catvod.runtime.NewPipeRuntime.Audio;
@@ -152,9 +149,8 @@ public class YouTube implements Source.Extractor {
     private Video selectVideo(Sabr sabr, int directHeight) throws MediaCodecUtil.DecoderQueryException {
         List<Video> candidates = sabr.videos().stream().filter(this::isSabrVideo).filter(video -> video.height() > directHeight).sorted(VIDEO_QUALITY).collect(Collectors.toList());
         if (candidates.isEmpty()) return null;
-        DecoderMode mode = DecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO));
         YouTubeFormats formats = new YouTubeFormats();
-        for (var video : candidates) if (formats.supportsSabr(video, mode)) return video;
+        for (var video : candidates) if (formats.supports(video)) return video;
         return null;
     }
 

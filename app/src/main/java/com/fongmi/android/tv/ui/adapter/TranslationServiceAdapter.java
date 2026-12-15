@@ -13,11 +13,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ItemTranslationServiceBinding;
-import com.fongmi.android.tv.player.audio.AudioTranslationService;
-import com.fongmi.android.tv.setting.AudioTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting;
-import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
-import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -43,18 +39,6 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
     @Nullable private final Consumer<TranslationServiceAdapter<?>> sort;
     @Nullable private T moving;
     private int originalPosition;
-
-    public static TranslationServiceAdapter<Service> subtitles(Consumer<Service> open, @Nullable Consumer<TranslationServiceAdapter<?>> sort) {
-        return new TranslationServiceAdapter<>(Service.class,
-                () -> SubtitleTranslationSetting.getOptions().stream().map(option -> new Option<>(option.service(), option.enabled(), option.isReady())).toList(),
-                service -> service.label, SubtitleTranslationSetting::usesConfiguredOrder, SubtitleTranslationSetting::putPriority, open, sort);
-    }
-
-    public static TranslationServiceAdapter<AudioTranslationService> audio(Consumer<AudioTranslationService> open, @Nullable Consumer<TranslationServiceAdapter<?>> sort) {
-        return new TranslationServiceAdapter<>(AudioTranslationService.class,
-                () -> AudioTranslationSetting.getOptions().stream().map(option -> new Option<>(option.service(), option.enabled(), option.isReady())).toList(),
-                service -> service.label, AudioTranslationSetting::usesConfiguredOrder, AudioTranslationSetting::putPriority, open, sort);
-    }
 
     public static TranslationServiceAdapter<SubtitleServiceSetting.Service> subtitleSources(Consumer<SubtitleServiceSetting.Service> open) {
         return new TranslationServiceAdapter<>(SubtitleServiceSetting.Service.class,

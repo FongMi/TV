@@ -7,7 +7,6 @@ import android.text.TextUtils;
 import androidx.media3.common.MediaMetadata;
 
 import com.fongmi.android.tv.App;
-import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.playback.vod.VodPlaybackHost;
 import com.fongmi.android.tv.playback.vod.VodPlaybackInfo;
 import com.fongmi.android.tv.player.PlaybackSnapshot;
@@ -75,20 +74,6 @@ final class NodePlayback {
         result.addProperty("duration", current.duration());
         SpiderDebug.log("NodeRuntime", "getPlayInfo title=%s, episode=%s, flag=%s", title, episodeName, pending.flag());
         return result.toString();
-    }
-
-    boolean pushDanmaku(String url) {
-        if (url.isEmpty()) return clearDanmaku();
-        App.post(() -> RefreshEvent.danmaku(url));
-        return true;
-    }
-
-    boolean clearDanmaku() {
-        PlaybackService service = Server.get().getService();
-        PlayerManager player = service == null ? null : service.player();
-        if (player == null) return false;
-        App.post(player::clearDanmaku);
-        return true;
     }
 
     private static PlaybackSnapshot getPlaybackSnapshot() {

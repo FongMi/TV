@@ -15,10 +15,7 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.HandlerCompat;
-import androidx.media3.exoplayer.iso.BdjRuntime;
-import androidx.media3.mpvplayer.MpvLibrary;
 
-import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.receiver.RuntimeReceiver;
 import com.fongmi.android.tv.ui.dialog.SpiderDialog;
 import com.fongmi.android.tv.utils.Notify;
@@ -30,7 +27,7 @@ import com.google.gson.Gson;
 
 import java.io.IOException;
 
-public class App extends Application implements Application.ActivityLifecycleCallbacks, BdjRuntime.Provider {
+public class App extends Application implements Application.ActivityLifecycleCallbacks {
 
     private static volatile App instance;
 
@@ -46,11 +43,6 @@ public class App extends Application implements Application.ActivityLifecycleCal
         gson = new Gson();
         time = System.currentTimeMillis();
         handler = HandlerCompat.createAsync(Looper.getMainLooper());
-    }
-
-    @Override
-    public String getBdjRuntimePackageName() {
-        return RuntimeModule.BDJ.getPackageName();
     }
 
     public static App get() {
@@ -108,7 +100,6 @@ public class App extends Application implements Application.ActivityLifecycleCal
     }
 
     private void initRuntime() {
-        MpvLibrary.setLibraryLoader(MpvUtil::loadRuntime);
         RuntimeModule.refresh();
         cleanRuntime();
         RuntimeReceiver.register(this);

@@ -7,11 +7,7 @@ import android.os.Build;
 import android.view.Display;
 
 import androidx.annotation.Nullable;
-import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
-import androidx.media3.decoder.ffmpeg.FfmpegLibrary;
-import androidx.media3.exoplayer.DecoderMode;
-import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -63,21 +59,6 @@ final class YouTubeFormats {
             if (type == Display.HdrCapabilities.HDR_TYPE_HDR10 && transfer == MediaFormat.COLOR_TRANSFER_ST2084) return true;
             if (type == Display.HdrCapabilities.HDR_TYPE_HLG && transfer == MediaFormat.COLOR_TRANSFER_HLG) return true;
         }
-        return false;
-    }
-
-    boolean supportsSabr(Video video, DecoderMode mode) throws MediaCodecUtil.DecoderQueryException {
-        if (mode == DecoderMode.AUTO && supports(video)) return true;
-        if (mode == DecoderMode.HARDWARE || mode == DecoderMode.SOFTWARE) return supportsPlatform(video, mode);
-        if (hdrLabel(video) != null) return false;
-        Format format = new Format.Builder().setSampleMimeType(MimeTypes.getMediaMimeType(video.track().codec())).setCodecs(video.track().codec()).setWidth(video.width()).setHeight(video.height()).build();
-        return FfmpegLibrary.supportsVideoOutput(format);
-    }
-
-    private boolean supportsPlatform(Video video, DecoderMode mode) throws MediaCodecUtil.DecoderQueryException {
-        MediaFormat format = platformFormat(video);
-        if (format == null) return false;
-        for (var decoder : MediaCodecUtil.getDecoderInfos(format.getString(MediaFormat.KEY_MIME), false, false)) if (DecoderMode.fromMediaCodecInfo(decoder) == mode && decoder.capabilities != null && decoder.capabilities.isFormatSupported(format)) return true;
         return false;
     }
 

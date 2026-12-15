@@ -60,7 +60,7 @@ public class LivePlaybackController {
         Channel channel = state.getChannel();
         if (channel == null || data == null) return false;
         if (data.isSelected()) return requestCatchup(data, startPositionMs);
-        if (!channel.hasCatchup() && !channel.isRtsp()) return false;
+        if (!channel.hasCatchup() || channel.isRtsp()) return false;
         host.renderEpgSelection(data);
         return requestCatchup(data, C.TIME_UNSET);
     }

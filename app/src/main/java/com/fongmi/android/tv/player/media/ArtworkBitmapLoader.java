@@ -10,7 +10,7 @@ import android.net.Uri;
 import androidx.annotation.NonNull;
 import androidx.media3.common.util.BitmapLoader;
 import androidx.media3.datasource.DataSourceBitmapLoader;
-import androidx.media3.datasource.okhttp.OkHttpBitmapLoader;
+import com.fongmi.android.tv.player.media.OkHttpBitmapLoader;
 import androidx.media3.session.MediaSession;
 
 import com.bumptech.glide.load.model.GlideUrl;

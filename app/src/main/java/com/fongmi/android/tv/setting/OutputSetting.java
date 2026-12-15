@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.setting;
 
-import androidx.media3.common.DolbyVisionOutputPolicy;
 
 import com.github.catvod.utils.Prefers;
 
@@ -16,15 +15,6 @@ public class OutputSetting {
     public static void putRender(int render) {
         Prefers.put("output_render", Math.clamp(render, RENDER_SURFACE, RENDER_TEXTURE));
         if (PlayerSetting.isExo() && isTunnel() && getRender() == RENDER_TEXTURE) putTunnel(false);
-    }
-
-    public static @DolbyVisionOutputPolicy.Mode int getDolbyVisionOutputPolicy() {
-        int mode = Prefers.getInt("output_dolby_vision_policy", DolbyVisionOutputPolicy.AUTO);
-        return mode >= DolbyVisionOutputPolicy.AUTO && mode <= DolbyVisionOutputPolicy.ASSUME_UNSUPPORTED ? mode : DolbyVisionOutputPolicy.AUTO;
-    }
-
-    public static void putDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int mode) {
-        Prefers.put("output_dolby_vision_policy", mode);
     }
 
     public static boolean isAudioPassThrough() {
@@ -45,7 +35,7 @@ public class OutputSetting {
     }
 
     public static boolean isTunnelingEnabled() {
-        return isTunnel() && getRender() == RENDER_SURFACE;
+        return isTunnel();
     }
 
     public static int getMotion() {

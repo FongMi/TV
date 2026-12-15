@@ -132,7 +132,7 @@ public class ControlDialog extends BaseBottomSheetDialog implements ParseAdapter
 
     public void setPlayer() {
         SliderUtil.setValue(binding.speed, player.getSpeed());
-        binding.player.setText(parent.control.action.player.getText());
+        binding.player.setVisibility(parent.control.action.player.getVisibility());
         binding.danmaku.setVisibility(parent.control.action.danmaku.getVisibility());
     }
 

@@ -2,7 +2,7 @@ package com.fongmi.android.tv.player.media;
 
 import android.net.Uri;
 
-import androidx.media3.common.MediaSegment;
+import com.fongmi.android.tv.player.media.MediaSegment;
 
 import java.util.ArrayList;
 import java.util.List;

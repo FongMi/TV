@@ -101,8 +101,7 @@ public final class NodeRuntime implements NodeRuntimeApi.Callback {
             return switch (action) {
                 case "toast" -> onToast(options);
                 case "getPlayInfo" -> playback.getPlayInfo();
-                case "danmuPush" -> playback.pushDanmaku(Json.safeString(options, "url")) ? SUCCESS_RESPONSE : FAILURE_RESPONSE;
-                case "clearDanmu" -> playback.clearDanmaku() ? SUCCESS_RESPONSE : FAILURE_RESPONSE;
+                case "danmuPush", "clearDanmu" -> FAILURE_RESPONSE;
                 case "openWeb", "openInternalWebview" -> WebActivity.openWeb(options.toString()) ? SUCCESS_RESPONSE : FAILURE_RESPONSE;
                 case "getCookie" -> cookie(options);
                 case "setCookie" -> WebViewCookies.set(Json.safeString(options, "url"), Json.safeString(options, "cookie")) ? SUCCESS_RESPONSE : FAILURE_RESPONSE;

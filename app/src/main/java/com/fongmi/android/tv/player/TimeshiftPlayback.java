@@ -3,7 +3,7 @@ package com.fongmi.android.tv.player;
 import androidx.annotation.NonNull;
 import androidx.media3.common.C;
 import androidx.media3.common.SimpleBasePlayer.State;
-import androidx.media3.common.TimeshiftSession;
+import com.fongmi.android.tv.player.TimeshiftSession;
 import androidx.media3.common.util.Clock;
 
 import com.fongmi.android.tv.bean.Result;

@@ -14,7 +14,6 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Timeshift;
 import com.fongmi.android.tv.player.extractor.SabrSource;
-import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.setting.Setting;
 import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.UriUtil;
@@ -34,7 +33,6 @@ public class PlaySpec {
     private MediaMetadata metadata;
     private List<Sub> subs;
     private final List<MediaItem.SubtitleConfiguration> translatedSubtitles = new ArrayList<>();
-    private final Map<TranslationKey, MediaItem.SubtitleConfiguration> subtitleTranslations = new HashMap<>();
     private String format;
     private String key;
     private String url;
@@ -43,7 +41,6 @@ public class PlaySpec {
     private Auth.Context auth;
     private SabrSource sabr;
     private Timeshift timeshift;
-    private String rtspRange;
     private long endingMs;
     private Float initialSpeed;
     private int isoEditionIndex = C.INDEX_UNSET;
@@ -75,7 +72,6 @@ public class PlaySpec {
         spec.sabr = result.getSabr();
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
-        spec.rtspRange = result.getRtspRange();
         return spec;
     }
 
@@ -83,7 +79,6 @@ public class PlaySpec {
         PlaySpec spec = new PlaySpec(key, null, null, result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
-        spec.rtspRange = result.getRtspRange();
         return spec;
     }
 
@@ -136,14 +131,6 @@ public class PlaySpec {
         return auth;
     }
 
-    @Nullable
-    public String getRtspRange() {
-        String range = rtspRange == null && headers != null ? headers.get(MediaItem.RequestMetadata.EXTRA_RTSP_RANGE) : rtspRange;
-        if (range == null || range.isEmpty()) return null;
-        String scheme = UriUtil.scheme(url);
-        return "rtsp".equals(scheme) || "rtspt".equals(scheme) ? range : null;
-    }
-
     public Timeshift getTimeshift() {
         return timeshift;
     }
@@ -154,7 +141,6 @@ public class PlaySpec {
         format = source.getFormat();
         headers = new HashMap<>(source.getHeader());
         timeshiftDrm = source.getDrm();
-        rtspRange = source.getRtspRange();
     }
 
     public int getIsoEditionIndex() {
@@ -188,7 +174,7 @@ public class PlaySpec {
     public String getFormat() {
         if (sabr != null) return MimeTypes.APPLICATION_MPD;
         String mime = format == null ? "" : format.trim();
-        return mime.isEmpty() || MimeTypes.APPLICATION_OCTET_STREAM.equalsIgnoreCase(mime) ? null : normalizeFormat(mime);
+        return mime.isEmpty() || "application/octet-stream".equalsIgnoreCase(mime) ? null : normalizeFormat(mime);
     }
 
     private static String normalizeFormat(String format) {
@@ -224,18 +210,6 @@ public class PlaySpec {
 
     public void addTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle) {
         translatedSubtitles.add(subtitle);
-    }
-
-    public void rememberSubtitleTranslation(SubtitleTranslation.Source source, String language, MediaItem.SubtitleConfiguration subtitle) {
-        subtitleTranslations.put(new TranslationKey(source, language), subtitle);
-    }
-
-    @Nullable
-    public MediaItem.SubtitleConfiguration getSubtitleTranslation(SubtitleTranslation.Source source, String language) {
-        return subtitleTranslations.get(new TranslationKey(source, language));
-    }
-
-    private record TranslationKey(SubtitleTranslation.Source source, String language) {
     }
 
     public List<Danmaku> getDanmakus() {

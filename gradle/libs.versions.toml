@@ -11,6 +11,7 @@ room = "2.8.5"
 glide = "5.0.10"
 greenrobot = "3.3.1"
 jupnp = "3.0.6"
+media3 = "1.11.1"
 mlkitTextRecognition = "16.0.1"
 okhttp = "5.5.1"
 
@@ -24,6 +25,16 @@ desugar = "com.android.tools:desugar_jdk_libs_nio:2.1.5"
 leanback = "androidx.leanback:leanback:1.2.0"
 lifecycle-service = "androidx.lifecycle:lifecycle-service:2.11.1"
 media = "androidx.media:media:1.8.0"
+media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
+media3-datasource-rtmp = { module = "androidx.media3:media3-datasource-rtmp", version.ref = "media3" }
+media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+media3-exoplayer-dash = { module = "androidx.media3:media3-exoplayer-dash", version.ref = "media3" }
+media3-exoplayer-hls = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "media3" }
+media3-exoplayer-rtsp = { module = "androidx.media3:media3-exoplayer-rtsp", version.ref = "media3" }
+media3-exoplayer-smoothstreaming = { module = "androidx.media3:media3-exoplayer-smoothstreaming", version.ref = "media3" }
+media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
+media3-transformer = { module = "androidx.media3:media3-transformer", version.ref = "media3" }
+media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 palette = "androidx.palette:palette:1.1.0"
 preference = "androidx.preference:preference:1.2.1"
 recyclerview = "androidx.recyclerview:recyclerview:1.4.0"
@@ -55,7 +66,6 @@ mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition"
 mlkit-text-recognition-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkitTextRecognition" }
 mlkit-text-recognition-japanese = { group = "com.google.mlkit", name = "text-recognition-japanese", version.ref = "mlkitTextRecognition" }
 mlkit-text-recognition-korean = { group = "com.google.mlkit", name = "text-recognition-korean", version.ref = "mlkitTextRecognition" }
-rtmp-client = "com.github.mcxinyu:LibRtmp-Client-for-Android:v3.2.0.m2"
 logger = "com.orhanobut:logger:2.2.0"
 lottie = "com.airbnb.android:lottie:6.7.1"
 material = "com.google.android.material:material:1.14.0"
@@ -85,4 +95,5 @@ chaquo-python = { id = "com.chaquo.python", version.ref = "python" }
 [bundles]
 glide = ["glide", "glide-annotations", "glide-avif-integration", "glide-okhttp3-integration"]
 jupnp = ["org-jupnp", "org-jupnp-android", "org-jupnp-support"]
+media3 = ["media3-datasource-okhttp", "media3-datasource-rtmp", "media3-exoplayer", "media3-exoplayer-dash", "media3-exoplayer-hls", "media3-exoplayer-rtsp", "media3-exoplayer-smoothstreaming", "media3-session", "media3-transformer", "media3-ui"]
 okhttp = ["okhttp", "okhttp-dnsoverhttps"]

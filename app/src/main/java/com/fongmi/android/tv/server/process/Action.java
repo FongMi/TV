@@ -57,7 +57,6 @@ public class Action implements Process {
             case "search" -> onSearch(params);
             case "setting" -> onSetting(params);
             case "control" -> onControl(params);
-            case "danmaku" -> onDanmaku(params);
         }
     }
 
@@ -101,7 +100,6 @@ public class Action implements Process {
             case "detail" -> RefreshEvent.detail();
             case "player" -> RefreshEvent.player();
             case "category" -> RefreshEvent.category();
-            case "danmaku" -> RefreshEvent.danmaku(path);
             case "subtitle" -> RefreshEvent.subtitle(path);
         }
         return Nano.ok();
@@ -120,13 +118,6 @@ public class Action implements Process {
             case "repeat" -> App.post(service::dispatchRepeat);
             case "replay" -> App.post(service::dispatchReplay);
         }
-    }
-
-    private void onDanmaku(Map<String, String> params) {
-        String text = params.get("text");
-        PlaybackService service = Server.get().getService();
-        if (service == null || TextUtils.isEmpty(text)) return;
-        App.post(() -> service.player().sendDanmaku(text));
     }
 
     private void onCast(Map<String, String> params) {

@@ -75,8 +75,8 @@ public final class PlaybackAction {
     }
 
     public static void setMediaOptions(PlayerManager player, View edition, View chapter) {
-        setVisible(edition, hasEdition(player));
-        setVisible(chapter, hasChapter(player));
+        setVisible(edition, false);
+        setVisible(chapter, false);
     }
 
     public static void setWebPlaybackMode(boolean active, View... nativeOnlyViews) {
@@ -97,23 +97,15 @@ public final class PlaybackAction {
     }
 
     private static boolean hasAudioTrack(PlayerManager player) {
-        return player != null && (player.haveTrack(C.TRACK_TYPE_AUDIO) || player.isAudioSubtitleTranslationEnabled() || player.getDecoderMode(C.TRACK_TYPE_AUDIO) != null);
+        return player != null && player.haveTrack(C.TRACK_TYPE_AUDIO);
     }
 
     private static boolean hasVideoTrack(PlayerManager player) {
-        return player != null && (player.haveTrack(C.TRACK_TYPE_VIDEO) || player.getDecoderMode(C.TRACK_TYPE_VIDEO) != null);
+        return player != null && player.haveTrack(C.TRACK_TYPE_VIDEO);
     }
 
     private static boolean hasSpeed(PlayerManager player) {
         return player != null && player.isVod();
-    }
-
-    private static boolean hasEdition(PlayerManager player) {
-        return player != null && player.haveEdition();
-    }
-
-    private static boolean hasChapter(PlayerManager player) {
-        return player != null && player.haveChapter();
     }
 
     private static void setVisible(View view, boolean visible) {

@@ -48,9 +48,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ui.activity.TranslationServicesActivity"
-            android:exported="false" />
 
         <activity
             android:name=".ui.activity.ExternalActivity"

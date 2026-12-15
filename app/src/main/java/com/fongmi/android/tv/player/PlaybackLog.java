@@ -8,7 +8,6 @@ import android.os.SystemClock;
 import androidx.annotation.Nullable;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
-import androidx.media3.common.DecoderMode;
 import androidx.media3.common.Format;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
@@ -17,7 +16,6 @@ import androidx.media3.exoplayer.audio.AudioSink;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.setting.OutputSetting;
-import com.fongmi.android.tv.setting.PlayerSetting;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -54,21 +52,15 @@ public final class PlaybackLog {
             body.addProperty("playbackId", manager.getPlaybackId());
             body.addProperty("playbackAttempt", manager.getPlaybackAttempt());
         }
-        body.add("engineRuntime", manager == null ? null : manager.getPlaybackLog());
         if (player == null) return;
-        DecoderMode audioMode = manager.getDecoderMode(C.TRACK_TYPE_AUDIO);
-        DecoderMode videoMode = manager.getDecoderMode(C.TRACK_TYPE_VIDEO);
         body.addProperty("playerId", Integer.toHexString(System.identityHashCode(player)));
-        body.addProperty("engine", manager.getEngine() == PlayerSetting.ENGINE_MPV ? "mpv" : "ExoPlayer");
+        body.addProperty("engine", "ExoPlayer");
         addUrl(body, manager.getUrl());
         if (player.isCommandAvailable(Player.COMMAND_GET_CURRENT_MEDIA_ITEM)) body.addProperty("positionMs", manager.getPosition());
         body.addProperty("playbackState", player.getPlaybackState());
         body.addProperty("playWhenReady", player.getPlayWhenReady());
-        body.addProperty("audioSessionId", player.getAudioSessionId());
         body.addProperty("tunnelingSettingEnabled", OutputSetting.isTunnelingEnabled());
         body.addProperty("passthroughAllowed", OutputSetting.isAudioPassThrough());
-        body.addProperty("audioDecoderMode", audioMode == null ? null : audioMode.name());
-        body.addProperty("videoDecoderMode", videoMode == null ? null : videoMode.name());
         addAudioAttributes(body, player);
         body.add("selectedTracks", selectedTracks(player));
     }

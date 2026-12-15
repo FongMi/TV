@@ -104,12 +104,13 @@ androidComponents.onVariants(androidComponents.selector().withBuildType('release
 AbiApkPackaging.configure(project, SingleArtifact.APK.INSTANCE)
 
 dependencies {
-    implementation fileTree(dir: "libs", include: ["*.aar"])
+    implementation files('libs/hook-release.aar', 'libs/tvbus-release.aar')
     implementation project(':catvod')
     implementation libs.appcompat
     implementation libs.concurrent.futures
     implementation libs.lifecycle.service
     implementation libs.media
+    implementation libs.bundles.media3
     implementation libs.palette
     implementation libs.recyclerview
     implementation libs.room.runtime
@@ -122,7 +123,6 @@ dependencies {
     implementation libs.customactivityoncrash
     implementation libs.eventbus
     implementation libs.flexbox
-    implementation libs.rtmp.client
     implementation libs.lottie
     implementation libs.material
     implementation libs.materialdesigncolors
