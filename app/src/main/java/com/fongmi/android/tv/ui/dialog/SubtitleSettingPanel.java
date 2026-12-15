@@ -10,6 +10,7 @@ import android.view.View;
 import androidx.annotation.Nullable;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
+import androidx.media3.common.util.TrackSelectionMatcher;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
@@ -346,7 +347,10 @@ final class SubtitleSettingPanel implements Player.Listener {
     private List<SecondaryTrackOption> buildSecondaryTrackOptions(List<TrackSelectionOverride> candidates) {
         List<SecondaryTrackOption> options = new ArrayList<>(candidates.size());
         DefaultTrackNameProvider provider = new DefaultTrackNameProvider(binding.getRoot().getResources());
-        for (TrackSelectionOverride selection : candidates) options.add(new SecondaryTrackOption(selection, provider.getTrackName(getFormat(selection))));
+        for (TrackSelectionOverride selection : candidates) {
+            Format format = TrackSelectionMatcher.getFormat(selection);
+            if (format != null) options.add(new SecondaryTrackOption(selection, provider.getTrackName(format)));
+        }
         return options;
     }
 
@@ -472,23 +476,18 @@ final class SubtitleSettingPanel implements Player.Listener {
     }
 
     static boolean canApplyTextStyle(SubtitleSelectionState state) {
-        return (state.primarySelection == null && state.activeSecondarySelection == null) || (state.primarySelection != null && !isImageSubtitle(state.primarySelection)) || (state.activeSecondarySelection != null && !isImageSubtitle(state.activeSecondarySelection));
+        Format primary = TrackSelectionMatcher.getFormat(state.primarySelection);
+        Format secondary = TrackSelectionMatcher.getFormat(state.activeSecondarySelection);
+        if (primary == null && secondary == null) return true;
+        return (primary != null && !isImageSubtitle(primary)) || (secondary != null && !isImageSubtitle(secondary));
     }
 
     static boolean hasImageSubtitles(SubtitleSelectionState state) {
-        return isImageSubtitle(state.primarySelection) || isImageSubtitle(state.activeSecondarySelection);
+        return isImageSubtitle(TrackSelectionMatcher.getFormat(state.primarySelection)) || isImageSubtitle(TrackSelectionMatcher.getFormat(state.activeSecondarySelection));
     }
 
-    private static boolean isImageSubtitle(@Nullable TrackSelectionOverride selection) {
-        return selection != null && isImageSubtitle(getFormat(selection).sampleMimeType);
-    }
-
-    private static boolean isImageSubtitle(@Nullable String mimeType) {
-        return MimeTypes.APPLICATION_PGS.equals(mimeType) || MimeTypes.APPLICATION_VOBSUB.equals(mimeType) || MimeTypes.APPLICATION_DVBSUBS.equals(mimeType);
-    }
-
-    private static Format getFormat(TrackSelectionOverride selection) {
-        return selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
+    private static boolean isImageSubtitle(@Nullable Format format) {
+        return format != null && MimeTypes.isBitmapSubtitle(MimeTypes.getSubtitleSourceMimeType(format));
     }
 
     private int chipForStyle(int style) {

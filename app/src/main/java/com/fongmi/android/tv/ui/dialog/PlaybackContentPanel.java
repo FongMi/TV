@@ -17,6 +17,7 @@ import androidx.media3.common.Format;
 import androidx.media3.common.Player;
 import androidx.media3.common.Timeline;
 import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.util.TrackSelectionMatcher;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
@@ -508,17 +509,12 @@ final class PlaybackContentPanel implements PlaybackContentAdapter.OnClickListen
     }
 
     private static boolean canRetry(PlayerManager player, @Nullable TrackSelectionOverride selection) {
-        Format format = getFormat(selection);
+        Format format = TrackSelectionMatcher.getFormat(selection);
         return format != null && player.canRetrySubtitleContent(format);
     }
 
     private static void retry(PlayerManager player, @Nullable TrackSelectionOverride selection) {
-        Format format = getFormat(selection);
+        Format format = TrackSelectionMatcher.getFormat(selection);
         if (format != null && player.canRetrySubtitleContent(format)) player.retrySubtitleContent(format);
-    }
-
-    @Nullable
-    private static Format getFormat(@Nullable TrackSelectionOverride selection) {
-        return selection == null || selection.trackIndices.size() != 1 ? null : selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
     }
 }

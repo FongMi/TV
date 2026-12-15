@@ -11,6 +11,11 @@ import java.util.Locale;
 
 public final class LangUtil {
 
+    private static final int SCORE_EXACT = 4;
+    private static final int SCORE_SUBTAG = 3;
+    private static final int SCORE_PRIMARY = 2;
+    private static final int SCORE_RELATED = 1;
+
     public static String getDeviceTranslationLanguage(Context context, List<String> supportedLanguages) {
         LocaleListCompat locales = LocaleManagerCompat.getSystemLocales(context);
         for (int i = 0; i < locales.size(); i++) {
@@ -37,12 +42,21 @@ public final class LangUtil {
         String candidate = normalize(language);
         if (candidate.isEmpty()) return 0;
         String preferred = normalize(locale.toLanguageTag());
-        if (candidate.equals(preferred)) return 4;
+        if (candidate.equals(preferred)) return SCORE_EXACT;
         Locale track = Locale.forLanguageTag(candidate);
-        if (!locale.getLanguage().equals(track.getLanguage())) return 0;
-        if (!"zh".equals(locale.getLanguage())) return preferred.startsWith(candidate + "-") || candidate.startsWith(preferred + "-") ? 3 : 2;
-        if ("zh".equals(candidate)) return 2;
-        return isTraditionalChinese(locale) == isTraditionalChinese(track) ? 3 : 1;
+        String preferredLanguage = locale.getLanguage();
+        if (!preferredLanguage.equals(track.getLanguage())) return 0;
+        if ("zh".equals(preferredLanguage)) return getChineseScore(locale, track, candidate);
+        return isTagPrefix(preferred, candidate) || isTagPrefix(candidate, preferred) ? SCORE_SUBTAG : SCORE_PRIMARY;
+    }
+
+    private static int getChineseScore(Locale locale, Locale track, String candidate) {
+        if ("zh".equals(candidate)) return SCORE_PRIMARY;
+        return isTraditionalChinese(locale) == isTraditionalChinese(track) ? SCORE_SUBTAG : SCORE_RELATED;
+    }
+
+    private static boolean isTagPrefix(String tag, String prefix) {
+        return tag.startsWith(prefix + "-");
     }
 
     private static boolean isTraditionalChinese(Locale locale) {

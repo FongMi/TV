@@ -7,6 +7,7 @@ import androidx.media3.common.SeekPosition;
 import androidx.media3.common.VideoTransform;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.util.TrackSelectionUtil;
+import androidx.media3.common.util.Util;
 import androidx.media3.ui.PlayerView;
 
 import com.fongmi.android.tv.player.PlayerManager;
@@ -133,9 +134,10 @@ public final class ExoCommand {
         if (parsed.mode.equals("add") || parsed.values != null) currentOffsetMs = subtitle ? subtitles.primaryMs : manager.getAudioOffsetMs();
         double offset = parsed.values == null ? currentOffsetMs + parsed.number * 1000
                 : propertyValue(parsed, currentOffsetMs / 1000.0) * 1000;
-        if (!isMillis(offset)) return Result.UNAVAILABLE;
-        if (subtitle) manager.setSubtitleOffsets(new SubtitleOffsets(Math.round(offset), subtitles.secondaryMs));
-        else manager.setAudioOffsetMs(Math.round(offset));
+        if (!isPlaybackOffset(offset)) return Result.UNAVAILABLE;
+        long offsetMs = Math.round(offset);
+        if (subtitle) manager.setSubtitleOffsets(new SubtitleOffsets(offsetMs, subtitles.secondaryMs));
+        else manager.setAudioOffsetMs(offsetMs);
         return Result.APPLIED;
     }
 
@@ -155,8 +157,8 @@ public final class ExoCommand {
         return SeekPosition.resolveMs(currentPositionMs, durationMs, mode, value);
     }
 
-    private static boolean isMillis(double milliseconds) {
-        return Double.isFinite(milliseconds) && milliseconds > Long.MIN_VALUE && milliseconds < Long.MAX_VALUE;
+    private static boolean isPlaybackOffset(double milliseconds) {
+        return Double.isFinite(milliseconds) && Util.isValidPlaybackOffsetMs(Math.round(milliseconds));
     }
 
     static float videoScale(String commandText, float current) {
@@ -267,7 +269,7 @@ public final class ExoCommand {
         if (isVideoScale(property) && ((float) value <= 0 || value > VideoTransform.MAX_SCALE)) return null;
         if (property.equals("speed") && ((float) value < SpeedSetting.MIN || (float) value > SpeedSetting.MAX)) return null;
         if (property.equals("volume") && (value < 0 || value > 100)) return null;
-        if ((property.equals("sub-delay") || property.equals("audio-delay")) && !isMillis(value * 1000)) return null;
+        if ((property.equals("sub-delay") || property.equals("audio-delay")) && !isPlaybackOffset(value * 1000)) return null;
         return parsed;
     }
 

@@ -28,11 +28,12 @@ import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Clock;
+import androidx.media3.common.util.PlaybackRequestHeaders;
+import androidx.media3.common.util.TrackSelectionMatcher;
 import androidx.media3.common.util.TrackSelectionRestorer;
 import androidx.media3.common.util.TrackSelectionUtil;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.datasource.DataSource;
-import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
 import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
 import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
@@ -64,7 +65,6 @@ import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
 import com.fongmi.android.tv.player.exo.ExoCommand;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
 import com.fongmi.android.tv.player.exo.ExoPlayerEngine;
-import com.fongmi.android.tv.player.exo.ExoUtil;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
@@ -90,6 +90,7 @@ import com.fongmi.android.tv.ui.custom.LiveSubtitleOverlay;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
+import com.fongmi.android.tv.utils.UrlUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.runtime.OcrRuntime;
 import com.github.catvod.utils.RuntimeModule;
@@ -632,12 +633,12 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void addSubtitleTranslationTrack(List<SubtitleTranslationTrack> tracks, List<MediaItem.SubtitleConfiguration> sources, List<MediaItem.SubtitleConfiguration> translated, @Nullable TrackSelectionOverride selection, boolean secondary, boolean canAddTrack) {
-        if (selection == null || selection.trackIndices.size() != 1) return;
+        Format format = TrackSelectionMatcher.getFormat(selection);
+        if (format == null) return;
         SubtitleTrackInfo info = engine.getSubtitleTrackInfo(selection);
         if (info == null) return;
         Uri sidecar = info.externalUri;
         if (sidecar != null && translated.stream().anyMatch(source -> source.uri.equals(sidecar))) return;
-        Format format = selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
         if (canAddTrack && sidecar != null) addSelectedLocalSubtitle(sources, sidecar, format);
         SubtitleTranslation.EmbeddedSource embedded = canAddTrack && info.embeddedMimeType != null ? new SubtitleTranslation.EmbeddedSource(info.matroskaTrackNumber, info.embeddedMimeType) : null;
         boolean wholeSidecar = sidecar != null && sources.stream().anyMatch(source -> source.uri.equals(sidecar));
@@ -719,8 +720,9 @@ public class PlayerManager implements ParseCallback {
     }
 
     private boolean isTranslatedSelection(@Nullable TrackSelectionOverride selection) {
-        if (selection == null || selection.trackIndices.size() != 1 || spec == null || engine == null || spec.getTranslatedSubtitles().isEmpty()) return false;
-        Format format = selection.mediaTrackGroup.getFormat(selection.trackIndices.get(0));
+        if (spec == null || engine == null || spec.getTranslatedSubtitles().isEmpty()) return false;
+        Format format = TrackSelectionMatcher.getFormat(selection);
+        if (format == null) return false;
         if (SubtitleTranslation.isTranslated(format.id)) return true;
         Uri uri = engine.getExternalSubtitleUri(selection);
         return uri != null && spec.getTranslatedSubtitles().stream().anyMatch(subtitle -> subtitle.uri.equals(uri));
@@ -832,8 +834,8 @@ public class PlayerManager implements ParseCallback {
     private TrackSelectionOverride getPrefetchAudioTrack(@Nullable Player source) {
         if (source == null || spec == null || (source == player && timeshift.isActive())) return null;
         MediaItem item = source.getCurrentMediaItem();
-        if (item == null || item.localConfiguration == null || ConcatenatingUrl.matches(item.localConfiguration.uri.toString()) || !HlsPlaybackTimeline.canRead(source, item)) return null;
-        return AudioClipReader.getPlaybackAudioTrack(source, item);
+        if (item == null || !MediaItemFactory.canReadIndependently(item)) return null;
+        return AudioClipReader.getPlaybackAudioTrack(source, item, UrlUtil::resolveProxy);
     }
 
     @Nullable
@@ -1086,15 +1088,13 @@ public class PlayerManager implements ParseCallback {
     public boolean startLiveSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, String language) {
         if (!track.live() || track.isLiveBitmap() || !scope.tracks().contains(track) || !isCurrentLiveTranslationTrack(scope, track)) return false;
         LiveTextTranslation source = new LiveTextTranslation(track.selection());
-        return liveSubtitleTranslation.start(language, () -> isCurrentLiveTranslationTrack(scope, track), source::getText,
-                source::remainingCueMs, source::currentDialogue, liveSubtitleOverlay::show, source::start, source::stop);
+        return liveSubtitleTranslation.start(language, () -> isCurrentLiveTranslationTrack(scope, track), source::getText, source::remainingCueMs, source::currentDialogue, liveSubtitleOverlay::show, source::start, source::stop);
     }
 
     public boolean startLiveBitmapSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTrack track, OcrRuntime.Model model, String language) {
         if (!track.isLiveBitmap() || !scope.tracks().contains(track) || !isCurrentLiveTranslationTrack(scope, track)) return false;
         LiveBitmapTranslation source = new LiveBitmapTranslation(track, model);
-        boolean started = liveSubtitleTranslation.start(language, () -> isCurrentTranslationTrack(scope, track), source::getText,
-                source::show, source::start, source::stop);
+        boolean started = liveSubtitleTranslation.start(language, () -> isCurrentTranslationTrack(scope, track), source::getText, source::show, source::start, source::stop);
         if (!started) source.ocr.close();
         return started;
     }
@@ -1253,14 +1253,8 @@ public class PlayerManager implements ParseCallback {
     @Nullable
     private Track findTranslatedSubtitle(MediaItem.SubtitleConfiguration subtitle, int role) {
         Tracks tracks = player.getCurrentTracks();
-        for (Tracks.Group group : tracks.getGroups()) {
-            if (group.getType() != C.TRACK_TYPE_TEXT) continue;
-            for (int i = 0; i < group.length; i++) {
-                TrackSelectionOverride selection = new TrackSelectionOverride(group.getMediaTrackGroup(), i);
-                if (subtitle.uri.equals(engine.getExternalSubtitleUri(selection))) return TrackUtil.fromSelection(tracks, selection, role);
-            }
-        }
-        return null;
+        TrackSelectionOverride selection = TrackSelectionMatcher.findExternalSubtitle(tracks, subtitle.uri, engine::getExternalSubtitleUri);
+        return selection == null ? null : TrackUtil.fromSelection(tracks, selection, role);
     }
 
     public void startWholeSubtitleTranslation(SubtitleTranslationScope scope, SubtitleTranslationTarget target, @Nullable OcrRuntime.Model model, String language, String label) {
@@ -1365,14 +1359,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
-        if (engine == null) return;
-        if (spec != null && !spec.getTranslatedSubtitles().isEmpty()) rememberOriginalSubtitles();
-        SubtitleSelectionState state = getSubtitleSelectionState();
-        TrackSelectionOverride previous = state.requestedSecondarySelection == null ? state.activeSecondarySelection : state.requestedSecondarySelection;
-        clearPendingTrackRestore(C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
-        if (!Objects.equals(previous, selection)) invalidateSubtitleTranslationSelection();
-        engine.setSecondarySubtitleSelection(selection);
-        updateSubtitleOutputVisibility();
+        if (!applySecondarySubtitle(selection, false)) return;
         if (selection == null) {
             Track.delete(getKey(), C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
             return;
@@ -1425,39 +1412,50 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void setTrack(Track track) {
-        if (track.getType() == C.TRACK_TYPE_TEXT) {
-            if (spec != null && !spec.getTranslatedSubtitles().isEmpty()) rememberOriginalSubtitles();
-            invalidateSubtitleTranslationSelection();
-        }
         if (track.isSecondary()) setSecondaryTrack(track);
         else setPrimaryTrack(track);
-        if (track.getType() == C.TRACK_TYPE_TEXT) updateSubtitleOutputVisibility();
     }
 
     private void setSecondaryTrack(Track track) {
         TrackSelectionOverride selection = track.isSelected() ? TrackUtil.findSelection(player, track) : null;
         if (track.isSelected() && selection == null) return;
-        clearPendingTrackRestore(track.getType(), track.getRole());
-        engine.restoreSecondarySubtitleSelection(selection);
-        track.key(getKey()).save();
+        if (applySecondarySubtitle(selection, true)) track.key(getKey()).save();
+    }
+
+    private boolean applySecondarySubtitle(@Nullable TrackSelectionOverride selection, boolean restore) {
+        if (engine == null) return false;
+        SubtitleSelectionState state = getSubtitleSelectionState();
+        if (selection != null && !state.secondaryCandidates.contains(selection)) return false;
+        if (spec != null && !spec.getTranslatedSubtitles().isEmpty()) rememberOriginalSubtitles();
+        PlayerEngine current = engine;
+        PlaySpec source = spec;
+        long attempt = playbackAttempt;
+        if (restore) current.restoreSecondarySubtitleSelection(selection);
+        else current.setSecondarySubtitleSelection(selection);
+        if (current != engine || source != spec || attempt != playbackAttempt || !isSecondaryRequested(selection)) return false;
+        clearPendingTrackRestore(C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
+        TrackSelectionOverride previous = state.requestedSecondarySelection == null ? state.activeSecondarySelection : state.requestedSecondarySelection;
+        if (!Objects.equals(previous, selection)) invalidateSubtitleTranslationSelection();
+        updateSubtitleOutputVisibility();
+        return true;
+    }
+
+    private boolean isSecondaryRequested(@Nullable TrackSelectionOverride selection) {
+        return Objects.equals(selection, getSubtitleSelectionState().requestedSecondarySelection);
     }
 
     private void setPrimaryTrack(Track track) {
         TrackSelectionOverride selection = TrackUtil.findRestorationOverride(player.getCurrentTracks(), track);
         if (selection == null) return;
-        if (track.getType() == C.TRACK_TYPE_TEXT) {
-            clearPendingTrackRestore(track.getType(), track.getRole());
-            setPrimarySubtitleTrack(track, selection);
-        } else {
-            setMediaTrack(track, selection);
-        }
+        if (track.getType() == C.TRACK_TYPE_TEXT) setPrimarySubtitleTrack(track, selection);
+        else setMediaTrack(track, selection);
     }
 
     private void setMediaTrack(Track track, TrackSelectionOverride selection) {
         Player source = player;
         PlaySpec current = spec;
         long attempt = playbackAttempt;
-        if (!TrackUtil.setTrackSelection(source, selection)) return;
+        if (!TrackSelectionUtil.setTrackSelectionOverride(source, selection)) return;
         if (source != player || current != spec || attempt != playbackAttempt) return;
         clearPendingTrackRestore(track.getType(), track.getRole());
         track.key(getKey()).save();
@@ -1465,24 +1463,33 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void setPrimarySubtitleTrack(Track track, TrackSelectionOverride selection) {
+        if (!player.isCommandAvailable(Player.COMMAND_SET_TRACK_SELECTION_PARAMETERS)) return;
+        if (spec != null && !spec.getTranslatedSubtitles().isEmpty()) rememberOriginalSubtitles();
         Tracks tracks = player.getCurrentTracks();
         String key = getKey();
         PlayerEngine currentEngine = engine;
+        PlaySpec source = spec;
+        long attempt = playbackAttempt;
         TrackSelectionOverride promotion = currentEngine.setPrimarySubtitleSelection(selection);
-        if (currentEngine != engine || !Objects.equals(key, getKey())) return;
+        if (currentEngine != engine || source != spec || attempt != playbackAttempt || !Objects.equals(key, getKey())) return;
+        if (promotion == null && !selection.equals(player.getTrackSelectionParameters().overrides.get(selection.mediaTrackGroup))) return;
+        clearPendingTrackRestore(track.getType(), track.getRole());
+        invalidateSubtitleTranslationSelection();
         currentEngine.cancelPendingSubtitleSelection();
-        if (promotion != null) {
-            clearPendingTrackRestore(C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
-            Track primary = TrackUtil.fromSelection(tracks, promotion, Track.ROLE_PRIMARY);
-            Track secondary = TrackUtil.fromSelection(tracks, promotion, Track.ROLE_SECONDARY);
-            if (primary != null && secondary != null) {
-                secondary.setSelected(false);
-                secondary.key(key).save();
-                primary.key(key).save();
-                return;
-            }
-        }
+        updateSubtitleOutputVisibility();
+        if (promotion != null && savePromotedSubtitle(tracks, promotion, key)) return;
         track.key(key).save();
+    }
+
+    private boolean savePromotedSubtitle(Tracks tracks, TrackSelectionOverride promotion, @Nullable String key) {
+        clearPendingTrackRestore(C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
+        Track primary = TrackUtil.fromSelection(tracks, promotion, Track.ROLE_PRIMARY);
+        Track secondary = TrackUtil.fromSelection(tracks, promotion, Track.ROLE_SECONDARY);
+        if (primary == null || secondary == null) return false;
+        secondary.setSelected(false);
+        secondary.key(key).save();
+        primary.key(key).save();
+        return true;
     }
 
     public void setVideoSetting(int preset) {
@@ -1625,7 +1632,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean preload(PlaySpec spec, long startPositionMs, Object tag) {
-        if (!canPreloadNext() || spec == null || !PlayerEngineFactory.canPreload(engine, spec)) return false;
+        if (!canPreloadNext() || spec == null || !ConcatenatingUrl.isValid(spec.getUrl()) || !PlayerEngineFactory.canPreload(engine, spec)) return false;
         clearPreload();
         PreloadRequest request = new PreloadRequest(spec.checkUa(), tag);
         preloadRequest = request;
@@ -1659,7 +1666,7 @@ public class PlayerManager implements ParseCallback {
         invalidateSubtitleTranslationSelection();
         engine.cancelPendingSubtitleSelection();
         trackSelectionRestorer.clear();
-        TrackUtil.reset(player);
+        TrackSelectionUtil.resetTrackSelections(player);
         refreshPreloadAudioSelection();
     }
 
@@ -1736,7 +1743,7 @@ public class PlayerManager implements ParseCallback {
         MediaItem.LocalConfiguration failed = mpvDrmFailedItem.localConfiguration;
         if (source == null || failed == null) return false;
         if (!source.uri.equals(failed.uri) || source.tag != failed.tag || !Objects.equals(source.mimeType, failed.mimeType)) return false;
-        return Objects.equals(source.drmConfiguration, failed.drmConfiguration) && ExoUtil.extractHeaders(item).equals(ExoUtil.extractHeaders(mpvDrmFailedItem));
+        return Objects.equals(source.drmConfiguration, failed.drmConfiguration) && PlaybackRequestHeaders.from(item).equals(PlaybackRequestHeaders.from(mpvDrmFailedItem));
     }
 
     private void replaceEngine(PlayerEngine replacement) {
@@ -1756,6 +1763,7 @@ public class PlayerManager implements ParseCallback {
         spec = PlaySpec.from(result, key, metadata);
         boolean needsParse = result.needParse() || result.isUseParse();
         if (needsParse) player.stop();
+        browseItemReady = false;
         startMediaItem(Constant.TIMEOUT_PLAY, startPositionMs, true, false);
         if (!browseItemReady) return false;
         pendingStartPositionMs = startPositionMs;
@@ -1764,12 +1772,14 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void prepareBrowse() {
+        if (browsePreparing) return;
         Result result = browseResult;
         browseResult = null;
         if (result != null && (result.needParse() || result.isUseParse())) {
             parse(spec.getKey(), result, result.isUseParse(), spec.getMetadata(), pendingStartPositionMs);
+            browseResult = result;
             browsePreparing = true;
-        } else if (!browsePreparing && (result == null || browseItemReady) && player.getPlaybackState() == Player.STATE_IDLE) {
+        } else if ((result == null || browseItemReady) && player.getPlaybackState() == Player.STATE_IDLE) {
             player.prepare();
             watchPreparation(startupTimeoutMs);
             callback.onPrepare();
@@ -1822,6 +1832,11 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void startMediaItem(long timeout, long startPositionMs, boolean newMedia, boolean prepare) {
+        if (!ConcatenatingUrl.isValid(spec.getUrl())) {
+            browsePreparing = false;
+            callback.onError(ResUtil.getString(R.string.error_play_url));
+            return;
+        }
         endSpeedPress();
         startupTimeoutMs = timeout;
         if (newMedia && refreshAttempted) spec.refresh();
@@ -1872,6 +1887,7 @@ public class PlayerManager implements ParseCallback {
             player.setPlayWhenReady(playWhenReady);
             player.prepare();
         }
+        browseResult = null;
         browsePreparing = false;
     }
 
@@ -1937,19 +1953,25 @@ public class PlayerManager implements ParseCallback {
 
     @Override
     public void onParseSuccess(Map<String, String> headers, String url, String from) {
+        if (TextUtils.isEmpty(url) || !ConcatenatingUrl.isValid(url)) {
+            onParseError();
+            return;
+        }
         parseJob = null;
         if (!TextUtils.isEmpty(from)) Notify.show(ResUtil.getString(R.string.parse_from, from));
         if (headers != null) headers.remove(HttpHeaders.RANGE);
         if (spec != null) spec.setHeaders(headers);
         if (spec != null) spec.setUrl(url);
-        setMediaItem(Constant.TIMEOUT_PLAY, pendingStartPositionMs, true);
+        long position = pendingStartPositionMs;
         pendingStartPositionMs = C.TIME_UNSET;
+        setMediaItem(Constant.TIMEOUT_PLAY, position, true);
     }
 
     @Override
     public void onParseError() {
         parseJob = null;
-        pendingStartPositionMs = C.TIME_UNSET;
+        browsePreparing = false;
+        if (browseResult == null) pendingStartPositionMs = C.TIME_UNSET;
         callback.onError(ResUtil.getString(R.string.error_play_parse));
     }
 
@@ -2166,7 +2188,7 @@ public class PlayerManager implements ParseCallback {
 
     private void restoreTrackSelection() {
         List<Track> tracks = Track.find(getKey());
-        trackSelectionRestorer.restore(player, tracks.stream().map(TrackUtil::toTrackRestoration).toList(), engine::restoreSecondarySubtitleSelection);
+        trackSelectionRestorer.restore(player, tracks.stream().map(TrackUtil::toTrackRestoration).toList(), engine::restoreSecondarySubtitleSelection, this::isSecondaryRequested);
         engine.onTrackRestoreRequested();
     }
 
@@ -2241,7 +2263,7 @@ public class PlayerManager implements ParseCallback {
                 initTrack = true;
                 restoreTrackSelection();
             } else {
-                trackSelectionRestorer.onTracksChanged(player, tracks, engine::restoreSecondarySubtitleSelection);
+                trackSelectionRestorer.onTracksChanged(player, tracks, engine::restoreSecondarySubtitleSelection, PlayerManager.this::isSecondaryRequested);
             }
             onAudioTranslationTrackChanged();
             if (initialize) callback.onTracksChanged();

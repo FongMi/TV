@@ -238,12 +238,20 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     private TrackAdapter.TrackItem createTrackItem(Tracks.Group trackGroup, int index, int ordinal, SubtitleSelectionState subtitleState) {
         Format format = trackGroup.getTrackFormat(index);
         boolean selected = trackGroup.isTrackSelected(index);
-        String name = provider.getTrackName(format);
+        String name = getTrackName(provider, format);
         Track track = TrackUtil.createTrack(type, name, format, ordinal);
         track.setSelected(selected);
         int role = selected ? getSubtitleRole(subtitleState, trackGroup, index) : 0;
         track.setRole(role == R.string.subtitle_secondary_role ? Track.ROLE_SECONDARY : Track.ROLE_PRIMARY);
         return new TrackAdapter.TrackItem(track, role);
+    }
+
+    static String getTrackName(TrackNameProvider provider, Format format) {
+        String name = provider.getTrackName(format);
+        if (format.colorInfo != null || !MimeTypes.isVideo(format.sampleMimeType)) return name;
+        String label = format.label;
+        if (!"HDR (PQ)".equals(label) && !"HLG".equals(label) && !"HDR".equals(label)) return name;
+        return name.contains(label) ? name : name + ", " + label;
     }
 
     @StringRes

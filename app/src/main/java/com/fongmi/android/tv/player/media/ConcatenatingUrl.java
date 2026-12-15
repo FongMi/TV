@@ -14,6 +14,16 @@ public final class ConcatenatingUrl {
         return url != null && url.contains("***") && url.contains("|||");
     }
 
+    public static boolean isValid(String url) {
+        if (!matches(url)) return true;
+        try {
+            parse(url, Uri::parse);
+            return true;
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
     public static List<MediaSegment> parse(String url, Function<String, Uri> toUri) {
         if (!matches(url)) return List.of();
         List<MediaSegment> segments = new ArrayList<>();

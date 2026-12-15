@@ -6,7 +6,9 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MediaSegment;
 import androidx.media3.common.MimeTypes;
+import androidx.media3.exoplayer.rtsp.RtspMediaSource;
 
 import com.fongmi.android.tv.bean.Danmaku;
 import com.fongmi.android.tv.bean.Drm;
@@ -23,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class PlaySpec {
@@ -36,10 +39,12 @@ public class PlaySpec {
     private String format;
     private String key;
     private String url;
+    private Concatenation concatenation;
     private final Drm drm;
     @Nullable private Drm timeshiftDrm;
     private Auth.Context auth;
     private Timeshift timeshift;
+    private String rtspRange;
     private long endingMs;
     private Float initialSpeed;
     private int isoEditionIndex = C.INDEX_UNSET;
@@ -67,16 +72,18 @@ public class PlaySpec {
     }
 
     public static PlaySpec from(Result result, String key, MediaMetadata metadata) {
-        PlaySpec spec = new PlaySpec(key, result.getRealUrl(), result.getHeader(), result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
-        spec.auth = result.getAuth();
-        spec.timeshift = result.getTimeshift();
-        return spec;
+        return from(result, key, metadata, false);
     }
 
     public static PlaySpec fromParse(Result result, String key, MediaMetadata metadata) {
-        PlaySpec spec = new PlaySpec(key, null, null, result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
+        return from(result, key, metadata, true);
+    }
+
+    private static PlaySpec from(Result result, String key, MediaMetadata metadata, boolean parse) {
+        PlaySpec spec = new PlaySpec(key, parse ? null : result.getRealUrl(), parse ? null : result.getHeader(), result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
+        spec.rtspRange = result.getRtspRange();
         return spec;
     }
 
@@ -120,8 +127,19 @@ public class PlaySpec {
         return ConcatenatingUrl.matches(source) ? Uri.parse(source) : UriUtil.uri(source);
     }
 
+    public List<MediaSegment> getSegments(Uri source) {
+        if (!ConcatenatingUrl.matches(source.toString())) return List.of();
+        if (concatenation == null || !concatenation.uri().equals(source)) concatenation = new Concatenation(source, ConcatenatingUrl.parse(source.toString(), UriUtil::uri));
+        return concatenation.segments();
+    }
+
     public Auth.Context getAuth() {
         return auth;
+    }
+
+    @Nullable
+    public String getRtspRange() {
+        return RtspMediaSource.resolveRange(UriUtil.scheme(url), rtspRange, headers == null ? null : headers::get);
     }
 
     public Timeshift getTimeshift() {
@@ -133,6 +151,7 @@ public class PlaySpec {
         format = source.getFormat();
         headers = new HashMap<>(source.getHeader());
         timeshiftDrm = source.getDrm();
+        rtspRange = source.getRtspRange();
     }
 
     public int getIsoEditionIndex() {
@@ -162,9 +181,18 @@ public class PlaySpec {
         headers.put(HttpHeaders.CACHE_CONTROL, "no-cache");
     }
 
+    @Nullable
     public String getFormat() {
-        if ((format == null || format.isEmpty()) && url != null && url.contains("/proxy/mpd/")) return MimeTypes.APPLICATION_MPD;
-        return format;
+        String mime = format == null ? "" : format.trim();
+        return mime.isEmpty() || MimeTypes.APPLICATION_OCTET_STREAM.equalsIgnoreCase(mime) ? null : normalizeFormat(mime);
+    }
+
+    private static String normalizeFormat(String format) {
+        return switch (format.toLowerCase(Locale.ROOT)) {
+            case "hls", "m3u8", "application/x-mpegurl", "application/vnd.apple.mpegurl", "audio/x-mpegurl", "audio/mpegurl" -> MimeTypes.APPLICATION_M3U8;
+            case "dash", "mpd", "application/dash+xml" -> MimeTypes.APPLICATION_MPD;
+            default -> format;
+        };
     }
 
     public void setFormat(String format) {
@@ -204,6 +232,9 @@ public class PlaySpec {
     }
 
     private record TranslationKey(SubtitleTranslation.Source source, String language) {
+    }
+
+    private record Concatenation(Uri uri, List<MediaSegment> segments) {
     }
 
     public List<Danmaku> getDanmakus() {

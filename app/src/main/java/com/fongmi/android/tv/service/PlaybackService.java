@@ -46,6 +46,7 @@ import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.player.media.ArtworkBitmapLoader;
+import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.setting.SpeedSetting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
@@ -324,8 +325,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     @Override
     public void onDisconnected(@NonNull MediaSession session, @NonNull MediaSession.ControllerInfo controller) {
-        if (isAppController(controller)) return;
-        releaseController(controller);
+        if (session == this.session && !isAppController(controller) && !hasMediaClient()) releaseMediaState();
     }
 
     @Override
@@ -394,13 +394,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     private void releaseBrowser() {
         clients.unbind();
         if (!hasMediaClient()) releaseMediaState();
-        else tryShutdown();
-    }
-
-    private void releaseController(@NonNull MediaSession.ControllerInfo controller) {
-        clients.disconnect(controller);
-        if (!hasMediaClient()) releaseMediaState();
-        else tryShutdown();
     }
 
     private void releaseMediaState() {
@@ -485,7 +478,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     @NonNull
     @Override
     public MediaSession.ConnectionResult onConnect(@NonNull MediaSession session, @NonNull MediaSession.ControllerInfo controller) {
-        clients.connect(controller, getPackageName());
         SessionCommands commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(COMMAND_REPEAT).add(COMMAND_KEEP).add(COMMAND_SPEED).build();
         return new MediaLibrarySession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build();
     }
@@ -513,7 +505,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public boolean hasMediaClient() {
-        return clients.hasAny();
+        return clients.hasAny(session, getPackageName());
     }
 
     public void setSessionActivity(PendingIntent pendingIntent) {
@@ -734,6 +726,8 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
             session.sendError(new SessionError(SessionError.ERROR_UNKNOWN, result.getMsg()));
         } else if (Source.isPush(result.getUrl().v())) {
             redirectPush(result.getUrl().v());
+        } else if (!ConcatenatingUrl.isValid(result.getRealUrl())) {
+            session.sendError(new SessionError(SessionError.ERROR_UNKNOWN, ResUtil.getString(R.string.error_play_url)));
         } else {
             if (!player.browse(result, item.mediaId, item.mediaMetadata, startPositionMs)) return false;
             if (binding != null) binding.onReplaced().run();
@@ -792,6 +786,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     @Override
     public void onError(String msg) {
+        if (session != null && getBrowsePlayback() != null && player.getPlayer().getPlayerError() == null) session.sendError(new SessionError(SessionError.ERROR_UNKNOWN, msg));
         playerCallbacks.forEach(callback -> callback.onError(msg));
     }
 

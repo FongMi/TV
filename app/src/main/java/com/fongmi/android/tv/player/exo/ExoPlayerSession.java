@@ -168,20 +168,6 @@ final class ExoPlayerSession {
         return motionController.isSupported() ? motionController.getTargetFps() : initialMotionFps;
     }
 
-    @Nullable
-    DecoderMode decoderMode(@C.TrackType int trackType) {
-        return switch (trackType) {
-            case C.TRACK_TYPE_AUDIO -> decoderManager.getAudioMode();
-            case C.TRACK_TYPE_VIDEO -> decoderManager.getVideoMode();
-            default -> null;
-        };
-    }
-
-    void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
-        if (trackType == C.TRACK_TYPE_AUDIO) decoderManager.selectAudioDecoder(mode);
-        else if (trackType == C.TRACK_TYPE_VIDEO) decoderManager.selectVideoDecoder(mode);
-    }
-
     void preload(MediaItem mediaItem, long startPositionMs, long endingMs, Supplier<Boolean> canStart, Runnable onError) {
         preloadAudioSelection.clear();
         nextPreload.preload(mediaItem, startPositionMs, endingMs, canStart, error -> onPreloadError(error, onError));
@@ -193,13 +179,11 @@ final class ExoPlayerSession {
 
     private void onPreloadStarted(MediaItem mediaItem) {
         preloadAudioSelection.set(mediaItem, findAudioPreference(mediaItem));
-        libassPlaybackSession.setPreloadMediaItem(mediaItem);
-        subtitleTranscriptSession.setPreloadMediaItem(mediaItem);
+        libassPlaybackSession.setPreloadMediaItem(mediaItem, subtitleTranscriptSession);
     }
 
     private void onPreloadRemoved() {
-        subtitleTranscriptSession.setPreloadMediaItem(null);
-        libassPlaybackSession.setPreloadMediaItem(null);
+        libassPlaybackSession.setPreloadMediaItem(null, subtitleTranscriptSession);
     }
 
     private void onPreloadError(PreloadException error, Runnable onError) {
@@ -221,12 +205,8 @@ final class ExoPlayerSession {
 
     MediaSource createMediaSource(MediaItem mediaItem) {
         preloadAudioSelection.clear();
-        MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem, registered -> matchesRequest(registered, mediaItem));
+        MediaSource preloaded = nextPreload.getMediaSourceForPlayback(mediaItem);
         return preloaded != null ? preloaded : mediaSourceFactorySupplier.get().createMediaSource(mediaItem);
-    }
-
-    private static boolean matchesRequest(MediaItem registered, MediaItem item) {
-        return ExoUtil.extractAuth(registered) == ExoUtil.extractAuth(item) && ExoUtil.extractHeaders(registered).equals(ExoUtil.extractHeaders(item));
     }
 
     void clearPreload() {

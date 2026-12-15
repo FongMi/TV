@@ -34,12 +34,12 @@ import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
-import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.server.LogSession;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.SubtitleSetting;
+import com.fongmi.android.tv.utils.UrlUtil;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.common.util.concurrent.MoreExecutors;
@@ -57,6 +57,8 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     private final MpvScriptSession scripts;
     private final MpvPlayer player;
     private final AudioSubtitleTranslation audioTranslation;
+    private final String proxyUrl;
+    private final int preloadSeconds;
     private boolean audioPassThrough;
     private @DolbyVisionOutputPolicy.Mode int dolbyVisionOutputPolicy;
     private boolean gpuNext;
@@ -77,10 +79,14 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         this.vulkan = OutputSetting.isMpvVulkan();
         this.audioPassThrough = OutputSetting.isAudioPassThrough();
         this.dolbyVisionOutputPolicy = OutputSetting.getDolbyVisionOutputPolicy();
-        MpvUtil.VideoOptions videoOptions = MpvUtil.getVideoOptions();
-        MpvPlayerConfig config = MpvUtil.buildConfig(videoOptions);
-        this.configuredMotionFps = videoOptions.motionFps();
+        this.proxyUrl = UrlUtil.getProxyPrefix();
+        this.preloadSeconds = MpvUtil.getPreloadSeconds();
+        int motionFps = OutputSetting.getMotionFps();
+        boolean vulkanSupported = MpvUtil.isVulkanSupported();
+        MpvPlayerConfig config = MpvUtil.buildConfig(gpuNext, vulkan, preloadSeconds, proxyUrl, motionFps, vulkanSupported);
+        this.configuredMotionFps = vulkanSupported ? motionFps : 0;
         this.player = MpvUtil.buildPlayer(listener, config);
+        this.player.setMediaUriResolver(UrlUtil::resolveProxy);
         this.audioTranslation = new AudioSubtitleTranslation(player, new BufferedPlaybackPcmCapture(player.getPlaybackPcmCapture()), translationSocket, this::getAudioTranslationOutputError);
         this.player.addMotionInterpolationListener(motionListener);
         this.scripts = new MpvScriptSession(player, scriptItems);
@@ -107,7 +113,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     private void updateMotionFps() {
-        if (!player.isMotionInterpolationSupported() || player.isMotionInterpolationUpdatePending()) return;
+        if (player.isMotionInterpolationUpdatePending()) return;
         int fps = player.getMotionInterpolationFps();
         if (fps == OutputSetting.getMotionFps()) configuredMotionFps = fps;
     }
@@ -115,6 +121,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public boolean needsRebuild() {
         boolean outputChanged = audioPassThrough != OutputSetting.isAudioPassThrough() || dolbyVisionOutputPolicy != OutputSetting.getDolbyVisionOutputPolicy();
+        if (preloadSeconds != MpvUtil.getPreloadSeconds() || !proxyUrl.equals(UrlUtil.getProxyPrefix())) return true;
         return outputChanged || configuredMotionFps != MpvUtil.getMotionFps() || gpuNext != OutputSetting.isMpvGpuNext() || vulkan != OutputSetting.isMpvVulkan();
     }
 
@@ -358,25 +365,23 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     @Override
     public List<DecoderMode> getSupportedDecoderModes(@C.TrackType int trackType) {
-        return trackType == C.TRACK_TYPE_VIDEO ? List.of(DecoderMode.AUTO, DecoderMode.HARDWARE, DecoderMode.FFMPEG) : List.of();
+        return MpvDecoderMode.getSupportedModes(trackType);
     }
 
     @Override
     @Nullable
     public DecoderMode getDecoderMode(@C.TrackType int trackType) {
-        if (trackType != C.TRACK_TYPE_VIDEO) return null;
-        return player.getVideoDecoderMode().toCommonDecoderMode();
+        return player.getDecoderMode(trackType);
     }
 
     @Override
     public void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
-        if (!getSupportedDecoderModes(trackType).contains(mode)) return;
-        player.setVideoDecoderMode(MpvDecoderMode.fromCommonDecoderMode(mode));
+        player.setDecoderMode(trackType, mode);
     }
 
     @Override
     public boolean canRetryAfterDecoderChange(@Nullable PlaybackException error, @C.TrackType int trackType, DecoderMode mode) {
-        return getSupportedDecoderModes(trackType).contains(mode) && player.canRetryAfterVideoDecoderChange(error, MpvDecoderMode.fromCommonDecoderMode(mode));
+        return player.canRetryWithDecoderMode(error, trackType, mode);
     }
 
     @Override
@@ -384,9 +389,12 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         effect.applyVideoEffect();
     }
 
-    private MediaItem createMediaItem(PlaySpec spec) {
-        MediaItem item = MediaItemFactory.from(spec);
-        return MpvEdl.createMediaItem(item, ConcatenatingUrl.parse(item.localConfiguration.uri.toString(), Uri::parse));
+    public static boolean supportsDrm(PlaySpec spec) {
+        return MpvPlayer.supportsDrm(createMediaItem(spec));
+    }
+
+    private static MediaItem createMediaItem(PlaySpec spec) {
+        return MpvEdl.createMediaItem(MediaItemFactory.from(spec));
     }
 
     @Override

@@ -60,6 +60,11 @@ import com.fongmi.android.tv.playback.ExternalPlayback;
 import com.fongmi.android.tv.playback.PlaybackIntent;
 import com.fongmi.android.tv.player.LiveDanmaku;
 import com.fongmi.android.tv.player.PlayerManager;
+import com.fongmi.android.tv.player.danmaku.BiliFetcher;
+import com.fongmi.android.tv.player.danmaku.IQIYIFetcher;
+import com.fongmi.android.tv.player.danmaku.MGTVFetcher;
+import com.fongmi.android.tv.player.danmaku.QQFetcher;
+import com.fongmi.android.tv.player.danmaku.YoukuFetcher;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.subtitle.SubtitleExport;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
@@ -100,7 +105,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private final ActivityResultLauncher<Intent> subtitleExport = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onSubtitleExportResult);
     @Nullable private PendingSubtitleExport pendingSubtitleExport;
-    private final DanmakuPlayerViewController danmakuController = new DanmakuPlayerViewController();
+    private final DanmakuPlayerViewController danmakuController = new DanmakuPlayerViewController(List.of(BiliFetcher.INSTANCE, IQIYIFetcher.INSTANCE, MGTVFetcher.INSTANCE, QQFetcher.INSTANCE, YoukuFetcher.INSTANCE));
     private final LiveDanmaku liveDanmaku = new LiveDanmaku(danmakuController::post, this::onDanmakuState);
     private final List<ServiceReadyObserver<?>> serviceReadyObservers = new ArrayList<>();
     private final MutableLiveData<PlayerManager> playbackPlayerState = new MutableLiveData<>(null);
@@ -1014,7 +1019,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private void setDanmakuSource(@Nullable Uri uri) {
         boolean live = LiveDanmaku.isLive(uri);
         liveDanmaku.setDataSource(live && getPlayerView().getPlayer() != null ? uri : null);
-        danmakuController.setDataSource(live ? null : uri);
+        danmakuController.setDataSource(live ? null : UrlUtil.resolveProxy(uri));
     }
 
     private void onDanmakuState(String state, String msg) {
