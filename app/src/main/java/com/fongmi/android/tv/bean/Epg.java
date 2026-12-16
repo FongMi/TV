@@ -94,7 +94,11 @@ public class Epg {
     private void setTime(EpgData item, ZoneId zoneId) {
         item.setStartTime(parseEpgTime(item.getStart(), zoneId));
         item.setEndTime(parseEpgTime(item.getEnd(), zoneId));
-        if (item.getEndTime() < item.getStartTime()) item.checkDay(zoneId);
+        // 跨日推算只限成功解析且省略日期的舊格式 end；完整日期倒序不推算，解析失敗（0）不推算
+        if (item.getStartTime() > 0 && item.getEndTime() > 0 && item.getEndTime() < item.getStartTime()) {
+            if (item.getEnd().length() < 16) item.checkDay(zoneId);
+            else item.setEndTime(item.getStartTime());
+        }
         item.trans();
     }
 
