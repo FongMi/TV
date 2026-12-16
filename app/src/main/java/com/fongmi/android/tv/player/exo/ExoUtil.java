@@ -83,6 +83,7 @@ public final class ExoUtil {
         factory.setEnableSurfaceControlFrameRetention(true);
         factory.setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough());
         factory.setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());
+        factory.experimentalSetEnableDolbyVisionP7Fel(true);
         return factory;
     }
 }
