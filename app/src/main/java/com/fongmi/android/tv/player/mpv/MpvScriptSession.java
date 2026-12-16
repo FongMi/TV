@@ -4,12 +4,12 @@ import android.os.Handler;
 import android.os.SystemClock;
 
 import androidx.media3.mpvplayer.MpvPlayer;
+import androidx.media3.mpvplayer.MpvScriptClient;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -22,9 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeSet;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 public final class MpvScriptSession {
 
@@ -36,14 +33,13 @@ public final class MpvScriptSession {
     }
 
     private static final long RESPONSE_TIMEOUT_MS = 10000;
-    private static final long POLL_INTERVAL_MS = 100;
     private static final int LOG_LEVEL_ERROR = 20;
     private static final int MAX_ERROR_LENGTH = 8192;
-    private static final Pattern SCRIPT_BINDING = Pattern.compile("^(?:nonscalable\\s+)?script-binding\\s+([^\\s;\"']+/[^\\s;\"']+)$");
     private final Map<String, Runner> runners = new HashMap<>();
     private final Map<String, Status> statuses = new HashMap<>();
     private final Map<String, MpvScripts.Item> startupScripts = new HashMap<>();
     private final Set<String> startupLoadFailures = new HashSet<>();
+    private final Runnable scriptDataListener = this::onScriptDataChanged;
     private final MpvPlayer player;
     private final Handler handler;
     private long actionGeneration;
@@ -53,7 +49,12 @@ public final class MpvScriptSession {
         this.player = player;
         this.handler = new Handler(player.getApplicationLooper());
         player.setLogListener(LOG_LEVEL_ERROR, this::onLogMessage);
+        player.addScriptDataListener(scriptDataListener);
         reload(items, true, null);
+    }
+
+    private void onScriptDataChanged() {
+        for (Runner runner : runners.values()) runner.run();
     }
 
     private void onLogMessage(String prefix, int level, String text) {
@@ -80,9 +81,10 @@ public final class MpvScriptSession {
     void release() {
         clearStartupState();
         handler.removeCallbacksAndMessages(null);
-        for (Runner runner : runners.values()) runner.release(false);
+        for (Runner runner : runners.values()) runner.release();
         runners.clear();
         statuses.clear();
+        player.removeScriptDataListener(scriptDataListener);
         player.setLogListener(LOG_LEVEL_ERROR, null);
     }
 
@@ -109,7 +111,7 @@ public final class MpvScriptSession {
         if (current != null && runner != null && !id.equals(reloadButtonId) && (!current.isCommand() || current.command.equals(runner.item.command))) return;
         runners.remove(id);
         statuses.remove(id);
-        if (runner != null) runner.release(true);
+        if (runner != null) runner.release();
     }
 
     private void reloadStartupScripts(List<MpvScripts.Item> items) {
@@ -164,12 +166,7 @@ public final class MpvScriptSession {
         if (runner == null) runner = createRunner(item);
         if (runner == null) return false;
         runner.item = item;
-        runner.pending++;
-        if (!runner.polling) {
-            runner.polling = true;
-            runner.deadline = SystemClock.uptimeMillis() + RESPONSE_TIMEOUT_MS;
-            handler.post(runner);
-        }
+        runner.enqueue();
         return true;
     }
 
@@ -178,18 +175,20 @@ public final class MpvScriptSession {
         runners.put(item.id, runner);
         try {
             File runnerFile = MpvScripts.prepareRunner(item, runner.generation);
-            if (!player.loadScript(runnerFile.getAbsolutePath(), runner::onLoaded)) {
-                runners.remove(item.id);
-                runner.release(false);
-                return null;
-            }
+            runner.script = player.openScript(runnerFile.getAbsolutePath(), runner, runner::onLoadFailed);
+            if (runner.script != null) return runner;
         } catch (IOException e) {
-            runners.remove(item.id);
-            runner.release(false);
+            releaseRunner(runner);
             updateStatus(item, State.ERROR, e.getMessage());
             return null;
         }
-        return runner;
+        releaseRunner(runner);
+        return null;
+    }
+
+    private void releaseRunner(Runner runner) {
+        runners.remove(runner.item.id);
+        runner.release();
     }
 
     private MpvScripts.Item currentItem(String id) throws JSONException {
@@ -227,18 +226,7 @@ public final class MpvScriptSession {
     }
 
     List<String> bindings() throws JSONException {
-        TreeSet<String> names = new TreeSet<>();
-        String value = player.getInputBindings();
-        if (value == null) return new ArrayList<>();
-        JSONArray array = new JSONArray(value);
-        for (int i = 0; i < array.length(); i++) addBinding(names, array.getJSONObject(i));
-        return new ArrayList<>(names);
-    }
-
-    private void addBinding(Set<String> names, JSONObject entry) {
-        if (entry.optString("owner").isEmpty()) return;
-        Matcher matcher = SCRIPT_BINDING.matcher(entry.optString("cmd").strip());
-        if (matcher.matches() && !matcher.group(1).matches("tv_[a-f0-9]{32}/run")) names.add(matcher.group(1));
+        return player.getScriptBindings().stream().filter(name -> !name.matches("tv_[a-f0-9]{32}/run")).toList();
     }
 
     private void updateStatus(MpvScripts.Item item, State state, String error) {
@@ -257,9 +245,9 @@ public final class MpvScriptSession {
         private int pending;
         private int completed;
         private boolean running;
-        private boolean polling;
-        private boolean released;
-        private long clientId;
+        private boolean waiting;
+        private final Runnable timeout = this::run;
+        private MpvScriptClient script;
         private long deadline;
 
         private Runner(MpvScripts.Item item, String generation) {
@@ -267,31 +255,30 @@ public final class MpvScriptSession {
             this.generation = generation;
         }
 
-        private void onLoaded(boolean success, long clientId) {
-            if (!success) {
-                if (runners.get(item.id) == this) {
-                    runners.remove(item.id);
-                    cancelPending();
-                    updateStatus(item, State.ERROR, ResUtil.getString(R.string.mpv_script_unavailable));
-                }
-                return;
-            }
-            if (released || runners.get(item.id) != this) player.unloadScript(clientId);
-            else this.clientId = clientId;
+        private void onLoadFailed() {
+            if (!runners.remove(item.id, this)) return;
+            release();
+            updateStatus(item, State.ERROR, ResUtil.getString(R.string.mpv_script_unavailable));
         }
 
-        private void release(boolean unload) {
-            released = true;
+        private void enqueue() {
+            pending++;
+            if (waiting) return;
+            waiting = true;
+            scheduleTimeout();
+            handler.post(this);
+        }
+
+        private void release() {
             cancelPending();
-            handler.removeCallbacks(this);
-            if (unload && clientId > 0) player.unloadScript(clientId);
+            if (script != null) script.close();
         }
 
         @Override
         public void run() {
-            if (released) return;
+            if (!waiting) return;
             try {
-                poll();
+                dispatch();
             } catch (JSONException e) {
                 cancelPending();
                 updateStatus(item, State.ERROR, e.getMessage());
@@ -299,19 +286,18 @@ public final class MpvScriptSession {
             }
         }
 
-        private void poll() throws JSONException {
+        private void dispatch() throws JSONException {
             JSONObject status = readStatus();
             updateCompletion(status);
-            if (pending == 0 && !running) {
-                polling = false;
-                return;
-            }
-            if (SystemClock.uptimeMillis() >= deadline) {
-                onTimeout();
-                return;
-            }
-            if (status != null && clientId > 0 && !running && !runPending(status)) return;
-            handler.postDelayed(this, POLL_INTERVAL_MS);
+            if (pending == 0 && !running) stopWaiting();
+            else if (SystemClock.uptimeMillis() >= deadline) onTimeout();
+            else if (status != null && script != null && script.isLoaded() && !running) runPending(status);
+        }
+
+        private void scheduleTimeout() {
+            deadline = SystemClock.uptimeMillis() + RESPONSE_TIMEOUT_MS;
+            handler.removeCallbacks(timeout);
+            handler.postAtTime(timeout, deadline);
         }
 
         private void onTimeout() {
@@ -336,32 +322,37 @@ public final class MpvScriptSession {
                 } else {
                     updateStatus(item, State.DONE, null);
                 }
-                deadline = SystemClock.uptimeMillis() + RESPONSE_TIMEOUT_MS;
+                scheduleTimeout();
             }
         }
 
-        private boolean runPending(JSONObject status) throws JSONException {
+        private void runPending(JSONObject status) throws JSONException {
             MpvScripts.Item current = currentItem(item.id);
             if (current == null || current.automatic || !current.enabled) {
                 cancelPending();
-                return false;
+                return;
             }
             completed = status.getInt("completed");
             if (!player.runScriptBinding(item.binding())) {
                 cancelPending();
                 updateStatus(item, State.ERROR, ResUtil.getString(R.string.mpv_script_unavailable));
                 Notify.show(R.string.mpv_script_unavailable);
-                return false;
+                return;
             }
             running = true;
             updateStatus(item, State.RUNNING, null);
             pending--;
-            return true;
         }
 
         private void cancelPending() {
             pending = 0;
-            polling = false;
+            stopWaiting();
+        }
+
+        private void stopWaiting() {
+            waiting = false;
+            handler.removeCallbacks(this);
+            handler.removeCallbacks(timeout);
         }
     }
 }
