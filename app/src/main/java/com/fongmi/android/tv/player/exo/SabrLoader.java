@@ -7,6 +7,8 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.ParserException;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.datasource.DataSourceException;
+import androidx.media3.datasource.IndexedDataSource;
+import androidx.media3.datasource.IndexedDataSource.Chunk;
 
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.github.catvod.runtime.NewPipeRuntime;
@@ -44,11 +46,31 @@ final class SabrLoader {
         this.video = new Track(source.video().track());
     }
 
-    void checkVerification() throws DataSourceException {
+    private void checkVerification() throws DataSourceException {
         if (verificationError != null) throw verificationError;
     }
 
-    synchronized Track open(Uri uri) throws IOException {
+    IndexedDataSource.Reader openReader(Uri uri) throws IOException {
+        Track track = open(uri);
+        return new IndexedDataSource.Reader() {
+            @Override
+            public long getLength() {
+                return track.length();
+            }
+
+            @Override
+            public Chunk getChunk(long position) throws IOException {
+                return chunk(track, position);
+            }
+
+            @Override
+            public void checkReadable() throws IOException {
+                checkVerification();
+            }
+        };
+    }
+
+    private synchronized Track open(Uri uri) throws IOException {
         Track track = track(uri);
         checkVerification();
         if (track.header == null) load(track, 0);
@@ -61,7 +83,7 @@ final class SabrLoader {
         throw new IOException("Unknown SABR track");
     }
 
-    synchronized Chunk chunk(Track track, long position) throws IOException {
+    private synchronized Chunk chunk(Track track, long position) throws IOException {
         checkVerification();
         if (position < track.header.data.length) return new Chunk(0, track.header.data);
         int sequence = track.header.index.sequence(position);
@@ -196,6 +218,4 @@ final class SabrLoader {
     private record Header(byte[] data, SabrIndex index) {}
 
     private record Key(int itag, int sequence) {}
-
-    record Chunk(long offset, byte[] data) {}
 }

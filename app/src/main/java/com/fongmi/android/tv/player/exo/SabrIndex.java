@@ -11,7 +11,6 @@ import androidx.media3.extractor.ChunkIndex;
 import com.github.catvod.runtime.NewPipeRuntime.Track;
 
 import java.io.IOException;
-import java.util.Arrays;
 
 final class SabrIndex {
 
@@ -23,15 +22,13 @@ final class SabrIndex {
 
     static SabrIndex parse(Track track, byte[] header) throws IOException {
         if (track.initEnd() >= header.length) throw ParserException.createForMalformedContainer("Invalid SABR initialization range", null);
-        ChunkIndex chunks = ChunkIndexReader.read(header, track.indexStart(), track.indexEnd() + 1, track.mimeType());
-        if (chunks.offsets[0] < header.length) throw ParserException.createForMalformedContainer("SABR media overlaps initialization", null);
-        return new SabrIndex(chunks);
+        return new SabrIndex(ChunkIndexReader.readAfterInitialization(header, track.indexStart(), track.indexEnd() + 1, track.mimeType()));
     }
 
     int sequence(long position) throws DataSourceException {
-        if (position < chunks.offsets[0] || position >= length()) throw new DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE);
-        int index = Arrays.binarySearch(chunks.offsets, position);
-        return index < 0 ? -index - 1 : index + 1;
+        int index = chunks.getChunkIndexForPosition(position);
+        if (index == C.INDEX_UNSET) throw new DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE);
+        return index + 1;
     }
 
     long time(int sequence) {
@@ -47,6 +44,6 @@ final class SabrIndex {
     }
 
     long length() {
-        return chunks.offsets[chunks.length - 1] + chunks.sizes[chunks.length - 1];
+        return chunks.getEndPosition();
     }
 }

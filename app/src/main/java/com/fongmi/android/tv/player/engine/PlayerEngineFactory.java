@@ -9,7 +9,6 @@ import androidx.media3.common.MediaSegment;
 import androidx.media3.common.Player;
 
 import com.fongmi.android.tv.player.exo.ExoPlayerEngine;
-import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.player.mpv.MpvPlayerEngine;
@@ -41,7 +40,7 @@ public final class PlayerEngineFactory {
 
     public static boolean canPreload(PlayerEngine engine, PlaySpec spec) {
         if (spec.getSabr() != null) return false;
-        SourceType source = getSourceType(spec.getUri());
+        SourceType source = getSourceType(spec);
         if (source == SourceType.CMG) return false;
         return engine.getType() == (requiresExo(spec, source) ? EXO : resolve()) && engine.canReuseForPreload();
     }
@@ -55,7 +54,7 @@ public final class PlayerEngineFactory {
     }
 
     static boolean requiresExo(PlaySpec spec) {
-        return spec.getSabr() != null || requiresExo(spec, getSourceType(spec.getUri()));
+        return spec.getSabr() != null || requiresExo(spec, getSourceType(spec));
     }
 
     private static boolean requiresExo(PlaySpec spec, SourceType source) {
@@ -63,8 +62,9 @@ public final class PlayerEngineFactory {
         return spec.getDrm() != null && !MpvPlayerEngine.supportsDrm(spec);
     }
 
-    private static SourceType getSourceType(Uri uri) {
-        List<MediaSegment> segments = ConcatenatingUrl.parse(uri.toString(), UriUtil::uri);
+    private static SourceType getSourceType(PlaySpec spec) {
+        Uri uri = spec.getUri();
+        List<MediaSegment> segments = spec.getSegments(uri);
         if (segments.isEmpty()) return classify(uri);
         SourceType type = SourceType.DEFAULT;
         for (MediaSegment segment : segments) {

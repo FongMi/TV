@@ -34,7 +34,6 @@ import com.fongmi.android.tv.player.audio.RealtimeAudioTranslation;
 import com.fongmi.android.tv.player.effect.PlayerEffect;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
-import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.server.LogSession;
@@ -393,8 +392,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     private static MediaItem createMediaItem(PlaySpec spec) {
-        MediaItem item = MediaItemFactory.from(spec);
-        return MpvEdl.createMediaItem(item, ConcatenatingUrl.parse(item.localConfiguration.uri.toString(), Uri::parse));
+        return MpvEdl.createMediaItem(MediaItemFactory.from(spec));
     }
 
     @Override

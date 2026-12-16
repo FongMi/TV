@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MediaSegment;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.exoplayer.rtsp.RtspMediaSource;
 
@@ -39,6 +40,7 @@ public class PlaySpec {
     private String format;
     private String key;
     private String url;
+    private Concatenation concatenation;
     private final Drm drm;
     @Nullable private Drm timeshiftDrm;
     private Auth.Context auth;
@@ -131,6 +133,12 @@ public class PlaySpec {
     public Uri getUri() {
         String source = auth == null ? url : auth.getUrl(url, headers == null ? Map.of() : headers);
         return ConcatenatingUrl.matches(source) ? Uri.parse(source) : UriUtil.uri(source);
+    }
+
+    public List<MediaSegment> getSegments(Uri source) {
+        if (!ConcatenatingUrl.matches(source.toString())) return List.of();
+        if (concatenation == null || !concatenation.uri().equals(source)) concatenation = new Concatenation(source, ConcatenatingUrl.parse(source.toString(), UriUtil::uri));
+        return concatenation.segments();
     }
 
     public Auth.Context getAuth() {
@@ -234,6 +242,9 @@ public class PlaySpec {
     }
 
     private record TranslationKey(SubtitleTranslation.Source source, String language) {
+    }
+
+    private record Concatenation(Uri uri, List<MediaSegment> segments) {
     }
 
     public List<Danmaku> getDanmakus() {
