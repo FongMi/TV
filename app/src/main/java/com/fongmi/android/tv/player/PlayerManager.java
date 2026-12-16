@@ -34,7 +34,6 @@ import androidx.media3.common.util.TrackSelectionRestorer;
 import androidx.media3.common.util.TrackSelectionUtil;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.datasource.DataSource;
-import androidx.media3.exoplayer.hls.HlsPlaybackTimeline;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
 import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
 import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
@@ -835,7 +834,7 @@ public class PlayerManager implements ParseCallback {
     private TrackSelectionOverride getPrefetchAudioTrack(@Nullable Player source) {
         if (source == null || spec == null || (source == player && timeshift.isActive())) return null;
         MediaItem item = source.getCurrentMediaItem();
-        if (item == null || !MediaItemFactory.canReadIndependently(item) || !HlsPlaybackTimeline.canRead(source, item)) return null;
+        if (item == null || !MediaItemFactory.canReadIndependently(item)) return null;
         return AudioClipReader.getPlaybackAudioTrack(source, item, UrlUtil::resolveProxy);
     }
 
