@@ -3,9 +3,7 @@ package com.fongmi.android.tv.player.subtitle;
 import androidx.media3.common.C;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
-import androidx.media3.common.audio.AudioMixingUtil;
-import androidx.media3.common.audio.AudioProcessor.AudioFormat;
-import androidx.media3.common.audio.ChannelMixingMatrix;
+import androidx.media3.common.audio.Pcm16AudioBuffers;
 import androidx.media3.muxer.BufferInfo;
 import androidx.media3.muxer.FileOutputStreamSeekableMuxerOutput;
 import androidx.media3.muxer.MuxerException;
@@ -18,8 +16,6 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 final class SpeechAudioFile {
-
-    private static final ChannelMixingMatrix STEREO_TO_MONO = ChannelMixingMatrix.createForConstantGain(2, 1);
 
     private SpeechAudioFile() {
     }
@@ -46,36 +42,24 @@ final class SpeechAudioFile {
                 write(file);
                 return;
             }
-            ByteBuffer stereo = data.duplicate().order(ByteOrder.LITTLE_ENDIAN);
-            AudioFormat inputFormat = new AudioFormat(sampleRate, channels, C.ENCODING_PCM_16BIT);
-            if (stereo.remaining() % inputFormat.bytesPerFrame != 0) throw new IOException("Incomplete stereo speech samples");
-            AudioFormat outputFormat = new AudioFormat(sampleRate, 1, C.ENCODING_PCM_16BIT);
-            ByteBuffer mono = ByteBuffer.allocate(stereo.remaining() / 2).order(ByteOrder.LITTLE_ENDIAN);
-            AudioMixingUtil.mix(stereo, inputFormat, mono, outputFormat, STEREO_TO_MONO, stereo.remaining() / inputFormat.bytesPerFrame, false, true);
-            mono.flip();
+            ByteBuffer mono;
+            try {
+                mono = Pcm16AudioBuffers.downmixStereo(data.duplicate().order(ByteOrder.LITTLE_ENDIAN), sampleRate);
+            } catch (IllegalArgumentException e) {
+                throw new IOException("Invalid stereo speech samples", e);
+            }
             SpeechAudioFile.write(file, mono, sampleRate, 1);
         }
 
         void write(File file, long startMs, long endMs) throws IOException {
-            int start = Math.toIntExact(offset(startMs));
-            int end = (int) Math.min(data.limit(), offset(endMs));
-            if (start < 0 || start >= end) throw new IOException("Missing samples for speech segment");
-            SpeechAudioFile.write(file, slice(start, end), sampleRate, channels);
+            if (startMs < 0 || endMs <= startMs) throw new IOException("Missing samples for speech segment");
+            ByteBuffer samples = Pcm16AudioBuffers.slice(data, sampleRate, channels, startMs, endMs);
+            if (!samples.hasRemaining()) throw new IOException("Missing samples for speech segment");
+            SpeechAudioFile.write(file, samples, sampleRate, channels);
         }
 
         Pcm sliceFrom(long startMs) {
-            return new Pcm(slice(Math.toIntExact(offset(startMs)), data.limit()), sampleRate, channels);
-        }
-
-        private long offset(long timeMs) {
-            return timeMs * sampleRate / 1000 * (channels * Short.BYTES);
-        }
-
-        private ByteBuffer slice(int start, int end) {
-            ByteBuffer samples = data.duplicate();
-            samples.limit(end);
-            samples.position(start);
-            return samples.slice();
+            return new Pcm(Pcm16AudioBuffers.slice(data, sampleRate, channels, startMs, Long.MAX_VALUE), sampleRate, channels);
         }
     }
 }

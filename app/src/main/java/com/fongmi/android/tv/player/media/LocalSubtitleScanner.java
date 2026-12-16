@@ -2,16 +2,15 @@ package com.fongmi.android.tv.player.media;
 
 import android.net.Uri;
 
+import androidx.media3.common.text.SidecarSubtitleFiles;
+
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.SubtitleFile;
 import com.github.catvod.utils.UriUtil;
 
 import java.io.File;
-import java.util.Arrays;
-import java.util.Comparator;
 import java.util.List;
-import java.util.Locale;
 
 public final class LocalSubtitleScanner {
 
@@ -28,29 +27,11 @@ public final class LocalSubtitleScanner {
     }
 
     static List<File> findFiles(File video) {
-        File parent = video.isFile() ? video.getParentFile() : null;
-        File[] files = parent == null ? null : parent.listFiles();
-        if (files == null) return List.of();
-        String videoName = removeExtension(video.getName());
-        List<File> subtitles = Arrays.stream(files).filter(File::isFile).filter(file -> SubtitleFile.isSubtitle(file.getName())).toList();
-        List<File> matching = subtitles.stream().filter(file -> matches(videoName, file.getName())).toList();
-        List<File> selected = matching.isEmpty() ? subtitles : matching;
-        return selected.stream().sorted(Comparator.comparingInt((File file) -> removeExtension(file.getName()).equalsIgnoreCase(videoName) ? 0 : 1).thenComparing(File::getName, String.CASE_INSENSITIVE_ORDER)).toList();
-    }
-
-    private static boolean matches(String videoName, String subtitleName) {
-        String video = videoName.toLowerCase(Locale.ROOT);
-        String subtitle = removeExtension(subtitleName).toLowerCase(Locale.ROOT);
-        return subtitle.equals(video) || subtitle.startsWith(video + ".");
-    }
-
-    private static String removeExtension(String name) {
-        int index = name.lastIndexOf('.');
-        return index < 0 ? name : name.substring(0, index);
+        return SidecarSubtitleFiles.find(video, SubtitleFile::isSubtitle, true);
     }
 
     private static Sub toSub(File file) {
-        String name = removeExtension(file.getName());
+        String name = SidecarSubtitleFiles.getBasename(file.getName());
         return Sub.from(name, Uri.fromFile(file).toString(), "", SubtitleFile.getMimeType(file.getName()));
     }
 }

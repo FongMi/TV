@@ -9,9 +9,9 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
-import androidx.media3.common.Timeline;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
+import androidx.media3.common.audio.AudioPcmCaptureSession;
 import androidx.media3.common.audio.AudioPcmSource;
 import androidx.media3.common.audio.AudioPcmStreamTracker;
 import androidx.media3.common.audio.PlaybackPcmCapture;
@@ -34,7 +34,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     private static final String TAG = "SubtitleTranslation";
     private static final int UPDATE_INTERVAL_MS = 40;
     private final Player player;
-    private final AudioPcmSource tap;
+    private final AudioPcmCaptureSession capture;
     private final IntSupplier outputError;
     private final WebSocket.Factory factory;
     private final Handler handler;
@@ -44,7 +44,6 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     @Nullable private AudioTranslationService.Selection selection;
     @Nullable private Consumer<String> subtitle;
     @Nullable private FailureListener failure;
-    @Nullable private Object captureToken;
     @Nullable private TrackSelectionOverride selectedAudio;
     @Nullable private Object selectedAudioPeriod;
     @Nullable private MediaItem sourceItem;
@@ -52,7 +51,6 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     @Nullable private AudioPcmSource.Stream sessionStream;
     private long subtitleOffsetMs;
     private long retryAtMs;
-    private boolean drainingCapture;
     private boolean sessionSucceeded;
     private String displayed = "";
 
@@ -63,7 +61,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
 
     public AudioSubtitleTranslation(Player player, AudioPcmSource tap, WebSocket.Factory factory, IntSupplier outputError) {
         this.player = player;
-        this.tap = tap;
+        this.capture = new AudioPcmCaptureSession(player, tap, streams);
         this.factory = factory;
         this.outputError = outputError;
         this.handler = new Handler(player.getApplicationLooper());
@@ -75,7 +73,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         this.subtitle = subtitle;
         this.failure = failure;
         this.selectedAudio = TrackSelectionUtil.getFirstSelectedTrack(player.getCurrentTracks(), C.TRACK_TYPE_AUDIO);
-        this.selectedAudioPeriod = getCurrentPeriodUid();
+        this.selectedAudioPeriod = capture.getCurrentPeriodUid();
         this.sourceItem = player.getCurrentMediaItem();
         player.addListener(this);
         update();
@@ -107,34 +105,20 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     }
 
     private void stopCapture(String reason) {
-        disableCapture();
+        capture.stop();
         resetSession(reason);
     }
 
-    private void disableCapture() {
-        if (captureToken == null) return;
-        captureToken = null;
-        drainingCapture = false;
-        tap.capture(null);
-    }
-
     private void finishPlayback() {
-        Object token = captureToken;
-        if (token == null || drainingCapture) return;
-        drainingCapture = true;
         long positionUs = player.getCurrentPosition() * 1_000;
-        tap.drain(() -> finishPlayback(token, positionUs));
-    }
-
-    private void finishPlayback(Object token, long positionUs) {
-        if (captureToken != token) return;
-        drainingCapture = false;
-        if (prepareSession()) session.finish(positionUs);
-        disableCapture();
+        capture.drain(() -> {
+            if (prepareSession()) session.finish(positionUs);
+            capture.stop();
+        });
     }
 
     private void resetSession(String reason) {
-        if (drainingCapture) disableCapture();
+        if (capture.isDraining()) capture.stop();
         if (session != null) {
             recordSessionSuccess(session);
             session.close(reason);
@@ -210,7 +194,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     public void onTracksChanged(@NonNull Tracks tracks) {
         if (tracks.isEmpty()) return;
         TrackSelectionOverride next = TrackSelectionUtil.getFirstSelectedTrack(tracks, C.TRACK_TYPE_AUDIO);
-        Object periodUid = getCurrentPeriodUid();
+        Object periodUid = capture.getCurrentPeriodUid();
         if (selectedAudio != null && !selectedAudio.equals(next) && player.getPlaybackState() != Player.STATE_ENDED) {
             if (next != null && requiresSourceLanguage()) {
                 failPlayback(R.string.audio_translation_language_missing, "language");
@@ -242,12 +226,9 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         if (session != null && session.isFinishing()) {
             updateFinishingSession();
         } else if (canUpdatePcmCapture(state) && streams.canCapture(state)) {
-            if (captureToken == null) {
-                captureToken = new Object();
-                if (!tap.capture(captureToken)) {
-                    failPlayback(R.string.audio_translation_pcm, "capture");
-                    return;
-                }
+            if (!capture.start()) {
+                failPlayback(R.string.audio_translation_pcm, "capture");
+                return;
             }
             boolean playing = player.isPlaying();
             if (playing || state == Player.STATE_BUFFERING) updateSession(playing);
@@ -295,7 +276,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
             long delay = current.retryAfterMs();
             if (delay > 0) {
                 retryAtMs = SystemClock.elapsedRealtime() + delay;
-                disableCapture();
+                capture.stop();
             }
             resetSession("retry_provider");
         }
@@ -317,7 +298,7 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         AudioPcmSource.Stream stream = sessionStream;
         boolean finishing = session.isFinishing();
         resetSession("pcm_discontinuity");
-        if (stream != null && AudioPcmStreamTracker.isInPeriod(stream, getCurrentPeriodUid()) && openSession(stream, stream.queue())) {
+        if (stream != null && capture.isCurrent(stream) && openSession(stream, stream.queue())) {
             long positionUs = player.getCurrentPosition() * 1_000;
             if (finishing) session.finish(positionUs);
             else if (player.isPlaying()) session.setPlaybackPositionUs(positionUs);
@@ -326,10 +307,9 @@ public final class AudioSubtitleTranslation implements Player.Listener {
     }
 
     private boolean prepareSession() {
-        Object periodUid = getCurrentPeriodUid();
-        AudioPcmSource.Stream stream = streams.select(tap.stream(), periodUid, captureToken);
+        AudioPcmSource.Stream stream = capture.getStream();
         if (stream == null) {
-            if (sessionStream != null && AudioPcmStreamTracker.isInPeriod(sessionStream, periodUid)) return true;
+            if (sessionStream != null && capture.isCurrent(sessionStream)) return true;
             resetSession("stream_unavailable");
             return false;
         }
@@ -351,12 +331,6 @@ public final class AudioSubtitleTranslation implements Player.Listener {
         session.setSubtitleOffsetMs(subtitleOffsetMs);
         sessionStream = stream;
         return true;
-    }
-
-    @Nullable
-    private Object getCurrentPeriodUid() {
-        Timeline timeline = player.getCurrentTimeline();
-        return timeline.isEmpty() ? null : timeline.getUidOfPeriod(player.getCurrentPeriodIndex());
     }
 
     private void failPlayback(int message, String stage) {

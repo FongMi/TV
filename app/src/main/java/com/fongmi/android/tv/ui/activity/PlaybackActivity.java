@@ -43,6 +43,7 @@ import androidx.media3.common.Player;
 import androidx.media3.common.SeekPosition;
 import androidx.media3.common.VideoSize;
 import androidx.media3.session.MediaController;
+import androidx.media3.ui.DefaultTimeBar;
 import androidx.media3.ui.PlayerSeekView;
 import androidx.media3.ui.DiscMenuKeyDispatcher;
 import androidx.media3.ui.PlayerView;
@@ -830,7 +831,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     private void addSeekListener() {
+        getSeekView().setResumePlaybackOnScrub(true);
         TimeBar timeBar = getSeekView().getTimeBar();
+        if (Util.isLeanback()) ((DefaultTimeBar) timeBar).setKeyScrubAccelerationIntervalMs(1000);
         timeBar.addListener(new TimeBar.OnScrubListener() {
             @Override
             public void onScrubStart(@NonNull TimeBar timeBar, long position) {
@@ -854,10 +857,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected void onScrubStop(long position, boolean canceled) {
-        if (!canceled) {
-            if (isWebPlaybackActive()) webView.seekVideo(position);
-            else if (mController != null && mController.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) mController.setPlayWhenReady(true);
-        }
+        if (!canceled && isWebPlaybackActive()) webView.seekVideo(position);
         setScrubbing(false);
     }
 
