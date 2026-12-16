@@ -80,6 +80,10 @@ public class EpgData {
         this.endTime = endTime;
     }
 
+    public boolean isValidRange() {
+        return getStartTime() > 0 && getEndTime() > getStartTime();
+    }
+
     public boolean isInRange() {
         return isInRange(System.currentTimeMillis());
     }
