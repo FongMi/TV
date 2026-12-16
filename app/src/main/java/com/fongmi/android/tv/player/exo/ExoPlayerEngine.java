@@ -16,6 +16,7 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.text.SubtitleSelection.PrimaryResult;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.audio.BufferedPlaybackPcmCapture;
 import androidx.media3.common.text.CueGroup;
@@ -370,9 +371,10 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     @Nullable
-    public PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position) {
+    public PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position, Runnable onConsumed) {
         PreloadedMediaItemQueue.Transition transition = session.nextPreload().consume(previousPosition, position);
         if (transition == null) return null;
+        onConsumed.run();
         prepareForNewMedia();
         effect.applyAudioEffect();
         preload.start(player, transition.source.getMediaItem());
@@ -452,8 +454,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     @Override
-    @Nullable
-    public TrackSelectionOverride setPrimarySubtitleSelection(TrackSelectionOverride selection) {
+    public PrimaryResult setPrimarySubtitleSelection(TrackSelectionOverride selection) {
         return subtitles.setPrimarySubtitleSelection(selection);
     }
 

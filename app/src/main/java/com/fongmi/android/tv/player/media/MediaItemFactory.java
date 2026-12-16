@@ -107,10 +107,9 @@ public final class MediaItemFactory {
         return item.localConfiguration != null && "proxy".equals(item.localConfiguration.uri.getScheme());
     }
 
-    public static boolean canReadIndependently(MediaItem item) {
+    public static boolean hasCustomProxyConfiguration(MediaItem item) {
         MediaItem.LocalConfiguration local = item.localConfiguration;
-        if (local == null || MediaSegment.hasSegments(item)) return false;
-        return !isProxy(item) || local.tag == null || local.tag instanceof Auth.Context;
+        return local != null && "proxy".equals(local.uri.getScheme()) && local.tag != null && !(local.tag instanceof Auth.Context);
     }
 
     public record CmgTag(Auth.Context auth, CmgConfiguration configuration) implements CmgConfiguration.Provider {

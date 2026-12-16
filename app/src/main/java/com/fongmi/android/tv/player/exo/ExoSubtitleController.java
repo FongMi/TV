@@ -3,6 +3,7 @@ package com.fongmi.android.tv.player.exo;
 import androidx.annotation.Nullable;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.text.SubtitleSelection.PrimaryResult;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.exoplayer.libass.LibassPlaybackSession;
 import androidx.media3.exoplayer.libass.LibassSubtitleController;
@@ -52,9 +53,8 @@ final class ExoSubtitleController {
         return libassSubtitleController.getSubtitleSelectionState();
     }
 
-    @Nullable
-    TrackSelectionOverride setPrimarySubtitleSelection(TrackSelectionOverride selection) {
-        return libassSubtitleController.setPrimaryTextTrackSelectionOverride(selection);
+    PrimaryResult setPrimarySubtitleSelection(TrackSelectionOverride selection) {
+        return libassSubtitleController.applyPrimaryTextTrackSelectionOverride(selection);
     }
 
     void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {

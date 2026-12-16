@@ -3,12 +3,10 @@ package com.fongmi.android.tv.player.media;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.drawable.Drawable;
 import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.media3.common.util.BitmapLoader;
-import androidx.media3.datasource.BitmapUtil;
 import androidx.media3.datasource.DataSourceBitmapLoader;
 import androidx.media3.datasource.okhttp.OkHttpBitmapLoader;
 import androidx.media3.session.MediaSession;
@@ -16,13 +14,9 @@ import androidx.media3.session.MediaSession;
 import com.bumptech.glide.load.model.GlideUrl;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.github.catvod.net.OkHttp;
-import com.github.catvod.utils.Task;
 import com.github.catvod.utils.UriUtil;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
-
-import java.util.List;
-import java.util.Objects;
 
 public final class ArtworkBitmapLoader implements BitmapLoader {
 
@@ -53,7 +47,7 @@ public final class ArtworkBitmapLoader implements BitmapLoader {
     @Override
     public ListenableFuture<Bitmap> loadBitmap(@NonNull Uri uri) {
         try {
-            if (ContentResolver.SCHEME_ANDROID_RESOURCE.equals(uri.getScheme()) && context.getPackageName().equals(uri.getAuthority())) return Task.executor().submit(() -> loadResource(uri));
+            if (ContentResolver.SCHEME_ANDROID_RESOURCE.equals(uri.getScheme()) && context.getPackageName().equals(uri.getAuthority())) return decoder.loadResourceBitmap(context, uri);
             Object model = ImgUtil.getUrl(uri.toString());
             if (!(model instanceof GlideUrl url)) return decoder.loadBitmap(uri);
             String scheme = UriUtil.scheme(url.toStringUrl());
@@ -62,12 +56,5 @@ public final class ArtworkBitmapLoader implements BitmapLoader {
         } catch (RuntimeException error) {
             return Futures.immediateFailedFuture(error);
         }
-    }
-
-    private Bitmap loadResource(Uri uri) {
-        List<String> path = uri.getPathSegments();
-        int id = path.size() == 1 ? Integer.parseInt(path.get(0)) : context.getResources().getIdentifier(path.get(1), path.get(0), uri.getAuthority());
-        Drawable drawable = Objects.requireNonNull(context.getDrawable(id));
-        return BitmapUtil.rasterizeDrawable(drawable, MediaSession.getBitmapDimensionLimit(context) * 2 - 1);
     }
 }

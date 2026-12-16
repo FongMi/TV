@@ -193,7 +193,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         Map<String, String> headers = PlaybackRequestHeaders.from(mediaItem);
         Auth.Context auth = ExoUtil.extractAuth(mediaItem);
         DataSource.Factory upstream = upstreamFactory == null ? createUpstreamDataSourceFactory(headers, auth) : upstreamFactory;
-        if (mediaItem.localConfiguration.tag instanceof SabrSource sabr) return SabrDataSource.wrap(upstream, sabr);
+        if (mediaItem.localConfiguration.tag instanceof SabrSource sabr) return new SabrLoader(sabr, OkHttp.player()).wrap(upstream);
         return ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache, PlaybackCacheKey.create(headers, auth));
     }
 
@@ -201,7 +201,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         boolean sabr = mediaItem.localConfiguration.tag instanceof SabrSource;
         DataSource.Factory dataSourceFactory = sabr ? upstream : ContentTypeResolvingMediaSource.withManifestReuse(upstream);
         DefaultMediaSourceFactory factory = factories.create(dataSourceFactory);
-        LoadErrorHandlingPolicy policy = sabr ? SabrDataSource.LOAD_POLICY : loadErrorHandlingPolicy;
+        LoadErrorHandlingPolicy policy = sabr ? SabrLoader.LOAD_POLICY : loadErrorHandlingPolicy;
         factory.setLoadErrorHandlingPolicy(policy).setProgressiveLiveFromMediaItem(mediaItem);
         if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory).setMediaUriResolver(UrlUtil::resolveProxy).createMediaSource(mediaItem);

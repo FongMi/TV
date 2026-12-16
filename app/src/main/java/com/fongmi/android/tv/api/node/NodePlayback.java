@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.api.node;
 
 import android.net.Uri;
-import android.os.Looper;
 import android.text.TextUtils;
 
 import androidx.media3.common.MediaMetadata;
@@ -16,11 +15,6 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.github.catvod.crawler.SpiderDebug;
 import com.google.gson.JsonObject;
-
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 
 final class NodePlayback {
 
@@ -94,21 +88,7 @@ final class NodePlayback {
     private static PlaybackSnapshot getPlaybackSnapshot() {
         PlaybackService service = Server.get().getService();
         PlayerManager player = service == null ? null : service.player();
-        if (player == null) return PlaybackSnapshot.empty();
-        if (Looper.myLooper() == Looper.getMainLooper()) return PlaybackSnapshot.capture(player);
-        PlaybackSnapshot pending = PlaybackSnapshot.pending(player);
-        FutureTask<PlaybackSnapshot> task = new FutureTask<>(() -> PlaybackSnapshot.capture(player));
-        App.post(task);
-        try {
-            return task.get(500, TimeUnit.MILLISECONDS);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (ExecutionException e) {
-            SpiderDebug.log(e);
-        } catch (TimeoutException e) {
-            task.cancel(false);
-        }
-        return pending;
+        return PlaybackSnapshot.read(player, 500);
     }
 
     private static String fileName(String value) {

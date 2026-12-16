@@ -15,6 +15,7 @@ import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.text.CueGroup;
 import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
+import androidx.media3.common.text.SubtitleSelection.PrimaryResult;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Consumer;
 import androidx.media3.common.util.NullableType;
@@ -123,7 +124,7 @@ public interface PlayerEngine {
     }
 
     @Nullable
-    default PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position) {
+    default PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position, Runnable onConsumed) {
         return null;
     }
 
@@ -183,8 +184,7 @@ public interface PlayerEngine {
 
     boolean supportsSubtitleOffsets();
 
-    @Nullable
-    TrackSelectionOverride setPrimarySubtitleSelection(TrackSelectionOverride selection);
+    PrimaryResult setPrimarySubtitleSelection(TrackSelectionOverride selection);
 
     void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection);
 

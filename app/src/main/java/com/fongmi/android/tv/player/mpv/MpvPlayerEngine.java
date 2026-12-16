@@ -13,6 +13,7 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
+import androidx.media3.common.text.SubtitleSelection.PrimaryResult;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.audio.BufferedPlaybackPcmCapture;
 import androidx.media3.common.text.CueGroup;
@@ -294,9 +295,8 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     @Override
-    @Nullable
-    public TrackSelectionOverride setPrimarySubtitleSelection(TrackSelectionOverride selection) {
-        return player.setPrimaryTextTrackSelectionOverride(selection);
+    public PrimaryResult setPrimarySubtitleSelection(TrackSelectionOverride selection) {
+        return player.applyPrimaryTextTrackSelectionOverride(selection);
     }
 
     @Override

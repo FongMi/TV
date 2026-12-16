@@ -129,7 +129,6 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private int webPlaybackState;
     private boolean initialized;
     private boolean audioOnly;
-    private boolean scrubbing;
     private boolean redirect;
     private boolean stop;
     private boolean lock;
@@ -831,44 +830,29 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     private void addSeekListener() {
-        getSeekView().setResumePlaybackOnScrub(true);
-        TimeBar timeBar = getSeekView().getTimeBar();
+        PlayerSeekView seekView = getSeekView();
+        seekView.setResumePlaybackOnScrub(true);
+        TimeBar timeBar = seekView.getTimeBar();
         if (Util.isLeanback()) ((DefaultTimeBar) timeBar).setKeyScrubAccelerationIntervalMs(1000);
-        timeBar.addListener(new TimeBar.OnScrubListener() {
+        seekView.setScrubListener(new PlayerSeekView.ScrubListener() {
             @Override
-            public void onScrubStart(@NonNull TimeBar timeBar, long position) {
-                PlaybackActivity.this.setScrubbing(true);
+            public void onScrubbingChanged(boolean scrubbing) {
+                PlaybackActivity.this.onScrubbingChanged(scrubbing);
             }
 
             @Override
-            public void onScrubMove(@NonNull TimeBar timeBar, long position) {
-                PlaybackActivity.this.setScrubbing(true);
-            }
-
-            @Override
-            public void onScrubStop(@NonNull TimeBar timeBar, long position, boolean canceled) {
-                PlaybackActivity.this.onScrubStop(position, canceled);
+            public void onExternalSeek(long positionMs) {
+                if (isWebPlaybackActive()) webView.seekVideo(positionMs);
             }
         });
     }
 
     protected boolean isScrubbing() {
-        return scrubbing;
-    }
-
-    protected void onScrubStop(long position, boolean canceled) {
-        if (!canceled && isWebPlaybackActive()) webView.seekVideo(position);
-        setScrubbing(false);
+        return getSeekView().isScrubbing();
     }
 
     private void syncSeekPlayer() {
         getSeekView().setPlayer(!isWebPlaybackActive() && isPlaybackCurrent() ? mController : null);
-    }
-
-    private void setScrubbing(boolean scrubbing) {
-        if (this.scrubbing == scrubbing) return;
-        this.scrubbing = scrubbing;
-        onScrubbingChanged(scrubbing);
     }
 
     protected void onScrubbingChanged(boolean scrubbing) {

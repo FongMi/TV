@@ -3,12 +3,17 @@ package com.fongmi.android.tv.player.exo;
 import android.net.Uri;
 import android.os.SystemClock;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.media3.common.C;
 import androidx.media3.common.ParserException;
 import androidx.media3.common.PlaybackException;
+import androidx.media3.datasource.DataSource;
 import androidx.media3.datasource.DataSourceException;
 import androidx.media3.datasource.IndexedDataSource;
 import androidx.media3.datasource.IndexedDataSource.Chunk;
+import androidx.media3.datasource.SchemeDataSource;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.github.catvod.runtime.NewPipeRuntime;
@@ -26,6 +31,14 @@ import java.util.Map;
 import okhttp3.Call;
 
 final class SabrLoader {
+
+    static final DefaultLoadErrorHandlingPolicy LOAD_POLICY = new DefaultLoadErrorHandlingPolicy() {
+        @Override
+        public long getRetryDelayMsFor(@NonNull LoadErrorInfo info) {
+            if (SabrSource.verificationError(info.exception) != null) return C.TIME_UNSET;
+            return super.getRetryDelayMsFor(info);
+        }
+    };
 
     private static final int CACHE_BYTES = 16 * 1024 * 1024;
     private static final int MAX_LOAD_ATTEMPTS = 6;
@@ -51,7 +64,11 @@ final class SabrLoader {
         if (verificationError != null) throw verificationError;
     }
 
-    IndexedDataSource.Reader openReader(Uri uri) throws IOException {
+    DataSource.Factory wrap(DataSource.Factory upstream) {
+        return SchemeDataSource.factory("sabr", () -> new IndexedDataSource(this::openReader, true), upstream);
+    }
+
+    private IndexedDataSource.Reader openReader(Uri uri) throws IOException {
         Track track = open(uri);
         return new IndexedDataSource.Reader() {
             @Override
