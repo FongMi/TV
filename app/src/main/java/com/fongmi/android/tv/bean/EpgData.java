@@ -9,6 +9,7 @@ import com.github.catvod.utils.Trans;
 import com.google.gson.annotations.SerializedName;
 
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
@@ -105,6 +106,15 @@ public class EpgData {
     private static String formatTime(String time) {
         if (time.isEmpty()) return time;
         if (time.equals("24:00:00")) return "24:00";
+        // 完整日期時間只顯示時刻，面板不顯示日期；先驗證格式，無法解析的原文保留
+        if (time.length() == 16 || time.length() == 19) {
+            try {
+                LocalDateTime.parse(time, time.length() == 16 ? Formatters.EPG_FULL_SHORT : Formatters.EPG_FULL_LONG);
+                return time.substring(11, 16);
+            } catch (DateTimeParseException e) {
+                return time;
+            }
+        }
         try {
             return LocalTime.parse(time).format(Formatters.TIME);
         } catch (DateTimeParseException e) {
