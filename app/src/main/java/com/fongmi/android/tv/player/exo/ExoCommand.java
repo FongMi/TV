@@ -120,8 +120,9 @@ public final class ExoCommand {
     }
 
     private static Result executeChapter(Player player, Parsed parsed) {
-        boolean applied = parsed.mode.equals("add") ? ChapterNavigation.step(player, parsed.number > 0, CHAPTER_RESTART_THRESHOLD_MS)
-                : ChapterNavigation.selectIndex(player, (int) propertyValue(parsed, ChapterNavigation.getSelectedIndex(player)));
+        boolean applied;
+        if (parsed.mode.equals("add")) applied = ChapterNavigation.step(player, parsed.number > 0, CHAPTER_RESTART_THRESHOLD_MS);
+        else applied = ChapterNavigation.selectIndex(player, (int) propertyValue(parsed, ChapterNavigation.getSelectedIndex(player)));
         return applied ? Result.APPLIED : Result.UNAVAILABLE;
     }
 
