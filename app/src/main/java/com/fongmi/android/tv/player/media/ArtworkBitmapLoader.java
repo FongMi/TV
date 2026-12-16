@@ -3,12 +3,12 @@ package com.fongmi.android.tv.player.media;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Canvas;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
 
 import androidx.annotation.NonNull;
 import androidx.media3.common.util.BitmapLoader;
+import androidx.media3.datasource.BitmapUtil;
 import androidx.media3.datasource.DataSourceBitmapLoader;
 import androidx.media3.datasource.okhttp.OkHttpBitmapLoader;
 import androidx.media3.session.MediaSession;
@@ -68,12 +68,6 @@ public final class ArtworkBitmapLoader implements BitmapLoader {
         List<String> path = uri.getPathSegments();
         int id = path.size() == 1 ? Integer.parseInt(path.get(0)) : context.getResources().getIdentifier(path.get(1), path.get(0), uri.getAuthority());
         Drawable drawable = Objects.requireNonNull(context.getDrawable(id));
-        int width = Math.max(1, drawable.getIntrinsicWidth());
-        int height = Math.max(1, drawable.getIntrinsicHeight());
-        float scale = Math.min(1, (MediaSession.getBitmapDimensionLimit(context) * 2 - 1f) / Math.max(width, height));
-        Bitmap bitmap = Bitmap.createBitmap(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)), Bitmap.Config.ARGB_8888);
-        drawable.setBounds(0, 0, bitmap.getWidth(), bitmap.getHeight());
-        drawable.draw(new Canvas(bitmap));
-        return bitmap;
+        return BitmapUtil.rasterizeDrawable(drawable, MediaSession.getBitmapDimensionLimit(context) * 2 - 1);
     }
 }
