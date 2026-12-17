@@ -1,19 +1,10 @@
-package com.fongmi.android.tv.player.exo;
+package com.fongmi.android.tv.player.sabr;
 
-import android.annotation.SuppressLint;
-import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.util.Base64;
 import android.util.Log;
-import android.webkit.JavascriptInterface;
-import android.webkit.WebResourceError;
-import android.webkit.WebResourceRequest;
-import android.webkit.WebSettings;
-import android.webkit.WebView;
-import android.webkit.WebViewClient;
 
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.github.catvod.runtime.NewPipeRuntime;
 
@@ -25,13 +16,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.TimeZone;
-import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.TimeoutException;
 
 import okhttp3.Call;
+import okhttp3.Callback;
 import okhttp3.HttpUrl;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -49,8 +41,6 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
     // WAA 公開 API key，放 GenerateIT 的 x-goog-api-key header（BgUtils getHeaders）。
     private static final String GOOG_API_KEY = "AIzaSyDyT5W0Jh49F30Pqqtyfdf7pDLFKLJoAnw";
     private static final String YOUTUBE_HOME = "https://www.youtube.com";
-    private static final String BRIDGE_NAME = "PoTokenBridge";
-    private static final int WEBVIEW_TIMEOUT_SECONDS = 20;
     private static final int LOCK_WAIT_SECONDS = 3;
     private static final int MAX_PAGE_BYTES = 8 * 1024 * 1024;
     private static final int MIN_TOKEN_BYTES = 16;
@@ -104,10 +94,11 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
         String globalName = challenge.optString("globalName");
         if (program.isEmpty() || globalName.isEmpty()) throw new IOException("PO token: incomplete bgChallenge");
         String interpreter = readInterpreter(challenge, deadline);
-        return mintInWebView(buildHtml(ytcfg, interpreter, program, globalName, videoId), deadline);
+        String html = buildHtml(ytcfg, interpreter, program, globalName, videoId);
+        return decodeToken(new VerificationWebView(YOUTUBE_HOME, USER_AGENT).await(html, deadline));
     }
 
-    private String readInterpreter(JSONObject challenge, long deadline) throws IOException {
+    private String readInterpreter(JSONObject challenge, long deadline) throws IOException, InterruptedException {
         JSONObject resource = challenge.optJSONObject("interpreterUrl");
         String interpreterUrl = resource == null ? "" : resource.optString("privateDoNotAccessOrElseTrustedResourceUrlWrappedValue");
         if (!interpreterUrl.isEmpty()) {
@@ -262,45 +253,6 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
         return null;
     }
 
-    private byte[] mintInWebView(String html, long deadline) throws IOException, InterruptedException {
-        MintBridge bridge = new MintBridge();
-        Handler main = new Handler(Looper.getMainLooper());
-        AtomicReference<WebView> holder = new AtomicReference<>();
-        long now = SystemClock.elapsedRealtime();
-        long webDeadline = Math.min(deadline, now + WEBVIEW_TIMEOUT_SECONDS * 1000L);
-        if (webDeadline <= now) throw new IOException("PO token: mint timeout stage=webview");
-        Runnable load = () -> loadWebView(holder, bridge, html, webDeadline);
-        if (!main.post(load)) throw new IOException("PO token: WebView unavailable");
-        try {
-            return bridge.awaitToken(webDeadline - SystemClock.elapsedRealtime());
-        } finally {
-            main.removeCallbacks(load);
-            main.post(() -> destroyWebView(holder.get()));
-        }
-    }
-
-    private void loadWebView(AtomicReference<WebView> holder, MintBridge bridge, String html, long deadline) {
-        if (SystemClock.elapsedRealtime() >= deadline) {
-            bridge.onError("mint timeout stage=webview");
-            return;
-        }
-        try {
-            WebView view = new WebView(App.get());
-            holder.set(view);
-            configureWebView(view, bridge);
-            view.loadDataWithBaseURL(YOUTUBE_HOME, html, "text/html", "UTF-8", null);
-        } catch (RuntimeException e) {
-            bridge.onError("WebView unavailable: " + e.getMessage());
-        }
-    }
-
-    private void destroyWebView(WebView view) {
-        if (view == null) return;
-        view.stopLoading();
-        view.removeJavascriptInterface(BRIDGE_NAME);
-        view.destroy();
-    }
-
     /** token 可能是 base64url 或標準 base64，統一正規化後解碼並檢查長度。 */
     static byte[] decodeToken(String token) throws IOException {
         if (token == null || token.isEmpty()) throw new IOException("PO token: empty token");
@@ -316,54 +268,6 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
         }
         if (decoded.length < MIN_TOKEN_BYTES) throw new IOException("PO token: token too short");
         return decoded;
-    }
-
-    @SuppressLint("SetJavaScriptEnabled")
-    private void configureWebView(WebView view, MintBridge bridge) {
-        WebSettings settings = view.getSettings();
-        settings.setJavaScriptEnabled(true);
-        settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(USER_AGENT);
-        view.setWebViewClient(new WebViewClient() {
-            @Override
-            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
-                if (request.isForMainFrame()) bridge.onError("WebView load failed: " + error.getDescription());
-            }
-        });
-        view.addJavascriptInterface(bridge, BRIDGE_NAME);
-    }
-
-    private static final class MintBridge {
-
-        private final CountDownLatch finished = new CountDownLatch(1);
-        private final AtomicBoolean complete = new AtomicBoolean();
-        private String token;
-        private String error;
-
-        @JavascriptInterface
-        public void onToken(String token) {
-            if (token == null || token.isEmpty()) onError("empty token");
-            else if (token.length() > MAX_TOKEN_CHARS) onError("token too large");
-            else finish(token, null);
-        }
-
-        @JavascriptInterface
-        public void onError(String message) {
-            finish(null, message == null ? "unknown" : message.substring(0, Math.min(message.length(), 512)));
-        }
-
-        private void finish(String token, String error) {
-            if (!complete.compareAndSet(false, true)) return;
-            this.token = token;
-            this.error = error;
-            finished.countDown();
-        }
-
-        private byte[] awaitToken(long waitMs) throws IOException, InterruptedException {
-            if (!finished.await(waitMs, TimeUnit.MILLISECONDS)) throw new IOException("PO token: mint timeout stage=webview");
-            if (error != null) throw new IOException("PO token: " + error);
-            return decodeToken(token);
-        }
     }
 
     private String buildHtml(String ytcfg, String interpreter, String program,
@@ -413,8 +317,8 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
                 + "if(typeof mintCallback!=='function')throw new Error('BotGuard mint callback unavailable');"
                 + "const tokenBytes=await mintCallback(new TextEncoder().encode(" + JSONObject.quote(videoId) + "));"
                 + "if(!(tokenBytes instanceof Uint8Array)||!tokenBytes.length)throw new Error('BotGuard mint empty');"
-                + "PoTokenBridge.onToken(u8ToB64url(tokenBytes));"
-                + "}catch(e){PoTokenBridge.onError('stage='+stage+' '+String(e&&e.message||e));}})();"
+                + "PoTokenBridge.postMessage('token:'+u8ToB64url(tokenBytes));"
+                + "}catch(e){PoTokenBridge.postMessage('error:stage='+stage+' '+String(e&&e.message||e));}})();"
                 + "</script></body></html>";
     }
 
@@ -434,7 +338,7 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
         return host.equals(domain) || host.endsWith("." + domain);
     }
 
-    private String fetch(String url, long deadline) throws IOException {
+    private String fetch(String url, long deadline) throws IOException, InterruptedException {
         Request request = new Request.Builder().url(url)
                 .header("User-Agent", USER_AGENT)
                 .header("Accept-Language", "en-US,en;q=0.7")
@@ -442,15 +346,44 @@ final class PoTokenWebViewMinter implements NewPipeRuntime.PoTokenProvider {
         Call call = calls.newCall(request);
         long remainingMs = deadline - SystemClock.elapsedRealtime();
         if (remainingMs <= 0) throw new IOException("PO token: mint timeout stage=fetch");
-        call.timeout().timeout(Math.min(FETCH_TIMEOUT_SECONDS * 1000L, remainingMs),
-                TimeUnit.MILLISECONDS);
-        try (Response response = call.execute()) {
-            if (!isAllowedHost(response.request().url().toString())) throw new IOException("PO token: fetch redirected to disallowed host");
-            if (!response.isSuccessful()) throw new IOException("PO token: fetch HTTP " + response.code());
-            ResponseBody body = response.body();
-            if (body == null) throw new IOException("PO token: empty fetch body");
-            return readBody(body.byteStream());
+        long timeoutMs = Math.min(FETCH_TIMEOUT_SECONDS * 1000L, remainingMs);
+        call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS);
+        CompletableFuture<String> page = new CompletableFuture<>();
+        call.enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException error) {
+                page.completeExceptionally(error);
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                try (response) {
+                    page.complete(readPage(response));
+                } catch (IOException | RuntimeException e) {
+                    page.completeExceptionally(e);
+                }
+            }
+        });
+        try {
+            return page.get(timeoutMs, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            call.cancel();
+            throw e;
+        } catch (TimeoutException e) {
+            call.cancel();
+            throw new IOException("PO token: mint timeout stage=fetch", e);
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof IOException error) throw error;
+            throw new IOException("PO token: fetch failed", e.getCause());
         }
+    }
+
+    private String readPage(Response response) throws IOException {
+        if (!isAllowedHost(response.request().url().toString())) throw new IOException("PO token: fetch redirected to disallowed host");
+        if (!response.isSuccessful()) throw new IOException("PO token: fetch HTTP " + response.code());
+        ResponseBody body = response.body();
+        if (body == null) throw new IOException("PO token: empty fetch body");
+        return readBody(body.byteStream());
     }
 
     private String readBody(InputStream input) throws IOException {

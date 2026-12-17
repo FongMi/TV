@@ -63,15 +63,15 @@ public final class RuntimeEntry implements NewPipeRuntime {
         List<Video> videos = getSegmentStreams(onDemand, YoutubeUriVideoStream.class).map(stream -> video(stream, getUri(stream))).toList();
         List<Audio> audios = getSegmentStreams(onDemand, YoutubeUriAudioStream.class).map(stream -> audio(stream, getUri(stream))).toList();
         boolean needsAlternatives = !onDemand.isEmpty() && (videos.isEmpty() || audios.isEmpty());
-        return new Media(info.getId(), info.getName(), info.getUploaderName(), description, thumbnail, info.getDuration(), live, needsAlternatives ? getProgressive(info) : null, videos, audios, needsAlternatives ? sabrStreams(info) : List.of(), subtitles);
+        return new Media(info.getId(), info.getName(), info.getUploaderName(), description, thumbnail, info.getDuration(), live, needsAlternatives ? getProgressive(info) : null, videos, audios, sabrStreams(info.getId(), onDemand), subtitles);
     }
 
-    private List<Sabr> sabrStreams(StreamInfo info) {
+    private List<Sabr> sabrStreams(String id, List<Stream> source) {
         List<Sabr> streams = new ArrayList<>();
-        for (Stream stream : info.getStreams()) {
+        for (Stream stream : source) {
             if (!(stream instanceof YoutubeSabrStream sabr) || !"MWEB-SABR".equals(sabr.getId())) continue;
             String url = getUri(sabr);
-            if (!url.isEmpty()) streams.add(sabr(info.getId(), url, sabr));
+            if (!url.isEmpty()) streams.add(sabr(id, url, sabr));
         }
         return streams;
     }

@@ -1,4 +1,4 @@
-package com.fongmi.android.tv.player.exo;
+package com.fongmi.android.tv.player.sabr;
 
 import androidx.media3.common.C;
 import androidx.media3.common.ParserException;

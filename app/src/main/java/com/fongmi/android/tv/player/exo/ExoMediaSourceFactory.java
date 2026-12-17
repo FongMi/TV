@@ -26,6 +26,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 import androidx.media3.exoplayer.source.MediaSource;
 import androidx.media3.exoplayer.source.preload.MediaSourceFactorySupplier;
 import androidx.media3.exoplayer.text.SubtitleTranscriptSession;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.extractor.DefaultExtractorsFactory;
 import androidx.media3.extractor.mkv.MatroskaExtractor;
@@ -34,6 +35,7 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaybackCacheKey;
+import com.fongmi.android.tv.player.sabr.SabrLoader;
 import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.net.OkHttp;
@@ -49,6 +51,14 @@ import okhttp3.Call;
 public class ExoMediaSourceFactory implements MediaSource.Factory {
 
     private static final int CACHE_SPACE_PERCENT = 80;
+
+    static final DefaultLoadErrorHandlingPolicy SABR_LOAD_POLICY = new DefaultLoadErrorHandlingPolicy() {
+        @Override
+        public long getRetryDelayMsFor(@NonNull LoadErrorInfo info) {
+            if (SabrSource.verificationError(info.exception) != null) return C.TIME_UNSET;
+            return super.getRetryDelayMsFor(info);
+        }
+    };
 
     private static StandaloneDatabaseProvider databaseProvider;
     private static Cache cache;
@@ -201,7 +211,7 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
         boolean sabr = mediaItem.localConfiguration.tag instanceof SabrSource;
         DataSource.Factory dataSourceFactory = sabr ? upstream : ContentTypeResolvingMediaSource.withManifestReuse(upstream);
         DefaultMediaSourceFactory factory = factories.create(dataSourceFactory);
-        LoadErrorHandlingPolicy policy = sabr ? SabrLoader.LOAD_POLICY : loadErrorHandlingPolicy;
+        LoadErrorHandlingPolicy policy = sabr ? SABR_LOAD_POLICY : loadErrorHandlingPolicy;
         factory.setLoadErrorHandlingPolicy(policy).setProgressiveLiveFromMediaItem(mediaItem);
         if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory).setMediaUriResolver(UrlUtil::resolveProxy).createMediaSource(mediaItem);

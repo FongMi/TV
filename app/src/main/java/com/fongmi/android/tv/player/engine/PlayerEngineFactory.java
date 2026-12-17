@@ -20,7 +20,7 @@ import java.util.List;
 public final class PlayerEngineFactory {
 
     public static PlayerEngine create(Player.Listener listener) {
-        return create(resolve(), listener);
+        return create(preferredType(), listener);
     }
 
     public static PlayerEngine create(PlaySpec spec, Player.Listener listener) {
@@ -42,14 +42,14 @@ public final class PlayerEngineFactory {
         if (spec.getSabr() != null) return false;
         SourceType source = getSourceType(spec);
         if (source == SourceType.CMG) return false;
-        return engine.getType() == (requiresExo(spec, source) ? EXO : resolve()) && engine.canReuseForPreload();
+        return engine.getType() == (requiresExo(spec, source) ? EXO : preferredType()) && engine.canReuseForPreload();
     }
 
     private static PlayerEngine.Type resolve(PlaySpec spec) {
-        return requiresExo(spec) ? EXO : resolve();
+        return requiresExo(spec) ? EXO : preferredType();
     }
 
-    private static PlayerEngine.Type resolve() {
+    public static PlayerEngine.Type preferredType() {
         return isMpvReady() ? MPV : EXO;
     }
 

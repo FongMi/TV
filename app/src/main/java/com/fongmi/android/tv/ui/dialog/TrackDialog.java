@@ -242,20 +242,24 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
 
     private List<TrackAdapter.TrackItem> getTrack() {
         List<TrackAdapter.TrackItem> items = new ArrayList<>();
+        Tracks tracks = player.getCurrentTracks();
         if (type == C.TRACK_TYPE_VIDEO && requireActivity() instanceof VideoActivity activity) {
             VodPlaybackController vod = activity.getVodPlaybackController();
             Result result = vod == null ? null : vod.getYouTubeVideoQualities();
             if (result != null) {
-                items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_DIRECT_QUALITY));
-                if (!player.isSabrPlayback()) {
+                if (player.isSabrPlayback()) {
+                    items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_DIRECT_QUALITY));
+                } else {
+                    int videos = tracks.getGroups().stream().filter(group -> group.getType() == type).mapToInt(group -> group.length).sum();
+                    if (videos <= 1) items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_DIRECT_QUALITY));
                     items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_SABR_QUALITY));
-                    return items;
+                    if (videos <= 1) return items;
                 }
             }
         }
         SubtitleSelectionState subtitleState = type == C.TRACK_TYPE_TEXT ? player.getSubtitleSelectionState() : SubtitleSelectionState.EMPTY;
         int ordinal = 0;
-        for (Tracks.Group trackGroup : player.getCurrentTracks().getGroups()) {
+        for (Tracks.Group trackGroup : tracks.getGroups()) {
             if (trackGroup.getType() != type) continue;
             for (int j = 0; j < trackGroup.length; j++) items.add(createTrackItem(trackGroup, j, ordinal++, subtitleState));
         }

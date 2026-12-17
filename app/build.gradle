@@ -143,6 +143,7 @@ dependencies {
     annotationProcessor libs.room.compiler
     annotationProcessor libs.eventbus.annotation.processor
     annotationProcessor libs.glide.compiler
+    implementation libs.webkit
     coreLibraryDesugaring libs.desugar
     testImplementation libs.test.junit
     testImplementation libs.test.mockito

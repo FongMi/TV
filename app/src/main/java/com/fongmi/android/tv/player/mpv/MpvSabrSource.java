@@ -8,8 +8,8 @@ import androidx.media3.common.MediaItem;
 import androidx.media3.mpvplayer.MpvTrackSource;
 import androidx.media3.mpvplayer.MpvTrackSource.Track;
 
-import com.fongmi.android.tv.player.exo.SabrLoader;
 import com.fongmi.android.tv.player.extractor.SabrSource;
+import com.fongmi.android.tv.player.sabr.SabrLoader;
 import com.github.catvod.net.OkHttp;
 
 import java.util.ArrayList;

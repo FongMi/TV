@@ -527,6 +527,7 @@ public class PlayerManager implements ParseCallback {
         if (targetEngine == PlayerSetting.ENGINE_MPV && !MpvUtil.checkInstalled()) return;
         PlayerSetting.putEngine(targetEngine);
         if (isEmpty() || PlayerEngineFactory.matches(engine, spec)) return;
+        if (getYouTubeVideoId() != null && callback.onRefresh()) return;
         restartCurrent();
     }
 

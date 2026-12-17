@@ -11,6 +11,7 @@ import androidx.media3.exoplayer.mediacodec.MediaCodecUtil;
 import androidx.media3.exoplayer.mediacodec.VideoDecoderSupport;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.engine.PlayerEngine.Type;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.runtime.NewPipeRuntime.Video;
 
@@ -44,6 +45,13 @@ final class YouTubeFormats {
         if ("COLOR_TRANSFER_CHARACTERISTICS_SMPTEST2084".equals(video.transfer())) return C.COLOR_TRANSFER_ST2084;
         if ("COLOR_TRANSFER_CHARACTERISTICS_ARIB_STD_B67".equals(video.transfer())) return C.COLOR_TRANSFER_HLG;
         return Format.NO_VALUE;
+    }
+
+    boolean supports(Video video, Type type, androidx.media3.common.DecoderMode mode) throws MediaCodecUtil.DecoderQueryException {
+        if (type == Type.EXO) return supportsSabr(video, DecoderMode.fromCommonDecoderMode(mode));
+        Format format = toFormat(video);
+        if (mode == androidx.media3.common.DecoderMode.HARDWARE) return decoders.supports(format, hdrLabel(video) != null, DecoderMode.HARDWARE);
+        return FfmpegLibrary.supportsFormat(format);
     }
 
     boolean supportsSabr(Video video, DecoderMode mode) throws MediaCodecUtil.DecoderQueryException {
