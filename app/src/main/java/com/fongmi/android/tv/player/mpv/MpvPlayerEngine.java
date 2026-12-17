@@ -58,12 +58,6 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     private final AudioSubtitleTranslation audioTranslation;
     private final String proxyUrl;
     private final int preloadSeconds;
-    private boolean audioPassThrough;
-    private @DolbyVisionOutputPolicy.Mode int dolbyVisionOutputPolicy;
-    private boolean gpuNext;
-    private boolean vulkan;
-    private int configuredMotionFps;
-    private final Runnable motionListener = this::updateMotionFps;
     private final Runnable updateLog = this::updateLogLevel;
     private final Runnable logListener = () -> App.post(updateLog);
     @Nullable private Runnable audioOutputListener;
@@ -74,21 +68,15 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     MpvPlayerEngine(Player.Listener listener, WebSocket.Factory translationSocket) {
         List<MpvScripts.Item> scriptItems = MpvUtil.readScripts();
-        this.gpuNext = OutputSetting.isMpvGpuNext();
-        this.vulkan = OutputSetting.isMpvVulkan();
-        this.audioPassThrough = OutputSetting.isAudioPassThrough();
-        this.dolbyVisionOutputPolicy = OutputSetting.getDolbyVisionOutputPolicy();
         this.proxyUrl = UrlUtil.getProxyPrefix();
         this.preloadSeconds = MpvUtil.getPreloadSeconds();
         int motionFps = OutputSetting.getMotionFps();
         boolean vulkanSupported = MpvUtil.isVulkanSupported();
-        MpvPlayerConfig config = MpvUtil.buildConfig(gpuNext, vulkan, preloadSeconds, proxyUrl, motionFps, vulkanSupported);
-        this.configuredMotionFps = vulkanSupported ? motionFps : 0;
+        MpvPlayerConfig config = MpvUtil.buildConfig(OutputSetting.isMpvGpuNext(), OutputSetting.isMpvVulkan(), preloadSeconds, proxyUrl, motionFps, vulkanSupported);
         this.player = MpvUtil.buildPlayer(listener, config);
         this.player.setMediaUriResolver(UrlUtil::resolveProxy);
         this.player.setDiscDataSourceFactoryProvider(ExoMediaSourceFactory::createDataSourceFactoryForMediaItem);
         this.audioTranslation = new AudioSubtitleTranslation(player, new BufferedPlaybackPcmCapture(player.getPlaybackPcmCapture()), translationSocket, this::getAudioTranslationOutputError);
-        this.player.addMotionInterpolationListener(motionListener);
         this.scripts = new MpvScriptSession(player, scriptItems);
         this.provider = new MpvErrorMessageProvider();
         this.effect = new MpvPlayerEffect(player);
@@ -112,33 +100,20 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         return Type.MPV;
     }
 
-    private void updateMotionFps() {
-        if (player.isMotionInterpolationUpdatePending()) return;
-        int fps = player.getMotionInterpolationFps();
-        if (fps == OutputSetting.getMotionFps()) configuredMotionFps = fps;
-    }
-
     @Override
     public boolean needsRebuild() {
-        boolean outputChanged = audioPassThrough != OutputSetting.isAudioPassThrough() || dolbyVisionOutputPolicy != OutputSetting.getDolbyVisionOutputPolicy();
         if (preloadSeconds != MpvUtil.getPreloadSeconds() || !proxyUrl.equals(UrlUtil.getProxyPrefix())) return true;
-        return outputChanged || configuredMotionFps != MpvUtil.getMotionFps() || gpuNext != OutputSetting.isMpvGpuNext() || vulkan != OutputSetting.isMpvVulkan();
+        return !player.matchesAndroidOutputPreferences(OutputSetting.isMpvGpuNext(), OutputSetting.isMpvVulkan(), MpvUtil.getMotionFps(), OutputSetting.isAudioPassThrough(), OutputSetting.getDolbyVisionOutputPolicy());
     }
 
     @Override
     public ListenableFuture<Boolean> setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
-        return Futures.transform(player.setDolbyVisionOutputPolicy(policy), reloaded -> {
-            dolbyVisionOutputPolicy = policy;
-            return reloaded;
-        }, MoreExecutors.directExecutor());
+        return player.setDolbyVisionOutputPolicy(policy);
     }
 
     @Override
     public ListenableFuture<Void> setAudioPassThrough(boolean enabled) {
-        return Futures.transform(player.setAudioPassthroughEnabled(enabled), result -> {
-            audioPassThrough = enabled;
-            return null;
-        }, MoreExecutors.directExecutor());
+        return player.setAudioPassthroughEnabled(enabled);
     }
 
     @Nullable
@@ -154,13 +129,8 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     private void onVideoOutputApplied(VideoOutputOption option, boolean enabled) {
-        if (option == VideoOutputOption.GPU_NEXT) {
-            gpuNext = enabled;
-            OutputSetting.putMpvGpuNext(gpuNext);
-        } else {
-            vulkan = enabled;
-            OutputSetting.putMpvVulkan(vulkan);
-        }
+        if (option == VideoOutputOption.GPU_NEXT) OutputSetting.putMpvGpuNext(enabled);
+        else OutputSetting.putMpvVulkan(enabled);
         effect.applyVideoEffect();
     }
 
@@ -216,7 +186,6 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         LogSession.get().removeListener(logListener);
         App.removeCallbacks(updateLog);
         scripts.release();
-        player.removeMotionInterpolationListener(motionListener);
         player.removeListener(this);
         player.setAudioOutputListener(null);
         player.release();
