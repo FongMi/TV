@@ -54,7 +54,7 @@ public final class PlayerEngineFactory {
     }
 
     static boolean requiresExo(PlaySpec spec) {
-        return spec.getSabr() != null || requiresExo(spec, getSourceType(spec));
+        return requiresExo(spec, getSourceType(spec));
     }
 
     private static boolean requiresExo(PlaySpec spec, SourceType source) {

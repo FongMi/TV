@@ -76,6 +76,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         this.player = MpvUtil.buildPlayer(listener, config);
         this.player.setMediaUriResolver(UrlUtil::resolveProxy);
         this.player.setDiscDataSourceFactoryProvider(ExoMediaSourceFactory::createDataSourceFactoryForMediaItem);
+        this.player.setTrackSourceProvider(MpvSabrSource::create);
         this.audioTranslation = new AudioSubtitleTranslation(player, new BufferedPlaybackPcmCapture(player.getPlaybackPcmCapture()), translationSocket, this::getAudioTranslationOutputError);
         this.scripts = new MpvScriptSession(player, scriptItems);
         this.provider = new MpvErrorMessageProvider();

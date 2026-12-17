@@ -29,8 +29,9 @@ import java.util.List;
 import java.util.Map;
 
 import okhttp3.Call;
+import okhttp3.Request;
 
-final class SabrLoader {
+public final class SabrLoader {
 
     static final DefaultLoadErrorHandlingPolicy LOAD_POLICY = new DefaultLoadErrorHandlingPolicy() {
         @Override
@@ -47,6 +48,7 @@ final class SabrLoader {
     private final Map<String, Track> tracks = new LinkedHashMap<>();
     private final SabrSource source;
     private final Call.Factory calls;
+    private final CallCancellation cancellation;
     private final PoTokenWebViewMinter tokenMinter;
     private Track activeAudio;
     private Track activeVideo;
@@ -55,10 +57,11 @@ final class SabrLoader {
     private int cachedBytes;
     private long resumeAt;
 
-    SabrLoader(SabrSource source, Call.Factory calls) {
+    public SabrLoader(SabrSource source, Call.Factory calls) {
         this.source = source;
-        this.calls = calls;
-        this.tokenMinter = new PoTokenWebViewMinter(calls);
+        this.cancellation = new CallCancellation(calls);
+        this.calls = cancellation::newCall;
+        this.tokenMinter = new PoTokenWebViewMinter(this.calls);
         for (int i = 0; i < source.audios().size(); i++) tracks.put(source.audioUrl(i), new Track(source.audios().get(i).track(), true, i));
         for (int i = 0; i < source.videos().size(); i++) tracks.put(source.videoUrl(i), new Track(source.videos().get(i).track(), false, i));
         activeAudio = tracks.get(source.audioUrl(0));
@@ -70,7 +73,15 @@ final class SabrLoader {
     }
 
     DataSource.Factory wrap(DataSource.Factory upstream) {
-        return SchemeDataSource.factory("sabr", () -> new IndexedDataSource(this::openReader, true), upstream);
+        return SchemeDataSource.factory("sabr", this::createDataSource, upstream);
+    }
+
+    public DataSource createDataSource() {
+        return new IndexedDataSource(this::openReader, true);
+    }
+
+    public void cancel() {
+        cancellation.cancel();
     }
 
     private IndexedDataSource.Reader openReader(Uri uri) throws IOException {
@@ -124,6 +135,15 @@ final class SabrLoader {
     }
 
     private void load(Track track, int sequence) throws IOException {
+        cancellation.begin();
+        try {
+            loadSegment(track, sequence);
+        } finally {
+            cancellation.end();
+        }
+    }
+
+    private void loadSegment(Track track, int sequence) throws IOException {
         Key target = new Key(track, sequence);
         long position = sequence == 0 ? 0 : track.header.index.time(sequence);
         try {
@@ -220,6 +240,42 @@ final class SabrLoader {
             cachedBytes += entry.getValue().length - (previous == null ? 0 : previous.length);
         }
         while (cachedBytes > limit) cachedBytes -= segments.remove(segments.keySet().iterator().next()).length;
+    }
+
+    private static final class CallCancellation {
+
+        private final Call.Factory factory;
+        @Nullable private Thread thread;
+        @Nullable private Call call;
+        private boolean canceled;
+
+        private CallCancellation(Call.Factory factory) {
+            this.factory = factory;
+        }
+
+        synchronized void begin() throws InterruptedIOException {
+            if (canceled) throw new InterruptedIOException();
+            thread = Thread.currentThread();
+        }
+
+        synchronized Call newCall(Request request) {
+            Call next = factory.newCall(request);
+            if (canceled) next.cancel();
+            else call = next;
+            return next;
+        }
+
+        synchronized void end() {
+            if (canceled) Thread.interrupted();
+            thread = null;
+            call = null;
+        }
+
+        synchronized void cancel() {
+            canceled = true;
+            if (thread != null) thread.interrupt();
+            if (call != null) call.cancel();
+        }
     }
 
     private static final class Track {

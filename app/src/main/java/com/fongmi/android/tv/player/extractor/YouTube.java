@@ -93,7 +93,7 @@ public class YouTube implements Source.Extractor {
             Progressive progressive = info.progressive();
             if (progressive != null) return progressivePlayback(info, progressive, offerQualities);
             SabrSource sabr = getSabr(info, 0);
-            if (sabr != null) return new Playback(getSabrMpd(info, sabr), sabr);
+            if (sabr != null) return new Playback(getSabrMpd(sabr), sabr);
         }
         if (audio.isEmpty() && video.isEmpty()) throw new ExtractException(ResUtil.getString(R.string.error_play_url));
         return new Playback(getMpd(info, video, audio), null);
@@ -104,17 +104,17 @@ public class YouTube implements Source.Extractor {
         int height = progressive.height();
         SabrSource sabr = offerQualities && height > 0 ? getSabr(info, height) : null;
         if (sabr == null) return new Playback(url, null);
-        Url qualities = Url.create().add(height + "p", url).add(sabr.video().height() + "p SABR", getSabrMpd(info, sabr));
+        Url qualities = Url.create().add(height + "p", url).add(sabr.video().height() + "p SABR", getSabrMpd(sabr));
         qualities.set(Result.YOUTUBE_SABR_QUALITY);
         return new Playback(qualities.v(), sabr, qualities);
     }
 
-    private String getSabrMpd(Media info, SabrSource sabr) throws IOException {
+    private String getSabrMpd(SabrSource sabr) throws IOException {
         List<Representation> videos = new ArrayList<>();
         List<Representation> audios = new ArrayList<>();
         for (int i = 0; i < sabr.videos().size(); i++) videos.add(buildVideo(sabr.videos().get(i), sabr.videoUrl(i), i != 0));
         for (int i = 0; i < sabr.audios().size(); i++) audios.add(buildAudio(sabr.audios().get(i), sabr.audioUrl(i)));
-        return SingleSegmentDashManifest.writeDataUri(info.duration(), videos, audios).toString();
+        return SingleSegmentDashManifest.writeDataUri(sabr.durationSeconds(), videos, audios).toString();
     }
 
     private Vod convert(Media info) {
@@ -132,7 +132,7 @@ public class YouTube implements Source.Extractor {
             List<Audio> audios = selectAudios(sabr);
             if (audios.isEmpty()) continue;
             List<Video> videos = selectVideos(sabr, directHeight);
-            if (!videos.isEmpty()) return new SabrSource(info.id(), audios, videos, sabr.factory());
+            if (!videos.isEmpty()) return new SabrSource(info.id(), info.duration(), audios, videos, sabr.factory());
         }
         return null;
     }
@@ -180,15 +180,22 @@ public class YouTube implements Source.Extractor {
     }
 
     private Representation buildVideo(Video video, String url, boolean alternate) {
-        Track track = video.track();
-        Format.Builder format = buildTrackFormat(track).setLabel(YouTubeFormats.hdrLabel(video)).setColorInfo(YouTubeFormats.colorInfo(video));
+        return buildRepresentation(video.track(), buildVideoFormat(video), url, alternate);
+    }
+
+    static Format buildVideoFormat(Video video) {
+        Format.Builder format = buildTrackFormat(video.track()).setLabel(YouTubeFormats.hdrLabel(video)).setColorInfo(YouTubeFormats.colorInfo(video));
         if (video.height() != null) format.setHeight(video.height());
         if (video.width() != null) format.setWidth(video.width());
         if (video.framerate() != null) format.setFrameRate(video.framerate());
-        return buildRepresentation(track, format.build(), url, alternate);
+        return format.build();
     }
 
     private Representation buildAudio(Audio audio, String url) {
+        return buildRepresentation(audio.track(), buildAudioFormat(audio), url, false);
+    }
+
+    static Format buildAudioFormat(Audio audio) {
         Track track = audio.track();
         Format.Builder format = buildTrackFormat(track);
         String language = audio.locale() == null ? null : audio.locale().toLanguageTag();
@@ -200,10 +207,10 @@ public class YouTube implements Source.Extractor {
         if (audio.sampleRate() != null) format.setSampleRate(audio.sampleRate());
         if (audio.channelCount() != null && audio.channelCount() > 0) format.setChannelCount(audio.channelCount());
         format.setRoleFlags(audioRoleFlags(audio.role()));
-        return buildRepresentation(track, format.build(), url, false);
+        return format.build();
     }
 
-    private int audioRoleFlags(@Nullable AudioRole role) {
+    private static int audioRoleFlags(@Nullable AudioRole role) {
         if (role == null) return 0;
         return switch (role) {
             case ORIGINAL -> C.ROLE_FLAG_MAIN;
@@ -213,7 +220,7 @@ public class YouTube implements Source.Extractor {
         };
     }
 
-    private Format.Builder buildTrackFormat(Track track) {
+    private static Format.Builder buildTrackFormat(Track track) {
         Format.Builder format = new Format.Builder().setContainerMimeType(track.mimeType()).setCodecs(track.codec());
         if (track.id() > 0) format.setId(track.id());
         if (track.bitrate() != null) format.setAverageBitrate(track.bitrate());
