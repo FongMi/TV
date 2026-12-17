@@ -114,7 +114,17 @@ public final class RuntimeEntry implements NewPipeRuntime {
 
     private Audio audio(YoutubeBaseAudioDemuxedStream stream, String url) {
         Track track = track(stream.getItag(), url, stream.getMediaFormat().mimeType, stream.getCodec(), stream.getAverageBitrate());
-        return new Audio(track, stream.getLocale(), stream.getSampleRate(), stream.getTrackType() == AudioTrackType.ORIGINAL);
+        return new Audio(track, stream.getLocale(), stream.getSampleRate(), stream.getChannelsCount(), audioRole(stream.getTrackType()));
+    }
+
+    private AudioRole audioRole(AudioTrackType type) {
+        if (type == null) return null;
+        return switch (type) {
+            case ORIGINAL -> AudioRole.ORIGINAL;
+            case DUBBED -> AudioRole.DUBBED;
+            case DESCRIPTIVE -> AudioRole.DESCRIPTIVE;
+            case SECONDARY -> AudioRole.SECONDARY;
+        };
     }
 
     private Track track(Itag itag, String url, String mimeType, String codec, Integer bitrate) {

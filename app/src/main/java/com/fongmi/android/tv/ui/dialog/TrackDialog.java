@@ -17,6 +17,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import androidx.media3.common.C;
+import androidx.media3.common.ColorInfo;
 import androidx.media3.common.Format;
 import androidx.media3.common.MimeTypes;
 import androidx.media3.common.Player;
@@ -29,12 +30,16 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Track;
+import com.fongmi.android.tv.bean.Url;
 import com.fongmi.android.tv.databinding.DialogTrackBinding;
+import com.fongmi.android.tv.playback.vod.VodPlaybackController;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
+import com.fongmi.android.tv.ui.activity.VideoActivity;
 import com.fongmi.android.tv.ui.adapter.TrackAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.FileChooser;
@@ -45,12 +50,12 @@ import com.fongmi.android.tv.utils.Util;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TrackDialog extends BaseBottomSheetDialog implements TrackAdapter.OnClickListener, Player.Listener {
+public final class TrackDialog extends BaseBottomSheetDialog implements Player.Listener {
 
     private final TrackNameProvider provider;
     private DialogTrackBinding binding;
     private PlayerManager player;
-    @Nullable private Player translationSource;
+    @Nullable private Player observedPlayer;
     private Uri pendingSubtitle;
     private int type;
 
@@ -105,10 +110,10 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
     }
 
     private void bindPlayer(PlayerManager player) {
-        stopObservingTranslationAvailability();
+        stopObservingPlayer();
         this.player = player;
         if (player == null) return;
-        setRecyclerView();
+        setRecyclerView(true);
         int actionVisibility = type == C.TRACK_TYPE_TEXT && player.isVod() ? View.VISIBLE : View.GONE;
         binding.search.setVisibility(actionVisibility);
         binding.choose.setVisibility(actionVisibility);
@@ -118,24 +123,30 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         binding.translate.setContentDescription(getText(type == C.TRACK_TYPE_AUDIO ? R.string.translation_current_audio : R.string.translation_current_subtitles));
         binding.title.setText(ResUtil.getStringArray(R.array.select_track)[type - 1]);
         updateTranslationVisibility();
-        observeTranslationAvailability();
+        observePlayer();
         applyPendingSubtitle();
     }
 
-    private void observeTranslationAvailability() {
-        if ((type != C.TRACK_TYPE_TEXT && type != C.TRACK_TYPE_AUDIO) || player.isReleased()) return;
-        translationSource = player.getPlayer();
-        translationSource.addListener(this);
+    private boolean isTranslationTrackType() {
+        return type == C.TRACK_TYPE_TEXT || type == C.TRACK_TYPE_AUDIO;
     }
 
-    private void stopObservingTranslationAvailability() {
-        if (translationSource != null) translationSource.removeListener(this);
-        translationSource = null;
+    private void observePlayer() {
+        if (player.isReleased() || !isTranslationTrackType() && player.getYouTubeVideoId() == null) return;
+        observedPlayer = player.getPlayer();
+        observedPlayer.addListener(this);
+    }
+
+    private void stopObservingPlayer() {
+        if (observedPlayer != null) observedPlayer.removeListener(this);
+        observedPlayer = null;
     }
 
     @Override
     public void onEvents(Player source, Player.Events events) {
-        if (source == translationSource && events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) updateTranslationVisibility();
+        if (source != observedPlayer) return;
+        if (type == C.TRACK_TYPE_VIDEO && events.contains(Player.EVENT_TRACKS_CHANGED)) refreshTrackRows();
+        if (isTranslationTrackType() && events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) updateTranslationVisibility();
     }
 
     private void updateTranslationVisibility() {
@@ -163,23 +174,28 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         binding.translate.setOnClickListener(this::onTranslate);
     }
 
-    private void setRecyclerView() {
-        TrackAdapter adapter = new TrackAdapter(this);
+    private void refreshTrackRows() {
+        setRecyclerView(binding.recycler.hasFocus() || binding.getRoot().isFocused());
+    }
+
+    private void setRecyclerView(boolean focusTracks) {
+        TrackAdapter adapter = new TrackAdapter(getTrack());
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(true);
-        binding.recycler.setAdapter(adapter.addAll(getTrack()));
+        binding.recycler.setAdapter(adapter);
         binding.recycler.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
         if (adapter.getItemCount() == 0) return;
         int selected = adapter.getSelected();
         binding.recycler.getLayoutManager().scrollToPosition(selected);
-        if (Util.isLeanback()) {
+        if (focusTracks && Util.isLeanback()) {
             binding.getRoot().setFocusableInTouchMode(true);
             binding.getRoot().requestFocus();
-            OneShotPreDrawListener.add(binding.recycler, () -> onTrackPreDraw(selected));
+            OneShotPreDrawListener.add(binding.recycler, () -> onTrackPreDraw(adapter, selected));
         }
     }
 
-    private void onTrackPreDraw(int selected) {
+    private void onTrackPreDraw(TrackAdapter adapter, int selected) {
+        if (binding == null || binding.recycler.getAdapter() != adapter) return;
         View view = binding.recycler.getLayoutManager().findViewByPosition(selected);
         if (view == null || !view.requestFocus()) binding.recycler.scrollToPosition(selected);
         binding.getRoot().setFocusableInTouchMode(false);
@@ -226,6 +242,17 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
 
     private List<TrackAdapter.TrackItem> getTrack() {
         List<TrackAdapter.TrackItem> items = new ArrayList<>();
+        if (type == C.TRACK_TYPE_VIDEO && requireActivity() instanceof VideoActivity activity) {
+            VodPlaybackController vod = activity.getVodPlaybackController();
+            Result result = vod == null ? null : vod.getYouTubeVideoQualities();
+            if (result != null) {
+                items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_DIRECT_QUALITY));
+                if (!player.isSabrPlayback()) {
+                    items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_SABR_QUALITY));
+                    return items;
+                }
+            }
+        }
         SubtitleSelectionState subtitleState = type == C.TRACK_TYPE_TEXT ? player.getSubtitleSelectionState() : SubtitleSelectionState.EMPTY;
         int ordinal = 0;
         for (Tracks.Group trackGroup : player.getCurrentTracks().getGroups()) {
@@ -235,23 +262,41 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         return items;
     }
 
+    private TrackAdapter.TrackItem createVideoQualityItem(VodPlaybackController vod, Result result, int position) {
+        Url url = result.getUrl();
+        return new TrackAdapter.TrackItem(url.n(position), url.getPosition() == position, 0, () -> selectVideoQuality(vod, result, position));
+    }
+
+    private void selectVideoQuality(VodPlaybackController vod, Result result, int position) {
+        if (PlaybackDialog.isCurrentPlayer(this, player) && vod.selectYouTubeVideoQuality(result, position)) dismiss();
+    }
+
     private TrackAdapter.TrackItem createTrackItem(Tracks.Group trackGroup, int index, int ordinal, SubtitleSelectionState subtitleState) {
         Format format = trackGroup.getTrackFormat(index);
         boolean selected = trackGroup.isTrackSelected(index);
         String name = getTrackName(provider, format);
+        if (type == C.TRACK_TYPE_AUDIO && player.getYouTubeVideoId() != null) name = withAudioRole(name, format.roleFlags);
         Track track = TrackUtil.createTrack(type, name, format, ordinal);
         track.setSelected(selected);
         int role = selected ? getSubtitleRole(subtitleState, trackGroup, index) : 0;
         track.setRole(role == R.string.subtitle_secondary_role ? Track.ROLE_SECONDARY : Track.ROLE_PRIMARY);
-        return new TrackAdapter.TrackItem(track, role);
+        long attempt = player.getPlaybackAttempt();
+        return new TrackAdapter.TrackItem(name, selected, role, () -> selectTrack(track, attempt));
     }
 
     static String getTrackName(TrackNameProvider provider, Format format) {
         String name = provider.getTrackName(format);
-        if (format.colorInfo != null || !MimeTypes.isVideo(format.sampleMimeType)) return name;
+        if (!MimeTypes.isVideo(format.sampleMimeType) || format.colorInfo != null && !ColorInfo.isTransferHdr(format.colorInfo)) return name;
         String label = format.label;
         if (!"HDR (PQ)".equals(label) && !"HLG".equals(label) && !"HDR".equals(label)) return name;
         return name.contains(label) ? name : name + ", " + label;
+    }
+
+    private String withAudioRole(String name, @C.RoleFlags int roleFlags) {
+        if ((roleFlags & C.ROLE_FLAG_DESCRIBES_VIDEO) != 0) return name + " · " + getString(R.string.play_audio_role_description);
+        if ((roleFlags & C.ROLE_FLAG_DUB) != 0) return name + " · " + getString(R.string.play_audio_role_dub);
+        if ((roleFlags & C.ROLE_FLAG_MAIN) != 0) return name + " · " + getString(R.string.play_audio_role_original);
+        return name;
     }
 
     @StringRes
@@ -262,10 +307,13 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
         return state.isActiveSecondary(selection) ? R.string.subtitle_secondary_role : 0;
     }
 
-    @Override
-    public void onItemClick(Track item) {
+    private void selectTrack(Track item, long attempt) {
         if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
-        player.setTrack(item.key(player.getKey()));
+        if (attempt != player.getPlaybackAttempt()) {
+            refreshTrackRows();
+            return;
+        }
+        player.setTrack(item.toggle());
         dismiss();
     }
 
@@ -287,7 +335,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements TrackAda
 
     @Override
     public void onDestroyView() {
-        stopObservingTranslationAvailability();
+        stopObservingPlayer();
         binding = null;
         player = null;
         super.onDestroyView();

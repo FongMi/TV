@@ -797,6 +797,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     public void renderQuality(Result result, boolean visible) {
         mQualityAdapter.addAll(result);
         setQualityVisible(visible);
+        setTrackVisible();
+    }
+
+    @Nullable
+    public VodPlaybackController getVodPlaybackController() {
+        return mVod;
     }
 
     @Override
@@ -1884,7 +1890,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void setTrackVisible() {
         if (isWebPlaybackActive()) return;
-        PlaybackAction.setTracks(player(), mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video);
+        boolean hasVideoQualities = mVod != null && mVod.getYouTubeVideoQualities() != null;
+        PlaybackAction.setTracks(getPlaybackPlayer(), mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, hasVideoQualities);
     }
 
     private void setMediaOptionVisible() {

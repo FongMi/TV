@@ -243,7 +243,7 @@ public class VodPlaybackController {
     private void renderPlaybackResult(Result result, Episode episode) {
         History history = state.getHistory();
         host.renderUseParse(state.isUseParse());
-        host.renderQuality(result, result.getUrl().isMulti());
+        host.renderQuality(result, hasQualityRow(result));
         if (result.hasDesc()) host.renderDescription(result.getDesc());
         host.renderArtwork(VodPlaybackMedia.artwork(history, result));
         host.loadDanmaku(result, history, episode);
@@ -338,14 +338,36 @@ public class VodPlaybackController {
     }
 
     public void selectQuality(Result result) {
+        selectQuality(result, null);
+    }
+
+    private void selectQuality(Result result, @Nullable VodPlayRequest.YouTubeQuality youTubeQuality) {
         if (!state.hasEpisode()) return;
         if (redirectPush(result)) return;
         long position = host.getPlayerPosition();
         saveCurrentHistory();
-        state.setQualityPosition(result.getUrl().getPosition());
+        if (result.getYouTubeDirectQuality() == null) state.setQualityPosition(result.getUrl().getPosition());
         preloader.clear();
         host.stopPlaybackForRefresh();
-        requestPlayer(state.getFlag(), state.getEpisode(), position);
+        requestPlayer(state.getFlag(), state.getEpisode(), position, youTubeQuality);
+    }
+
+    @Nullable
+    public Result getYouTubeVideoQualities() {
+        Result result = state.getQuality();
+        return state.hasEpisode() && state.getPlayingRequest() != null && isCurrentResult(result) && result.getYouTubeDirectQuality() != null && result.getUrl().isMulti() ? result : null;
+    }
+
+    public boolean selectYouTubeVideoQuality(Result result, int position) {
+        if (result == null || getYouTubeVideoQualities() != result || position < 0 || position >= result.getUrl().getValues().size()) return false;
+        String videoId = result.getYouTubeQualityVideoId();
+        if (videoId == null) return false;
+        if (position != result.getUrl().getPosition()) selectQuality(result, new VodPlayRequest.YouTubeQuality(videoId, position));
+        return true;
+    }
+
+    private boolean hasQualityRow(Result result) {
+        return result.getYouTubeDirectQuality() == null && result.getUrl().isMulti();
     }
 
     public void selectParse(Parse item) {
@@ -855,14 +877,19 @@ public class VodPlaybackController {
         host.renderFlagSelection(flag);
         host.renderEpisodes(flag.getEpisodes());
         host.renderEpisodeSelection(episode);
-        host.renderQualityVisible(state.getQuality().getUrl().isMulti());
+        host.renderQualityVisible(hasQualityRow(state.getQuality()));
         return true;
     }
 
     private void requestPlayer(Flag flag, Episode episode, long startPositionMs) {
+        requestPlayer(flag, episode, startPositionMs, null);
+    }
+
+    private void requestPlayer(Flag flag, Episode episode, long startPositionMs, @Nullable VodPlayRequest.YouTubeQuality youTubeQuality) {
         clearSkipState();
         historyPolicy.updateEpisode(state.getHistory(), flag, episode);
         VodPlayRequest request = state.createRequest(host.getVodKey(), flag, episode, startPositionMs);
+        if (youTubeQuality != null) request = request.withYouTubeQuality(youTubeQuality);
         state.setPendingRequest(request);
         publishPlaybackMetadata(episode);
         dataSource.playerContent(request);
@@ -887,7 +914,7 @@ public class VodPlaybackController {
     private void seamless(Flag flag) {
         History history = state.getHistory();
         Episode episode = findHistoryEpisode(flag, history);
-        host.renderQualityVisible(episode != null && episode.isSelected() && state.getQuality().getUrl().isMulti());
+        host.renderQualityVisible(episode != null && episode.isSelected() && hasQualityRow(state.getQuality()));
         if (episode == null || episode.isSelected()) return;
         history.setVodRemarks(episode.getName());
         selectEpisode(episode);

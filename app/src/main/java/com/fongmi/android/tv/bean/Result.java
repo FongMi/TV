@@ -41,6 +41,9 @@ import java.util.Map;
 @Root(name = "rss", strict = false)
 public class Result implements Parcelable {
 
+    public static final int YOUTUBE_DIRECT_QUALITY = 0;
+    public static final int YOUTUBE_SABR_QUALITY = 1;
+
     @Path("class")
     @ElementList(entry = "ty", required = false, inline = true)
     @SerializedName("class")
@@ -66,6 +69,8 @@ public class Result implements Parcelable {
     private transient Auth.Context auth;
     private transient SabrSource sabr;
     private transient String sabrUrl;
+    private transient String youTubeVideoId;
+    private transient String youTubeUrl;
     private transient String youTubeDirectQuality;
     private transient String rtspRange;
     private transient List<Episode> resolvedEpisodes;
@@ -234,7 +239,12 @@ public class Result implements Parcelable {
     }
 
     public void setUrl(String url) {
-        if ((youTubeDirectQuality != null || getSabr() != null) && !getUrl().v().equals(url)) {
+        boolean changed = !getUrl().v().equals(url);
+        if (changed && getYouTubeVideoId() != null) {
+            youTubeVideoId = null;
+            youTubeUrl = null;
+        }
+        if (changed && (youTubeDirectQuality != null || getSabr() != null)) {
             if (youTubeDirectQuality != null) this.url = null;
             youTubeDirectQuality = null;
             sabr = null;
@@ -300,8 +310,8 @@ public class Result implements Parcelable {
             youTubeDirectQuality = null;
         } else {
             url = qualities;
-            sabrUrl = qualities.v(1);
-            youTubeDirectQuality = qualities.n(0);
+            sabrUrl = qualities.v(YOUTUBE_SABR_QUALITY);
+            youTubeDirectQuality = qualities.n(YOUTUBE_DIRECT_QUALITY);
         }
         header = null;
         auth = null;
@@ -311,6 +321,21 @@ public class Result implements Parcelable {
 
     public void selectYouTubeQuality(int position) {
         if (youTubeDirectQuality != null && position >= 0) getUrl().set(position);
+    }
+
+    @Nullable
+    public String getYouTubeVideoId() {
+        return youTubeDirectQuality != null || getUrl().v().equals(youTubeUrl) ? youTubeVideoId : null;
+    }
+
+    public void setYouTubeVideoId(String videoId) {
+        youTubeVideoId = videoId;
+        youTubeUrl = getUrl().v();
+    }
+
+    @Nullable
+    public String getYouTubeQualityVideoId() {
+        return youTubeDirectQuality == null || sabr == null ? null : sabr.videoId();
     }
 
     @Nullable

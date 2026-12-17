@@ -31,7 +31,18 @@ public interface NewPipeRuntime extends RuntimePlugin {
 
     record Video(Track track, Integer width, Integer height, Integer framerate, boolean hdr, String transfer) {}
 
-    record Audio(Track track, Locale locale, Integer sampleRate, boolean original) {}
+    record Audio(Track track, Locale locale, Integer sampleRate, Integer channelCount, AudioRole role) {
+
+        public Audio(Track track, Locale locale, Integer sampleRate, boolean original) {
+            this(track, locale, sampleRate, null, original ? AudioRole.ORIGINAL : null);
+        }
+
+        public boolean original() {
+            return role == AudioRole.ORIGINAL;
+        }
+    }
+
+    enum AudioRole { ORIGINAL, DUBBED, DESCRIPTIVE, SECONDARY }
 
     record Sabr(List<Audio> audios, List<Video> videos, Factory factory) {}
 

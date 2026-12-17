@@ -45,6 +45,7 @@ public class PlaySpec {
     @Nullable private Drm timeshiftDrm;
     private Auth.Context auth;
     private SabrSource sabr;
+    private String youTubeVideoId;
     private Timeshift timeshift;
     private String rtspRange;
     private long endingMs;
@@ -83,7 +84,10 @@ public class PlaySpec {
 
     private static PlaySpec from(Result result, String key, MediaMetadata metadata, boolean parse) {
         PlaySpec spec = new PlaySpec(key, parse ? null : result.getRealUrl(), parse ? null : result.getHeader(), result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
-        if (!parse) spec.sabr = result.getSabr();
+        if (!parse) {
+            spec.sabr = result.getSabr();
+            spec.youTubeVideoId = result.getYouTubeVideoId();
+        }
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
         spec.rtspRange = result.getRtspRange();
@@ -124,10 +128,16 @@ public class PlaySpec {
     public void setUrl(String url) {
         this.url = url;
         sabr = null;
+        youTubeVideoId = null;
     }
 
     public SabrSource getSabr() {
         return sabr;
+    }
+
+    @Nullable
+    public String getYouTubeVideoId() {
+        return youTubeVideoId;
     }
 
     public Uri getUri() {
@@ -157,6 +167,7 @@ public class PlaySpec {
     public void applyTimeshiftSource(Result source) {
         url = source.getRealUrl();
         sabr = source.getSabr();
+        youTubeVideoId = source.getYouTubeVideoId();
         format = source.getFormat();
         headers = new HashMap<>(source.getHeader());
         timeshiftDrm = source.getDrm();

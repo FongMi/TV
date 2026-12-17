@@ -330,6 +330,15 @@ public class PlayerManager implements ParseCallback {
         return spec != null ? spec.getUrl() : null;
     }
 
+    @Nullable
+    public String getYouTubeVideoId() {
+        return spec == null ? null : spec.getYouTubeVideoId();
+    }
+
+    public boolean isSabrPlayback() {
+        return spec != null && spec.getSabr() != null;
+    }
+
     public String getKey() {
         return spec != null ? spec.getKey() : null;
     }

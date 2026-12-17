@@ -34,6 +34,12 @@ final class YouTubeFormats {
         return video.hdr() ? "HDR" : null;
     }
 
+    @Nullable
+    static ColorInfo colorInfo(Video video) {
+        int transfer = transfer(video);
+        return transfer == Format.NO_VALUE ? null : new ColorInfo.Builder().setColorTransfer(transfer).build();
+    }
+
     private static int transfer(Video video) {
         if ("COLOR_TRANSFER_CHARACTERISTICS_SMPTEST2084".equals(video.transfer())) return C.COLOR_TRANSFER_ST2084;
         if ("COLOR_TRANSFER_CHARACTERISTICS_ARIB_STD_B67".equals(video.transfer())) return C.COLOR_TRANSFER_HLG;
@@ -53,12 +59,10 @@ final class YouTubeFormats {
     }
 
     private Format toFormat(Video video) {
-        int transfer = transfer(video);
-        Format.Builder format = new Format.Builder().setSampleMimeType(MimeTypes.getMediaMimeType(video.track().codec())).setCodecs(video.track().codec());
+        Format.Builder format = new Format.Builder().setSampleMimeType(MimeTypes.getMediaMimeType(video.track().codec())).setCodecs(video.track().codec()).setColorInfo(colorInfo(video));
         if (video.width() != null) format.setWidth(video.width());
         if (video.height() != null) format.setHeight(video.height());
         if (video.framerate() != null) format.setFrameRate(video.framerate());
-        if (transfer != Format.NO_VALUE) format.setColorInfo(new ColorInfo.Builder().setColorTransfer(transfer).build());
         return format.build();
     }
 
