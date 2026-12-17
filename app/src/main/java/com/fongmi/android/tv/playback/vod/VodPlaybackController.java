@@ -434,9 +434,9 @@ public class VodPlaybackController {
 
     public void replay() {
         verificationRetry.reset();
-        if (state.getHistory() != null) state.getHistory().setPosition(C.TIME_UNSET);
-        if (isResolvedPlayback() || isPlaybackResolutionFailed()) reloadPlayback();
-        else if (host.isPlayerEmpty()) refresh();
+        History history = state.getHistory();
+        if (history != null) history.setPosition(C.TIME_UNSET);
+        if (isResolvedPlayback() || isPlaybackResolutionFailed() || host.isPlayerEmpty()) reloadPlayback();
         else host.replay(startPositionMs());
     }
 
@@ -523,6 +523,28 @@ public class VodPlaybackController {
         preloader.onPlayingChanged(host.isPlayerPlaying());
     }
 
+    public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+        if (oldPosition.mediaItemIndex != newPosition.mediaItemIndex) return;
+        if (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT) onPlaybackSeek();
+        else if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) applyRepeatOpening(oldPosition, newPosition);
+    }
+
+    private void applyRepeatOpening(Player.PositionInfo oldPosition, Player.PositionInfo newPosition) {
+        if (state.getPlayingRequest() == null || oldPosition.adGroupIndex != C.INDEX_UNSET || newPosition.adGroupIndex != C.INDEX_UNSET) return;
+        History history = currentHistory();
+        long opening = history == null ? 0 : history.getOpening();
+        if (opening <= 0 || opening <= newPosition.positionMs || opening >= oldPosition.positionMs) return;
+        Player player = getRepeatingPlayer();
+        int index = newPosition.mediaItemIndex;
+        if (player != null && player.getCurrentMediaItemIndex() == index && player.isCommandAvailable(Player.COMMAND_SEEK_TO_MEDIA_ITEM) && player.getCurrentPosition() < opening) player.seekTo(index, opening);
+    }
+
+    @Nullable
+    private Player getRepeatingPlayer() {
+        Player player = host.getNativeSkipPlayer();
+        return player != null && player.getRepeatMode() == Player.REPEAT_MODE_ONE ? player : null;
+    }
+
     public void bindNativeSkip() {
         VodPlayRequest request = state.getPlayingRequest();
         Player source = request == null ? null : host.getNativeSkipPlayer();
@@ -573,7 +595,8 @@ public class VodPlaybackController {
     }
 
     private static boolean isFixedEndingReached(History history, long position, long duration) {
-        return history != null && duration > 0 && history.getEnding() > 0 && position >= duration - history.getEnding();
+        long ending = history == null ? 0 : history.getEnding();
+        return ending > 0 && ending < duration && position >= duration - ending;
     }
 
     private void skipUnmanagedEnding(History history, long duration, VodPlayRequest request) {
@@ -600,7 +623,7 @@ public class VodPlaybackController {
     private boolean skipToEnd(History history, long duration) {
         if (!state.hasEpisode()) return false;
         boolean reversed = history != null && history.isRevPlay();
-        if (!state.getRelativeEpisode(reversed ? -1 : 1).isSelected()) {
+        if (getRepeatingPlayer() == null && !state.getRelativeEpisode(reversed ? -1 : 1).isSelected()) {
             nextEpisode(false);
             return true;
         }
