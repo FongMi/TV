@@ -76,7 +76,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         this.player = MpvUtil.buildPlayer(listener, config);
         this.player.setMediaUriResolver(UrlUtil::resolveProxy);
         this.player.setDiscDataSourceFactoryProvider(ExoMediaSourceFactory::createDataSourceFactoryForMediaItem);
-        this.player.setTrackSourceProvider(MpvSabrSource::create);
+        this.player.setTrackSourceProvider(MpvSabrSource::getSource, MpvSabrSource::create);
         this.audioTranslation = new AudioSubtitleTranslation(player, new BufferedPlaybackPcmCapture(player.getPlaybackPcmCapture()), translationSocket, this::getAudioTranslationOutputError);
         this.scripts = new MpvScriptSession(player, scriptItems);
         this.provider = new MpvErrorMessageProvider();
@@ -378,7 +378,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
 
     @Override
     public boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {
-        return spec.getSabr() == null && player.prefetchFile(MediaItemFactory.from(spec), startPositionMs, spec.getEnding());
+        return player.prefetchFile(MediaItemFactory.from(spec), startPositionMs, spec.getEnding(), onError);
     }
 
     @Override

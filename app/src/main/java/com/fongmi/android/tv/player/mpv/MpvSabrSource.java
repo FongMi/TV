@@ -18,8 +18,11 @@ import java.util.List;
 final class MpvSabrSource {
 
     @Nullable
-    static MpvTrackSource create(MediaItem item) {
-        if (item.localConfiguration == null || !(item.localConfiguration.tag instanceof SabrSource sabr)) return null;
+    static SabrSource getSource(MediaItem item) {
+        return item.localConfiguration != null && item.localConfiguration.tag instanceof SabrSource sabr ? sabr : null;
+    }
+
+    static MpvTrackSource create(SabrSource sabr) {
         List<Track> tracks = new ArrayList<>();
         for (int i = 0; i < sabr.videos().size(); i++) tracks.add(new Track(Uri.parse(sabr.videoUrl(i)), sabr.videoFormat(i)));
         for (int i = 0; i < sabr.audios().size(); i++) tracks.add(new Track(Uri.parse(sabr.audioUrl(i)), sabr.audioFormat(i)));
