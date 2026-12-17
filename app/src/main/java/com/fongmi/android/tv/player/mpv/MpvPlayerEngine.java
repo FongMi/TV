@@ -9,7 +9,6 @@ import androidx.media3.common.DecoderMode;
 import androidx.media3.common.DiscMenuController;
 import androidx.media3.common.DolbyVisionOutputPolicy;
 import androidx.media3.common.Format;
-import androidx.media3.common.MediaItem;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.TrackSelectionOverride;
@@ -23,7 +22,6 @@ import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Consumer;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.mpvplayer.MpvDecoderMode;
-import androidx.media3.mpvplayer.MpvEdl;
 import androidx.media3.mpvplayer.MpvPlayer;
 import androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption;
 import androidx.media3.mpvplayer.MpvPlayerConfig;
@@ -88,6 +86,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         this.configuredMotionFps = vulkanSupported ? motionFps : 0;
         this.player = MpvUtil.buildPlayer(listener, config);
         this.player.setMediaUriResolver(UrlUtil::resolveProxy);
+        this.player.setDiscDataSourceFactoryProvider(ExoMediaSourceFactory::createDataSourceFactoryForMediaItem);
         this.audioTranslation = new AudioSubtitleTranslation(player, new BufferedPlaybackPcmCapture(player.getPlaybackPcmCapture()), translationSocket, this::getAudioTranslationOutputError);
         this.player.addMotionInterpolationListener(motionListener);
         this.scripts = new MpvScriptSession(player, scriptItems);
@@ -390,19 +389,14 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     public static boolean supportsDrm(PlaySpec spec) {
-        return MpvPlayer.supportsDrm(createMediaItem(spec));
-    }
-
-    private static MediaItem createMediaItem(PlaySpec spec) {
-        return MpvEdl.createMediaItem(MediaItemFactory.from(spec));
+        return MpvPlayer.supportsDrm(MediaItemFactory.from(spec));
     }
 
     @Override
     public boolean setMediaItem(PlaySpec spec, long startPositionMs) {
         effect.applyVideoEffect();
         effect.clearAudioEffect();
-        player.setDiscDataSourceFactory(ExoMediaSourceFactory.createDataSourceFactory(spec.getHeaders(), spec.getAuth()));
-        player.setMediaItem(createMediaItem(spec), startPositionMs);
+        player.setMediaItem(MediaItemFactory.from(spec), startPositionMs);
         setEnding(spec.getEnding());
         return true;
     }

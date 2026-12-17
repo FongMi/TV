@@ -4,10 +4,6 @@ package com.fongmi.android.tv.player.mpv;
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.Player;
-import androidx.media3.datasource.DataSource;
-import androidx.media3.datasource.ProgressiveIsoCache;
-import androidx.media3.datasource.cache.Cache;
-import androidx.media3.datasource.okhttp.OkHttpDataSource;
 import androidx.media3.mpvplayer.MpvAndroidOptions;
 import androidx.media3.mpvplayer.MpvDecoderMode;
 import androidx.media3.mpvplayer.MpvPlayer;
@@ -17,8 +13,6 @@ import androidx.media3.ui.CaptionStyleCompat;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.player.exo.ExoMediaSourceFactory;
-import com.fongmi.android.tv.player.media.PlaybackCacheKey;
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.player.subtitle.SubtitleFileContent;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
@@ -29,7 +23,6 @@ import com.fongmi.android.tv.setting.PreloadSetting;
 import com.fongmi.android.tv.setting.SubtitleSetting;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Path;
 import com.github.catvod.utils.RuntimeModule;
 
@@ -103,11 +96,6 @@ public final class MpvUtil {
         player.setSubtitleOptions(buildSubtitleOptions(SubtitleSetting.getFont()));
     }
 
-    private static DataSource.Factory createDataSourceFactory() {
-        Cache cache = ExoMediaSourceFactory.getCache();
-        return ProgressiveIsoCache.withReadOnlyCache(new OkHttpDataSource.Factory(OkHttp.player()), cache, PlaybackCacheKey.create(null, null));
-    }
-
     static int getPreloadSeconds() {
         return PreloadSetting.isEnabled() ? PreloadSetting.getTimeSeconds() : 0;
     }
@@ -117,7 +105,7 @@ public final class MpvUtil {
         File cacheDir = Path.mpvCache();
         File defaultFontsDirectory = ExternalFont.getDirectory();
         ExternalFont.prepareAndroidFontConfig();
-        MpvPlayerConfig.Builder builder = new MpvPlayerConfig.Builder().setDataSourceFactory(createDataSourceFactory()).setDefaultFontDirectories(defaultFontsDirectory, defaultFontsDirectory).addConfigDirectory(Path.mpv());
+        MpvPlayerConfig.Builder builder = new MpvPlayerConfig.Builder().setDefaultFontDirectories(defaultFontsDirectory, defaultFontsDirectory).addConfigDirectory(Path.mpv());
         builder.setSecondarySubtitleAutoSelectionExclusion(subtitle -> SubtitleTranslation.isTranslated(subtitle.id));
         builder.setAndroidSubtitleLayoutDefaults(SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION, SUBTITLE_BOTTOM_MARGIN);
         MpvAndroidOptions.Builder android = new MpvAndroidOptions.Builder().setShaderCacheDirectory(cacheDir).setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough()).setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());

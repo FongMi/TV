@@ -2106,6 +2106,7 @@ public class PlayerManager implements ParseCallback {
 
         @Override
         public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+            cue = new LiveSubtitleTranslation.Cue(cue.text());
             liveSubtitleTranslation.cancelPrefetch();
             scheduleUpdate(0);
         }
@@ -2126,7 +2127,13 @@ public class PlayerManager implements ParseCallback {
         private LiveSubtitleTranslation.Cue currentDialogue(String text) {
             SubtitleContent content = engine.getSubtitleContent(selection);
             int index = content.getCurrentTextIndex(source.getCurrentPosition() * 1_000, text);
-            return index == C.INDEX_UNSET ? cue : dialogue(content.entries, index);
+            if (index != C.INDEX_UNSET) cue = dialogue(content.entries, index);
+            else if (!isWaitingForSubtitleIndex(content)) cue = new LiveSubtitleTranslation.Cue(text);
+            return cue;
+        }
+
+        private boolean isWaitingForSubtitleIndex(SubtitleContent content) {
+            return content.entries.isEmpty() && (content.state == SubtitleContent.State.LOADING || content.state == SubtitleContent.State.PARTIAL);
         }
 
         private List<LiveSubtitleTranslation.Cue> findUpcomingTexts() {
@@ -2136,13 +2143,11 @@ public class PlayerManager implements ParseCallback {
             long deadlineUs = positionUs + (long) (LiveSubtitleTranslation.PREFETCH_WINDOW_MS * 1_000 * source.getPlaybackParameters().speed);
             List<SubtitleContent.Entry> entries = content.entries;
             List<LiveSubtitleTranslation.Cue> upcoming = new ArrayList<>(LiveSubtitleTranslation.PREFETCH_CUE_COUNT);
-            for (int index = firstUpcomingCue(entries, positionUs); index < entries.size() && upcoming.size() < LiveSubtitleTranslation.PREFETCH_CUE_COUNT; index++) {
-                SubtitleContent.Entry entry = entries.get(index);
-                if (entry.startTimeUs >= deadlineUs) break;
-                if (entry.image || entry.text.isBlank()) continue;
+            content.visitUpcomingTextIndices(positionUs, deadlineUs, index -> {
                 LiveSubtitleTranslation.Cue cue = dialogue(entries, index);
                 if (!upcoming.contains(cue)) upcoming.add(cue);
-            }
+                return upcoming.size() < LiveSubtitleTranslation.PREFETCH_CUE_COUNT;
+            });
             return upcoming;
         }
 
@@ -2153,17 +2158,6 @@ public class PlayerManager implements ParseCallback {
                 if (!previous.image && previous.endTimeUs != C.TIME_UNSET && previous.endTimeUs <= cue.startTimeUs && cue.startTimeUs - previous.endTimeUs <= MAX_DIALOGUE_GAP_US) return new LiveSubtitleTranslation.Cue(cue.text, previous.text);
             }
             return new LiveSubtitleTranslation.Cue(cue.text);
-        }
-
-        private int firstUpcomingCue(List<SubtitleContent.Entry> entries, long positionUs) {
-            int start = 0;
-            int end = entries.size();
-            while (start < end) {
-                int middle = (start + end) >>> 1;
-                if (entries.get(middle).startTimeUs <= positionUs) start = middle + 1;
-                else end = middle;
-            }
-            return start;
         }
 
         private void stop() {
