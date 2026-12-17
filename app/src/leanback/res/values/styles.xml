@@ -2,6 +2,8 @@
 
     <dimen name="settings_list_inset">24dp</dimen>
     <dimen name="translation_service_header_row_height">36dp</dimen>
+    <dimen name="dialog_action_spacing">23dp</dimen>
+    <dimen name="dialog_underlined_input_action_spacing">16dp</dimen>
 
     <style name="SettingsRowProgress" parent="SettingsRowProgress.Base">
         <item name="trackColor">@color/white_20</item>
