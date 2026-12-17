@@ -57,6 +57,8 @@
             android:background="@drawable/selector_item"
             android:focusable="true"
             android:focusableInTouchMode="true"
+            android:nextFocusDown="@id/output"
+            android:nextFocusUp="@id/engine"
             android:orientation="horizontal">
 
             <com.google.android.material.textview.MaterialTextView
