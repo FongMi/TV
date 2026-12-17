@@ -306,5 +306,9 @@ public class VodPlaybackState {
         boolean isPending() {
             return result == null;
         }
+
+        boolean hasMediaPreload() {
+            return startPositionMs != C.TIME_UNSET;
+        }
     }
 }

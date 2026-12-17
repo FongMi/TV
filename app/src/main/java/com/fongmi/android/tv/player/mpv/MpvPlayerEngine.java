@@ -371,6 +371,36 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     @Override
+    public boolean canReuseForPreload() {
+        return !needsRebuild();
+    }
+
+    @Override
+    public boolean preload(PlaySpec spec, long startPositionMs, Runnable onError) {
+        return spec.getSabr() == null && player.prefetchFile(MediaItemFactory.from(spec), startPositionMs, spec.getEnding());
+    }
+
+    @Override
+    public boolean updatePreloadedStartPosition(long positionMs) {
+        return player.updatePrefetchedStartPosition(positionMs);
+    }
+
+    @Override
+    public void updatePreloadedEnding(long endingMs) {
+        player.updatePrefetchedEndTrim(endingMs);
+    }
+
+    @Override
+    public void clearPreload() {
+        player.clearFilePrefetch();
+    }
+
+    @Override
+    public void stopForEpisodeTransition() {
+        player.stopForMediaItemTransition();
+    }
+
+    @Override
     public void stop() {
         player.stop();
     }

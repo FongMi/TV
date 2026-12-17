@@ -57,6 +57,8 @@ public interface VodPlaybackHost {
 
     boolean canPreloadNext();
 
+    boolean usesResolvedEpisodeTransition();
+
     boolean isPlayerPlaying();
 
     long getPlayerPosition();

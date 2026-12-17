@@ -394,7 +394,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean canPreloadNext() {
-        return PreloadSetting.shouldPreloadNextEpisode() && engine != null && engine.getType() == PlayerEngine.Type.EXO && IsoNavigationPlayerController.canPreloadNext(player);
+        return PreloadSetting.shouldPreloadNextEpisode() && engine != null && IsoNavigationPlayerController.canPreloadNext(player);
     }
 
     public boolean isPortrait() {
@@ -603,7 +603,10 @@ public class PlayerManager implements ParseCallback {
 
     public void setEnding(long endingMs) {
         if (spec != null) spec.setEnding(endingMs);
-        if (preloadRequest != null) preloadRequest.spec().setEnding(endingMs);
+        if (preloadRequest != null) {
+            preloadRequest.spec().setEnding(endingMs);
+            engine.updatePreloadedEnding(endingMs);
+        }
         if (engine != null) engine.setEnding(endingMs);
     }
 
@@ -1563,7 +1566,7 @@ public class PlayerManager implements ParseCallback {
 
     public void stop() {
         cancelSubtitleTranslation();
-        stopPlayback();
+        stopPlayback(false);
     }
 
     public void stopForEpisodeTransition() {
@@ -1573,18 +1576,20 @@ public class PlayerManager implements ParseCallback {
         cancelAudioTranslationForSourceChange();
         AudioSubtitleTranslation translation = getAudioSubtitleTranslation();
         if (translation != null) translation.resetForEpisode();
-        stopPlayback();
+        stopPlayback(true);
         spec = null;
         updateSubtitleOutputVisibility();
     }
 
-    private void stopPlayback() {
+    private void stopPlayback(boolean episodeTransition) {
         startupTimeout.cancel();
         advanceSubtitleSelectionRevision();
         timeshift.clear();
         endSpeedPress();
+        boolean preservePreload = episodeTransition && preloadRequest != null;
         preloadRequest = null;
-        engine.stop();
+        if (preservePreload) engine.stopForEpisodeTransition();
+        else engine.stop();
         stopParse();
     }
 

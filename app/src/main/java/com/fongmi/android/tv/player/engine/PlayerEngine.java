@@ -139,6 +139,9 @@ public interface PlayerEngine {
         return false;
     }
 
+    default void updatePreloadedEnding(long endingMs) {
+    }
+
     default void clearPreload() {
     }
 
@@ -149,6 +152,10 @@ public interface PlayerEngine {
     }
 
     void stop();
+
+    default void stopForEpisodeTransition() {
+        stop();
+    }
 
     default void applySubtitleStyle() {
     }

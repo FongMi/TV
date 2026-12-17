@@ -579,7 +579,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public boolean canPreloadNext() {
-        return isPlaybackCurrent() && !ExternalPlayback.returnsResult(getIntent()) && player().canPreloadNext();
+        return isNativePlaybackCurrent() && !ExternalPlayback.returnsResult(getIntent()) && player().canPreloadNext();
+    }
+
+    @Override
+    public boolean usesResolvedEpisodeTransition() {
+        return player().getEngine() == PlayerSetting.ENGINE_MPV;
     }
 
     @Override
