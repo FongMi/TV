@@ -1,7 +1,5 @@
 package com.fongmi.android.tv.bean;
 
-import android.text.TextUtils;
-
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.utils.Formatters;
@@ -29,7 +27,7 @@ public class EpgData {
     private long endTime;
 
     public String getTitle() {
-        return TextUtils.isEmpty(title) ? "" : title;
+        return title == null ? "" : title;
     }
 
     public void setTitle(String title) {
@@ -37,7 +35,7 @@ public class EpgData {
     }
 
     public String getStart() {
-        return TextUtils.isEmpty(start) ? "" : start;
+        return start == null ? "" : start;
     }
 
     public void setStart(String start) {
@@ -45,7 +43,7 @@ public class EpgData {
     }
 
     public String getEnd() {
-        return TextUtils.isEmpty(end) ? "" : end;
+        return end == null ? "" : end;
     }
 
     public void setEnd(String end) {
@@ -89,7 +87,7 @@ public class EpgData {
     }
 
     boolean isInRange(long now) {
-        return getStartTime() <= now && now < getEndTime();
+        return isValidRange() && getStartTime() <= now && now < getEndTime();
     }
 
     public boolean isFuture() {
@@ -104,7 +102,20 @@ public class EpgData {
 
     public String getTime() {
         if (getStart().isEmpty() && getEnd().isEmpty()) return "";
-        return formatTime(getStart()) + " ~ " + formatTime(getEnd());
+        // 完整日期時間帶月日標籤，多日節目同時顯示時可區分；同日 end 只顯示時刻，跨日 end 帶自己的月日
+        String start = formatDateTime(getStart());
+        String end = sameDate() ? formatTime(getEnd()) : formatDateTime(getEnd());
+        return start + " ~ " + end;
+    }
+
+    private boolean sameDate() {
+        return getStart().length() >= 16 && getEnd().length() >= 16 && getStart().substring(0, 10).equals(getEnd().substring(0, 10));
+    }
+
+    private static String formatDateTime(String time) {
+        String formatted = formatTime(time);
+        if (formatted.equals(time) || time.length() < 16) return formatted;
+        return time.substring(5, 10) + " " + formatted;
     }
 
     private static String formatTime(String time) {

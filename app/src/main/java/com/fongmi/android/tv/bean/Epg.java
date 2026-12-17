@@ -1,11 +1,9 @@
 package com.fongmi.android.tv.bean;
 
-import android.text.TextUtils;
-
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.parser.EpgParser;
 import com.fongmi.android.tv.utils.Formatters;
-import com.github.catvod.utils.Json;
+import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
 
 import java.time.LocalDateTime;
@@ -31,9 +29,9 @@ public class Epg {
     }
 
     public static Epg objectFrom(String str, String key, String date, ZoneId zoneId) {
-        if (!Json.isObj(str)) return EpgParser.getEpg(str, key, date, zoneId);
+        if (!isJsonObject(str)) return EpgParser.getEpg(str, key, date, zoneId);
         try {
-            Epg item = App.gson().fromJson(str, Epg.class);
+            Epg item = new Gson().fromJson(str, Epg.class);
             item.setTime(zoneId);
             item.setKey(key);
             return item;
@@ -51,7 +49,7 @@ public class Epg {
     }
 
     public String getKey() {
-        return TextUtils.isEmpty(key) ? "" : key;
+        return key == null ? "" : key;
     }
 
     public void setKey(String key) {
@@ -59,7 +57,7 @@ public class Epg {
     }
 
     public String getDate() {
-        return TextUtils.isEmpty(date) ? "" : date;
+        return date == null ? "" : date;
     }
 
     public void setDate(String date) {
@@ -108,7 +106,10 @@ public class Epg {
     }
 
     public Epg selected() {
-        long now = System.currentTimeMillis();
+        return selected(System.currentTimeMillis());
+    }
+
+    Epg selected(long now) {
         for (EpgData item : getList()) item.setSelected(item.isInRange(now));
         return this;
     }
@@ -119,9 +120,20 @@ public class Epg {
     }
 
     public int getInRange() {
-        long now = System.currentTimeMillis();
+        return getInRange(System.currentTimeMillis());
+    }
+
+    int getInRange(long now) {
         for (int i = 0; i < getList().size(); i++) if (getList().get(i).isInRange(now)) return i;
         return -1;
+    }
+
+    private static boolean isJsonObject(String str) {
+        try {
+            return str != null && JsonParser.parseString(str).isJsonObject();
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     // start/end 寫完整日期時間時用自己的日期；只寫時刻時拼表頭 date，維持舊行為
