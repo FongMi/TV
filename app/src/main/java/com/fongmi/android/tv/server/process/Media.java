@@ -2,7 +2,6 @@ package com.fongmi.android.tv.server.process;
 
 import androidx.media3.common.MediaMetadata;
 
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.PlaybackSnapshot;
 import com.fongmi.android.tv.server.Nano;
 import com.fongmi.android.tv.server.Server;
@@ -12,7 +11,6 @@ import com.google.gson.JsonObject;
 
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
 
 import fi.iki.elonen.NanoHTTPD.IHTTPSession;
 import fi.iki.elonen.NanoHTTPD.Response;
@@ -28,13 +26,7 @@ public class Media implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         PlaybackService service = Server.get().getService();
         if (service == null) return Nano.ok("{}");
-        CompletableFuture<String> future = new CompletableFuture<>();
-        App.post(() -> future.complete(build(PlaybackSnapshot.capture(service.player())).toString()));
-        try {
-            return Nano.ok(future.get());
-        } catch (Exception ignored) {
-            return Nano.ok("{}");
-        }
+        return Nano.ok(build(PlaybackSnapshot.read(service.player(), 2000)).toString());
     }
 
     private JsonObject build(PlaybackSnapshot snapshot) {

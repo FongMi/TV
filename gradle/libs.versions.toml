@@ -44,6 +44,7 @@ splashscreen = "androidx.core:core-splashscreen:1.2.0"
 startup = "androidx.startup:startup-runtime:1.2.0"
 swiperefreshlayout = "androidx.swiperefreshlayout:swiperefreshlayout:1.2.0"
 viewpager2 = "androidx.viewpager2:viewpager2:1.1.0"
+webkit = "androidx.webkit:webkit:1.18.0"
 
 android-gif-drawable = "pl.droidsonroids.gif:android-gif-drawable:1.2.32"
 androidautosize = "com.github.JessYanCoding:AndroidAutoSize:1.2.1"
@@ -86,6 +87,11 @@ smbj = "com.hierynomus:smbj:0.15.0"
 textdrawable = "com.github.jahirfiquitiva:TextDrawable:1.0.3"
 zxing-android-embedded = "com.journeyapps:zxing-android-embedded:4.3.0"
 zxing-core = "com.google.zxing:core:3.5.4"
+
+test-junit = { group = "junit", name = "junit", version = "4.13.2" }
+test-mockito = { group = "org.mockito", name = "mockito-core", version = "5.25.0" }
+test-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "okhttp" }
+test-robolectric = { group = "org.robolectric", name = "robolectric", version = "4.18.1" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

@@ -2,6 +2,7 @@ package com.fongmi.android.tv.ui.dialog;
 
 import static com.github.catvod.utils.Util.substring;
 
+import android.net.Uri;
 import android.text.TextUtils;
 import android.view.View;
 
@@ -25,10 +26,15 @@ public class InfoDialog extends BaseAlertDialog {
 
     public static InfoDialog create(PlayerManager player) {
         InfoDialog dialog = new InfoDialog();
-        String url = player.getUrl();
         dialog.title = player.getMediaTitle();
-        dialog.headers.putAll(player.getHeaders());
-        dialog.url = TextUtils.isEmpty(url) ? "" : url;
+        String videoId = player.getYouTubeVideoId();
+        if (TextUtils.isEmpty(videoId)) {
+            String url = player.getUrl();
+            dialog.url = TextUtils.isEmpty(url) ? "" : url;
+            dialog.headers.putAll(player.getHeaders());
+        } else {
+            dialog.url = new Uri.Builder().scheme("https").authority("youtu.be").appendPath(videoId).build().toString();
+        }
         return dialog;
     }
 

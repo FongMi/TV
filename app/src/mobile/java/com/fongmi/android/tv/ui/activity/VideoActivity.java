@@ -558,7 +558,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public boolean canPreloadNext() {
-        return isPlaybackCurrent() && !ExternalPlayback.returnsResult(getIntent()) && player().canPreloadNext();
+        return isNativePlaybackCurrent() && !ExternalPlayback.returnsResult(getIntent()) && player().canPreloadNext();
+    }
+
+    @Override
+    public boolean usesResolvedEpisodeTransition() {
+        return player().getEngine() == PlayerSetting.ENGINE_MPV;
     }
 
     @Override
@@ -762,6 +767,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.swipeLayout.setRefreshing(false);
         mQualityAdapter.addAll(result);
         setQualityVisible(visible);
+        setTrackVisible();
+    }
+
+    @Nullable
+    public VodPlaybackController getVodPlaybackController() {
+        return mVod;
     }
 
     @Override
@@ -1519,7 +1530,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
-        if (isPlaybackCurrent() && oldPosition.mediaItemIndex == newPosition.mediaItemIndex && (reason == Player.DISCONTINUITY_REASON_SEEK || reason == Player.DISCONTINUITY_REASON_SEEK_ADJUSTMENT)) mVod.onPlaybackSeek();
+        if (isPlaybackCurrent()) mVod.onPositionDiscontinuity(oldPosition, newPosition, reason);
     }
 
     private void updatePlayControl(boolean isPlaying) {
@@ -1626,7 +1637,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     private void setTrackVisible() {
         if (isWebPlaybackActive()) return;
-        PlaybackAction.setTracks(player(), mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video);
+        boolean hasVideoQualities = mVod != null && mVod.getYouTubeVideoQualities() != null;
+        PlaybackAction.setTracks(getPlaybackPlayer(), mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, hasVideoQualities);
     }
 
     private void setMediaOptionVisible() {

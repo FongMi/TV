@@ -9,7 +9,7 @@
         android:id="@+id/text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="16dp"
+        android:layout_marginBottom="@dimen/dialog_underlined_input_action_spacing"
         android:hint="@string/player_ua"
         android:imeOptions="actionDone"
         android:importantForAutofill="no"

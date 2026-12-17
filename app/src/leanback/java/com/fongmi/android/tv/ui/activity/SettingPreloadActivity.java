@@ -59,7 +59,7 @@ public class SettingPreloadActivity extends BaseActivity {
         boolean preload = PreloadSetting.isEnabled();
         boolean exoPreload = preload && PlayerSetting.isExo();
         mBinding.preloadTime.setVisibility(preload ? View.VISIBLE : View.GONE);
-        mBinding.preloadNext.setVisibility(exoPreload ? View.VISIBLE : View.GONE);
+        mBinding.preloadNext.setVisibility(preload ? View.VISIBLE : View.GONE);
         mBinding.preloadDecoder.setVisibility(exoPreload && PreloadSetting.isNextEpisodeEnabled() ? View.VISIBLE : View.GONE);
         mBinding.preloadSize.setVisibility(exoPreload ? View.VISIBLE : View.GONE);
         mBinding.preloadThread.setVisibility(exoPreload ? View.VISIBLE : View.GONE);

@@ -8,6 +8,7 @@ import org.schabi.newpipe.extractor.services.youtube.stream.SabrData;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InterruptedIOException;
 import java.util.Base64;
 import java.util.List;
 
@@ -25,14 +26,25 @@ public final class SabrSession {
     private final ByteString config;
     private final int width;
     private final int height;
+    private final PoTokenState poToken;
     private ByteString continuation;
     private boolean verificationRequired;
+    private boolean verificationPending;
     private int pendingResponses;
 
     public SabrSession(@Nonnull final String videoId,
                        @Nonnull final SabrData data,
                        @Nonnull final Itag audio, @Nonnull final Itag video,
                        final int width, final int height) {
+        this(videoId, data, audio, video, width, height, null);
+    }
+
+    public SabrSession(@Nonnull final String videoId,
+                       @Nonnull final SabrData data,
+                       @Nonnull final Itag audio, @Nonnull final Itag video,
+                       final int width, final int height,
+                       @Nullable final PoTokenProvider poTokenProvider) {
+        this.poToken = new PoTokenState(videoId, poTokenProvider);
         this.videoId = videoId;
         this.audio = format(audio);
         this.video = format(video);
@@ -61,6 +73,13 @@ public final class SabrSession {
                 .setPositionMs(positionMs).setPreferredHeight(height).setState(1).setSpeed(1)
                 .setAudioBudget(1).setVideoBudget(1);
         final Sabr.Context.Builder context = Sabr.Context.newBuilder().setClient(client);
+        final byte[] token = poToken.token();
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedIOException("SABR request cancelled");
+        }
+        if (token != null) {
+            context.setPoToken(ByteString.copyFrom(token));
+        }
         if (continuation != null) {
             context.setContinuation(continuation);
         }
@@ -78,18 +97,34 @@ public final class SabrSession {
         checkVerification();
         final UmpReader reader = new UmpReader(videoId, audio.getItag(), video.getItag());
         reader.read(body);
-        if (reader.isVerificationPending()) {
-            pendingResponses++;
+        verificationPending = updateVerification(reader);
+        if (reader.segments.isEmpty()) {
+            checkVerification();
+        }
+        return new Response(List.copyOf(reader.segments), reader.redirect, reader.next.getDelayMs(),
+                verificationPending, reader.next.hasContinuation() ? reader.next.getContinuation() : null);
+    }
+
+    private boolean updateVerification(final UmpReader reader) {
+        final int protection = reader.protectionStatus();
+        if (poToken.scheduleMint(protection)) {
+            return true;
         }
         verificationRequired = reader.requiresVerification();
-        checkVerification();
-        return new Response(List.copyOf(reader.segments), reader.redirect, reader.next.getDelayMs(),
-                reader.isVerificationPending(),
-                reader.next.hasContinuation() ? reader.next.getContinuation() : null);
+        final boolean pending = reader.isVerificationPending();
+        if (!reader.segments.isEmpty()) {
+            return pending;
+        }
+        if (protection >= 2 && poToken.exhausted()) {
+            pendingResponses = MAX_PENDING_RESPONSES;
+        } else if (pending) {
+            pendingResponses++;
+        }
+        return pending;
     }
 
     public void advance(@Nonnull final Response response) {
-        if (!response.verificationPending()) {
+        if (!response.verificationPending() || !response.segments().isEmpty()) {
             pendingResponses = 0;
         }
         if (response.continuation() != null) {
@@ -97,10 +132,19 @@ public final class SabrSession {
         }
     }
 
-    private void checkVerification() throws VerificationException {
+    public void checkVerification() throws VerificationException {
         if (verificationRequired || pendingResponses >= MAX_PENDING_RESPONSES) {
             throw new VerificationException(verificationRequired);
         }
+    }
+
+    public boolean isVerificationPending() {
+        return verificationPending;
+    }
+
+    @FunctionalInterface
+    public interface PoTokenProvider {
+        byte[] poToken(String videoId) throws IOException;
     }
 
     public record Segment(int itag, int sequence, int compression, @Nonnull ByteString data) {

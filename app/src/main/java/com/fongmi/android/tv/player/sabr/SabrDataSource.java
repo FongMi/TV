@@ -1,4 +1,4 @@
-package com.fongmi.android.tv.player.exo;
+package com.fongmi.android.tv.player.sabr;
 
 import android.net.Uri;
 
@@ -14,16 +14,15 @@ import androidx.media3.datasource.TransferListener;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 
 import com.fongmi.android.tv.player.extractor.SabrSource;
-import com.github.catvod.net.OkHttp;
 
 import java.io.EOFException;
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 
-final class SabrDataSource implements DataSource {
+public final class SabrDataSource implements DataSource {
 
-    static final DefaultLoadErrorHandlingPolicy LOAD_POLICY = new DefaultLoadErrorHandlingPolicy() {
+    public static final DefaultLoadErrorHandlingPolicy LOAD_POLICY = new DefaultLoadErrorHandlingPolicy() {
         @Override
         public long getRetryDelayMsFor(@NonNull LoadErrorInfo info) {
             if (SabrSource.verificationError(info.exception) != null) return C.TIME_UNSET;
@@ -35,12 +34,11 @@ final class SabrDataSource implements DataSource {
     private final TrackSource sabr;
     private DataSource current;
 
-    static Factory wrap(Factory upstream, SabrSource source) {
-        SabrLoader loader = new SabrLoader(source, OkHttp.player());
+    public static Factory wrap(Factory upstream, SabrLoader loader) {
         return () -> new SabrDataSource(upstream.createDataSource(), loader);
     }
 
-    SabrDataSource(DataSource upstream, SabrLoader loader) {
+    private SabrDataSource(DataSource upstream, SabrLoader loader) {
         this.upstream = upstream;
         this.sabr = new TrackSource(loader);
     }

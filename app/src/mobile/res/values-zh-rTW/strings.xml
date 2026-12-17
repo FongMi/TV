@@ -30,6 +30,7 @@
     <!-- Device -->
     <string name="device_select">選擇裝置</string>
     <string name="device_offline">裝置已離線</string>
+    <string name="device_dlna_url_unsupported">DLNA 投屏需要接收裝置可存取的 HTTP 或 HTTPS 網址。</string>
     <string name="device_scan">請掃描影視 QRCode 進行綁定</string>
 
     <!-- Control -->

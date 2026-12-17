@@ -27,6 +27,8 @@ import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaSegment;
 import com.fongmi.android.tv.player.media.LocalClearKeyLicense;
+import com.fongmi.android.tv.player.sabr.SabrDataSource;
+import com.fongmi.android.tv.player.sabr.SabrLoader;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Auth;
@@ -47,7 +49,7 @@ final class ExoMediaSourceFactory implements MediaSource.Factory {
         Auth.Context auth = ExoUtil.extractAuth(item);
         var http = new OkHttpDataSource.Factory(OkHttp.player(auth)).setDefaultRequestProperties(headers);
         var upstream = new ResolvingDataSource.Factory(new DefaultDataSource.Factory(App.get(), http), ExoMediaSourceFactory::resolveProxy);
-        if (item.localConfiguration.tag instanceof SabrSource sabr) return SabrDataSource.wrap(upstream, sabr);
+        if (item.localConfiguration.tag instanceof SabrSource sabr) return SabrDataSource.wrap(upstream, new SabrLoader(sabr, OkHttp.player(auth)));
         return upstream;
     }
 

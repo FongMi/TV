@@ -20,7 +20,7 @@ class AbiApkPackaging {
         mpv: [packageName: 'com.fongmi.runtime.mpv', compatibilityId: 'mpv-jni-ffmpeg-shared-v1', library: 'libplayer.so', label: 'mpv', property: 'tvMpv'],
         ocr: [packageName: 'com.fongmi.runtime.ocr', compatibilityId: 'subtitle-ocr-mlkit-v1', entryClass: 'com.fongmi.ocr.RuntimeEntry', library: 'libmlkit_google_ocr_pipeline.so', label: 'OCR', property: 'tvOcr'],
         silero: [packageName: 'com.fongmi.runtime.silero', compatibilityId: 'speech-silero-v1', entryClass: 'com.fongmi.silero.RuntimeEntry', library: 'libonnxruntime4j_jni.so', label: 'Silero', property: 'tvSilero'],
-        newpipe: [packageName: 'com.fongmi.runtime.newpipe', compatibilityId: 'youtube-newpipe-v1', entryClass: 'com.fongmi.newpipe.RuntimeEntry', label: 'NewPipe', property: 'tvNewPipe']
+        newpipe: [packageName: 'com.fongmi.runtime.newpipe', compatibilityId: 'youtube-newpipe-v2', entryClass: 'com.fongmi.newpipe.RuntimeEntry', label: 'NewPipe', property: 'tvNewPipe']
     ].asImmutable()
 
     static boolean stagesRuntimeJni(String module) {

@@ -316,8 +316,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
     @Override
     public void onDisconnected(@NonNull MediaSession session, @NonNull MediaSession.ControllerInfo controller) {
-        if (isAppController(controller)) return;
-        releaseController(controller);
+        if (session == this.session && !isAppController(controller) && !hasMediaClient()) releaseMediaState();
     }
 
     @Override
@@ -386,13 +385,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     private void releaseBrowser() {
         clients.unbind();
         if (!hasMediaClient()) releaseMediaState();
-        else tryShutdown();
-    }
-
-    private void releaseController(@NonNull MediaSession.ControllerInfo controller) {
-        clients.disconnect(controller);
-        if (!hasMediaClient()) releaseMediaState();
-        else tryShutdown();
     }
 
     private void releaseMediaState() {
@@ -477,7 +469,6 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     @NonNull
     @Override
     public MediaSession.ConnectionResult onConnect(@NonNull MediaSession session, @NonNull MediaSession.ControllerInfo controller) {
-        clients.connect(controller, getPackageName());
         SessionCommands commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().add(COMMAND_REPEAT).add(COMMAND_KEEP).add(COMMAND_SPEED).build();
         return new MediaLibrarySession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands).build();
     }
@@ -505,7 +496,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public boolean hasMediaClient() {
-        return clients.hasAny();
+        return clients.hasAny(session, getPackageName());
     }
 
     public void setSessionActivity(PendingIntent pendingIntent) {

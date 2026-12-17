@@ -28,6 +28,7 @@ import org.schabi.newpipe.extractor.stream.impl.UriSubtitlesStream;
 import org.schabi.newpipe.extractor.stream.interfaces.Stream;
 import org.schabi.newpipe.extractor.stream.interfaces.base.BaseVideoStream;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.IdentityHashMap;
@@ -36,6 +37,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
+
+import okhttp3.Call;
 
 public final class RuntimeEntry implements NewPipeRuntime {
 
@@ -60,15 +63,15 @@ public final class RuntimeEntry implements NewPipeRuntime {
         List<Video> videos = getSegmentStreams(onDemand, YoutubeUriVideoStream.class).map(stream -> video(stream, getUri(stream))).toList();
         List<Audio> audios = getSegmentStreams(onDemand, YoutubeUriAudioStream.class).map(stream -> audio(stream, getUri(stream))).toList();
         boolean needsAlternatives = !onDemand.isEmpty() && (videos.isEmpty() || audios.isEmpty());
-        return new Media(info.getId(), info.getName(), info.getUploaderName(), description, thumbnail, info.getDuration(), live, needsAlternatives ? getProgressive(info) : null, videos, audios, needsAlternatives ? sabrStreams(info) : List.of(), subtitles);
+        return new Media(info.getId(), info.getName(), info.getUploaderName(), description, thumbnail, info.getDuration(), live, needsAlternatives ? getProgressive(info) : null, videos, audios, sabrStreams(info.getId(), onDemand), subtitles);
     }
 
-    private List<Sabr> sabrStreams(StreamInfo info) {
+    private List<Sabr> sabrStreams(String id, List<Stream> source) {
         List<Sabr> streams = new ArrayList<>();
-        for (Stream stream : info.getStreams()) {
+        for (Stream stream : source) {
             if (!(stream instanceof YoutubeSabrStream sabr) || !"MWEB-SABR".equals(sabr.getId())) continue;
             String url = getUri(sabr);
-            if (!url.isEmpty()) streams.add(sabr(info.getId(), url, sabr));
+            if (!url.isEmpty()) streams.add(sabr(id, url, sabr));
         }
         return streams;
     }
@@ -90,7 +93,17 @@ public final class RuntimeEntry implements NewPipeRuntime {
             videos.add(video);
         }
         var data = stream.getSabrData();
-        return new Sabr(audios, videos, (calls, audio, video) -> new SabrConnection(calls, id, url, data, formats.get(audio.track()), formats.get(video.track()), video.width(), video.height()));
+        return new Sabr(audios, videos, new Factory() {
+            @Override
+            public Session open(Call.Factory calls, Audio audio, Video video) throws IOException {
+                return open(calls, audio, video, null);
+            }
+
+            @Override
+            public Session open(Call.Factory calls, Audio audio, Video video, PoTokenProvider provider) throws IOException {
+                return new SabrConnection(calls, id, url, data, formats.get(audio.track()), formats.get(video.track()), video.width(), video.height(), provider);
+            }
+        });
     }
 
     private Video video(YoutubeBaseVideoDemuxedStream stream, String url) {
@@ -101,7 +114,17 @@ public final class RuntimeEntry implements NewPipeRuntime {
 
     private Audio audio(YoutubeBaseAudioDemuxedStream stream, String url) {
         Track track = track(stream.getItag(), url, stream.getMediaFormat().mimeType, stream.getCodec(), stream.getAverageBitrate());
-        return new Audio(track, stream.getLocale(), stream.getSampleRate(), stream.getTrackType() == AudioTrackType.ORIGINAL);
+        return new Audio(track, stream.getLocale(), stream.getSampleRate(), stream.getChannelsCount(), audioRole(stream.getTrackType()));
+    }
+
+    private AudioRole audioRole(AudioTrackType type) {
+        if (type == null) return null;
+        return switch (type) {
+            case ORIGINAL -> AudioRole.ORIGINAL;
+            case DUBBED -> AudioRole.DUBBED;
+            case DESCRIPTIVE -> AudioRole.DESCRIPTIVE;
+            case SECONDARY -> AudioRole.SECONDARY;
+        };
     }
 
     private Track track(Itag itag, String url, String mimeType, String codec, Integer bitrate) {
@@ -136,7 +159,11 @@ public final class RuntimeEntry implements NewPipeRuntime {
     private Progressive getProgressive(StreamInfo info) {
         Comparator<UriMuxedStream> quality = Comparator.comparingInt(this::getHeight).thenComparing(UriMuxedStream::getAverageBitrate, Comparator.nullsFirst(Integer::compareTo));
         UriMuxedStream stream = info.getStreams().stream().filter(UriMuxedStream.class::isInstance).map(UriMuxedStream.class::cast).filter(this::isProgressive).max(quality).orElse(null);
-        return stream == null ? null : new Progressive(getUri(stream), getHeight(stream));
+        if (stream == null) return null;
+        BaseVideoStream video = getProgressiveVideo(stream);
+        Integer width = video == null ? null : video.getWidth();
+        int height = video == null ? 0 : video.getHeight();
+        return new Progressive(getUri(stream), width, height);
     }
 
     private boolean isProgressive(UriMuxedStream stream) {
@@ -146,7 +173,12 @@ public final class RuntimeEntry implements NewPipeRuntime {
     }
 
     private int getHeight(UriMuxedStream stream) {
-        return stream.getDemuxedVideoStreams().stream().map(BaseVideoStream::getHeight).filter(Objects::nonNull).max(Integer::compareTo).orElse(0);
+        BaseVideoStream video = getProgressiveVideo(stream);
+        return video == null ? 0 : video.getHeight();
+    }
+
+    private BaseVideoStream getProgressiveVideo(UriMuxedStream stream) {
+        return stream.getDemuxedVideoStreams().stream().filter(video -> video.getHeight() != null).max(Comparator.comparingInt(BaseVideoStream::getHeight)).orElse(null);
     }
 
     private String getUri(Stream stream) {

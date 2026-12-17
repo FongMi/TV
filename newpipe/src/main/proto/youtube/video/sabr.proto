@@ -30,6 +30,7 @@ message Client {
 
 message Context {
   required Client client = 1;
+  optional bytes po_token = 2;
   optional bytes continuation = 3;
 }
 

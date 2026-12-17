@@ -40,6 +40,7 @@ public class PlaySpec {
     @Nullable private Drm timeshiftDrm;
     private Auth.Context auth;
     private SabrSource sabr;
+    private String youTubeVideoId;
     private Timeshift timeshift;
     private long endingMs;
     private Float initialSpeed;
@@ -68,15 +69,19 @@ public class PlaySpec {
     }
 
     public static PlaySpec from(Result result, String key, MediaMetadata metadata) {
-        PlaySpec spec = new PlaySpec(key, result.getRealUrl(), result.getHeader(), result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
-        spec.sabr = result.getSabr();
-        spec.auth = result.getAuth();
-        spec.timeshift = result.getTimeshift();
-        return spec;
+        return from(result, key, metadata, false);
     }
 
     public static PlaySpec fromParse(Result result, String key, MediaMetadata metadata) {
-        PlaySpec spec = new PlaySpec(key, null, null, result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
+        return from(result, key, metadata, true);
+    }
+
+    private static PlaySpec from(Result result, String key, MediaMetadata metadata, boolean parse) {
+        PlaySpec spec = new PlaySpec(key, parse ? null : result.getRealUrl(), parse ? null : result.getHeader(), result.getFormat(), result.getDrm(), result.getSubs(), result.getDanmaku(), metadata);
+        if (!parse) {
+            spec.sabr = result.getSabr();
+            spec.youTubeVideoId = result.getYouTubeVideoId();
+        }
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
         return spec;
@@ -116,10 +121,16 @@ public class PlaySpec {
     public void setUrl(String url) {
         this.url = url;
         sabr = null;
+        youTubeVideoId = null;
     }
 
     public SabrSource getSabr() {
         return sabr;
+    }
+
+    @Nullable
+    public String getYouTubeVideoId() {
+        return youTubeVideoId;
     }
 
     public Uri getUri() {
@@ -138,6 +149,7 @@ public class PlaySpec {
     public void applyTimeshiftSource(Result source) {
         url = source.getRealUrl();
         sabr = source.getSabr();
+        youTubeVideoId = source.getYouTubeVideoId();
         format = source.getFormat();
         headers = new HashMap<>(source.getHeader());
         timeshiftDrm = source.getDrm();

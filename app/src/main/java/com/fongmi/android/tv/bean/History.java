@@ -384,8 +384,11 @@ public class History implements Diffable<History> {
 
     public void findEpisode(List<Flag> flags) {
         if (flags.isEmpty()) return;
-        setVodFlag(flags.get(0).getFlag());
-        if (!flags.get(0).getEpisodes().isEmpty()) setVodRemarks(flags.get(0).getEpisodes().get(0).getName());
+        Flag first = flags.get(0);
+        if (first.isBlockedByMissingNewPipe()) first = Flag.firstWithEpisodes(flags);
+        if (first == null) return;
+        setVodFlag(first.getFlag());
+        if (!first.getEpisodes().isEmpty()) setVodRemarks(first.getEpisodes().get(0).getName());
         for (History item : findByName(getVodName())) {
             if (getPosition() >= 0) break;
             findEpisode(item, flags);

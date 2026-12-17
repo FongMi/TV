@@ -8,8 +8,6 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
-import com.fongmi.android.tv.player.media.LocalClearKeyLicense;
-import com.fongmi.android.tv.player.track.TrackLanguage;
 import androidx.media3.common.util.Util;
 
 import com.fongmi.android.tv.App;
@@ -17,6 +15,7 @@ import com.fongmi.android.tv.BuildConfig;
 import com.fongmi.android.tv.bean.Drm;
 import com.fongmi.android.tv.bean.EpgData;
 import com.fongmi.android.tv.bean.Sub;
+import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.SubtitleFile;
 
@@ -26,7 +25,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.IntStream;
 
 public final class MediaItemFactory {
 
@@ -90,10 +88,31 @@ public final class MediaItemFactory {
 
     public static List<MediaItem.SubtitleConfiguration> getOriginalSubtitleConfigs(List<Sub> subs) {
         if (subs == null) return List.of();
-        List<Sub> valid = subs.stream().filter(sub -> sub != null && !sub.isEmpty()).toList();
-        if (valid.isEmpty()) return List.of();
-        SubtitleFlags flags = SubtitleFlags.create(valid);
-        return IntStream.range(0, valid.size()).mapToObj(i -> buildSubConfig(valid.get(i), flags.get(valid.get(i), i))).toList();
+        List<MediaItem.SubtitleConfiguration> configs = subs.stream().filter(sub -> sub != null && !sub.isEmpty()).map(sub -> buildSubConfig(sub, sub.getRawFlag())).toList();
+        int selected = getDefaultSubtitleIndex(configs);
+        List<MediaItem.SubtitleConfiguration> result = new ArrayList<>(configs.size());
+        for (int i = 0; i < configs.size(); i++) {
+            MediaItem.SubtitleConfiguration config = configs.get(i);
+            int flag = i == selected ? C.SELECTION_FLAG_DEFAULT : C.SELECTION_FLAG_AUTOSELECT;
+            result.add(config.selectionFlags == 0 ? config.buildUpon().setSelectionFlags(flag).build() : config);
+        }
+        return List.copyOf(result);
+    }
+
+    private static int getDefaultSubtitleIndex(List<MediaItem.SubtitleConfiguration> configs) {
+        Locale locale = Locale.getDefault();
+        int selected = 0;
+        int best = 0;
+        for (int i = 0; i < configs.size(); i++) {
+            MediaItem.SubtitleConfiguration config = configs.get(i);
+            if (config.selectionFlags != 0) return C.INDEX_UNSET;
+            int score = LangUtil.getMatchScore(locale, config.language);
+            if (score > best) {
+                best = score;
+                selected = i;
+            }
+        }
+        return selected;
     }
 
     public static MediaItem.SubtitleConfiguration buildSubConfig(Sub sub) {
@@ -108,44 +127,9 @@ public final class MediaItemFactory {
         return new MediaItem.SubtitleConfiguration.Builder(uri).setId(id).setLabel(sub.getName()).setMimeType(mimeType).setSelectionFlags(flag).setLanguage(sub.getLang()).build();
     }
 
-    private static int findPreferredSubtitleIndex(List<Sub> subs) {
-        Locale preference = Locale.getDefault();
-        int bestIndex = C.INDEX_UNSET;
-        int bestScore = 0;
-        for (int i = 0; i < subs.size(); i++) {
-            int score = TrackLanguage.getMatchScore(preference, subs.get(i).getLang());
-            if (score > bestScore) {
-                bestIndex = i;
-                bestScore = score;
-            }
-        }
-        return bestIndex;
-    }
-
     private static MediaItem.DrmConfiguration buildDrmConfig(Drm drm) {
         if (drm == null) return null;
         UUID scheme = LocalClearKeyLicense.parse(drm.getKey()).isEmpty() ? drm.getUUID() : C.CLEARKEY_UUID;
         return new MediaItem.DrmConfiguration.Builder(scheme).setMultiSession(!C.CLEARKEY_UUID.equals(scheme)).setForceDefaultLicenseUri(drm.isForceKey()).setLicenseRequestHeaders(drm.getHeader()).setLicenseUri(drm.getKey()).build();
-    }
-
-    private record SubtitleFlags(boolean hasExplicitFlags, int defaultIndex) {
-
-        static SubtitleFlags create(List<Sub> subs) {
-            if (subs.size() == 1) return new SubtitleFlags(false, C.INDEX_UNSET);
-            if (hasExplicitFlags(subs)) return new SubtitleFlags(true, C.INDEX_UNSET);
-            int preferredIndex = findPreferredSubtitleIndex(subs);
-            return new SubtitleFlags(false, preferredIndex == C.INDEX_UNSET ? 0 : preferredIndex);
-        }
-
-        private static boolean hasExplicitFlags(List<Sub> subs) {
-            return subs.stream().anyMatch(sub -> sub.getRawFlag() != 0);
-        }
-
-        int get(Sub sub, int index) {
-            if (sub.getRawFlag() != 0) return sub.getFlag();
-            if (hasExplicitFlags) return C.SELECTION_FLAG_AUTOSELECT;
-            if (defaultIndex == C.INDEX_UNSET) return sub.getFlag();
-            return index == defaultIndex ? C.SELECTION_FLAG_DEFAULT : C.SELECTION_FLAG_AUTOSELECT;
-        }
     }
 }
