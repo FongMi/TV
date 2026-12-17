@@ -27,6 +27,8 @@ import org.schabi.newpipe.extractor.stream.impl.UriMuxedStream;
 import org.schabi.newpipe.extractor.stream.impl.UriSubtitlesStream;
 import org.schabi.newpipe.extractor.stream.interfaces.Stream;
 import org.schabi.newpipe.extractor.stream.interfaces.base.BaseVideoStream;
+import org.schabi.newpipe.extractor.utils.CachedJavaScriptInterpreter;
+import org.schabi.newpipe.extractor.utils.JavaScript;
 
 import java.io.IOException;
 import java.util.ArrayList;
@@ -44,6 +46,7 @@ public final class RuntimeEntry implements NewPipeRuntime {
 
     public RuntimeEntry() {
         NewPipe.init(new NewPipeImpl(), Localization.fromLocale(Locale.getDefault()));
+        JavaScript.setExternalJavaScriptInterpreter(new CachedJavaScriptInterpreter());
     }
 
     @Override
