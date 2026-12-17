@@ -243,19 +243,14 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
     private List<TrackAdapter.TrackItem> getTrack() {
         List<TrackAdapter.TrackItem> items = new ArrayList<>();
         Tracks tracks = player.getCurrentTracks();
-        if (type == C.TRACK_TYPE_VIDEO && requireActivity() instanceof VideoActivity activity) {
-            VodPlaybackController vod = activity.getVodPlaybackController();
-            Result result = vod == null ? null : vod.getYouTubeVideoQualities();
-            if (result != null) {
-                if (player.isSabrPlayback()) {
-                    items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_DIRECT_QUALITY));
-                } else {
-                    int videos = tracks.getGroups().stream().filter(group -> group.getType() == type).mapToInt(group -> group.length).sum();
-                    if (videos <= 1) items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_DIRECT_QUALITY));
-                    items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_SABR_QUALITY));
-                    if (videos <= 1) return items;
-                }
-            }
+        VodPlaybackController vod = getVideoQualityController();
+        Result result = vod == null ? null : vod.getYouTubeVideoQualities();
+        boolean playingSabr = result != null && player.isSabrPlayback();
+        if (result != null && !playingSabr) {
+            int videos = tracks.getGroups().stream().filter(group -> group.getType() == C.TRACK_TYPE_VIDEO).mapToInt(group -> group.length).sum();
+            if (videos <= 1) items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_DIRECT_QUALITY));
+            items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_SABR_QUALITY));
+            if (videos <= 1) return items;
         }
         SubtitleSelectionState subtitleState = type == C.TRACK_TYPE_TEXT ? player.getSubtitleSelectionState() : SubtitleSelectionState.EMPTY;
         int ordinal = 0;
@@ -263,7 +258,13 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
             if (trackGroup.getType() != type) continue;
             for (int j = 0; j < trackGroup.length; j++) items.add(createTrackItem(trackGroup, j, ordinal++, subtitleState));
         }
+        if (playingSabr) items.add(createVideoQualityItem(vod, result, Result.YOUTUBE_DIRECT_QUALITY));
         return items;
+    }
+
+    @Nullable
+    private VodPlaybackController getVideoQualityController() {
+        return type == C.TRACK_TYPE_VIDEO && requireActivity() instanceof VideoActivity activity ? activity.getVodPlaybackController() : null;
     }
 
     private TrackAdapter.TrackItem createVideoQualityItem(VodPlaybackController vod, Result result, int position) {
@@ -278,7 +279,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
     private TrackAdapter.TrackItem createTrackItem(Tracks.Group trackGroup, int index, int ordinal, SubtitleSelectionState subtitleState) {
         Format format = trackGroup.getTrackFormat(index);
         boolean selected = trackGroup.isTrackSelected(index);
-        String name = getTrackName(provider, format);
+        String name = getTrackName(provider, format, type);
         if (type == C.TRACK_TYPE_AUDIO && player.getYouTubeVideoId() != null) name = withAudioRole(name, format.roleFlags);
         Track track = TrackUtil.createTrack(type, name, format, ordinal);
         track.setSelected(selected);
@@ -288,7 +289,8 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
         return new TrackAdapter.TrackItem(name, selected, role, () -> selectTrack(track, attempt));
     }
 
-    static String getTrackName(TrackNameProvider provider, Format format) {
+    static String getTrackName(TrackNameProvider provider, Format format, @C.TrackType int type) {
+        if (type == C.TRACK_TYPE_VIDEO && (format.roleFlags & C.ROLE_FLAG_ALTERNATE) != 0) format = format.buildUpon().setRoleFlags(format.roleFlags & ~C.ROLE_FLAG_ALTERNATE).build();
         String name = provider.getTrackName(format);
         if (!MimeTypes.isVideo(format.sampleMimeType) || format.colorInfo != null && !ColorInfo.isTransferHdr(format.colorInfo)) return name;
         String label = format.label;

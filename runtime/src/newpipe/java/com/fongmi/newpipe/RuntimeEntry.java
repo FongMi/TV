@@ -159,7 +159,11 @@ public final class RuntimeEntry implements NewPipeRuntime {
     private Progressive getProgressive(StreamInfo info) {
         Comparator<UriMuxedStream> quality = Comparator.comparingInt(this::getHeight).thenComparing(UriMuxedStream::getAverageBitrate, Comparator.nullsFirst(Integer::compareTo));
         UriMuxedStream stream = info.getStreams().stream().filter(UriMuxedStream.class::isInstance).map(UriMuxedStream.class::cast).filter(this::isProgressive).max(quality).orElse(null);
-        return stream == null ? null : new Progressive(getUri(stream), getHeight(stream));
+        if (stream == null) return null;
+        BaseVideoStream video = getProgressiveVideo(stream);
+        Integer width = video == null ? null : video.getWidth();
+        int height = video == null ? 0 : video.getHeight();
+        return new Progressive(getUri(stream), width, height);
     }
 
     private boolean isProgressive(UriMuxedStream stream) {
@@ -169,7 +173,12 @@ public final class RuntimeEntry implements NewPipeRuntime {
     }
 
     private int getHeight(UriMuxedStream stream) {
-        return stream.getDemuxedVideoStreams().stream().map(BaseVideoStream::getHeight).filter(Objects::nonNull).max(Integer::compareTo).orElse(0);
+        BaseVideoStream video = getProgressiveVideo(stream);
+        return video == null ? 0 : video.getHeight();
+    }
+
+    private BaseVideoStream getProgressiveVideo(UriMuxedStream stream) {
+        return stream.getDemuxedVideoStreams().stream().filter(video -> video.getHeight() != null).max(Comparator.comparingInt(BaseVideoStream::getHeight)).orElse(null);
     }
 
     private String getUri(Stream stream) {

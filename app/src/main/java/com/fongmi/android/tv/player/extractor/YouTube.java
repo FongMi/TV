@@ -105,7 +105,7 @@ public class YouTube implements Source.Extractor {
         String url = progressive.url();
         int height = progressive.height();
         SabrSource sabr = offerQualities && height > 0 ? getSabr(info, getVideoSupport(info), height) : null;
-        return sabr == null ? new Playback(url, null) : withSabrQuality(url, height + "p", sabr);
+        return sabr == null ? new Playback(url, null) : withSabrQuality(url, formatResolution(progressive.width(), height), sabr);
     }
 
     private Playback dashPlayback(Media info, boolean offerQualities) throws Exception {
@@ -113,14 +113,25 @@ public class YouTube implements Source.Extractor {
         VideoSupport support = offerQualities ? getVideoSupport(info) : null;
         if (support == null) return new Playback(url, null);
         try {
-            int height = 0;
-            for (Video video : info.videos()) if (video.height() != null && video.height() > height && support.test(video)) height = video.height();
+            Video direct = null;
+            for (Video video : info.videos()) {
+                Integer height = video.height();
+                if (height == null || height <= (direct == null ? 0 : direct.height())) continue;
+                if (support.test(video)) direct = video;
+            }
+            int height = direct == null ? 0 : direct.height();
             SabrSource sabr = getSabr(info, support, height);
-            return sabr == null ? new Playback(url, null) : withSabrQuality(url, height > 0 ? height + "p DASH" : "DASH", sabr);
+            if (sabr == null) return new Playback(url, null);
+            String label = direct == null ? "DASH" : formatResolution(direct.width(), height) + " DASH";
+            return withSabrQuality(url, label, sabr);
         } catch (MediaCodecUtil.DecoderQueryException e) {
             Log.w("TV-Playback", "Unable to compare YouTube SABR with direct DASH", e);
             return new Playback(url, null);
         }
+    }
+
+    private String formatResolution(@Nullable Integer width, int height) {
+        return width != null && width > 0 ? width + " × " + height : height + "p";
     }
 
     private Playback withSabrQuality(String url, String label, SabrSource sabr) throws IOException {

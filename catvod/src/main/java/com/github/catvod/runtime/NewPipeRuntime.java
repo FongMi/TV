@@ -25,7 +25,7 @@ public interface NewPipeRuntime extends RuntimePlugin {
 
     record Media(String id, String title, String author, String description, String thumbnail, long duration, String live, Progressive progressive, List<Video> videos, List<Audio> audios, List<Sabr> streams, List<Subtitle> subtitles) {}
 
-    record Progressive(String url, int height) {}
+    record Progressive(String url, Integer width, int height) {}
 
     record Track(int id, String url, String mimeType, String codec, Integer bitrate, int initStart, int initEnd, int indexStart, int indexEnd) {}
 
