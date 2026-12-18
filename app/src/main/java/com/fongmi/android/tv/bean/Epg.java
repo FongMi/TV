@@ -1,11 +1,9 @@
 package com.fongmi.android.tv.bean;
 
-import android.text.TextUtils;
-
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.parser.EpgParser;
 import com.fongmi.android.tv.utils.Formatters;
-import com.github.catvod.utils.Json;
+import com.google.gson.Gson;
+import com.google.gson.JsonParser;
 import com.google.gson.annotations.SerializedName;
 
 import java.time.LocalDateTime;
@@ -31,9 +29,9 @@ public class Epg {
     }
 
     public static Epg objectFrom(String str, String key, String date, ZoneId zoneId) {
-        if (!Json.isObj(str)) return EpgParser.getEpg(str, key, date, zoneId);
+        if (!isJsonObject(str)) return EpgParser.getEpg(str, key, date, zoneId);
         try {
-            Epg item = App.gson().fromJson(str, Epg.class);
+            Epg item = new Gson().fromJson(str, Epg.class);
             item.setTime(zoneId);
             item.setKey(key);
             return item;
@@ -51,7 +49,7 @@ public class Epg {
     }
 
     public String getKey() {
-        return TextUtils.isEmpty(key) ? "" : key;
+        return key == null ? "" : key;
     }
 
     public void setKey(String key) {
@@ -59,7 +57,7 @@ public class Epg {
     }
 
     public String getDate() {
-        return TextUtils.isEmpty(date) ? "" : date;
+        return date == null ? "" : date;
     }
 
     public void setDate(String date) {
@@ -87,14 +85,19 @@ public class Epg {
     }
 
     private void setTime(ZoneId zoneId) {
-        setList(new ArrayList<>(new LinkedHashSet<>(getList())));
         for (EpgData item : getList()) setTime(item, zoneId);
+        // 解析出實際起訖後再去重，同名同時段但不同日期的節目不會被誤刪
+        setList(new ArrayList<>(new LinkedHashSet<>(getList())));
     }
 
     private void setTime(EpgData item, ZoneId zoneId) {
-        item.setStartTime(parseEpgTime(getDate().concat(item.getStart()), zoneId));
-        item.setEndTime(parseEpgTime(getDate().concat(item.getEnd()), zoneId));
-        if (item.getEndTime() < item.getStartTime()) item.checkDay(zoneId);
+        item.setStartTime(parseEpgTime(item.getStart(), zoneId));
+        item.setEndTime(parseEpgTime(item.getEnd(), zoneId));
+        // 跨日推算只限成功解析且省略日期的舊格式 end；完整日期倒序不推算，解析失敗（0）不推算
+        if (item.getStartTime() > 0 && item.getEndTime() > 0 && item.getEndTime() < item.getStartTime()) {
+            if (item.getEnd().length() < 16) item.checkDay(zoneId);
+            else item.setEndTime(item.getStartTime());
+        }
         item.trans();
     }
 
@@ -104,7 +107,10 @@ public class Epg {
     }
 
     public Epg selected() {
-        long now = System.currentTimeMillis();
+        return selected(System.currentTimeMillis());
+    }
+
+    Epg selected(long now) {
         for (EpgData item : getList()) item.setSelected(item.isInRange(now));
         return this;
     }
@@ -115,13 +121,28 @@ public class Epg {
     }
 
     public int getInRange() {
-        long now = System.currentTimeMillis();
+        return getInRange(System.currentTimeMillis());
+    }
+
+    int getInRange(long now) {
         for (int i = 0; i < getList().size(); i++) if (getList().get(i).isInRange(now)) return i;
         return -1;
     }
 
-    private long parseEpgTime(String source, ZoneId zoneId) {
+    private static boolean isJsonObject(String str) {
         try {
+            return str != null && JsonParser.parseString(str).isJsonObject();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // start/end 寫完整日期時間時用自己的日期；只寫時刻時拼表頭 date，維持舊行為
+    private long parseEpgTime(String time, ZoneId zoneId) {
+        try {
+            if (time.length() >= 19) return LocalDateTime.parse(time, Formatters.EPG_FULL_LONG).atZone(zoneId).toInstant().toEpochMilli();
+            if (time.length() == 16) return LocalDateTime.parse(time, Formatters.EPG_FULL_SHORT).atZone(zoneId).toInstant().toEpochMilli();
+            String source = getDate().concat(time);
             var fmt = source.length() > 16 ? Formatters.EPG_DT_LONG : Formatters.EPG_DT_SHORT;
             return LocalDateTime.parse(source, fmt).atZone(zoneId).toInstant().toEpochMilli();
         } catch (Exception ignored) {

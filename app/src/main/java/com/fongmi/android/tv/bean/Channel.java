@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -142,7 +143,7 @@ public class Channel {
     }
 
     public String getName() {
-        return TextUtils.isEmpty(name) ? "" : name;
+        return name == null ? "" : name;
     }
 
     public void setName(String name) {
@@ -198,7 +199,7 @@ public class Channel {
     }
 
     public String getTvgId() {
-        return TextUtils.isEmpty(tvgId) ? getTvgName() : tvgId;
+        return tvgId == null || tvgId.isEmpty() ? getTvgName() : tvgId;
     }
 
     public void setTvgId(String tvgId) {
@@ -206,7 +207,7 @@ public class Channel {
     }
 
     public String getTvgName() {
-        return TextUtils.isEmpty(tvgName) ? getName() : tvgName;
+        return tvgName == null || tvgName.isEmpty() ? getName() : tvgName;
     }
 
     public void setTvgName(String tvgName) {
@@ -269,16 +270,25 @@ public class Channel {
 
     Epg getData(ZoneId zoneId, LocalDate day) {
         String date = day.format(Formatters.DATE);
-        List<Epg> days = getDataList();
-        Epg today = days.stream().filter(e -> e.equal(date)).findFirst().orElseGet(() -> Epg.create(getTvgId(), date));
         long midnight = day.atStartOfDay(zoneId).toInstant().toEpochMilli();
-        List<EpgData> list = new ArrayList<>();
-        for (Epg epg : days) {
-            if (epg.equal(date)) continue;
-            for (EpgData item : epg.getList()) if (item.getStartTime() < midnight && item.getEndTime() > midnight) list.add(item);
+        long nextMidnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
+        // 依節目實際起訖選取，不只看表頭日期：表頭不同日、但節目落在當天的也要選到；
+        // 跨午夜節目（前一天開始、當天結束）同樣選入。同一份多日表內來源提供的歷史回放列
+        // 一併保留：表頭為當天，或表內含在當天開播的節目（表頭為首日時即屬此類），
+        // 否則多日 JSON 裡昨天已播完的節目會從回放面板消失。只跨過當天午夜的單一節目
+        // 不算多日表依據：獨立的昨日表（?date= 每日表）只有跨午夜節目與當天重疊時，
+        // 其已播完的歷史列不帶入，避免污染當天面板，跨午夜節目本身仍由 overlapsDay 選入。
+        // 無效區間只保留表頭當天的列，避免壞資料污染其他日期。
+        LinkedHashSet<EpgData> selected = new LinkedHashSet<>();
+        for (Epg epg : getDataList()) {
+            boolean sameTable = epg.equal(date) || epg.getList().stream().anyMatch(item -> item.isValidRange() && item.getStartTime() >= midnight && item.getStartTime() < nextMidnight);
+            for (EpgData item : epg.getList()) {
+                boolean overlapsDay = item.isValidRange() && item.getStartTime() < nextMidnight && item.getEndTime() > midnight;
+                boolean historyInSameTable = item.isValidRange() && sameTable && item.getEndTime() <= midnight;
+                if (overlapsDay || historyInSameTable || (!item.isValidRange() && epg.equal(date))) selected.add(item);
+            }
         }
-        if (list.isEmpty()) return today;
-        list.addAll(today.getList());
+        List<EpgData> list = new ArrayList<>(selected);
         list.sort(Comparator.comparingLong(EpgData::getStartTime));
         Epg result = Epg.create(getTvgId(), date);
         result.setList(list);
