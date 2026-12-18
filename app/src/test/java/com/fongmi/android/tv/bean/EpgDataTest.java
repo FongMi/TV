@@ -177,6 +177,23 @@ public class EpgDataTest {
     }
 
     @Test
+    public void separateDailyTableYesterdayFinishedRowNotCarriedIntoToday() {
+        // 獨立每日表（?date={date}）：12/17 表含已播完的 10:00–10:30 與跨午夜 23:00–00:30，
+        // 12/18 另有自己的節目。顯示 12/18 面板時只帶入跨午夜那筆，
+        // 昨日已播完的 10:00–10:30 不得因跨午夜節目被誤判多日表而一併帶入
+        Channel channel = channel(
+                "{\"date\":\"2026-12-17\",\"epg_data\":[{\"title\":\"Morning\",\"start\":\"2026-12-17 10:00\",\"end\":\"2026-12-17 10:30\"},{\"title\":\"Late\",\"start\":\"2026-12-17 23:00\",\"end\":\"2026-12-18 00:30\"}]}",
+                "{\"date\":\"2026-12-18\",\"epg_data\":[{\"title\":\"Today\",\"start\":\"2026-12-18 10:00\",\"end\":\"2026-12-18 10:30\"}]}");
+        Epg day = channel.getData(ZONE, LocalDate.of(2026, 12, 18));
+        assertEquals(2, day.getList().size());
+        assertEquals("Late", day.getList().get(0).getTitle());
+        assertEquals(time("2026-12-17T23:00"), day.getList().get(0).getStartTime());
+        assertEquals(time("2026-12-18T00:30"), day.getList().get(0).getEndTime());
+        assertEquals("Today", day.getList().get(1).getTitle());
+        assertEquals(time("2026-12-18T10:00"), day.getList().get(1).getStartTime());
+    }
+
+    @Test
     public void separateOldTableHistoryRowNotCarriedIntoToday() {
         // 單獨的舊表（不含當天節目）歷史列不帶入當天面板，避免快取舊表污染
         Channel channel = channel(
