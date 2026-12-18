@@ -94,7 +94,6 @@ public record DLNACast(CastVideo video, Callback callback) {
     }
 
     private String formatMs(long ms) {
-        if (ms <= 0) return "00:00:00";
         long s = ms / 1000;
         return String.format(Locale.US, "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60);
     }
