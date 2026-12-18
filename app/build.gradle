@@ -76,6 +76,8 @@ android {
         exclude group: 'stax', module: 'stax-api'
         exclude group: 'xpp3', module: 'xpp3'
         exclude group: 'com.android.support'
+        exclude group: 'org.jupnp', module: 'org.jupnp.transport.jetty9'
+        exclude group: 'org.jupnp', module: 'org.jupnp.transport.javax.servlet'
         resolutionStrategy {
             force libs.okhttp
         }

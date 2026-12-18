@@ -14,6 +14,7 @@ import com.fongmi.android.tv.server.process.Ocr;
 import com.fongmi.android.tv.server.process.Parse;
 import com.fongmi.android.tv.server.process.Proxy;
 import com.fongmi.android.tv.server.process.Remote;
+import com.fongmi.android.tv.server.process.Screenshot;
 import com.fongmi.android.tv.server.process.SpiderTest;
 import com.fongmi.android.tv.server.process.Upload;
 import com.github.catvod.utils.Asset;
@@ -35,6 +36,7 @@ public class Nano extends NanoHTTPD {
     private final SpiderTest spiderTest = new SpiderTest();
     private final Fetch fetch = new Fetch();
     private final Ocr ocr = new Ocr();
+    private final Screenshot screenshot = new Screenshot();
 
     public Nano(int port) {
         this(port, null);
@@ -58,12 +60,14 @@ public class Nano extends NanoHTTPD {
         process.add(new Parse());
         process.add(new Proxy());
         process.add(new Remote());
+        process.add(screenshot);
         process.add(new Upload());
         process.add(fetch);
     }
 
     @Override
     public void stop() {
+        screenshot.close();
         Throwable failure = closeCrawlerSessions();
         failure = closeFetches(failure);
         failure = stopServer(failure);

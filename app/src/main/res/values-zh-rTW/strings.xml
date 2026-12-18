@@ -2,6 +2,7 @@
 
     <!-- App -->
     <string name="app_name">影視</string>
+    <string name="screenshot_sharing">截圖分享已開啟</string>
 
     <!-- Live -->
     <string name="live_pass">密碼</string>
