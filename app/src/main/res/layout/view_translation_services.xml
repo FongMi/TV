@@ -7,7 +7,7 @@
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
-        style="@style/TranslationServiceToolbar"
+        style="@style/SettingsListToolbar"
         android:layout_width="match_parent"
         android:gravity="center_vertical"
         app:buttonGravity="center_vertical"

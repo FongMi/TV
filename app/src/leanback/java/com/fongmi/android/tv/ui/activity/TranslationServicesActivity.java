@@ -22,7 +22,6 @@ import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.TranslationServiceAutoSort;
 import com.fongmi.android.tv.ui.custom.TranslationServiceTabs;
 import com.fongmi.android.tv.ui.dialog.TranslationServiceDialog;
-import com.google.android.material.appbar.MaterialToolbar;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -49,8 +48,6 @@ public final class TranslationServicesActivity extends BaseActivity {
     protected ViewBinding getBinding() {
         binding = ViewTranslationServicesBinding.inflate(getLayoutInflater());
         binding.getRoot().setFitsSystemWindows(true);
-        MaterialToolbar toolbar = binding.toolbar;
-        toolbar.setPaddingRelative(toolbar.getPaddingStart(), toolbar.getPaddingTop(), getResources().getDimensionPixelSize(R.dimen.settings_list_inset), toolbar.getPaddingBottom());
         return binding;
     }
 

@@ -1,7 +1,7 @@
 <resources>
 
     <dimen name="settings_list_inset">24dp</dimen>
-    <dimen name="translation_service_header_row_height">36dp</dimen>
+    <dimen name="settings_list_header_row_height">36dp</dimen>
     <dimen name="dialog_action_spacing">23dp</dimen>
     <dimen name="dialog_underlined_input_action_spacing">16dp</dimen>
 
@@ -23,11 +23,27 @@
         <item name="android:minHeight">0dp</item>
         <item name="android:paddingTop">24dp</item>
         <item name="android:paddingBottom">16dp</item>
-        <item name="contentInsetStart">24dp</item>
-        <item name="maxButtonHeight">@dimen/translation_service_header_row_height</item>
+        <item name="contentInsetStart">@dimen/settings_list_inset</item>
+        <item name="maxButtonHeight">@dimen/settings_list_header_row_height</item>
         <item name="titleMarginTop">0dp</item>
         <item name="titleMarginBottom">0dp</item>
         <item name="titleTextColor">@color/white</item>
+    </style>
+
+    <style name="SettingsListToolbar" parent="TranslationServiceToolbar">
+        <item name="android:paddingEnd">@dimen/settings_list_inset</item>
+    </style>
+
+    <style name="SettingsListToolbarAction">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">@dimen/settings_list_header_row_height</item>
+        <item name="android:background">@drawable/selector_button</item>
+        <item name="android:focusable">true</item>
+        <item name="android:focusableInTouchMode">true</item>
+        <item name="android:gravity">center</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/white</item>
+        <item name="android:textSize">14sp</item>
     </style>
 
     <style name="TranslationServiceText">
@@ -35,7 +51,7 @@
     </style>
 
     <style name="TranslationServiceTabs" parent="Widget.Material3.TabLayout.OnSurface">
-        <item name="android:layout_height">@dimen/translation_service_header_row_height</item>
+        <item name="android:layout_height">@dimen/settings_list_header_row_height</item>
     </style>
 
     <style name="TranslationServiceItem">
