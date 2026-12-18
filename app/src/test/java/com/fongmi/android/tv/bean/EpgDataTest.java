@@ -104,4 +104,50 @@ public class EpgDataTest {
         EpgData nextDay = channel.getData(ZONE, LocalDate.of(2026, 12, 16)).getList().get(0);
         assertEquals("12-15 23:00 ~ 12-16 00:30", nextDay.getTime());
     }
+
+    @Test
+    public void crossMidnightSameNameTwoDaysBothKept() {
+        // 連續兩天同名同時段跨午夜舊格式：原始時刻字串相同，靠實際起訖區分，12-17 表須保留兩筆
+        Channel channel = channel(
+                "{\"date\":\"2026-12-16\",\"epg_data\":[{\"title\":\"Night News\",\"start\":\"23:00\",\"end\":\"00:30\"}]}",
+                "{\"date\":\"2026-12-17\",\"epg_data\":[{\"title\":\"Night News\",\"start\":\"23:00\",\"end\":\"00:30\"}]}");
+        Epg day = channel.getData(ZONE, LocalDate.of(2026, 12, 17)).selected(time("2026-12-17T23:15"));
+        assertEquals(2, day.getList().size());
+        assertEquals(time("2026-12-16T23:00"), day.getList().get(0).getStartTime());
+        assertEquals(time("2026-12-17T00:30"), day.getList().get(0).getEndTime());
+        assertEquals(time("2026-12-17T23:00"), day.getList().get(1).getStartTime());
+        assertEquals(time("2026-12-18T00:30"), day.getList().get(1).getEndTime());
+        assertFalse(day.getList().get(0).equals(day.getList().get(1)));
+        // 23:15 選中的是 12-17 開播那筆
+        assertEquals(time("2026-12-17T23:00"), day.getEpgData().getStartTime());
+        assertEquals(1, day.getInRange(time("2026-12-17T23:15")));
+    }
+
+    @Test
+    public void multiDayJsonHistoryRowKeptInPanelList() {
+        // 同一份多日 JSON（表頭 12-17）同時含昨天與今天同名節目，走面板實際查找流程：
+        // Epg.objectFrom → Channel.setData → getData(zone, day).selected(now)，兩列都須保留
+        Channel channel = channel("{\"date\":\"2026-12-17\",\"epg_data\":[{\"title\":\"News\",\"start\":\"2026-12-16 10:00\",\"end\":\"2026-12-16 10:30\"},{\"title\":\"News\",\"start\":\"2026-12-17 10:00\",\"end\":\"2026-12-17 10:30\"}]}");
+        Epg day = channel.getData(ZONE, LocalDate.of(2026, 12, 17)).selected(time("2026-12-17T10:15"));
+        assertEquals(2, day.getList().size());
+        EpgData yesterday = day.getList().get(0);
+        EpgData today = day.getList().get(1);
+        // 日期標籤可區分
+        assertEquals("12-16 10:00 ~ 10:30", yesterday.getTime());
+        assertEquals("12-17 10:00 ~ 10:30", today.getTime());
+        // 回放起訖對應各自日期
+        assertEquals(time("2026-12-16T10:00"), yesterday.getStartTime());
+        assertEquals(time("2026-12-16T10:30"), yesterday.getEndTime());
+        assertEquals(time("2026-12-17T10:00"), today.getStartTime());
+        assertEquals(time("2026-12-17T10:30"), today.getEndTime());
+        // 兩列都可選：區間有效、互不等同，目前節目選中的是今天那列，昨天那列可單獨選中回放
+        assertTrue(yesterday.isValidRange());
+        assertTrue(today.isValidRange());
+        assertFalse(yesterday.equals(today));
+        assertEquals(time("2026-12-17T10:00"), day.getEpgData().getStartTime());
+        yesterday.setSelected(yesterday);
+        today.setSelected(yesterday);
+        assertTrue(yesterday.isSelected());
+        assertFalse(today.isSelected());
+    }
 }

@@ -85,8 +85,9 @@ public class Epg {
     }
 
     private void setTime(ZoneId zoneId) {
-        setList(new ArrayList<>(new LinkedHashSet<>(getList())));
         for (EpgData item : getList()) setTime(item, zoneId);
+        // 解析出實際起訖後再去重，同名同時段但不同日期的節目不會被誤刪
+        setList(new ArrayList<>(new LinkedHashSet<>(getList())));
     }
 
     private void setTime(EpgData item, ZoneId zoneId) {

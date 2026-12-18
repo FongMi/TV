@@ -150,11 +150,13 @@ public class EpgData {
     public boolean equals(@Nullable Object obj) {
         if (this == obj) return true;
         if (!(obj instanceof EpgData it)) return false;
-        return Objects.equals(getTitle(), it.getTitle()) && Objects.equals(getEnd(), it.getEnd()) && Objects.equals(getStart(), it.getStart());
+        // 連續兩天同名同時段的舊格式節目原始時刻字串相同，須以實際起訖時間區分，否則去重會漏掉後一天那集
+        return Objects.equals(getTitle(), it.getTitle()) && Objects.equals(getEnd(), it.getEnd()) && Objects.equals(getStart(), it.getStart())
+                && getStartTime() == it.getStartTime() && getEndTime() == it.getEndTime();
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getTitle(), getEnd(), getStart());
+        return Objects.hash(getTitle(), getEnd(), getStart(), getStartTime(), getEndTime());
     }
 }

@@ -273,12 +273,15 @@ public class Channel {
         long midnight = day.atStartOfDay(zoneId).toInstant().toEpochMilli();
         long nextMidnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
         // 依節目實際起訖選取，不只看表頭日期：表頭不同日、但節目落在當天的也要選到；
-        // 跨午夜節目（前一天開始、當天結束）同樣選入。無效區間只保留表頭當天的列，避免壞資料污染其他日期。
+        // 跨午夜節目（前一天開始、當天結束）同樣選入。同一份表（表頭為當天）內來源提供的
+        // 歷史回放列一併保留，否則多日 JSON 裡昨天已播完的節目會從回放面板消失。
+        // 無效區間只保留表頭當天的列，避免壞資料污染其他日期。
         LinkedHashSet<EpgData> selected = new LinkedHashSet<>();
         for (Epg epg : getDataList()) {
             for (EpgData item : epg.getList()) {
                 boolean overlapsDay = item.isValidRange() && item.getStartTime() < nextMidnight && item.getEndTime() > midnight;
-                if (overlapsDay || (!item.isValidRange() && epg.equal(date))) selected.add(item);
+                boolean historyInSameTable = item.isValidRange() && epg.equal(date) && item.getEndTime() <= midnight;
+                if (overlapsDay || historyInSameTable || (!item.isValidRange() && epg.equal(date))) selected.add(item);
             }
         }
         List<EpgData> list = new ArrayList<>(selected);
