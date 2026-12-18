@@ -89,7 +89,7 @@ public enum RuntimeModule {
             case BDJ -> "libbluray-1.4.1-openjdk8-zero-v1";
             case OCR -> "subtitle-ocr-mlkit-v1";
             case SILERO -> "speech-silero-v1";
-            case NEWPIPE -> "youtube-newpipe-v1";
+            case NEWPIPE -> "youtube-newpipe-v2";
         };
     }
 

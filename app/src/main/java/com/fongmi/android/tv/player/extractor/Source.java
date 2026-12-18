@@ -10,6 +10,7 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.utils.SourceUrl;
 import com.fongmi.android.tv.utils.TorrentUrl;
 import com.fongmi.android.tv.utils.UrlUtil;
+import com.github.catvod.utils.RuntimeModule;
 import com.github.catvod.utils.Task;
 import com.github.catvod.utils.UriUtil;
 
@@ -18,6 +19,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -118,17 +120,37 @@ public class Source {
     public void parse(Vod vod) throws Exception {
         begin();
         try (ExecutorService executor = Executors.newCachedThreadPool()) {
-            for (Flag flag : vod.getFlags()) parseEpisodes(flag, executor);
+            ExecutionException missing = null;
+            for (Flag flag : vod.getFlags()) {
+                ExecutionException failure = parseEpisodes(flag, executor);
+                if (missing == null) missing = failure;
+            }
+            if (missing != null && Flag.firstWithEpisodes(vod.getFlags()) == null) throw missing;
         } finally {
             end();
         }
     }
 
-    private void parseEpisodes(Flag flag, ExecutorService executor) throws Exception {
+    private ExecutionException parseEpisodes(Flag flag, ExecutorService executor) throws InterruptedException, ExecutionException {
         List<Callable<List<Episode>>> items = new ArrayList<>();
         Iterator<Episode> iterator = flag.getEpisodes().iterator();
         while (iterator.hasNext()) addCallable(iterator, items);
-        for (Future<List<Episode>> future : executor.invokeAll(items, 30, TimeUnit.SECONDS)) flag.getEpisodes().addAll(future.get());
+        List<Future<List<Episode>>> results = executor.invokeAll(items, 30, TimeUnit.SECONDS);
+        ExecutionException missing = null;
+        for (int i = 0; i < results.size(); i++) {
+            try {
+                flag.getEpisodes().addAll(results.get(i).get());
+            } catch (ExecutionException e) {
+                if (!isMissingNewPipe(items.get(i), e)) throw e;
+                flag.markMissingNewPipe();
+                if (missing == null) missing = e;
+            }
+        }
+        return missing;
+    }
+
+    private boolean isMissingNewPipe(Callable<List<Episode>> parser, ExecutionException error) {
+        return parser instanceof YouTube.Parser && error.getCause() instanceof RuntimeModule.MissingException missing && missing.module == RuntimeModule.NEWPIPE;
     }
 
     public String fetch(Result result) throws Exception {

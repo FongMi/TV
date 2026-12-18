@@ -8,6 +8,7 @@ import androidx.media3.common.util.Clock;
 
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Timeshift;
+import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.github.catvod.net.OkHttp;
@@ -115,7 +116,9 @@ public final class TimeshiftPlayback {
     private Result readSource(Response response) throws IOException {
         if (!response.isSuccessful() || response.body() == null) throw new IOException("Invalid timeshift response");
         Result result = Result.fromJson(response.body().string());
-        if (result.hasMsg() || result.needParse() || result.getRealUrl().isEmpty()) throw new IOException("Missing direct timeshift source");
+        if (result.hasMsg() || result.needParse()) throw new IOException("Missing direct timeshift source");
+        String url = result.getRealUrl();
+        if (url.isEmpty() || !ConcatenatingUrl.isValid(url)) throw new IOException("Invalid timeshift URL");
         return result;
     }
 }

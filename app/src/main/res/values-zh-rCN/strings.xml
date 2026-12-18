@@ -56,6 +56,9 @@
     <string name="play_reverse">倒序</string>
     <string name="play_track_text">字幕</string>
     <string name="play_track_audio">音轨</string>
+    <string name="play_audio_role_original">原声</string>
+    <string name="play_audio_role_dub">配音</string>
+    <string name="play_audio_role_description">音频描述</string>
     <string name="play_track_video">视轨</string>
     <string name="play_forward_hint">已切换正序播放</string>
     <string name="play_backward_hint">已切换倒序播放</string>

@@ -1,14 +1,11 @@
 package com.fongmi.android.tv.service;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.media3.session.MediaSession;
-
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 class MediaClients {
 
-    private final Map<String, Integer> controllers = new ConcurrentHashMap<>();
     private volatile boolean browserBound;
 
     void bind() {
@@ -19,17 +16,17 @@ class MediaClients {
         browserBound = false;
     }
 
-    void connect(@NonNull MediaSession.ControllerInfo controller, @NonNull String packageName) {
-        if (controller.getControllerVersion() != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION && !isSelf(controller, packageName)) controllers.merge(controller.getPackageName(), 1, Integer::sum);
+    boolean hasAny(@Nullable MediaSession session, @NonNull String packageName) {
+        if (browserBound) return true;
+        if (session == null) return false;
+        for (MediaSession.ControllerInfo controller : session.getConnectedControllers()) {
+            if (isExternal(controller, packageName)) return true;
+        }
+        return false;
     }
 
-    void disconnect(@NonNull MediaSession.ControllerInfo controller) {
-        if (controller.getControllerVersion() == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION) return;
-        controllers.computeIfPresent(controller.getPackageName(), (key, count) -> count > 1 ? count - 1 : null);
-    }
-
-    boolean hasAny() {
-        return browserBound || !controllers.isEmpty();
+    boolean isExternal(@NonNull MediaSession.ControllerInfo controller, @NonNull String packageName) {
+        return controller.getControllerVersion() != MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION && !isSelf(controller, packageName);
     }
 
     boolean isSelf(@NonNull MediaSession.ControllerInfo controller, @NonNull String packageName) {

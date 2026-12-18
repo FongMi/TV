@@ -107,6 +107,13 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp" />
 
+            <include
+                android:id="@+id/newpipe"
+                layout="@layout/item_module"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" />
+
         </androidx.appcompat.widget.LinearLayoutCompat>
     </androidx.core.widget.NestedScrollView>
 </androidx.appcompat.widget.LinearLayoutCompat>

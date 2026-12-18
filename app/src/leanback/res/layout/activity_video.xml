@@ -278,6 +278,21 @@
                 android:paddingEnd="24dp"
                 android:visibility="gone" />
 
+            <androidx.leanback.widget.VerticalGridView
+                android:id="@+id/episodeGrid"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                android:clipChildren="true"
+                android:clipToPadding="true"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp"
+                android:visibility="gone"
+                app:focusOutEnd="true"
+                app:focusOutFront="true"
+                app:focusOutSideEnd="false"
+                app:focusOutSideStart="false" />
+
             <androidx.leanback.widget.HorizontalGridView
                 android:id="@+id/part"
                 android:layout_width="match_parent"

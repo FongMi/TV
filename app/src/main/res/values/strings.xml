@@ -56,6 +56,9 @@
     <string name="play_reverse">Reverse</string>
     <string name="play_track_text">Text</string>
     <string name="play_track_audio">Audio</string>
+    <string name="play_audio_role_original">Original</string>
+    <string name="play_audio_role_dub">Dubbed</string>
+    <string name="play_audio_role_description">Audio description</string>
     <string name="play_track_video">Video</string>
     <string name="play_forward_hint">Normal play switched</string>
     <string name="play_backward_hint">Reverse play switched</string>

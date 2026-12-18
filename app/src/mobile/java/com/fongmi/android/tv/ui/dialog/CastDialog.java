@@ -5,6 +5,7 @@ import android.os.Bundle;
 import androidx.annotation.NonNull;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 
@@ -22,6 +23,7 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.OkHttp;
 
 import java.io.IOException;
@@ -36,7 +38,6 @@ public class CastDialog extends DeviceDialog {
     private final OkHttpClient client;
 
     private CastVideo video;
-    private boolean fm;
 
     public CastDialog() {
         client = OkHttp.client(Constant.TIMEOUT_SYNC);
@@ -51,13 +52,12 @@ public class CastDialog extends DeviceDialog {
     }
 
     private static CastDialog createInternal(PlayerManager player, boolean app) {
-        CastDialog dialog = new CastDialog();
-        dialog.fm = app;
-        dialog.video = CastVideo.create(player, dialog.fm ? player.getPosition() : C.TIME_UNSET);
+        CastVideo video = CastVideo.create(player, app ? player.getPosition() : C.TIME_UNSET);
         Bundle args = new Bundle();
-        args.putBoolean("app", dialog.fm);
-        args.putString("video", App.gson().toJson(dialog.video));
-        args.putString("config", Config.vod().toString());
+        args.putBoolean("app", app);
+        args.putString("video", App.gson().toJson(video));
+        if (app) args.putString("config", Config.vod().toString());
+        CastDialog dialog = new CastDialog();
         dialog.setArguments(args);
         return dialog;
     }
@@ -75,27 +75,32 @@ public class CastDialog extends DeviceDialog {
     }
 
     public void show(FragmentActivity activity) {
-        for (Fragment f : activity.getSupportFragmentManager().getFragments()) if (f instanceof CastDialog) return;
-        show(activity.getSupportFragmentManager(), null);
+        FragmentManager manager = activity.getSupportFragmentManager();
+        if (manager.isStateSaved()) return;
+        for (Fragment fragment : manager.getFragments()) if (fragment instanceof CastDialog) return;
+        show(manager, null);
+    }
+
+    @Override
+    protected boolean usesSideSheet() {
+        return Util.isFullscreenLand(requireActivity());
     }
 
     @Override
     protected boolean includeAppDevices() {
-        return fm;
-    }
-
-    @Override
-    protected void initView() {
-        Bundle args = requireArguments();
-        fm = args.getBoolean("app");
-        video = App.gson().fromJson(args.getString("video"), CastVideo.class);
-        super.initView();
-        binding.title.setText(R.string.device_cast_title);
+        return requireArguments().getBoolean("app");
     }
 
     @Override
     protected boolean includeDlnaDevices() {
-        return video != null && video.supportsDlna();
+        return true;
+    }
+
+    @Override
+    protected void initView() {
+        video = App.gson().fromJson(requireArguments().getString("video"), CastVideo.class);
+        super.initView();
+        binding.title.setText(R.string.device_cast_title);
     }
 
     @Override

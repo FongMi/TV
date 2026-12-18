@@ -39,12 +39,16 @@ final class UmpReader {
         this.video = video;
     }
 
+    int protectionStatus() {
+        return protection;
+    }
+
     boolean requiresVerification() {
         return protection == 3;
     }
 
     boolean isVerificationPending() {
-        return protection == 2 && segments.isEmpty();
+        return protection == 2;
     }
 
     void read(final InputStream input) throws IOException {

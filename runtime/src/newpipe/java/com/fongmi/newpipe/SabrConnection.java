@@ -36,21 +36,35 @@ public final class SabrConnection implements NewPipeRuntime.Session {
     private int number;
 
     public SabrConnection(Call.Factory calls, String id, String url, SabrData data, Itag audio, Itag video, int width, int height) throws IOException {
+        this(calls, id, url, data, audio, video, width, height, null);
+    }
+
+    SabrConnection(Call.Factory calls, String id, String url, SabrData data, Itag audio, Itag video, int width, int height, NewPipeRuntime.PoTokenProvider provider) throws IOException {
         this.calls = calls;
-        this.session = new SabrSession(id, data, audio, video, width, height);
+        this.session = new SabrSession(id, data, audio, video, width, height, provider == null ? null : provider::poToken);
         this.nonce = data.getContentPlaybackNonce();
         this.url = parseEndpoint(url);
     }
 
     @Override
     public boolean load(long positionMs, boolean initialized, Receiver receiver) throws IOException {
-        SabrSession.Response response = request(positionMs, initialized);
-        if (response.delayMs() < 0 || response.delayMs() > 30000) throw new IOException("Invalid SABR delay");
-        HttpUrl next = response.redirect() == null ? url : parseEndpoint(response.redirect());
-        boolean progress = receiver.store(decode(response.segments()), response.delayMs());
-        session.advance(response);
-        url = next;
-        return progress || response.redirect() != null || response.delayMs() > 0 || response.verificationPending();
+        try {
+            SabrSession.Response response = request(positionMs, initialized);
+            if (response.delayMs() < 0 || response.delayMs() > 30000) throw new IOException("Invalid SABR delay");
+            HttpUrl next = response.redirect() == null ? url : parseEndpoint(response.redirect());
+            boolean progress = receiver.store(decode(response.segments()), response.delayMs());
+            session.advance(response);
+            url = next;
+            session.checkVerification();
+            return progress || response.redirect() != null || response.delayMs() > 0 || response.verificationPending();
+        } catch (SabrSession.VerificationException e) {
+            throw new VerificationException(e.isRequired(), e);
+        }
+    }
+
+    @Override
+    public boolean isVerificationPending() {
+        return session.isVerificationPending();
     }
 
     private HttpUrl parseEndpoint(String value) throws IOException {
@@ -67,17 +81,13 @@ public final class SabrConnection implements NewPipeRuntime.Session {
     }
 
     private SabrSession.Response request(long positionMs, boolean initialized) throws IOException {
-        try {
-            RequestBody body = RequestBody.create(session.request(positionMs, initialized), MediaType.get("application/x-protobuf"));
-            Request request = new Request.Builder().url(endpoint()).post(body).tag(NetOptions.class, NO_REDIRECT).header("Accept", "application/vnd.yt-ump").header("Accept-Encoding", "identity").build();
-            try (Response response = calls.newCall(request).execute()) {
-                if (!response.isSuccessful()) throw new IOException("YouTube SABR HTTP " + response.code());
-                MediaType type = response.body().contentType();
-                if (type == null || !"vnd.yt-ump".equals(type.subtype())) throw new IOException("Unexpected SABR response");
-                return session.read(response.body().byteStream());
-            }
-        } catch (SabrSession.VerificationException e) {
-            throw new VerificationException(e.isRequired(), e);
+        RequestBody body = RequestBody.create(session.request(positionMs, initialized), MediaType.get("application/x-protobuf"));
+        Request request = new Request.Builder().url(endpoint()).post(body).tag(NetOptions.class, NO_REDIRECT).header("Accept", "application/vnd.yt-ump").header("Accept-Encoding", "identity").build();
+        try (Response response = calls.newCall(request).execute()) {
+            if (!response.isSuccessful()) throw new IOException("YouTube SABR HTTP " + response.code());
+            MediaType type = response.body().contentType();
+            if (type == null || !"vnd.yt-ump".equals(type.subtype())) throw new IOException("Unexpected SABR response");
+            return session.read(response.body().byteStream());
         }
     }
 

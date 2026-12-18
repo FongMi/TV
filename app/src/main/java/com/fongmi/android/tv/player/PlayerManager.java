@@ -26,9 +26,11 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.impl.ParseCallback;
+import com.fongmi.android.tv.player.PlaybackSnapshot.SourceInfo;
 import com.fongmi.android.tv.player.engine.PlayerEngine;
 import com.fongmi.android.tv.player.engine.PlayerEngineFactory;
 import com.fongmi.android.tv.player.exo.ExoPlayerEngine;
+import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.media.ConcatenatingUrl;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
@@ -56,6 +58,7 @@ public class PlayerManager implements ParseCallback {
     private PlayerEngine engine;
     private ParseJob parseJob;
     private PlaySpec spec;
+    @Nullable private volatile SourceInfo playbackSource;
     private Player player;
     private String playbackId;
     private long playbackAttempt;
@@ -79,6 +82,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void release() {
+        playbackSource = null;
         startupTimeout.cancel();
         trackSelectionRestorer.clear();
         timeshift.clear();
@@ -149,8 +153,26 @@ public class PlayerManager implements ParseCallback {
         return player == null;
     }
 
+    @Nullable
+    SourceInfo getPlaybackSource() {
+        return playbackSource;
+    }
+
+    private void publishPlaybackSource() {
+        playbackSource = spec == null ? null : SourceInfo.from(spec);
+    }
+
     public String getUrl() {
         return spec != null ? spec.getUrl() : null;
+    }
+
+    @Nullable
+    public String getYouTubeVideoId() {
+        return spec == null ? null : spec.getYouTubeVideoId();
+    }
+
+    public boolean isSabrPlayback() {
+        return spec != null && spec.getSabr() != null;
     }
 
     public String getKey() {
@@ -160,6 +182,7 @@ public class PlayerManager implements ParseCallback {
     public void updateKey(String oldKey, String newKey) {
         if (spec == null || !oldKey.equals(spec.getKey())) return;
         spec.setKey(newKey);
+        if (playbackSource != null) publishPlaybackSource();
         MediaItem current = player.getCurrentMediaItem();
         if (current != null) player.replaceMediaItem(player.getCurrentMediaItemIndex(), current.buildUpon().setMediaId(newKey).build());
     }
@@ -176,6 +199,7 @@ public class PlayerManager implements ParseCallback {
     public void setMetadata(@NonNull MediaMetadata metadata) {
         if (spec == null || metadata.equals(spec.getMetadata())) return;
         spec.setMetadata(metadata);
+        if (playbackSource != null) publishPlaybackSource();
         if (TextUtils.isEmpty(spec.getUrl())) return;
         MediaItem current = player.getCurrentMediaItem();
         if (current != null) player.replaceMediaItem(player.getCurrentMediaItemIndex(), current.buildUpon().setMediaMetadata(metadata).build());
@@ -255,7 +279,6 @@ public class PlayerManager implements ParseCallback {
 
     public void setTunnelingEnabled(boolean enabled) {
         if (!canSetTunneling() || enabled == OutputSetting.isTunnelingEnabled()) return;
-        ExoPlayer exo = (ExoPlayer) player;
         ((ExoPlayerEngine) engine).setTunnelingEnabled(enabled);
         OutputSetting.putTunnel(enabled);
     }
@@ -357,6 +380,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void stopForEpisodeTransition() {
+        playbackSource = null;
         stopPlayback();
         spec = null;
     }
@@ -370,9 +394,11 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clearMediaItems() {
+        playbackSource = null;
         startupTimeout.cancel();
         timeshift.clear();
         endSpeedPress();
+        stopParse();
         clearPreload();
         player.clearMediaItems();
         applySpeed(SpeedSetting.NORMAL);
@@ -446,6 +472,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void watchPreparation(long timeoutMs) {
+        if (timeoutMs > 0 && spec != null && spec.getSabr() != null) timeoutMs = Math.max(timeoutMs, SabrSource.TOKEN_MINT_TIMEOUT_MS + Constant.TIMEOUT_PLAY);
         startupTimeout.start(player, timeoutMs, this::onPlayTimeout);
     }
 
@@ -454,6 +481,7 @@ public class PlayerManager implements ParseCallback {
         clear();
         stopParse();
         spec = PlaySpec.from(result, key, metadata);
+        publishPlaybackSource();
         boolean needsParse = result.needParse() || result.isUseParse();
         if (needsParse) player.stop();
         browseItemReady = false;
@@ -507,6 +535,7 @@ public class PlayerManager implements ParseCallback {
         stopParse();
         pendingStartPositionMs = startPositionMs;
         this.spec = spec;
+        publishPlaybackSource();
         parseJob = ParseJob.create(this).start(result, useParse);
     }
 
@@ -519,6 +548,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void setMediaItem(long timeout, long startPositionMs, boolean newMedia) {
+        publishPlaybackSource();
         if (spec == null || spec.getUrl() == null) return;
         startMediaItem(timeout, startPositionMs, newMedia, true);
     }

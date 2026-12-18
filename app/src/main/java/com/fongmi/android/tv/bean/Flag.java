@@ -37,6 +37,7 @@ public class Flag implements Parcelable, Diffable<Flag> {
 
     private boolean selected;
     private int position;
+    private transient boolean missingNewPipe;
 
     public Flag() {
         this.position = -1;
@@ -56,6 +57,7 @@ public class Flag implements Parcelable, Diffable<Flag> {
         this.episodes = in.createTypedArrayList(Episode.CREATOR);
         this.selected = in.readByte() != 0;
         this.position = in.readInt();
+        this.missingNewPipe = in.readByte() != 0;
     }
 
     public static Flag create(String flag) {
@@ -66,6 +68,12 @@ public class Flag implements Parcelable, Diffable<Flag> {
         Flag item = create(flag);
         item.setEpisodes(url);
         return item;
+    }
+
+    @Nullable
+    public static Flag firstWithEpisodes(List<Flag> flags) {
+        for (Flag flag : flags) if (!flag.getEpisodes().isEmpty()) return flag;
+        return null;
     }
 
     public String getShow() {
@@ -86,6 +94,14 @@ public class Flag implements Parcelable, Diffable<Flag> {
 
     public List<Episode> getEpisodes() {
         return episodes;
+    }
+
+    public void markMissingNewPipe() {
+        missingNewPipe = true;
+    }
+
+    public boolean isBlockedByMissingNewPipe() {
+        return missingNewPipe && getEpisodes().isEmpty();
     }
 
     public void setEpisodes(String url) {
@@ -192,6 +208,7 @@ public class Flag implements Parcelable, Diffable<Flag> {
         dest.writeTypedList(this.episodes);
         dest.writeByte(this.selected ? (byte) 1 : (byte) 0);
         dest.writeInt(this.position);
+        dest.writeByte(this.missingNewPipe ? (byte) 1 : (byte) 0);
     }
 
     @Override

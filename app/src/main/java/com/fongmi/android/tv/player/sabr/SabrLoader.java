@@ -1,9 +1,10 @@
-package com.fongmi.android.tv.player.exo;
+package com.fongmi.android.tv.player.sabr;
 
 import android.net.Uri;
 import android.os.SystemClock;
 
 import androidx.annotation.Nullable;
+import androidx.media3.common.C;
 import androidx.media3.common.ParserException;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.datasource.DataSourceException;
@@ -23,25 +24,31 @@ import java.util.Map;
 
 import okhttp3.Call;
 
-final class SabrLoader {
+public final class SabrLoader {
 
     private static final int CACHE_BYTES = 16 * 1024 * 1024;
+    private static final int MAX_LOAD_ATTEMPTS = 6;
 
     private final Map<Key, byte[]> segments = new LinkedHashMap<>();
+    private final Map<String, Track> tracks = new LinkedHashMap<>();
     private final SabrSource source;
     private final Call.Factory calls;
-    private final Track audio;
-    private final Track video;
+    private final PoTokenWebViewMinter tokenMinter;
+    private Track activeAudio;
+    private Track activeVideo;
     private volatile DataSourceException verificationError;
-    private Session session;
+    private PlaybackSession playbackSession;
     private int cachedBytes;
     private long resumeAt;
 
-    SabrLoader(SabrSource source, Call.Factory calls) {
+    public SabrLoader(SabrSource source, Call.Factory calls) {
         this.source = source;
         this.calls = calls;
-        this.audio = new Track(source.audio().track());
-        this.video = new Track(source.video().track());
+        this.tokenMinter = new PoTokenWebViewMinter(this.calls);
+        for (int i = 0; i < source.audios().size(); i++) tracks.put(source.audioUrl(i), new Track(source.audios().get(i).track(), true, i));
+        for (int i = 0; i < source.videos().size(); i++) tracks.put(source.videoUrl(i), new Track(source.videos().get(i).track(), false, i));
+        activeAudio = tracks.get(source.audioUrl(0));
+        activeVideo = tracks.get(source.videoUrl(0));
     }
 
     void checkVerification() throws DataSourceException {
@@ -56,16 +63,16 @@ final class SabrLoader {
     }
 
     private Track track(Uri uri) throws IOException {
-        if (source.trackUrl(audio.format.id()).equals(uri.toString())) return audio;
-        if (source.trackUrl(video.format.id()).equals(uri.toString())) return video;
-        throw new IOException("Unknown SABR track");
+        Track track = tracks.get(uri.toString());
+        if (track == null) throw new IOException("Unknown SABR track");
+        return track;
     }
 
     synchronized Chunk chunk(Track track, long position) throws IOException {
         checkVerification();
         if (position < track.header.data.length) return new Chunk(0, track.header.data);
         int sequence = track.header.index.sequence(position);
-        Key key = new Key(track.format.id(), sequence);
+        Key key = new Key(track, sequence);
         if (!segments.containsKey(key)) load(track, sequence);
         byte[] data = segments.remove(key);
         if (track.header.index.size(sequence) != data.length) {
@@ -73,17 +80,27 @@ final class SabrLoader {
             throw ParserException.createForMalformedContainer("SABR segment size differs from index", null);
         }
         segments.put(key, data);
+        if (track.audio) activeAudio = track;
+        else activeVideo = track;
         return new Chunk(track.header.index.offset(sequence), data);
     }
 
     private void load(Track track, int sequence) throws IOException {
-        Key target = new Key(track.format.id(), sequence);
+        Key target = new Key(track, sequence);
         long position = sequence == 0 ? 0 : track.header.index.time(sequence);
-        for (int i = 0; i < 4; i++) {
-            awaitPlayback();
-            boolean canContinue = request(position);
+        try {
+            PlaybackSession playback = session(track);
+            for (int i = 0; i < MAX_LOAD_ATTEMPTS; i++) {
+                awaitPlayback();
+                boolean canContinue = playback.session.load(position, playback.initialized, (items, delayMs) -> store(playback, items, delayMs));
+                if (isCached(target)) return;
+                if (!canContinue) break;
+            }
+            if (playback.session.isVerificationPending()) throw new VerificationException(false, null);
+        } catch (VerificationException e) {
             if (isCached(target)) return;
-            if (!canContinue) break;
+            verificationError = new DataSourceException(e, e.isRequired() ? PlaybackException.ERROR_CODE_IO_NO_PERMISSION : PlaybackException.ERROR_CODE_TIMEOUT);
+            throw verificationError;
         }
         throw new IOException("Missing SABR segment " + track.format.id() + "/" + sequence);
     }
@@ -100,31 +117,24 @@ final class SabrLoader {
         }
     }
 
-    private Session session() throws IOException {
-        if (session != null) return session;
+    private PlaybackSession session(Track track) throws IOException {
+        Track audio = track.audio ? track : activeAudio;
+        Track video = track.audio ? activeVideo : track;
+        if (playbackSession != null && playbackSession.audio == audio && playbackSession.video == video) return playbackSession;
         try {
-            session = source.factory().open(calls, source.audio(), source.video());
-            return session;
+            Session session = source.factory().open(calls, source.audios().get(audio.index), source.videos().get(video.index), tokenMinter);
+            return playbackSession = new PlaybackSession(audio, video, session);
         } catch (IllegalArgumentException e) {
             throw ParserException.createForMalformedContainer("Invalid SABR configuration", e);
         }
     }
 
-    private boolean request(long position) throws IOException {
-        try {
-            return session().load(position, audio.header != null || video.header != null, this::store);
-        } catch (VerificationException e) {
-            verificationError = new DataSourceException(e, e.isRequired() ? PlaybackException.ERROR_CODE_IO_NO_PERMISSION : PlaybackException.ERROR_CODE_TIMEOUT);
-            throw verificationError;
-        }
-    }
-
     private boolean isCached(Key key) {
         if (key.sequence != 0) return segments.containsKey(key);
-        return (key.itag == audio.format.id() ? audio : video).header != null;
+        return key.track.header != null;
     }
 
-    private boolean store(List<Segment> items, int delayMs) throws IOException {
+    private boolean store(PlaybackSession playback, List<Segment> items, int delayMs) throws IOException {
         long resume = SystemClock.elapsedRealtime() + delayMs;
         Map<Key, byte[]> batch = new LinkedHashMap<>();
         boolean progress = false;
@@ -132,23 +142,26 @@ final class SabrLoader {
         for (Segment segment : items) {
             byte[] bytes = segment.data();
             received += bytes.length;
-            Key key = new Key(segment.id(), segment.sequence());
+            Key key = new Key(playback.track(segment.id()), segment.sequence());
             if (!isCached(key)) progress = true;
             byte[] previous = batch.put(key, bytes);
             if (previous != null && !Arrays.equals(previous, bytes)) throw ParserException.createForMalformedContainer("Conflicting SABR segments", null);
         }
-        prepareTracks(batch);
+        prepareTracks(playback, batch);
         cache(batch, Math.max(CACHE_BYTES, received));
+        if (!items.isEmpty()) playback.initialized = playback.audio.header != null || playback.video.header != null;
         resumeAt = resume;
         return progress;
     }
 
-    private void prepareTracks(Map<Key, byte[]> batch) throws IOException {
-        Header audioHeader = audio.prepare(batch.remove(new Key(audio.format.id(), 0)));
-        Header videoHeader = video.prepare(batch.remove(new Key(video.format.id(), 0)));
+    private void prepareTracks(PlaybackSession playback, Map<Key, byte[]> batch) throws IOException {
+        Track audio = playback.audio;
+        Track video = playback.video;
+        Header audioHeader = audio.prepare(batch.remove(new Key(audio, 0)));
+        Header videoHeader = video.prepare(batch.remove(new Key(video, 0)));
         for (Map.Entry<Key, byte[]> entry : batch.entrySet()) {
             Key key = entry.getKey();
-            Header header = key.itag == audio.format.id() ? audioHeader : videoHeader;
+            Header header = key.track == audio ? audioHeader : videoHeader;
             if (header != null) validateSegment(header, key, entry.getValue());
         }
         audio.header = audioHeader;
@@ -174,10 +187,14 @@ final class SabrLoader {
     static final class Track {
 
         private final NewPipeRuntime.Track format;
+        private final boolean audio;
+        private final int index;
         private Header header;
 
-        private Track(NewPipeRuntime.Track format) {
+        private Track(NewPipeRuntime.Track format, boolean audio, int index) {
             this.format = format;
+            this.audio = audio;
+            this.index = index;
         }
 
         @Nullable
@@ -193,9 +210,29 @@ final class SabrLoader {
         }
     }
 
-    private record Header(byte[] data, SabrIndex index) {}
+    private static final class PlaybackSession {
 
-    private record Key(int itag, int sequence) {}
+        private final Track audio;
+        private final Track video;
+        private final Session session;
+        private boolean initialized;
+
+        private PlaybackSession(Track audio, Track video, Session session) {
+            this.audio = audio;
+            this.video = video;
+            this.session = session;
+        }
+
+        private Track track(int itag) throws ParserException {
+            if (itag == audio.format.id()) return audio;
+            if (itag == video.format.id()) return video;
+            throw ParserException.createForMalformedContainer("Unexpected SABR track " + itag, null);
+        }
+    }
 
     record Chunk(long offset, byte[] data) {}
+
+    private record Header(byte[] data, SabrIndex index) {}
+
+    private record Key(Track track, int sequence) {}
 }

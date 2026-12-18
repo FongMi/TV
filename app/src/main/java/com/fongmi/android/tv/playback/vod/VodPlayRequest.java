@@ -2,11 +2,14 @@ package com.fongmi.android.tv.playback.vod;
 
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 
 import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.Result;
+
+import java.util.Objects;
 
 public final class VodPlayRequest {
 
@@ -16,14 +19,16 @@ public final class VodPlayRequest {
     private final boolean builtin;
     private final int qualityPosition;
     private final long startPositionMs;
+    @Nullable private final YouTubeQuality youTubeQuality;
 
-    private VodPlayRequest(String key, String flag, String id, boolean builtin, int qualityPosition, long startPositionMs) {
+    private VodPlayRequest(String key, String flag, String id, boolean builtin, int qualityPosition, long startPositionMs, @Nullable YouTubeQuality youTubeQuality) {
         this.flag = flag == null ? "" : flag;
         this.key = key == null ? "" : key;
         this.id = id == null ? "" : id;
         this.builtin = builtin;
         this.qualityPosition = qualityPosition;
         this.startPositionMs = startPositionMs;
+        this.youTubeQuality = youTubeQuality;
     }
 
     public static VodPlayRequest create(String key, Flag flag, Episode episode) {
@@ -35,7 +40,7 @@ public final class VodPlayRequest {
     }
 
     public static VodPlayRequest create(String key, Flag flag, Episode episode, boolean builtin, int qualityPosition, long startPositionMs) {
-        return new VodPlayRequest(key, flag.getFlag(), episode.getUrl(), builtin, qualityPosition, startPositionMs);
+        return new VodPlayRequest(key, flag.getFlag(), episode.getUrl(), builtin, qualityPosition, startPositionMs, null);
     }
 
     public boolean isBuiltin() {
@@ -43,7 +48,16 @@ public final class VodPlayRequest {
     }
 
     public VodPlayRequest withEpisode(Episode episode) {
-        return new VodPlayRequest(key, flag, episode.getUrl(), builtin, qualityPosition, startPositionMs);
+        return new VodPlayRequest(key, flag, episode.getUrl(), builtin, qualityPosition, startPositionMs, youTubeQuality);
+    }
+
+    VodPlayRequest withYouTubeQuality(YouTubeQuality selection) {
+        return new VodPlayRequest(key, flag, id, builtin, qualityPosition, startPositionMs, selection);
+    }
+
+    void applyYouTubeQuality(Result result) {
+        int position = youTubeQuality != null && youTubeQuality.videoId().equals(result.getYouTubeQualityVideoId()) ? youTubeQuality.position() : Result.YOUTUBE_SABR_QUALITY;
+        result.selectYouTubeQuality(position);
     }
 
     public String getFlag() {
@@ -71,10 +85,12 @@ public final class VodPlayRequest {
     }
 
     public boolean matches(VodPlayRequest request) {
-        return request != null && builtin == request.builtin && qualityPosition == request.qualityPosition && TextUtils.equals(key, request.key) && TextUtils.equals(flag, request.flag) && TextUtils.equals(id, request.id);
+        return request != null && builtin == request.builtin && qualityPosition == request.qualityPosition && Objects.equals(youTubeQuality, request.youTubeQuality) && TextUtils.equals(key, request.key) && TextUtils.equals(flag, request.flag) && TextUtils.equals(id, request.id);
     }
 
     public boolean accepts(Result result) {
         return result != null && (result.getFlag().isEmpty() || TextUtils.equals(flag, result.getFlag()));
     }
+
+    record YouTubeQuality(String videoId, int position) {}
 }

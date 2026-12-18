@@ -64,9 +64,13 @@ public final class PlaybackAction {
     }
 
     public static void setTracks(PlayerManager player, View text, View audio, View video) {
+        setTracks(player, text, audio, video, false);
+    }
+
+    public static void setTracks(PlayerManager player, View text, View audio, View video, boolean hasVideoQualities) {
         setVisible(text, hasTextTrack(player));
         setVisible(audio, hasAudioTrack(player));
-        setVisible(video, hasVideoTrack(player));
+        setVisible(video, hasVideoQualities || hasVideoTrack(player));
     }
 
     public static void setTracks(PlayerManager player, View text, View audio, View video, View speed) {
