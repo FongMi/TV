@@ -150,4 +150,40 @@ public class EpgDataTest {
         assertTrue(yesterday.isSelected());
         assertFalse(today.isSelected());
     }
+
+    @Test
+    public void multiDayJsonHeaderFirstDayHistoryRowKeptOnSecondDay() {
+        // 表頭是首日的同一份多日 JSON：12/17 與 12/18 各一筆 10:00–10:30 News，
+        // 在 12/18 查詢時回放清單仍保留兩筆，選到的回放起訖各自對應正確日期
+        Channel channel = channel("{\"date\":\"2026-12-17\",\"epg_data\":[{\"title\":\"News\",\"start\":\"2026-12-17 10:00\",\"end\":\"2026-12-17 10:30\"},{\"title\":\"News\",\"start\":\"2026-12-18 10:00\",\"end\":\"2026-12-18 10:30\"}]}");
+        Epg day = channel.getData(ZONE, LocalDate.of(2026, 12, 18)).selected(time("2026-12-18T10:15"));
+        assertEquals(2, day.getList().size());
+        EpgData firstDay = day.getList().get(0);
+        EpgData secondDay = day.getList().get(1);
+        assertEquals("12-17 10:00 ~ 10:30", firstDay.getTime());
+        assertEquals("12-18 10:00 ~ 10:30", secondDay.getTime());
+        assertEquals(time("2026-12-17T10:00"), firstDay.getStartTime());
+        assertEquals(time("2026-12-17T10:30"), firstDay.getEndTime());
+        assertEquals(time("2026-12-18T10:00"), secondDay.getStartTime());
+        assertEquals(time("2026-12-18T10:30"), secondDay.getEndTime());
+        assertFalse(firstDay.equals(secondDay));
+        // 目前節目選中的是 12/18 那筆，12/17 那筆可單獨選中回放
+        assertEquals(time("2026-12-18T10:00"), day.getEpgData().getStartTime());
+        assertEquals(1, day.getInRange(time("2026-12-18T10:15")));
+        firstDay.setSelected(firstDay);
+        secondDay.setSelected(firstDay);
+        assertTrue(firstDay.isSelected());
+        assertFalse(secondDay.isSelected());
+    }
+
+    @Test
+    public void separateOldTableHistoryRowNotCarriedIntoToday() {
+        // 單獨的舊表（不含當天節目）歷史列不帶入當天面板，避免快取舊表污染
+        Channel channel = channel(
+                "{\"date\":\"2026-12-17\",\"epg_data\":[{\"title\":\"News\",\"start\":\"2026-12-17 10:00\",\"end\":\"2026-12-17 10:30\"}]}",
+                "{\"date\":\"2026-12-18\",\"epg_data\":[{\"title\":\"News\",\"start\":\"2026-12-18 10:00\",\"end\":\"2026-12-18 10:30\"}]}");
+        Epg day = channel.getData(ZONE, LocalDate.of(2026, 12, 18));
+        assertEquals(1, day.getList().size());
+        assertEquals(time("2026-12-18T10:00"), day.getList().get(0).getStartTime());
+    }
 }

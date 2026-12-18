@@ -273,14 +273,17 @@ public class Channel {
         long midnight = day.atStartOfDay(zoneId).toInstant().toEpochMilli();
         long nextMidnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
         // 依節目實際起訖選取，不只看表頭日期：表頭不同日、但節目落在當天的也要選到；
-        // 跨午夜節目（前一天開始、當天結束）同樣選入。同一份表（表頭為當天）內來源提供的
-        // 歷史回放列一併保留，否則多日 JSON 裡昨天已播完的節目會從回放面板消失。
+        // 跨午夜節目（前一天開始、當天結束）同樣選入。同一份多日表內來源提供的歷史回放列
+        // 一併保留：表頭為當天，或表內含落在當天的節目（表頭為首日時即屬此類），
+        // 否則多日 JSON 裡昨天已播完的節目會從回放面板消失。單獨的舊表不含當天節目，
+        // 其歷史列不帶入，避免快取的舊表污染當天面板。
         // 無效區間只保留表頭當天的列，避免壞資料污染其他日期。
         LinkedHashSet<EpgData> selected = new LinkedHashSet<>();
         for (Epg epg : getDataList()) {
+            boolean sameTable = epg.equal(date) || epg.getList().stream().anyMatch(item -> item.isValidRange() && item.getStartTime() < nextMidnight && item.getEndTime() > midnight);
             for (EpgData item : epg.getList()) {
                 boolean overlapsDay = item.isValidRange() && item.getStartTime() < nextMidnight && item.getEndTime() > midnight;
-                boolean historyInSameTable = item.isValidRange() && epg.equal(date) && item.getEndTime() <= midnight;
+                boolean historyInSameTable = item.isValidRange() && sameTable && item.getEndTime() <= midnight;
                 if (overlapsDay || historyInSameTable || (!item.isValidRange() && epg.equal(date))) selected.add(item);
             }
         }
