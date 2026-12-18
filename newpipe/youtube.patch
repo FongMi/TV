@@ -244,7 +244,7 @@ index b858e17..9329fe1 100644
 
      private void fetchWebClientMetadataAndSetThumbnails(
 diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
-index 3d2bbac..c9905a5 100644
+index 3d2bbac..4f49f59 100644
 --- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
 +++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
 @@ -18,6 +18,7 @@ public final class SabrData implements Serializable {
@@ -255,15 +255,11 @@ index 3d2bbac..c9905a5 100644
 
      /**
       * Construct a new {@link SabrData} instance.
-@@ -32,9 +33,36 @@ public final class SabrData implements Serializable {
+@@ -31,10 +32,31 @@ public final class SabrData implements Serializable {
+      */
      public SabrData(@Nonnull final String ustreamerConfig,
                      final int clientId,
-                     @Nonnull final String clientVersion) {
-+        this(ustreamerConfig, clientId, clientVersion, "");
-+    }
-+
-+    public SabrData(@Nonnull final String ustreamerConfig,
-+                    final int clientId,
+-                    @Nonnull final String clientVersion) {
 +                    @Nonnull final String clientVersion,
 +                    @Nonnull final String contentPlaybackNonce) {
          this.ustreamerConfig = ustreamerConfig;
@@ -292,7 +288,7 @@ index 3d2bbac..c9905a5 100644
      }
 
      @Override
-@@ -45,7 +73,8 @@ public final class SabrData implements Serializable {
+@@ -45,7 +67,8 @@ public final class SabrData implements Serializable {
 
          return clientId == that.clientId
                  && ustreamerConfig.equals(that.ustreamerConfig)
@@ -302,7 +298,7 @@ index 3d2bbac..c9905a5 100644
      }
 
      @Override
-@@ -53,6 +82,7 @@ public final class SabrData implements Serializable {
+@@ -53,6 +76,7 @@ public final class SabrData implements Serializable {
          int result = ustreamerConfig.hashCode();
          result = 31 * result + clientId;
          result = 31 * result + clientVersion.hashCode();
