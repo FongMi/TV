@@ -333,6 +333,10 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         externalPlaybackCompleted = false;
         mBinding.swipeLayout.setRefreshing(true);
         saveHistory(true);
+        if (isAudioOnly()) {
+            stopVideoPlayback(false);
+            setAudioOnly(false);
+        }
         mVod.reset();
         setIntent(intent);
         renderFallbackName(getName());
@@ -1511,8 +1515,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
         @Override
         public void onAudio() {
-            Util.moveToBackground(VideoActivity.this);
             setAudioOnly(true);
+            Util.moveToBackground(VideoActivity.this);
         }
     };
 
@@ -1939,6 +1943,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onEnterPictureInPicture() {
+        setAudioOnly(false);
         if (!isFullscreen()) setVideoView(true);
         dismissDialogs();
         hideControl();
@@ -1970,7 +1975,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     protected void onStart() {
         super.onStart();
         mClock.stop().start();
-        setAudioOnly(false);
         setStop(false);
     }
 

@@ -66,6 +66,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Future;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 public class PlaybackService extends MediaLibraryService implements MediaLibrarySession.Callback, PlayerManager.Callback {
@@ -99,13 +100,20 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         return running;
     }
 
-    public void claimBinding(NavigationCallback owner, Runnable onReplaced) {
+    public void claimBinding(NavigationCallback owner, Runnable onReplaced, BooleanSupplier isAudioOnly) {
         if (ownsBinding(owner)) return;
-        liveMetadata.cancel();
         saveProgress();
-        cancelNavigation();
+        boolean replaceAudioPlayback = binding != null && binding.isAudioOnly().getAsBoolean();
+        if (!replaceAudioPlayback) {
+            liveMetadata.cancel();
+            cancelNavigation();
+        }
         if (binding != null) binding.onReplaced().run();
-        binding = new ActivityBinding(owner, onReplaced);
+        if (replaceAudioPlayback) {
+            stopAndClear();
+            player.clear();
+        }
+        binding = new ActivityBinding(owner, onReplaced, isAudioOnly);
     }
 
     public boolean ownsBinding(NavigationCallback owner) {
@@ -1016,7 +1024,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     private record NavigationBinding(NavigationCallback owner, String key) {
     }
 
-    private record ActivityBinding(NavigationCallback owner, Runnable onReplaced) {
+    private record ActivityBinding(NavigationCallback owner, Runnable onReplaced, BooleanSupplier isAudioOnly) {
     }
 
     public class LocalBinder extends Binder {

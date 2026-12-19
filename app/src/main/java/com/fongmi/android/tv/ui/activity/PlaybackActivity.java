@@ -916,11 +916,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void claimBinding() {
         if (mService == null) return;
-        mService.claimBinding(getNavigationCallback(), this::onPlaybackReplaced);
+        mService.claimBinding(getNavigationCallback(), this::onPlaybackReplaced, this::isAudioOnly);
         mService.setSessionActivity(buildSessionIntent());
     }
 
     private void onPlaybackReplaced() {
+        if (!isFinishing() && (isAudioOnly() || isInPictureInPictureMode())) finish();
         playbackReplaced = true;
         getSeekView().cancelScrubbing();
         playbackPlayerState.setValue(null);
@@ -928,7 +929,6 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (isWebPlaybackActive()) pauseWebPlaybackForResume();
         detachPlayerView();
         getSeekView().setPlayer(null);
-        if (isInPictureInPictureMode()) finish();
     }
 
     private boolean canActivate() {
@@ -1267,6 +1267,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Override
     protected void onResume() {
         super.onResume();
+        if (isFinishing()) return;
         claimBinding();
         setRedirect(false);
         if (!initialized) activateService();
