@@ -281,11 +281,14 @@ public class Channel {
         // 無效區間只保留表頭當天的列，避免壞資料污染其他日期。
         LinkedHashSet<EpgData> selected = new LinkedHashSet<>();
         for (Epg epg : getDataList()) {
-            boolean sameTable = epg.equal(date) || epg.getList().stream().anyMatch(item -> item.isValidRange() && item.getStartTime() >= midnight && item.getStartTime() < nextMidnight);
+            boolean headerToday = epg.equal(date);
+            boolean sameTable = headerToday || epg.getList().stream().anyMatch(item -> startsWithin(item, midnight, nextMidnight));
             for (EpgData item : epg.getList()) {
-                boolean overlapsDay = item.isValidRange() && item.getStartTime() < nextMidnight && item.getEndTime() > midnight;
-                boolean historyInSameTable = item.isValidRange() && sameTable && item.getEndTime() <= midnight;
-                if (overlapsDay || historyInSameTable || (!item.isValidRange() && epg.equal(date))) selected.add(item);
+                if (!item.isValidRange()) {
+                    if (headerToday) selected.add(item);
+                } else if (item.getStartTime() < nextMidnight && (item.getEndTime() > midnight || sameTable)) {
+                    selected.add(item);
+                }
             }
         }
         List<EpgData> list = new ArrayList<>(selected);
@@ -293,6 +296,10 @@ public class Channel {
         Epg result = Epg.create(getTvgId(), date);
         result.setList(list);
         return result;
+    }
+
+    private static boolean startsWithin(EpgData item, long start, long end) {
+        return item.isValidRange() && item.getStartTime() >= start && item.getStartTime() < end;
     }
 
     public List<Epg> getDataList() {

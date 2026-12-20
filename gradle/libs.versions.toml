@@ -62,7 +62,6 @@ glide-okhttp3-integration = { group = "com.github.bumptech.glide", name = "okhtt
 gson = "com.google.code.gson:gson:2.15.0"
 guava = "com.google.guava:guava:33.8.0-android"
 jsoup = "org.jsoup:jsoup:1.24.1"
-junit = "junit:junit:4.13.2"
 juniversalchardet = "com.googlecode.juniversalchardet:juniversalchardet:1.0.3"
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 mlkit-text-recognition-chinese = { group = "com.google.mlkit", name = "text-recognition-chinese", version.ref = "mlkitTextRecognition" }
