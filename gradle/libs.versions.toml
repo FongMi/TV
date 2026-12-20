@@ -50,6 +50,7 @@ glide-compiler = { group = "com.github.bumptech.glide", name = "compiler", versi
 glide-okhttp3-integration = { group = "com.github.bumptech.glide", name = "okhttp3-integration", version.ref = "glide" }
 gson = "com.google.code.gson:gson:2.15.0"
 guava = "com.google.guava:guava:33.8.0-android"
+httpcore5 = "org.apache.httpcomponents.core5:httpcore5:5.5.1"
 jsoup = "org.jsoup:jsoup:1.24.1"
 juniversalchardet = "com.googlecode.juniversalchardet:juniversalchardet:1.0.3"
 mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
