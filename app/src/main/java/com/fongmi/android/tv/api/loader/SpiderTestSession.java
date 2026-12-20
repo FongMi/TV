@@ -142,6 +142,7 @@ public final class SpiderTestSession implements AutoCloseable {
             if (!parts[1].equals(current.previewId)) throw new IllegalStateException("Crawler preview was replaced. Send it again from the test page.");
             Result result = Result.fromJson(current.preview);
             result.getUrl().captureSmbAuth();
+            result.bindPlaybackReporter(current.spider, current::reportPlayback);
             return result;
         }
     }
@@ -288,6 +289,17 @@ public final class SpiderTestSession implements AutoCloseable {
 
         void requireOpen() {
             if (closed) throw new CancellationException("Crawler test session has ended");
+        }
+
+        String reportPlayback(String action) throws Exception {
+            begin();
+            try {
+                String response = spider.action(action);
+                requireOpen();
+                return response;
+            } finally {
+                end();
+            }
         }
 
         Object finishCall(Object result) {

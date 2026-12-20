@@ -15,11 +15,14 @@ import com.fongmi.android.tv.gson.HeaderAdapter;
 import com.fongmi.android.tv.gson.MsgAdapter;
 import com.fongmi.android.tv.gson.SkipAdapter;
 import com.fongmi.android.tv.gson.UrlAdapter;
+import com.fongmi.android.tv.player.PlaybackReporter;
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.utils.Util;
+import com.github.catvod.crawler.Spider;
 import com.github.catvod.utils.Auth;
 import com.github.catvod.utils.Trans;
+import com.google.gson.JsonObject;
 import com.google.gson.annotations.JsonAdapter;
 import com.google.gson.annotations.SerializedName;
 
@@ -76,6 +79,10 @@ public class Result implements Parcelable {
     private transient List<Episode> resolvedEpisodes;
     private transient File torrentFile;
     private transient boolean direct;
+    private transient PlaybackReporter.Target playbackReporter;
+
+    @SerializedName("playbackReport")
+    private JsonObject playbackReport;
 
     @SerializedName("msg")
     @JsonAdapter(MsgAdapter.class)
@@ -143,6 +150,19 @@ public class Result implements Parcelable {
     public static Result fromJson(String str) {
         Result result = objectFrom(str);
         return result == null ? empty() : result.trans();
+    }
+
+    public boolean hasPlaybackReport() {
+        return playbackReport != null;
+    }
+
+    public void bindPlaybackReporter(Spider spider, PlaybackReporter.Action action) {
+        if (hasPlaybackReport()) playbackReporter = new PlaybackReporter.Target(spider, action, playbackReport);
+    }
+
+    @Nullable
+    public PlaybackReporter.Target getPlaybackReporter() {
+        return playbackReporter;
     }
 
     public static Result fromXml(String str) {

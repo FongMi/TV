@@ -16,6 +16,7 @@ import com.fongmi.android.tv.bean.Drm;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Timeshift;
+import com.fongmi.android.tv.player.PlaybackReporter;
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.setting.Setting;
@@ -51,6 +52,7 @@ public class PlaySpec {
     private String rtspRange;
     private long endingMs;
     private Float initialSpeed;
+    @Nullable private PlaybackReporter.Target playbackReporter;
     @Nullable private MediaEdition isoEdition;
 
     private PlaySpec(String key, String url, Map<String, String> headers, String format, Drm drm, List<Sub> subs, List<Danmaku> danmakus, MediaMetadata metadata) {
@@ -92,7 +94,13 @@ public class PlaySpec {
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
         spec.rtspRange = result.getRtspRange();
+        spec.playbackReporter = result.getPlaybackReporter();
         return spec;
+    }
+
+    @Nullable
+    public PlaybackReporter.Target getPlaybackReporter() {
+        return playbackReporter;
     }
 
     public String getKey() {

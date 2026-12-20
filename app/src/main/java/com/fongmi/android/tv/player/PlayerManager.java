@@ -138,6 +138,7 @@ public class PlayerManager implements ParseCallback {
     private PlaySpec spec;
     @Nullable private volatile SourceInfo playbackSource;
     private Player player;
+    private final PlaybackReporter playbackReporter = new PlaybackReporter(this::getPlayer);
     private volatile String playbackId;
     private long playbackAttempt;
     private long subtitleSelectionRevision;
@@ -181,6 +182,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void release() {
+        playbackReporter.clear();
         playbackSource = null;
         startupTimeout.cancel();
         advanceSubtitleSelectionRevision();
@@ -346,6 +348,7 @@ public class PlayerManager implements ParseCallback {
     public void updateKey(String oldKey, String newKey) {
         if (spec == null || !oldKey.equals(spec.getKey())) return;
         spec.setKey(newKey);
+        playbackReporter.updateMediaId(newKey);
         if (playbackSource != null) publishPlaybackSource();
         MediaItem current = player.getCurrentMediaItem();
         if (current != null) player.replaceMediaItem(player.getCurrentMediaItemIndex(), current.buildUpon().setMediaId(newKey).build());
@@ -1583,6 +1586,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void stopPlayback(boolean episodeTransition) {
+        playbackReporter.clear();
         startupTimeout.cancel();
         advanceSubtitleSelectionRevision();
         timeshift.clear();
@@ -1595,6 +1599,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clearMediaItems() {
+        playbackReporter.clear();
         playbackSource = null;
         startupTimeout.cancel();
         advanceSubtitleSelectionRevision();
@@ -1609,6 +1614,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void prepareForReplacement() {
+        playbackReporter.clear();
         cancelSubtitleTranslation();
         timeshift.clear();
         endSpeedPress();
@@ -1668,6 +1674,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clear() {
+        playbackReporter.clear();
         playbackSource = null;
         cancelSubtitleTranslation();
         spec = null;
@@ -1858,6 +1865,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void parse(PlaySpec spec, Result result, boolean useParse, long startPositionMs) {
+        playbackReporter.clear();
         cancelTextSubtitleTranslation();
         stopParse();
         pendingStartPositionMs = startPositionMs;
@@ -1875,6 +1883,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void setMediaItem(long timeout, long startPositionMs, boolean newMedia) {
+        if (newMedia) playbackReporter.clear();
         publishPlaybackSource();
         if (spec == null || spec.getUrl() == null) return;
         startMediaItem(timeout, startPositionMs, newMedia, true);
@@ -1900,6 +1909,7 @@ public class PlayerManager implements ParseCallback {
             timeshift.start(spec);
         }
         prepareMediaStart(newMedia, newContent);
+        if (newMedia) playbackReporter.bind(spec.getPlaybackReporter(), spec.getKey());
         loadMediaItem(startPositionMs, newMedia, prepare, playWhenReady);
         notifyDanmakuSourceChanged();
         if (prepare) {
@@ -2249,6 +2259,8 @@ public class PlayerManager implements ParseCallback {
     private void applyPreloadTransition(PreloadRequest preload, PlayerEngine.PreloadTransition transition) {
         if (preloadRequest != preload || playbackSource == null || spec != preload.spec()) return;
         preloadRequest = null;
+        playbackReporter.finish(transition.previousPositionMs(), transition.previousDurationMs());
+        playbackReporter.bind(spec.getPlaybackReporter(), spec.getKey());
         retainSubtitlePublications();
         beginPlaybackAttempt(true);
         endSpeedPress();
@@ -2269,6 +2281,7 @@ public class PlayerManager implements ParseCallback {
         @Override
         public void onEvents(@NonNull Player player, @NonNull Player.Events events) {
             if (player != PlayerManager.this.player) return;
+            playbackReporter.onEvents();
             boolean sourceChanged = events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_TRACKS_CHANGED, Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED);
             if (sourceChanged) onSubtitleSourceChanged();
             if (sourceChanged || events.contains(Player.EVENT_PLAYBACK_STATE_CHANGED)) resumeAudioTranslationForEpisode();
@@ -2276,6 +2289,7 @@ public class PlayerManager implements ParseCallback {
 
         @Override
         public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
+            playbackReporter.onPositionDiscontinuity(oldPosition, newPosition, reason);
             PreloadRequest preload = preloadRequest;
             if (preload == null || playbackSource == null) return;
             engine.consumePreload(oldPosition, newPosition, () -> adoptPreloadedSource(preload), transition -> applyPreloadTransition(preload, transition));
