@@ -291,7 +291,8 @@ public class Result implements Parcelable {
     }
 
     public Auth.Context getAuth() {
-        return auth;
+        Auth.Context smb = url == null ? null : url.getSmbAuth();
+        return smb == null ? auth : smb;
     }
 
     public void setAuth(Auth.Context auth) {

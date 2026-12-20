@@ -109,7 +109,22 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     }
 
     static DataSource.Factory createUpstreamDataSourceFactory(Map<String, String> headers, Auth.Context auth) {
-        return createUpstreamDataSourceFactory(headers, OkHttp.player(auth));
+        DataSource.Factory upstream = createUpstreamDataSourceFactory(headers, OkHttp.player(auth));
+        if (auth == null || !auth.isSmb()) return upstream;
+        Map<String, String> requestHeaders = headers == null ? Map.of() : headers;
+        return new ResolvingDataSource.Factory(upstream, new ResolvingDataSource.Resolver() {
+            @Override
+            public DataSpec resolveDataSpec(DataSpec dataSpec) {
+                String url = dataSpec.uri.toString();
+                String resolved = auth.getUrl(url, requestHeaders);
+                return url.equals(resolved) ? dataSpec : dataSpec.withUri(Uri.parse(resolved));
+            }
+
+            @Override
+            public Uri resolveReportedUri(Uri uri) {
+                return Auth.stripSmbUserInfo(uri);
+            }
+        });
     }
 
     private static DataSource.Factory createUpstreamDataSourceFactory(Map<String, String> headers, Call.Factory calls) {

@@ -142,7 +142,7 @@ public class PlaySpec {
     }
 
     public Uri getUri() {
-        String source = auth == null ? url : auth.getUrl(url, headers == null ? Map.of() : headers);
+        String source = auth == null || auth.isSmb() ? url : auth.getUrl(url, headers == null ? Map.of() : headers);
         return ConcatenatingUrl.matches(source) ? Uri.parse(source) : UriUtil.uri(source);
     }
 

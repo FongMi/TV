@@ -258,7 +258,7 @@ public class SiteApi {
     private static Result loadPlayerContent(@NonNull String key, @NonNull String flag, @NonNull String id, boolean builtin) throws Exception {
         id = SourceUrl.original(id);
         if (PUSH.equals(key) && SpiderTestSession.isPreview(id)) {
-            Result result = Result.fromJson(SpiderTestSession.previewResult(id));
+            Result result = SpiderTestSession.previewResult(id);
             result.setKey(key);
             if (result.getFlag().isEmpty()) result.setFlag(flag);
             return result;
@@ -275,8 +275,9 @@ public class SiteApi {
                 params.put("flag", flag);
                 playerContent = call(site, params);
             }
-            SpiderDebug.log("player", playerContent);
             Result result = Result.fromJson(playerContent);
+            boolean smb = result.getUrl().captureSmbAuth();
+            SpiderDebug.log("player", smb ? result.toString() : playerContent);
             result.getVod().setFlags();
             if (result.getFlag().isEmpty()) result.setFlag(flag);
             result.setHeader(site.getHeader());
