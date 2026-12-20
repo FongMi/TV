@@ -4,6 +4,7 @@ import android.net.Uri;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
+import androidx.media3.common.MediaEdition;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MediaSegment;
@@ -50,7 +51,7 @@ public class PlaySpec {
     private String rtspRange;
     private long endingMs;
     private Float initialSpeed;
-    private int isoEditionIndex = C.INDEX_UNSET;
+    @Nullable private MediaEdition isoEdition;
 
     private PlaySpec(String key, String url, Map<String, String> headers, String format, Drm drm, List<Sub> subs, List<Danmaku> danmakus, MediaMetadata metadata) {
         this.key = key;
@@ -174,12 +175,13 @@ public class PlaySpec {
         rtspRange = source.getRtspRange();
     }
 
-    public int getIsoEditionIndex() {
-        return isoEditionIndex;
+    @Nullable
+    public MediaEdition getIsoEdition() {
+        return isoEdition;
     }
 
-    public void setIsoEditionIndex(int isoEditionIndex) {
-        this.isoEditionIndex = isoEditionIndex;
+    public void setIsoEdition(@Nullable MediaEdition isoEdition) {
+        this.isoEdition = isoEdition;
     }
 
     public Map<String, String> getHeaders() {

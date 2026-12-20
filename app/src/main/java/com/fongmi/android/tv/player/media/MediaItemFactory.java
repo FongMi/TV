@@ -65,8 +65,7 @@ public final class MediaItemFactory {
 
     public static MediaItem from(PlaySpec spec) {
         Uri source = spec.getUri();
-        Uri uri = source;
-        if (spec.getIsoEditionIndex() != C.INDEX_UNSET) uri = IsoUri.withEditionIndex(uri, spec.getIsoEditionIndex());
+        Uri uri = IsoUri.withEditionSelection(source, spec.getIsoEdition());
         MediaItem item = new MediaItem.Builder().setUri(uri)
                 .setTag(spec.getSabr() == null ? spec.getAuth() : spec.getSabr())
                 .setSubtitleConfigurations(buildSubtitleConfigs(spec))

@@ -1740,9 +1740,11 @@ public class PlayerManager implements ParseCallback {
         endSpeedPress();
         PlayerEngine.Type previousType = engine.getType();
         PlaybackSnapshot snapshot = capturePlaybackSnapshot();
-        spec.setIsoEditionIndex(IsoDiscPreparation.isIso(MediaItemFactory.from(spec)) ? snapshot.selectedEditionIndex : C.INDEX_UNSET);
+        boolean iso = IsoDiscPreparation.isIso(MediaItemFactory.from(spec));
         ensureEngine(spec.checkUa());
-        long startPositionMs = prepareSourceRestart(snapshot, previousType != engine.getType());
+        boolean engineChanged = previousType != engine.getType();
+        spec.setIsoEdition(iso ? snapshot.getEditionForRestart(engineChanged) : null);
+        long startPositionMs = prepareSourceRestart(snapshot, engineChanged);
         setMediaItem(Constant.TIMEOUT_PLAY, startPositionMs, false);
         restorePlaybackSettings(snapshot);
     }
