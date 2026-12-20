@@ -33,16 +33,19 @@ import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.custom.CustomScroller;
 import com.fongmi.android.tv.utils.ResUtil;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class CollectFragment extends BaseFragment implements MenuProvider, CollectAdapter.OnClickListener, SearchAdapter.OnClickListener, CustomScroller.Callback {
 
+    private final List<Collect> mCollects = new ArrayList<>();
     private FragmentCollectBinding mBinding;
     private CollectAdapter mCollectAdapter;
     private SearchAdapter mSearchAdapter;
     private CustomScroller mScroller;
     private SiteViewModel mViewModel;
     private List<Site> mSites;
+    private Collect mPendingPage;
 
     public static CollectFragment newInstance(String keyword) {
         Bundle args = new Bundle();
@@ -105,8 +108,8 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class).init();
-        mViewModel.getSearch().observe(this, this::setCollect);
-        mViewModel.getResult().observe(this, this::setSearch);
+        mViewModel.getSearch().observe(getViewLifecycleOwner(), this::setCollect);
+        mViewModel.getResult().observe(getViewLifecycleOwner(), this::setSearch);
         mViewModel.getAction().observe(getViewLifecycleOwner(), result -> WebActivity.handleAction(requireActivity(), result));
     }
 
@@ -129,7 +132,9 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
 
     private void search() {
         if (mSites.isEmpty()) return;
-        mCollectAdapter.setItems(List.of(Collect.all()), () -> mViewModel.searchContent(mSites, getKeyword(), false));
+        mCollects.clear();
+        mCollects.add(Collect.all());
+        mCollectAdapter.setItems(new ArrayList<>(mCollects), () -> mViewModel.searchContent(mSites, getKeyword(), false));
     }
 
     private int getCount() {
@@ -140,24 +145,36 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
 
     private void setCollect(Result result) {
         if (result == null || result.getList().isEmpty()) return;
-        if (mCollectAdapter.getPosition() == 0) mSearchAdapter.addAll(result.getList());
-        mCollectAdapter.add(Collect.create(result.getList()));
-        mCollectAdapter.add(result.getList());
+        Collect item = Collect.create(result.getList());
+        item.setPageCount(result.getPageCount());
+        Collect all = mCollects.get(0);
+        all.getList().addAll(result.getList());
+        mCollects.add(item);
+        mCollectAdapter.setItems(new ArrayList<>(mCollects));
+        if (all.isSelected()) mSearchAdapter.setItems(new ArrayList<>(all.getList()));
     }
 
     private void setSearch(Result result) {
-        if (result == null) return;
-        mScroller.endLoading(result);
-        boolean same = !result.getList().isEmpty() && mCollectAdapter.getActivated().getSite().equals(result.getVod().getSite());
-        if (same) mCollectAdapter.getActivated().getList().addAll(result.getList());
-        if (same) mSearchAdapter.addAll(result.getList());
+        if (result == null || mPendingPage == null) return;
+        Collect item = mPendingPage;
+        mPendingPage = null;
+        if (!result.getList().isEmpty()) {
+            item.getList().addAll(result.getList());
+            item.setPage(item.getPage() + 1);
+            item.setPageCount(result.getPageCount());
+        } else if (result.getPageCount() != 0) {
+            item.setPageCount(result.getPageCount());
+        }
+        if (item != mCollectAdapter.getActivated()) return;
+        mScroller.setPage(item.getPage(), item.getPageCount());
+        if (!result.getList().isEmpty()) mSearchAdapter.setItems(new ArrayList<>(item.getList()));
     }
 
     @Override
     public void onItemClick(int position, Collect item) {
-        mSearchAdapter.setItems(item.getList(), () -> mBinding.recycler.scrollToPosition(0));
+        mSearchAdapter.setItems(new ArrayList<>(item.getList()), () -> mBinding.recycler.scrollToPosition(0));
         mCollectAdapter.setSelected(position);
-        mScroller.setPage(item.getPage());
+        mScroller.setPage(item.getPage(), item.getPageCount());
     }
 
     @Override
@@ -170,9 +187,9 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
     @Override
     public boolean onLoadMore(String page) {
         Collect activated = mCollectAdapter.getActivated();
-        if ("all".equals(activated.getSite().getKey())) return false;
+        if (activated == mPendingPage || "all".equals(activated.getSite().getKey())) return false;
+        mPendingPage = activated;
         mViewModel.searchContent(activated.getSite(), getKeyword(), false, page);
-        activated.setPage(Integer.parseInt(page));
         return true;
     }
 
@@ -195,6 +212,7 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
     @Override
     public void onDestroyView() {
         super.onDestroyView();
+        mPendingPage = null;
         mViewModel.stopSearch();
         requireActivity().removeMenuProvider(this);
     }

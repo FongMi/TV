@@ -6,11 +6,11 @@ import com.fongmi.android.tv.bean.Site;
 import com.github.catvod.utils.Task;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
-import com.google.common.util.concurrent.MoreExecutors;
 
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
@@ -20,10 +20,12 @@ final class ViewModelSearchRunner {
 
     private final List<Future<?>> futures;
     private final AtomicInteger epoch;
+    private final Executor callbackExecutor;
 
-    ViewModelSearchRunner() {
+    ViewModelSearchRunner(Executor callbackExecutor) {
         futures = new CopyOnWriteArrayList<>();
         epoch = new AtomicInteger(0);
+        this.callbackExecutor = callbackExecutor;
     }
 
     void start(List<Site> sites, Function<Site, Callable<Result>> taskFactory, Consumer<Result> onResult) {
@@ -53,6 +55,6 @@ final class ViewModelSearchRunner {
                 result -> {
                     if (epoch.get() == current) onResult.accept(result);
                 }
-        ), MoreExecutors.directExecutor());
+        ), callbackExecutor);
     }
 }

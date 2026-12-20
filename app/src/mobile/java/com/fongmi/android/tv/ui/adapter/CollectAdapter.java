@@ -7,10 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.bean.Collect;
-import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterCollectBinding;
-
-import java.util.List;
 
 public class CollectAdapter extends BaseDiffAdapter<Collect, CollectAdapter.ViewHolder> {
 
@@ -23,11 +20,6 @@ public class CollectAdapter extends BaseDiffAdapter<Collect, CollectAdapter.View
     public interface OnClickListener {
 
         void onItemClick(int position, Collect item);
-    }
-
-    public void add(List<Vod> items) {
-        if (getItemCount() == 0) return;
-        getItem(0).getList().addAll(items);
     }
 
     public int getPosition() {
