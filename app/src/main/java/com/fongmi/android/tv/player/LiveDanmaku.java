@@ -21,6 +21,7 @@ import java.util.function.Consumer;
 public final class LiveDanmaku implements AutoCloseable {
 
     private final Consumer<Danmaku> emit;
+    private final Runnable clearItems;
     private final BiConsumer<String, String> status;
 
     private volatile long generation;
@@ -28,12 +29,14 @@ public final class LiveDanmaku implements AutoCloseable {
     private boolean enabled = true;
     private Uri source;
     private ExecutorService executor;
+    private Thread startingThread;
     private AutoCloseable subscription;
     private String state = "";
     private String msg = "";
 
-    public LiveDanmaku(Consumer<Danmaku> emit, BiConsumer<String, String> status) {
+    public LiveDanmaku(Consumer<Danmaku> emit, Runnable clearItems, BiConsumer<String, String> status) {
         this.emit = emit;
+        this.clearItems = clearItems;
         this.status = status;
     }
 
@@ -42,21 +45,22 @@ public final class LiveDanmaku implements AutoCloseable {
     }
 
     @MainThread
-    public void setDataSource(@Nullable Uri uri) {
+    public synchronized void setDataSource(@Nullable Uri uri) {
         if (closed || Objects.equals(source, uri)) return;
         source = uri;
-        restart();
+        long token = invalidateSubscription();
+        if (uri != null) clearItems.run();
+        scheduleSubscription(token);
     }
 
     @MainThread
-    public void setEnabled(boolean enabled) {
+    public synchronized void setEnabled(boolean enabled) {
         if (closed || this.enabled == enabled) return;
         this.enabled = enabled;
-        if (source != null) restart();
+        if (source != null) scheduleSubscription(invalidateSubscription());
     }
 
-    private synchronized void restart() {
-        long token = ++generation;
+    private void scheduleSubscription(long token) {
         Uri uri = enabled ? source : null;
         updateState(uri == null ? "" : "connecting", "");
         if (executor == null) executor = Executors.newSingleThreadExecutor();
@@ -70,14 +74,35 @@ public final class LiveDanmaku implements AutoCloseable {
     private void subscribe(long token, @Nullable Uri uri) {
         if (!isCurrent(token)) return;
         closeSubscription();
-        if (uri == null) return;
+        if (uri == null || !beginSubscriptionStart(token)) return;
         try {
             subscription = SiteApi.danmaku(uri, item -> emit(token, item));
-            if (!isCurrent(token)) closeSubscription();
         } catch (Exception error) {
-            SpiderDebug.log(error);
             fail(token, error);
+        } finally {
+            endSubscriptionStart();
+            if (!isCurrent(token)) closeSubscription();
         }
+    }
+
+    private synchronized boolean beginSubscriptionStart(long token) {
+        if (!isCurrent(token)) return false;
+        startingThread = Thread.currentThread();
+        return true;
+    }
+
+    private synchronized void endSubscriptionStart() {
+        if (startingThread == null) Thread.interrupted();
+        startingThread = null;
+    }
+
+    private long invalidateSubscription() {
+        long token = ++generation;
+        if (startingThread != null) {
+            startingThread.interrupt();
+            startingThread = null;
+        }
+        return token;
     }
 
     private synchronized void emit(long token, JSONObject item) {
@@ -94,6 +119,7 @@ public final class LiveDanmaku implements AutoCloseable {
 
     private synchronized void fail(long token, Exception error) {
         if (!isCurrent(token)) return;
+        SpiderDebug.log(error);
         String msg = error.getMessage();
         if (msg == null || msg.isBlank()) msg = error.getClass().getSimpleName();
         finish(msg.substring(0, Math.min(msg.length(), 512)));
@@ -193,7 +219,7 @@ public final class LiveDanmaku implements AutoCloseable {
         if (closed) return;
         synchronized (this) {
             closed = true;
-            generation++;
+            invalidateSubscription();
             updateState("", "");
         }
         if (executor == null) return;

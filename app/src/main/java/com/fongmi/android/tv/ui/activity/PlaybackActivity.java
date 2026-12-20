@@ -108,7 +108,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private final ActivityResultLauncher<Intent> subtitleExport = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onSubtitleExportResult);
     @Nullable private PendingSubtitleExport pendingSubtitleExport;
     private final DanmakuPlayerViewController danmakuController = new DanmakuPlayerViewController(List.of(BiliFetcher.INSTANCE, IQIYIFetcher.INSTANCE, MGTVFetcher.INSTANCE, QQFetcher.INSTANCE, YoukuFetcher.INSTANCE));
-    private final LiveDanmaku liveDanmaku = new LiveDanmaku(danmakuController::post, this::onDanmakuState);
+    private final LiveDanmaku liveDanmaku = new LiveDanmaku(danmakuController::post, this::clearDanmaku, this::onDanmakuState);
     private final List<ServiceReadyObserver<?>> serviceReadyObservers = new ArrayList<>();
     private final MutableLiveData<PlayerManager> playbackPlayerState = new MutableLiveData<>(null);
     private final List<Runnable> foreverObserverRemovers = new ArrayList<>();
@@ -1053,8 +1053,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void setDanmakuSource(@Nullable Uri uri) {
         boolean live = LiveDanmaku.isLive(uri);
-        liveDanmaku.setDataSource(live && getPlayerView().getPlayer() != null ? uri : null);
-        danmakuController.setDataSource(live ? null : UrlUtil.resolveProxy(uri));
+        boolean shouldSubscribe = live && getPlayerView().getPlayer() != null;
+        liveDanmaku.setDataSource(shouldSubscribe ? uri : null);
+        if (!shouldSubscribe) danmakuController.setDataSource(live ? null : UrlUtil.resolveProxy(uri));
+    }
+
+    private void clearDanmaku() {
+        danmakuController.setDataSource(null);
     }
 
     private void onDanmakuState(String state, String msg) {

@@ -794,6 +794,7 @@ public final class Net implements AutoCloseable {
     }
 
     public NetSocket connect(String url, String json, NetSocket.Listener listener) throws IOException {
+        if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Thread interrupted");
         NetOptions options = NetOptions.from(json);
         if (listener == null) throw new IllegalArgumentException("WebSocket requires a listener");
         if (options.getTimeout() <= 0) throw new IllegalArgumentException("WebSocket requires a connect deadline");
