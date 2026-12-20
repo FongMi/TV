@@ -109,6 +109,7 @@ public final class MpvUtil {
         builder.setSecondarySubtitleAutoSelectionExclusion(subtitle -> SubtitleTranslation.isTranslated(subtitle.id));
         builder.setAndroidSubtitleLayoutDefaults(SUBTITLE_REFERENCE_HEIGHT * SubtitleSetting.DEFAULT_TEXT_SIZE_FRACTION, SUBTITLE_BOTTOM_MARGIN);
         MpvAndroidOptions.Builder android = new MpvAndroidOptions.Builder().setShaderCacheDirectory(cacheDir).setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough()).setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());
+        android.setPreferDirectVideoOutput(OutputSetting.isMpvDirectVideoOutput());
         builder.addAndroidPlaybackDefaults(android, gpuNext, vulkan, motionFps, vulkanSupported);
         builder.setProxyUrl(proxyUrl);
         builder.addTlsCaFileFromAsset(App.get(), ASSET_CA_FILE, Path.files(ASSET_CA_FILE)).addAndroidSubtitleOptions(App.get(), buildSubtitleOptions(font));

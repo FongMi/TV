@@ -46,6 +46,7 @@ public class SettingOutputActivity extends BaseActivity {
         mBinding.render.setOnClickListener(this::setRender);
         mBinding.dolbyVisionOutput.setOnClickListener(this::setDolbyVisionOutput);
         mBinding.audioPassThrough.setOnClickListener(this::setAudioPassThrough);
+        mBinding.mpvDirectVideoOutput.setOnClickListener(this::setMpvDirectVideoOutput);
         mBinding.tunnel.setOnClickListener(this::setTunnel);
         mBinding.motion.setOnClickListener(this::setMotion);
         mBinding.mpvGpuNext.setOnClickListener(this::setMpvGpuNext);
@@ -58,6 +59,7 @@ public class SettingOutputActivity extends BaseActivity {
         boolean vulkan = !exo && MpvUtil.isVulkanSupported();
         boolean motionSupported = exo ? Build.VERSION.SDK_INT >= Build.VERSION_CODES.O : vulkan;
         boolean showMpvOptions = !exo && !MpvUtil.isMotionEnabled();
+        mBinding.mpvDirectVideoOutput.setVisibility(showMpvOptions ? View.VISIBLE : View.GONE);
         mBinding.tunnel.setVisibility(exo ? View.VISIBLE : View.GONE);
         mBinding.motion.setVisibility(motionSupported ? View.VISIBLE : View.GONE);
         mBinding.mpvGpuNext.setVisibility(showMpvOptions ? View.VISIBLE : View.GONE);
@@ -69,6 +71,7 @@ public class SettingOutputActivity extends BaseActivity {
         updateMotion();
         updateDolbyVisionOutput(OutputSetting.getDolbyVisionOutputPolicy());
         mBinding.audioPassThroughText.setText(Setting.getSwitch(OutputSetting.isAudioPassThrough()));
+        mBinding.mpvDirectVideoOutputText.setText(Setting.getSwitch(OutputSetting.isMpvDirectVideoOutput()));
         mBinding.mpvGpuNextText.setText(Setting.getSwitch(OutputSetting.isMpvGpuNext()));
         mBinding.mpvVulkanText.setText(Setting.getSwitch(OutputSetting.isMpvVulkan()));
         mBinding.aacText.setText(Setting.getSwitch(OutputSetting.isPreferAAC()));
@@ -103,6 +106,11 @@ public class SettingOutputActivity extends BaseActivity {
     private void setAudioPassThrough(View view) {
         OutputSetting.putAudioPassThrough(!OutputSetting.isAudioPassThrough());
         mBinding.audioPassThroughText.setText(Setting.getSwitch(OutputSetting.isAudioPassThrough()));
+    }
+
+    private void setMpvDirectVideoOutput(View view) {
+        OutputSetting.putMpvDirectVideoOutput(!OutputSetting.isMpvDirectVideoOutput());
+        mBinding.mpvDirectVideoOutputText.setText(Setting.getSwitch(OutputSetting.isMpvDirectVideoOutput()));
     }
 
     private void setMotion(View view) {

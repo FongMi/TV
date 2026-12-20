@@ -97,6 +97,7 @@ final class VideoSettingPanel implements Player.Listener {
         binding.dolbyVisionGroup.setOnCheckedStateChangeListener(null);
         binding.mpvOutput.mpvGpuNext.setOnClickListener(null);
         binding.mpvOutput.mpvVulkan.setOnClickListener(null);
+        binding.mpvOutput.mpvDirectVideoOutput.setOnClickListener(null);
         previewOriginal(false);
     }
 
@@ -173,6 +174,7 @@ final class VideoSettingPanel implements Player.Listener {
         if (!(eventSource instanceof MpvPlayer mpv)) return;
         binding.mpvOutput.mpvGpuNext.setOnClickListener(this::onMpvGpuNextClicked);
         binding.mpvOutput.mpvVulkan.setOnClickListener(this::onMpvVulkanClicked);
+        binding.mpvOutput.mpvDirectVideoOutput.setOnClickListener(this::onMpvDirectVideoOutputClicked);
         mpv.addMotionInterpolationListener(mpvMotionListener);
     }
 
@@ -183,33 +185,53 @@ final class VideoSettingPanel implements Player.Listener {
     }
 
     private void updateMpvOutput() {
-        Boolean gpuNext = player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.GPU_NEXT);
-        Boolean vulkan = player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.VULKAN);
+        boolean motionPending = isMpvMotionPending();
+        if (!motionPending && isMpvOutputPreparing()) return;
+        boolean gpuAvailable = isMpvOutputAvailable();
+        boolean directAvailable = isMpvDirectOutputAvailable();
         boolean switchingOutput = eventSource instanceof MpvPlayer mpv && mpv.isVideoOutputChangePending();
-        boolean pending = isMpvMotionPending();
-        if (!pending && isMpvOutputPreparing()) return;
-        boolean available = switchingOutput || isMpvOutputAvailable();
-        boolean visible = available || (pending && binding.mpvOutput.getRoot().getVisibility() == View.VISIBLE);
+        boolean visible = switchingOutput || gpuAvailable || directAvailable || motionPending && binding.mpvOutput.getRoot().getVisibility() == View.VISIBLE;
         binding.mpvOutput.getRoot().setVisibility(visible ? View.VISIBLE : View.GONE);
         if (!visible) return;
-        boolean canChange = canChangeMpvOutput();
-        updateMpvOutputSwitch(binding.mpvOutput.mpvGpuNext, gpuNext, OutputSetting.isMpvGpuNext(), canChange);
-        updateMpvOutputSwitch(binding.mpvOutput.mpvVulkan, vulkan, OutputSetting.isMpvVulkan(), canChange);
-        binding.mpvOutput.mpvVulkanRow.setVisibility(MpvUtil.isVulkanSupported() ? View.VISIBLE : View.GONE);
+        updateMpvGpuOutput(gpuAvailable, motionPending);
+        updateMpvDirectOutput(directAvailable, motionPending);
     }
 
-    private void updateMpvOutputSwitch(CompoundButton button, @Nullable Boolean pending, boolean enabled, boolean canChange) {
-        button.setChecked(pending != null ? pending : enabled);
-        if (canChange || pending != null) button.setEnabled(pending == null);
-        button.setClickable(canChange && pending == null);
+    private void updateMpvGpuOutput(boolean available, boolean motionPending) {
+        Boolean gpuNext = player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.GPU_NEXT);
+        Boolean vulkan = player.getPendingMpvVideoOutput(eventSource, VideoOutputOption.VULKAN);
+        boolean visible = available || gpuNext != null || vulkan != null || motionPending && binding.mpvOutput.mpvGpuNextRow.getVisibility() == View.VISIBLE;
+        boolean canChange = canChangeMpvOutput(VideoOutputOption.GPU_NEXT);
+        updateMpvOutputSwitch(binding.mpvOutput.mpvGpuNext, gpuNext != null ? gpuNext : OutputSetting.isMpvGpuNext(), gpuNext != null, canChange);
+        updateMpvOutputSwitch(binding.mpvOutput.mpvVulkan, vulkan != null ? vulkan : OutputSetting.isMpvVulkan(), vulkan != null, canChange);
+        binding.mpvOutput.mpvGpuNextRow.setVisibility(visible ? View.VISIBLE : View.GONE);
+        binding.mpvOutput.mpvVulkanRow.setVisibility(visible && MpvUtil.isVulkanSupported() ? View.VISIBLE : View.GONE);
+    }
+
+    private void updateMpvDirectOutput(boolean available, boolean motionPending) {
+        VideoOutputOption option = VideoOutputOption.DIRECT_MEDIACODEC;
+        boolean pending = player.getPendingMpvVideoOutput(eventSource, option) != null;
+        boolean visible = available || pending || motionPending && binding.mpvOutput.mpvDirectVideoOutputRow.getVisibility() == View.VISIBLE;
+        updateMpvOutputSwitch(binding.mpvOutput.mpvDirectVideoOutput, OutputSetting.isMpvDirectVideoOutput(), pending, canChangeMpvOutput(option));
+        binding.mpvOutput.mpvDirectVideoOutputRow.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    private void updateMpvOutputSwitch(CompoundButton button, boolean checked, boolean pending, boolean canChange) {
+        button.setChecked(checked);
+        if (canChange || pending) button.setEnabled(!pending);
+        button.setClickable(canChange && !pending);
     }
 
     private boolean isMpvOutputAvailable() {
         return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutput();
     }
 
-    private boolean canChangeMpvOutput() {
-        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutputOption();
+    private boolean isMpvDirectOutputAvailable() {
+        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetDirectVideoOutput();
+    }
+
+    private boolean canChangeMpvOutput(VideoOutputOption option) {
+        return !player.isReleased() && eventSource instanceof MpvPlayer mpv && mpv.canSetVideoOutputOption(option);
     }
 
     private boolean isMpvMotionPending() {
@@ -228,8 +250,12 @@ final class VideoSettingPanel implements Player.Listener {
         setMpvVideoOutput(VideoOutputOption.VULKAN, binding.mpvOutput.mpvVulkan.isChecked());
     }
 
+    private void onMpvDirectVideoOutputClicked(View view) {
+        setMpvVideoOutput(VideoOutputOption.DIRECT_MEDIACODEC, binding.mpvOutput.mpvDirectVideoOutput.isChecked());
+    }
+
     private void setMpvVideoOutput(VideoOutputOption option, boolean enabled) {
-        if (!canChangeMpvOutput() || player.getPendingMpvVideoOutput(eventSource, option) != null) {
+        if (!canChangeMpvOutput(option) || player.getPendingMpvVideoOutput(eventSource, option) != null) {
             updateMpvOutput();
             return;
         }

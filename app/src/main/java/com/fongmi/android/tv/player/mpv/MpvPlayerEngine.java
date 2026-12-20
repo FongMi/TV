@@ -104,6 +104,7 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     @Override
     public boolean needsRebuild() {
         if (preloadSeconds != MpvUtil.getPreloadSeconds() || !proxyUrl.equals(UrlUtil.getProxyPrefix())) return true;
+        if (player.prefersDirectVideoOutput() != OutputSetting.isMpvDirectVideoOutput()) return true;
         return !player.matchesAndroidOutputPreferences(OutputSetting.isMpvGpuNext(), OutputSetting.isMpvVulkan(), MpvUtil.getMotionFps(), OutputSetting.isAudioPassThrough(), OutputSetting.getDolbyVisionOutputPolicy());
     }
 
@@ -130,8 +131,11 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
     }
 
     private void onVideoOutputApplied(VideoOutputOption option, boolean enabled) {
-        if (option == VideoOutputOption.GPU_NEXT) OutputSetting.putMpvGpuNext(enabled);
-        else OutputSetting.putMpvVulkan(enabled);
+        switch (option) {
+            case GPU_NEXT -> OutputSetting.putMpvGpuNext(enabled);
+            case VULKAN -> OutputSetting.putMpvVulkan(enabled);
+            case DIRECT_MEDIACODEC -> OutputSetting.putMpvDirectVideoOutput(enabled);
+        }
         effect.applyVideoEffect();
     }
 

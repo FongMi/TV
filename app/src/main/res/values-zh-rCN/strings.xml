@@ -362,6 +362,7 @@
     <string name="player_mpv_conf">mpv.conf</string>
     <string name="player_mpv_gpu_next">gpu-next</string>
     <string name="player_mpv_vulkan">Vulkan</string>
+    <string name="player_mpv_direct_video_output">视频直出</string>
     <string name="player_motion_restart">下次打开视频时应用</string>
     <string name="player_motion">画面补帧</string>
     <string name="player_motion_fps">%1$d fps</string>
@@ -423,7 +424,7 @@
     <string name="error_video_effect_unsupported">当前播放方式不支持画质设置</string>
     <string name="error_video_effect_drm">DRM 视频不支持画质设置</string>
     <string name="error_video_effect_tunnel">隧道模式下不支持画质设置</string>
-    <string name="error_video_effect_dolby_vision_passthrough">杜比视界直通不支持画质设置</string>
+    <string name="error_video_effect_mpv_direct_output">视频直出时不支持画质设置</string>
     <string name="error_play_tvbus">错误代码：<xliff:g name="name">%s</xliff:g></string>
     <string name="error_detail">暂无播放数据</string>
     <string name="error_empty">这里什麽都没有 👀</string>

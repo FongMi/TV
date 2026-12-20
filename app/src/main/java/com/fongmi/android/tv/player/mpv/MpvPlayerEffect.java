@@ -32,7 +32,7 @@ public final class MpvPlayerEffect implements PlayerEffect {
     public int getVideoEffectError() {
         return switch (player.getVideoEffectsSupport()) {
             case MpvPlayer.VIDEO_EFFECTS_SUPPORTED -> 0;
-            case MpvPlayer.VIDEO_EFFECTS_UNSUPPORTED_DIRECT_DOLBY_VISION_OUTPUT -> R.string.error_video_effect_dolby_vision_passthrough;
+            case MpvPlayer.VIDEO_EFFECTS_UNSUPPORTED_DIRECT_OUTPUT -> R.string.error_video_effect_mpv_direct_output;
             default -> R.string.error_video_effect_unsupported;
         };
     }

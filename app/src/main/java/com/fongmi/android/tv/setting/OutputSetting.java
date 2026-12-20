@@ -84,6 +84,14 @@ public class OutputSetting {
         Prefers.put("output_mpv_vulkan", vulkan);
     }
 
+    public static boolean isMpvDirectVideoOutput() {
+        return Prefers.getBoolean("output_mpv_direct_video_output");
+    }
+
+    public static void putMpvDirectVideoOutput(boolean enabled) {
+        Prefers.put("output_mpv_direct_video_output", enabled);
+    }
+
     public static boolean isPreferAAC() {
         return Prefers.getBoolean("output_prefer_aac");
     }
