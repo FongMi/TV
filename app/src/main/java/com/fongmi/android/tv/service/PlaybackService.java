@@ -254,6 +254,11 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         return !player.isReleased() && player.getCurrentMediaItem() != null && player.getPlaybackState() != Player.STATE_IDLE && !hasWebPlayback();
     }
 
+    public String getRemoteMediaKey() {
+        String id = player.getPlaybackId();
+        return id == null ? "" : id.replace("-", "");
+    }
+
     public boolean canRemoteSeek() {
         return hasRemotePlayback() && player.canSeek() && player.getSeekDuration() > 0;
     }

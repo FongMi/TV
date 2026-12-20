@@ -111,15 +111,21 @@ public class Action implements Process {
         String type = params.get("type");
         PlaybackService service = Server.get().getService();
         if (service == null || TextUtils.isEmpty(type)) return;
-        switch (type) {
-            case "play" -> App.post(() -> service.player().play());
-            case "pause" -> App.post(() -> service.player().pause());
-            case "stop" -> App.post(service::dispatchStop);
-            case "prev" -> App.post(service::dispatchPrev);
-            case "next" -> App.post(service::dispatchNext);
-            case "repeat" -> App.post(service::dispatchRepeat);
-            case "replay" -> App.post(service::dispatchReplay);
-        }
+        Runnable command = switch (type) {
+            case "play" -> () -> service.player().play();
+            case "pause" -> () -> service.player().pause();
+            case "stop" -> service::dispatchStop;
+            case "prev" -> service::dispatchPrev;
+            case "next" -> service::dispatchNext;
+            case "repeat" -> service::dispatchRepeat;
+            case "replay" -> service::dispatchReplay;
+            default -> null;
+        };
+        if (command == null) return;
+        String key = params.getOrDefault("key", service.getRemoteMediaKey());
+        App.post(() -> {
+            if (service == Server.get().getService() && key.equals(service.getRemoteMediaKey())) command.run();
+        });
     }
 
     private void onDanmaku(Map<String, String> params) {

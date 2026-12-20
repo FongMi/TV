@@ -138,7 +138,7 @@ public class PlayerManager implements ParseCallback {
     private PlaySpec spec;
     @Nullable private volatile SourceInfo playbackSource;
     private Player player;
-    private String playbackId;
+    private volatile String playbackId;
     private long playbackAttempt;
     private long subtitleSelectionRevision;
     @Nullable private PlaySpec translatedTrackSpec;
