@@ -2,6 +2,7 @@ package com.fongmi.android.tv.dlna;
 
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 
 import androidx.media3.common.Player;
 
@@ -161,6 +162,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
     @Override
     public synchronized void setAVTransportURI(UnsignedIntegerFourBytes instanceId, String currentURI, String currentURIMetaData) throws AVTransportException {
         validateURI(currentURI);
+        if (currentURI != null && !currentURI.isEmpty() && !canLaunchCast()) throw new AVTransportException(AVTransportErrorCode.TRANSITION_NOT_AVAILABLE);
         String previousURI = this.currentURI;
         generation++;
         this.nextURI = "";
@@ -245,7 +247,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     @Override
     public synchronized void play(UnsignedIntegerFourBytes instanceId, String speed) throws AVTransportException {
-        if (currentURI.isEmpty()) throw new AVTransportException(AVTransportErrorCode.TRANSITION_NOT_AVAILABLE);
+        if (currentURI.isEmpty() || !launching && !ownsPlayer() && !canLaunchCast()) throw new AVTransportException(AVTransportErrorCode.TRANSITION_NOT_AVAILABLE);
         pendingState = TransportState.PLAYING;
         postCommand(this::onPlay);
     }
@@ -284,7 +286,7 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
 
     @Override
     public synchronized void next(UnsignedIntegerFourBytes instanceId) {
-        if (!canNext()) return;
+        if (!canNext() || !canLaunchCast()) return;
         CastAction action = popNext();
         postCommand(() -> startCastActivity(action));
     }
@@ -329,7 +331,17 @@ public class DLNAAvTransportImpl extends AbstractAVTransportService {
         return result;
     }
 
+    private boolean canLaunchCast() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || App.activity() != null;
+    }
+
     private void startCastActivity(CastAction action) {
+        if (!canLaunchCast()) {
+            launching = false;
+            pendingState = null;
+            fireStateChange(RenderState.STOPPED);
+            return;
+        }
         Intent intent = new Intent(context, CastActivity.class);
         intent.putExtra(CastAction.KEY_EXTRA, action);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);

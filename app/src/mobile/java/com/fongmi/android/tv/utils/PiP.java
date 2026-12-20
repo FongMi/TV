@@ -37,13 +37,13 @@ public class PiP {
     }
 
     @TargetApi(Build.VERSION_CODES.O)
-    private RemoteAction buildRemoteAction(Activity activity, @DrawableRes int icon, @StringRes int title, String action) {
-        return new RemoteAction(Icon.createWithResource(activity, icon), activity.getString(title), "", ActionReceiver.getPendingIntent(activity, action));
+    private RemoteAction buildRemoteAction(Activity activity, @DrawableRes int icon, @StringRes int title, String action, String controlId) {
+        return new RemoteAction(Icon.createWithResource(activity, icon), activity.getString(title), "", ActionReceiver.getPendingIntent(activity, action, controlId));
     }
 
-    private RemoteAction getPlayPauseAction(Activity activity, boolean play) {
-        if (play) return buildRemoteAction(activity, R.drawable.exo_icon_pause, R.string.exo_controls_pause_description, ActionEvent.PAUSE);
-        return buildRemoteAction(activity, R.drawable.exo_icon_play, R.string.exo_controls_play_description, ActionEvent.PLAY);
+    private RemoteAction getPlayPauseAction(Activity activity, boolean play, String controlId) {
+        if (play) return buildRemoteAction(activity, R.drawable.exo_icon_pause, R.string.exo_controls_pause_description, ActionEvent.PAUSE, controlId);
+        return buildRemoteAction(activity, R.drawable.exo_icon_play, R.string.exo_controls_play_description, ActionEvent.PLAY, controlId);
     }
 
     public void update(Activity activity, View view) {
@@ -58,13 +58,13 @@ public class PiP {
         }
     }
 
-    public void update(Activity activity, boolean play) {
+    public void update(Activity activity, boolean play, String controlId) {
         try {
-            if (noPiP()) return;
+            if (noPiP() || controlId == null) return;
             List<RemoteAction> actions = new ArrayList<>();
-            actions.add(buildRemoteAction(activity, com.fongmi.android.tv.R.drawable.ic_action_audio, R.string.exo_controls_hide, ActionEvent.AUDIO));
-            actions.add(getPlayPauseAction(activity, play));
-            actions.add(buildRemoteAction(activity, R.drawable.exo_icon_next, R.string.exo_controls_next_description, ActionEvent.NEXT));
+            actions.add(buildRemoteAction(activity, com.fongmi.android.tv.R.drawable.ic_action_audio, R.string.exo_controls_hide, ActionEvent.AUDIO, controlId));
+            actions.add(getPlayPauseAction(activity, play, controlId));
+            actions.add(buildRemoteAction(activity, R.drawable.exo_icon_next, R.string.exo_controls_next_description, ActionEvent.NEXT, controlId));
             activity.setPictureInPictureParams(builder.setActions(actions).build());
         } catch (Exception e) {
             e.printStackTrace();

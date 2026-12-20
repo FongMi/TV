@@ -728,12 +728,12 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     public void startPlayback(Result result, long position, MediaMetadata metadata) {
         mInput.cancelSeek();
         mPlaybackKey = result.getRealUrl();
-        if (startWebPlayback(result)) return;
+        if (startWebPlayback(result, metadata)) return;
         startPlayer(mPlaybackKey, result, false, getHome().getTimeout(), position, metadata);
     }
 
-    private boolean startWebPlayback(Result result) {
-        if (!startWebPlayback(mBinding.video, result, mInput::onTouchEvent)) return false;
+    private boolean startWebPlayback(Result result, MediaMetadata metadata) {
+        if (!startWebPlayback(mBinding.video, result, metadata, mInput::onTouchEvent)) return false;
         updateNavigationKey(mPlaybackKey);
         return true;
     }
@@ -832,11 +832,6 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         }
 
         @Override
-        public boolean isExternalPlaybackActive() {
-            return isWebPlaybackActive();
-        }
-
-        @Override
         public void onPlay() {
             LiveActivity.this.onPlay();
         }
@@ -864,8 +859,8 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
         @Override
         public void onAudio() {
-            Util.moveToBackground(LiveActivity.this);
             setAudioOnly(true);
+            Util.moveToBackground(LiveActivity.this);
         }
     };
 
@@ -931,7 +926,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void updatePlayControl(boolean isPlaying) {
         mBinding.control.play.setImageResource(isPlaying ? androidx.media3.ui.R.drawable.exo_icon_pause : androidx.media3.ui.R.drawable.exo_icon_play);
-        mPiP.update(this, isPlaying);
+        mPiP.update(this, isPlaying, getPlaybackControlId());
     }
 
     @Override
@@ -1054,7 +1049,8 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void onPlay() {
         if (resumeWebPlayback()) return;
-        controller().play();
+        if (isBindingOwner() && player().hasPlaySpec() && player().getCurrentMediaItem() == null) mLive.refresh();
+        else controller().play();
     }
 
     public boolean isRotate() {
@@ -1078,7 +1074,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void onCasted() {
-        player().stop();
+        completeCast();
     }
 
     @Override
@@ -1183,7 +1179,8 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         super.onUserLeaveHint();
         if (isRedirect()) return;
         if (isLock()) App.post(this::onLock, 500);
-        if (service() == null) return;
+        if (!isBindingOwner() || !isWebPlaybackActive() && !isPlaybackCurrent()) return;
+        mPiP.update(this, isWebPlaybackActive() ? isWebPlaybackPlaying() : player().isPlaying(), getPlaybackControlId());
         if (hasWebMediaTarget()) mPiP.enter(this, getWebVideoWidth(), getWebVideoHeight());
         else if (!isWebPlaybackActive() && player().haveTrack(C.TRACK_TYPE_VIDEO)) mPiP.enter(this, player().getVideoWidth(), player().getVideoHeight());
     }
@@ -1191,7 +1188,9 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @NonNull Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        if (!isBindingOwner()) return;
         if (isInPictureInPictureMode) {
+            setAudioOnly(false);
             hideControl();
             hideInfo();
             hideUI();
@@ -1216,7 +1215,6 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     @Override
     protected void onStart() {
         super.onStart();
-        setAudioOnly(false);
         setStop(false);
     }
 

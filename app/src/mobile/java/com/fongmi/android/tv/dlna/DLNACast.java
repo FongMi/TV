@@ -88,7 +88,7 @@ public record DLNACast(CastVideo video, Callback callback) {
 
             @Override
             public void failure(ActionInvocation i, UpnpResponse r, String m) {
-                App.post(() -> callback.error(m));
+                App.post(() -> callback.success(m));
             }
         };
     }

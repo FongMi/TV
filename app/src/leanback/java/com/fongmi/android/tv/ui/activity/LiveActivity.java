@@ -476,11 +476,6 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         }
 
         @Override
-        public boolean isExternalPlaybackActive() {
-            return isWebPlaybackActive();
-        }
-
-        @Override
         public void onPlay() {
             LiveActivity.this.onPlay();
         }
@@ -836,12 +831,12 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     public void startPlayback(Result result, long position, MediaMetadata metadata) {
         mInput.cancelSeek();
         mPlaybackKey = result.getRealUrl();
-        if (startWebPlayback(result)) return;
+        if (startWebPlayback(result, metadata)) return;
         startPlayer(mPlaybackKey, result, false, getHome().getTimeout(), position, metadata);
     }
 
-    private boolean startWebPlayback(Result result) {
-        if (!startWebPlayback(mBinding.video, result, mInput::onTouchEvent)) return false;
+    private boolean startWebPlayback(Result result, MediaMetadata metadata) {
+        if (!startWebPlayback(mBinding.video, result, metadata, mInput::onTouchEvent)) return false;
         updateNavigationKey(mPlaybackKey);
         return true;
     }

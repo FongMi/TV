@@ -358,7 +358,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         externalPlaybackCompleted = false;
         saveHistory(true);
         mVod.reset();
-        setIntent(intent);
+        setPlaybackIntent(intent);
         renderFallbackName(getName());
         updateNavigationKey();
         checkId();
@@ -696,7 +696,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mInput.cancelSeek();
         ExternalPlayback.apply(result, getIntent());
         startPositionMs = ExternalPlayback.takePosition(getIntent(), startPositionMs);
-        if (startWebPlayback(mBinding.video, result)) return;
+        if (startWebPlayback(mBinding.video, result, metadata)) return;
         startPlayer(getHistoryKey(), result, useParse, getSite().getTimeout(), startPositionMs, metadata);
     }
 
@@ -1674,11 +1674,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             if (isFinishing() || isDestroyed()) return false;
             mVod.redirectPush(url);
             return true;
-        }
-
-        @Override
-        public boolean isExternalPlaybackActive() {
-            return isWebPlaybackActive();
         }
 
         @Override
