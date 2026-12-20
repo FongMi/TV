@@ -370,16 +370,18 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     @Override
-    @Nullable
-    public PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position, Runnable onConsumed) {
+    public void consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position, Runnable onPromoted, Consumer<PreloadTransition> onPrepared) {
         PreloadedMediaItemQueue.Transition transition = session.nextPreload().consume(previousPosition, position);
-        if (transition == null) return null;
-        onConsumed.run();
-        prepareForNewMedia();
-        effect.applyAudioEffect();
-        preload.start(player, transition.source.getMediaItem());
-        transition.removePreviousMediaItem();
-        return new PreloadTransition(transition.previousPositionMs, transition.previousDurationMs);
+        if (transition == null) return;
+        try {
+            onPromoted.run();
+            prepareForNewMedia();
+            effect.applyAudioEffect();
+            preload.start(player, transition.source.getMediaItem());
+            onPrepared.accept(new PreloadTransition(transition.previousPositionMs, transition.previousDurationMs));
+        } finally {
+            transition.removePreviousMediaItem();
+        }
     }
 
     @Override

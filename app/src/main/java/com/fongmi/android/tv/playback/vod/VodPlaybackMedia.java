@@ -24,6 +24,7 @@ public final class VodPlaybackMedia {
 
     public static MediaMetadata metadata(History history, @Nullable Flag flag, Episode episode, @Nullable Result result) {
         String title = history.getVodName();
+        if (result != null && !result.getList().isEmpty()) title = result.getVod().getName(title);
         String name = episode.getName();
         if (name.equals(title)) name = "";
         MediaMetadata metadata = MediaItemFactory.buildMetadata(title, name, artwork(history, result));

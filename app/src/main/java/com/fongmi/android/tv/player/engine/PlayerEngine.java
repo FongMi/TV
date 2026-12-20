@@ -123,9 +123,7 @@ public interface PlayerEngine {
         return false;
     }
 
-    @Nullable
-    default PreloadTransition consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position, Runnable onConsumed) {
-        return null;
+    default void consumePreload(Player.PositionInfo previousPosition, Player.PositionInfo position, Runnable onPromoted, Consumer<PreloadTransition> onPrepared) {
     }
 
     record PreloadTransition(long previousPositionMs, long previousDurationMs) {

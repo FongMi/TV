@@ -2247,6 +2247,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void applyPreloadTransition(PreloadRequest preload, PlayerEngine.PreloadTransition transition) {
+        if (preloadRequest != preload || playbackSource == null || spec != preload.spec()) return;
         preloadRequest = null;
         retainSubtitlePublications();
         beginPlaybackAttempt(true);
@@ -2277,9 +2278,7 @@ public class PlayerManager implements ParseCallback {
         public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
             PreloadRequest preload = preloadRequest;
             if (preload == null || playbackSource == null) return;
-            PlayerEngine.PreloadTransition transition = engine.consumePreload(oldPosition, newPosition, () -> adoptPreloadedSource(preload));
-            if (transition == null || preloadRequest != preload || playbackSource == null || spec != preload.spec()) return;
-            applyPreloadTransition(preload, transition);
+            engine.consumePreload(oldPosition, newPosition, () -> adoptPreloadedSource(preload), transition -> applyPreloadTransition(preload, transition));
         }
 
         @Override
