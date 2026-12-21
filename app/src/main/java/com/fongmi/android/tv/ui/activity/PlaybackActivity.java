@@ -81,6 +81,7 @@ import com.fongmi.android.tv.ui.custom.BrowserWebView;
 import com.fongmi.android.tv.ui.dialog.CloudflareDialog;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
+import com.fongmi.android.tv.utils.PlaybackKeyEvents;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.fongmi.android.tv.utils.Util;
@@ -113,6 +114,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private final MutableLiveData<PlayerManager> playbackPlayerState = new MutableLiveData<>(null);
     private final List<Runnable> foreverObserverRemovers = new ArrayList<>();
     private final DiscMenuKeyDispatcher discMenuKeys = new DiscMenuKeyDispatcher();
+    private final PlaybackKeyEvents playbackKeys = new PlaybackKeyEvents();
     private final PlaybackCompletion playbackCompletion = new PlaybackCompletion();
     private ListenableFuture<MediaController> mControllerFuture;
     private MediaController mController;
@@ -291,6 +293,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected boolean isDiscMenuTransition() {
         return discMenuState().phase != DiscMenuState.PHASE_IDLE;
+    }
+
+    protected KeyEvent pairPlaybackKeyRelease(KeyEvent event) {
+        return playbackKeys.pairRelease(event);
     }
 
     protected boolean dispatchDiscMenuKey(KeyEvent event, boolean canDispatch) {
@@ -1341,6 +1347,12 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (webView != null && !isInPictureInPictureMode()) webView.onPause();
         super.onPause();
         if (isRedirect()) pausePlayback();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus) playbackKeys.reset();
     }
 
     @Override

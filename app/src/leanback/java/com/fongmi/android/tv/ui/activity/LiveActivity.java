@@ -1035,10 +1035,11 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        KeyEvent playbackEvent = pairPlaybackKeyRelease(event);
         if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && KeyUtil.isActionDown(event)) mInput.cancelSeek();
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
         if (isVisible(mBinding.control.getRoot())) mFocus2 = getCurrentFocus();
-        if (service() != null && mInput.onKeyEvent(event)) return true;
+        if (service() != null && mInput.onKeyEvent(playbackEvent)) return true;
         return super.dispatchKeyEvent(event);
     }
 
