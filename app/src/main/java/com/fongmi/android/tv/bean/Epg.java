@@ -28,6 +28,8 @@ public class Epg {
     @SerializedName("epg_data")
     private List<EpgData> list;
 
+    private transient boolean xml;
+
     public static Epg objectFrom(String str, String key, ZoneId zoneId) {
         return objectFrom(str, key, null, zoneId);
     }
@@ -35,6 +37,15 @@ public class Epg {
     public static Epg objectFrom(String str, String key, String date, ZoneId zoneId) {
         JsonObject json = parseJson(str);
         if (json == null) return EpgParser.getEpg(str, key, date, zoneId);
+        return objectFrom(json, key, zoneId);
+    }
+
+    public static List<Epg> parseDays(String str, String key, ZoneId zoneId) {
+        JsonObject json = parseJson(str);
+        return json == null ? new ArrayList<>(EpgParser.getEpgDays(str, key, zoneId).values()) : List.of(objectFrom(json, key, zoneId));
+    }
+
+    private static Epg objectFrom(JsonObject json, String key, ZoneId zoneId) {
         try {
             Epg item = GSON.fromJson(json, Epg.class);
             item.setTime(zoneId);
@@ -51,6 +62,16 @@ public class Epg {
         item.setDate(date);
         item.setList(new ArrayList<>());
         return item;
+    }
+
+    public static Epg createXml(String key, String date) {
+        Epg item = create(key, date);
+        item.xml = true;
+        return item;
+    }
+
+    public boolean isXml() {
+        return xml;
     }
 
     public String getKey() {

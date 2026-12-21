@@ -22,9 +22,11 @@ import com.google.gson.annotations.SerializedName;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -74,8 +76,9 @@ public class Channel {
     private Group group;
     private String show;
     private int index;
-    private List<Epg> dataList;
+    private volatile List<Epg> dataList;
     private transient boolean epgFromLive;
+    private transient volatile String xmlEpgApi;
     private transient Auth.Context auth;
 
     public Channel() {
@@ -141,6 +144,14 @@ public class Channel {
 
     public boolean hasEpgOverride() {
         return !epgFromLive && getEpg().startsWith("http");
+    }
+
+    public boolean hasXmlEpgApi(String source) {
+        return source.equals(xmlEpgApi);
+    }
+
+    public void setXmlEpgApi(String source) {
+        xmlEpgApi = source;
     }
 
     public String getName() {
@@ -259,10 +270,23 @@ public class Channel {
         return getData(ZoneId.systemDefault());
     }
 
-    public void setData(Epg data) {
-        if (dataList == null) dataList = new ArrayList<>();
-        dataList.removeIf(e -> e.equal(data.getDate()));
-        dataList.add(data);
+    public synchronized void setData(Epg data) {
+        List<Epg> days = new ArrayList<>(getDataList());
+        days.removeIf(epg -> epg.equal(data.getDate()));
+        days.add(data);
+        dataList = days;
+    }
+
+    public synchronized void setXmlData(Collection<Epg> days, boolean replace) {
+        Map<String, Epg> merged = new LinkedHashMap<>();
+        for (Epg epg : getDataList()) merged.put(epg.getDate(), epg);
+        for (Epg epg : days) {
+            if (replace) merged.put(epg.getDate(), epg);
+            else merged.putIfAbsent(epg.getDate(), epg);
+        }
+        List<Epg> result = new ArrayList<>(merged.values());
+        if (replace) result.sort(Comparator.comparing(Epg::getDate));
+        dataList = result;
     }
 
     public Epg getData(ZoneId zoneId) {
@@ -270,11 +294,22 @@ public class Channel {
     }
 
     Epg getData(ZoneId zoneId, LocalDate day) {
+        return getData(zoneId, day, false);
+    }
+
+    public Epg getGuide(ZoneId zoneId) {
+        return getData(zoneId, LocalDate.now(zoneId), true);
+    }
+
+    private Epg getData(ZoneId zoneId, LocalDate day, boolean guide) {
         String date = day.format(Formatters.DATE);
         long midnight = day.atStartOfDay(zoneId).toInstant().toEpochMilli();
         long nextMidnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
         Set<EpgData> programs = new LinkedHashSet<>();
-        for (Epg epg : getDataList()) addPrograms(programs, epg, date, midnight, nextMidnight);
+        for (Epg epg : getDataList()) {
+            if (guide && epg.isXml()) programs.addAll(epg.getList());
+            else addPrograms(programs, epg, date, midnight, nextMidnight);
+        }
         Epg result = Epg.create(getTvgId(), date);
         result.getList().addAll(programs);
         result.getList().sort(Comparator.comparingLong(EpgData::getStartTime));
@@ -296,10 +331,11 @@ public class Channel {
     }
 
     public List<Epg> getDataList() {
-        return dataList == null ? Collections.emptyList() : dataList;
+        List<Epg> days = dataList;
+        return days == null ? Collections.emptyList() : Collections.unmodifiableList(days);
     }
 
-    public void setDataList(List<Epg> list) {
+    public synchronized void setDataList(List<Epg> list) {
         this.dataList = new ArrayList<>(list);
     }
 
@@ -428,6 +464,7 @@ public class Channel {
         setDrm(item.getDrm());
         epg = item.getEpg();
         epgFromLive = item.epgFromLive;
+        xmlEpgApi = item.xmlEpgApi;
         auth = item.auth;
         setUa(item.getUa());
         return this;

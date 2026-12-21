@@ -462,15 +462,17 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         hideEpg();
     }
 
-    private void showEpg(Channel item) {
-        if (mChannel == null || mEpgDataAdapter.getItemCount() == 0 || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
-        Epg epg = mChannel.getData(getZoneId());
-        if (epg.getList().isEmpty()) return;
-        if (!mEpgDataAdapter.showsDate(epg.getDate())) setEpg(epg);
-        scrollToPosition(mBinding.epgData, epg.getSelected());
+    private boolean openEpg(Channel item) {
+        if (mChannel == null || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return false;
+        Epg epg = mChannel.getGuide(getZoneId());
+        if (epg.getList().isEmpty()) return false;
+        if (!mEpgDataAdapter.shows(epg)) setEpg(epg);
+        int position = epg.getSelected();
+        if (position >= 0) scrollToPosition(mBinding.epgData, position);
         mBinding.epgData.setVisibility(View.VISIBLE);
         mBinding.channel.setVisibility(View.GONE);
         mBinding.group.setVisibility(View.GONE);
+        return true;
     }
 
     private void hideEpg() {
@@ -587,8 +589,8 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void onItemClick(Channel item) {
-        if (!item.getData(mViewModel.getZoneId()).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup)) showEpg(item);
-        else if (mGroup != null) mLive.selectChannel(item.group(mGroup));
+        if (item.isSelected() && openEpg(item)) return;
+        if (mGroup != null) mLive.selectChannel(item.group(mGroup));
     }
 
     @Override

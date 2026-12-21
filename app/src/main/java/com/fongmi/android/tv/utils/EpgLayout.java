@@ -11,7 +11,10 @@ import com.fongmi.android.tv.bean.EpgData;
 import com.fongmi.android.tv.databinding.AdapterEpgDataBinding;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.FormatStyle;
 import java.time.format.TextStyle;
+import java.util.Locale;
 
 public final class EpgLayout {
 
@@ -38,6 +41,8 @@ public final class EpgLayout {
         if (offset == 1) return context.getString(R.string.epg_tomorrow);
         if (offset == -1) return context.getString(R.string.epg_yesterday);
         if (offset == -2) return context.getString(R.string.epg_day_before_yesterday);
-        return date.getDayOfWeek().getDisplayName(TextStyle.FULL, context.getResources().getConfiguration().getLocales().get(0));
+        Locale locale = context.getResources().getConfiguration().getLocales().get(0);
+        if (offset < -2 || offset >= 7) return DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale).format(date);
+        return date.getDayOfWeek().getDisplayName(TextStyle.FULL, locale);
     }
 }

@@ -35,8 +35,11 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
         notifyDataSetChanged();
     }
 
-    public boolean showsDate(String date) {
-        return this.date.equals(date);
+    public boolean shows(Epg epg) {
+        List<EpgData> items = epg.getList();
+        if (!date.equals(epg.getDate()) || mItems.size() != items.size()) return false;
+        for (int i = 0; i < items.size(); i++) if (mItems.get(i) != items.get(i)) return false;
+        return true;
     }
 
     public void clear() {

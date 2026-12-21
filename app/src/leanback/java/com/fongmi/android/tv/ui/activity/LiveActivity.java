@@ -562,15 +562,21 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void showEpg(Channel item) {
-        if (mChannel == null || mEpgDataAdapter.getItemCount() == 0 || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
-        Epg epg = mChannel.getData(getZoneId());
-        if (epg.getList().isEmpty()) return;
-        if (!mEpgDataAdapter.showsDate(epg.getDate())) setEpg(epg);
-        mBinding.epgData.setSelectedPosition(epg.getSelected());
+        openEpg(item);
+    }
+
+    private boolean openEpg(Channel item) {
+        if (mChannel == null || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return false;
+        Epg epg = mChannel.getGuide(getZoneId());
+        if (epg.getList().isEmpty()) return false;
+        if (!mEpgDataAdapter.shows(epg)) setEpg(epg);
+        int position = epg.getSelected();
+        if (position >= 0) mBinding.epgData.setSelectedPosition(position);
         mBinding.epgData.setVisibility(View.VISIBLE);
         mBinding.channel.setVisibility(View.GONE);
         mBinding.group.setVisibility(View.GONE);
         mBinding.epgData.requestFocus();
+        return true;
     }
 
     @Override
@@ -687,9 +693,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     @Override
     public void onItemClick(Channel item) {
-        if (!item.getData(mViewModel.getZoneId()).getList().isEmpty() && item.isSelected() && mChannel != null && mChannel.equals(item) && mChannel.getGroup().equals(mGroup)) {
-            showEpg(item);
-        } else if (mGroup != null) {
+        if (item.isSelected() && openEpg(item)) return;
+        if (mGroup != null) {
             mGroup.setPosition(mBinding.channel.getSelectedPosition());
             mLive.selectChannel(item.group(mGroup));
             hideUI();

@@ -149,11 +149,12 @@ public class EpgData {
     public boolean equals(@Nullable Object obj) {
         if (this == obj) return true;
         if (!(obj instanceof EpgData it)) return false;
-        return getStartTime() == it.getStartTime() && getEndTime() == it.getEndTime() && getTitle().equals(it.getTitle()) && getStart().equals(it.getStart()) && getEnd().equals(it.getEnd());
+        if (getStartTime() != it.getStartTime() || getEndTime() != it.getEndTime() || !getTitle().equals(it.getTitle())) return false;
+        return isValidRange() || getStart().equals(it.getStart()) && getEnd().equals(it.getEnd());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getTitle(), getEnd(), getStart(), getStartTime(), getEndTime());
+        return isValidRange() ? Objects.hash(getTitle(), getStartTime(), getEndTime()) : Objects.hash(getTitle(), getStart(), getEnd(), getStartTime(), getEndTime());
     }
 }

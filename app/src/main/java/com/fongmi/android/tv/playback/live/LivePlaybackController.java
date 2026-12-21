@@ -248,7 +248,7 @@ public class LivePlaybackController {
     @Nullable
     private EpgData getNextEpgData(Channel channel) {
         if (channel == null) return null;
-        Epg epg = channel.getData(host.getZoneId());
+        Epg epg = channel.getGuide(host.getZoneId());
         int current = epg.getInRange();
         int position = epg.getSelected() + 1;
         return position <= current && position > 0 && position < epg.getList().size() ? epg.getList().get(position) : null;
