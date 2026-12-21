@@ -60,7 +60,8 @@ public class PlayerManager implements ParseCallback {
     private PlaySpec spec;
     @Nullable private volatile SourceInfo playbackSource;
     private Player player;
-    private String playbackId;
+    private final PlaybackReporter playbackReporter = new PlaybackReporter(this::getPlayer);
+    private volatile String playbackId;
     private long playbackAttempt;
     private final PlaybackSpeedOverride speedOverride = new PlaybackSpeedOverride();
 
@@ -82,6 +83,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void release() {
+        playbackReporter.clear();
         playbackSource = null;
         startupTimeout.cancel();
         trackSelectionRestorer.clear();
@@ -182,6 +184,7 @@ public class PlayerManager implements ParseCallback {
     public void updateKey(String oldKey, String newKey) {
         if (spec == null || !oldKey.equals(spec.getKey())) return;
         spec.setKey(newKey);
+        playbackReporter.updateMediaId(newKey);
         if (playbackSource != null) publishPlaybackSource();
         MediaItem current = player.getCurrentMediaItem();
         if (current != null) player.replaceMediaItem(player.getCurrentMediaItemIndex(), current.buildUpon().setMediaId(newKey).build());
@@ -386,6 +389,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void stopPlayback() {
+        playbackReporter.clear();
         startupTimeout.cancel();
         timeshift.clear();
         endSpeedPress();
@@ -394,6 +398,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void clearMediaItems() {
+        playbackReporter.clear();
         playbackSource = null;
         startupTimeout.cancel();
         timeshift.clear();
@@ -405,6 +410,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void prepareForReplacement() {
+        playbackReporter.clear();
         timeshift.clear();
         endSpeedPress();
         reset();
@@ -548,6 +554,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private void setMediaItem(long timeout, long startPositionMs, boolean newMedia) {
+        if (newMedia) playbackReporter.clear();
         publishPlaybackSource();
         if (spec == null || spec.getUrl() == null) return;
         startMediaItem(timeout, startPositionMs, newMedia, true);
@@ -568,6 +575,7 @@ public class PlayerManager implements ParseCallback {
         spec.checkUa();
         if (newMedia) timeshift.start(spec);
         prepareMediaStart(newMedia, newContent);
+        if (newMedia) playbackReporter.bind(spec.getPlaybackReporter(), spec.getKey());
         loadMediaItem(startPositionMs, newMedia, prepare, playWhenReady);
         if (prepare) {
             watchPreparation(timeout);
@@ -689,6 +697,16 @@ public class PlayerManager implements ParseCallback {
     }
 
     private final Player.Listener listener = new Player.Listener() {
+
+        @Override
+        public void onEvents(@NonNull Player source, @NonNull Player.Events events) {
+            if (source == player) playbackReporter.onEvents();
+        }
+
+        @Override
+        public void onPositionDiscontinuity(@NonNull Player.PositionInfo oldPosition, @NonNull Player.PositionInfo newPosition, int reason) {
+            playbackReporter.onPositionDiscontinuity(oldPosition, newPosition, reason);
+        }
 
         @Override
         public void onPlaybackStateChanged(int state) {

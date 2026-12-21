@@ -16,6 +16,12 @@
         <item name="android:layout_height">wrap_content</item>
     </style>
 
+    <style name="PlaybackSettingTab" parent="PlaybackDialogTab">
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+    </style>
+
     <style name="SettingsRowProgress" parent="SettingsRowProgress.Base" />
 
     <style name="SettingsRowProgress.Base" parent="Widget.Material3Expressive.CircularProgressIndicator.Wavy">

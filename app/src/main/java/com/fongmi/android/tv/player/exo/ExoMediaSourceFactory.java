@@ -49,8 +49,25 @@ final class ExoMediaSourceFactory implements MediaSource.Factory {
         Auth.Context auth = ExoUtil.extractAuth(item);
         var http = new OkHttpDataSource.Factory(OkHttp.player(auth)).setDefaultRequestProperties(headers);
         var upstream = new ResolvingDataSource.Factory(new DefaultDataSource.Factory(App.get(), http), ExoMediaSourceFactory::resolveProxy);
+        if (auth != null && auth.isSmb()) return withSmbAuth(upstream, headers, auth);
         if (item.localConfiguration.tag instanceof SabrSource sabr) return SabrDataSource.wrap(upstream, new SabrLoader(sabr, OkHttp.player(auth)));
         return upstream;
+    }
+
+    private static DataSource.Factory withSmbAuth(DataSource.Factory upstream, Map<String, String> headers, Auth.Context auth) {
+        return new ResolvingDataSource.Factory(upstream, new ResolvingDataSource.Resolver() {
+            @Override
+            public DataSpec resolveDataSpec(DataSpec spec) {
+                String url = spec.uri.toString();
+                String resolved = auth.getUrl(url, headers);
+                return url.equals(resolved) ? spec : spec.withUri(Uri.parse(resolved));
+            }
+
+            @Override
+            public Uri resolveReportedUri(Uri uri) {
+                return Auth.stripSmbUserInfo(uri);
+            }
+        });
     }
 
     private static DataSpec resolveProxy(DataSpec spec) {

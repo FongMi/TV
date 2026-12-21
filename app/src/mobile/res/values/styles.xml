@@ -6,6 +6,8 @@
         <item name="android:layout_height">?attr/actionBarSize</item>
     </style>
 
+    <style name="SettingsListToolbar" parent="TranslationServiceToolbar" />
+
     <style name="TranslationServiceText">
         <item name="android:textSize">16sp</item>
     </style>

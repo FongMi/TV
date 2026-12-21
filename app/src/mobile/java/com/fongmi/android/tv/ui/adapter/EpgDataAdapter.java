@@ -6,9 +6,12 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.fongmi.android.tv.bean.Epg;
 import com.fongmi.android.tv.bean.EpgData;
 import com.fongmi.android.tv.databinding.AdapterEpgDataBinding;
+import com.fongmi.android.tv.utils.EpgLayout;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,6 +19,8 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
 
     private final OnClickListener listener;
     private final List<EpgData> mItems;
+    private LocalDate today;
+    private String date = "";
 
     public EpgDataAdapter(OnClickListener listener) {
         this.listener = listener;
@@ -32,10 +37,19 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
         notifyDataSetChanged();
     }
 
-    public void addAll(List<EpgData> items) {
+    public void setEpg(Epg epg, LocalDate today) {
+        this.date = epg.getDate();
+        this.today = today;
         mItems.clear();
-        mItems.addAll(items);
+        mItems.addAll(epg.getList());
         notifyDataSetChanged();
+    }
+
+    public boolean shows(Epg epg) {
+        List<EpgData> items = epg.getList();
+        if (!date.equals(epg.getDate()) || mItems.size() != items.size()) return false;
+        for (int i = 0; i < items.size(); i++) if (mItems.get(i) != items.get(i)) return false;
+        return true;
     }
 
     public void setSelected(EpgData item) {
@@ -67,7 +81,7 @@ public class EpgDataAdapter extends RecyclerView.Adapter<EpgDataAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         EpgData item = mItems.get(position);
-        holder.binding.time.setText(item.getTime());
+        holder.binding.time.setText(EpgLayout.getTime(holder.itemView.getContext(), item, today));
         holder.binding.title.setText(item.getTitle());
         holder.binding.getRoot().setSelected(item.isSelected());
         holder.binding.getRoot().setOnClickListener(view -> {

@@ -54,6 +54,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private Clock mClock;
     private boolean bound;
     private boolean restoring;
+    private boolean pendingCast;
     private long position;
     private int scale;
 
@@ -89,7 +90,12 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     protected void onServiceConnected() {
-        setAction(getIntent());
+        startPendingCast();
+    }
+
+    @Override
+    protected boolean closeOnPlaybackReplacement() {
+        return true;
     }
 
     @Override
@@ -97,14 +103,16 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         super.onNewIntent(intent);
         if (!intent.hasExtra(CastAction.KEY_EXTRA)) return;
         restoring = false;
-        setIntent(intent);
-        setAction(intent);
+        pendingCast = true;
+        setPlaybackIntent(intent);
+        startPendingCast();
     }
 
     @Override
     protected void initView(Bundle savedInstanceState) {
         super.initView(savedInstanceState);
         restoring = savedInstanceState != null;
+        pendingCast = true;
         bound = bindService(new Intent(this, DLNARendererService.class), mRendererConnection, Context.BIND_AUTO_CREATE);
         mClock = Clock.create(mBinding.widget.clock);
         mInput = VodInput.create(this, this);
@@ -143,8 +151,10 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
         }
     }
 
-    private void setAction(Intent intent) {
-        mAction = intent.getParcelableExtra(CastAction.KEY_EXTRA);
+    private void startPendingCast() {
+        if (!pendingCast || !isBindingOwner() || isFinishing()) return;
+        pendingCast = false;
+        mAction = getIntent().getParcelableExtra(CastAction.KEY_EXTRA);
         if (mAction == null) return;
         mBinding.widget.title.setText(getName());
         mBinding.widget.title.setSelected(true);
@@ -293,6 +303,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
+        if (!isPlaybackCurrent()) return;
         if (event.getType() == RefreshEvent.Type.PLAYER) onReset();
         else if (event.getType() == RefreshEvent.Type.SUBTITLE) player().setSub(Sub.from(event.getPath()));
     }
@@ -423,10 +434,11 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        KeyEvent playbackEvent = pairPlaybackKeyRelease(event);
         if (event.getKeyCode() == KeyEvent.KEYCODE_MENU && KeyUtil.isActionDown(event)) mInput.cancelSeek();
         if (KeyUtil.isMenuKey(event)) onToggle();
         if (isVisible(mBinding.control.getRoot())) setR1Callback();
-        if (isGone(mBinding.control.getRoot()) && service() != null && mInput.onKeyEvent(event)) return true;
+        if (isGone(mBinding.control.getRoot()) && service() != null && mInput.onKeyEvent(playbackEvent)) return true;
         return super.dispatchKeyEvent(event);
     }
 
@@ -493,6 +505,12 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     protected void onStart() {
         super.onStart();
         mClock.stop().start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        startPendingCast();
     }
 
     @Override

@@ -260,14 +260,15 @@ final class BrowserScripts {
               else element.addEventListener('loadeddata', markRendered, {once: true});
           };
           const stateOf = target => {
-              if (!target) return [0, false, true, false, window.innerWidth, window.innerHeight, 0, -1, false];
+              if (!target) return [0, false, true, false, window.innerWidth, window.innerHeight, 0, -1, false, 0, false];
               const element = target.element;
               if (!element || !element.isConnected || (target.containers || []).some(container => !container.isConnected)) return null;
               const rect = element.getBoundingClientRect();
-              if (target.kind === 'frame') return [2, false, false, false, Math.round(rect.width), Math.round(rect.height), 0, -1, false];
+              if (target.kind === 'frame') return [2, false, false, false, Math.round(rect.width), Math.round(rect.height), 0, -1, false, 0, false];
               const mediaError = element.error ? element.error.code : 0;
               const ended = mediaError === 0 && element.ended;
-              const playing = mediaError === 0 && !element.paused && !ended && element.readyState >= 3;
+              const playWhenReady = mediaError === 0 && !element.paused && !ended;
+              const playing = playWhenReady && element.readyState >= 3;
               const width = element.videoWidth || Math.round(rect.width);
               const height = element.videoHeight || Math.round(rect.height);
               const position = Number.isFinite(element.currentTime) ? Math.round(element.currentTime * 1000) : 0;
@@ -277,7 +278,7 @@ final class BrowserScripts {
               const started = frame.rendered;
               const buffering = !ended && (mediaError !== 0 || !started || element.readyState < 2 || (!element.paused && element.readyState < 3));
               if (mediaError && started) presentTarget(target, false);
-              return [1, playing, buffering, ended, width, height, position, duration, started, mediaError];
+              return [1, playing, buffering, ended, width, height, position, duration, started, mediaError, playWhenReady];
           };
           return {effectiveArea, shadowHosts, walkRoots, restorePresentation, presentTarget, stateOf};
           })());

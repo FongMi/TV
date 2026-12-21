@@ -27,7 +27,7 @@
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
-    <com.google.android.material.button.MaterialButtonToggleGroup
+    <com.fongmi.android.tv.ui.custom.PlaybackSettingTabs
         android:id="@+id/tabGroup"
         style="@style/PlaybackDialogTabs"
         android:layout_width="match_parent"
@@ -35,38 +35,34 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabAppearance"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
+            style="@style/PlaybackSettingTab"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:nextFocusDown="@id/textBoldSwitch"
             android:text="@string/danmaku_section_appearance" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabTiming"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
+            style="@style/PlaybackSettingTab"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:text="@string/danmaku_section_timing" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabDensity"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
+            style="@style/PlaybackSettingTab"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:text="@string/danmaku_section_density" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabDisplay"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
+            style="@style/PlaybackSettingTab"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:text="@string/danmaku_section_display" />
 
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+    </com.fongmi.android.tv.ui.custom.PlaybackSettingTabs>
 
     <androidx.core.widget.NestedScrollView
         android:layout_width="match_parent"

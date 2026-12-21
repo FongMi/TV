@@ -4,6 +4,10 @@
     <string name="app_name">影視</string>
 
     <!-- Live -->
+    <string name="epg_today">今天</string>
+    <string name="epg_tomorrow">明天</string>
+    <string name="epg_yesterday">昨天</string>
+    <string name="epg_day_before_yesterday">前天</string>
     <string name="live_pass">密碼</string>
     <string name="live_refresh">刷新</string>
     <string name="live_line">來源 <xliff:g name="name">%s</xliff:g></string>
@@ -423,7 +427,7 @@
     <string name="error_video_effect_unsupported">目前播放方式不支援畫質設定</string>
     <string name="error_video_effect_drm">DRM 影片不支援畫質設定</string>
     <string name="error_video_effect_tunnel">Tunnel 模式下不支援畫質設定</string>
-    <string name="error_video_effect_dolby_vision_passthrough">杜比視界直通不支援畫質設定</string>
+    <string name="error_video_effect_mpv_direct_output">視訊直出時不支援畫質設定</string>
     <string name="error_play_tvbus">錯誤代碼：<xliff:g name="name">%s</xliff:g></string>
     <string name="error_detail">暫無播放資料</string>
     <string name="error_empty">這裡什麼都沒有 👀</string>

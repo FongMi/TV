@@ -58,11 +58,14 @@ public class LivePlaybackController {
 
     public boolean selectEpg(EpgData data, long startPositionMs) {
         Channel channel = state.getChannel();
-        if (channel == null || data == null) return false;
-        if (data.isSelected()) return requestCatchup(data, startPositionMs);
-        if (!channel.hasCatchup() || channel.isRtsp()) return false;
-        host.renderEpgSelection(data);
-        return requestCatchup(data, C.TIME_UNSET);
+        if (channel == null || data == null || !data.isValidRange()) return false;
+        if (!data.isSelected()) {
+            if (!channel.hasCatchup() || channel.isRtsp()) return false;
+            host.renderEpgSelection(data);
+            startPositionMs = C.TIME_UNSET;
+        }
+        requestPlayback(LivePlayRequest.catchup(channel, data, startPositionMs), false);
+        return true;
     }
 
     public void onPlaybackResult(PlaybackResult<LivePlayRequest> playback) {
@@ -118,7 +121,7 @@ public class LivePlaybackController {
         Channel channel = state.getChannel();
         if (channel == null) return;
         LivePlayRequest request = state.getActiveRequest();
-        if (request != null && request.isCatchup() && request.matches(channel)) {
+        if (request != null && request.isCatchup() && request.getCatchupData().isValidRange() && request.matches(channel)) {
             long position = host.getPlayerPosition();
             long startPositionMs = host.hasPlaybackSession() && position != C.TIME_UNSET ? position : request.getPosition();
             requestPlayback(LivePlayRequest.catchup(channel, request.getCatchupData(), startPositionMs), true);
@@ -229,13 +232,6 @@ public class LivePlaybackController {
         requestPlayback(LivePlayRequest.live(channel, C.TIME_UNSET), true);
     }
 
-    private boolean requestCatchup(EpgData data, long startPositionMs) {
-        Channel channel = state.getChannel();
-        if (channel == null) return false;
-        requestPlayback(LivePlayRequest.catchup(channel, data, startPositionMs), false);
-        return true;
-    }
-
     private void requestPlayback(LivePlayRequest request, boolean showProgress) {
         if (!host.isPlaybackServiceReady()) return;
         state.setPendingRequest(request);
@@ -252,7 +248,7 @@ public class LivePlaybackController {
     @Nullable
     private EpgData getNextEpgData(Channel channel) {
         if (channel == null) return null;
-        Epg epg = channel.getData(host.getZoneId());
+        Epg epg = channel.getGuide(host.getZoneId());
         int current = epg.getInRange();
         int position = epg.getSelected() + 1;
         return position <= current && position > 0 && position < epg.getList().size() ? epg.getList().get(position) : null;

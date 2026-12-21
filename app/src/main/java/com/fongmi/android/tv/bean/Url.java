@@ -3,13 +3,18 @@ package com.fongmi.android.tv.bean;
 import android.net.Uri;
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
+
 import com.fongmi.android.tv.App;
+import com.github.catvod.utils.Auth;
+import com.github.catvod.utils.UriUtil;
 import com.google.gson.JsonElement;
 import com.google.gson.annotations.SerializedName;
-import com.github.catvod.utils.UriUtil;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 public class Url {
 
@@ -17,6 +22,8 @@ public class Url {
     private List<Value> values;
     @SerializedName("position")
     private int position;
+
+    private transient Map<Value, Auth.Context> smbAuth;
 
     public static Url objectFrom(JsonElement element) {
         try {
@@ -40,6 +47,28 @@ public class Url {
 
     public Uri uri() {
         return UriUtil.uri(v());
+    }
+
+    public boolean captureSmbAuth() {
+        for (Value value : getValues()) {
+            String source = value.getV();
+            Uri uri = Uri.parse(source);
+            Uri clean = Auth.stripSmbUserInfo(uri);
+            if (clean == uri) continue;
+            Auth.Context auth = Auth.captureSmb(source);
+            if (auth == null) throw new IllegalArgumentException("Invalid SMB playback URL");
+            if (smbAuth == null) smbAuth = new IdentityHashMap<>();
+            smbAuth.put(value, auth);
+            value.setV(clean.toString());
+        }
+        return smbAuth != null;
+    }
+
+    @Nullable
+    public Auth.Context getSmbAuth() {
+        if (smbAuth == null || position < 0) return null;
+        List<Value> sources = getValues();
+        return position < sources.size() ? smbAuth.get(sources.get(position)) : null;
     }
 
     public String v() {

@@ -130,8 +130,14 @@ public class CastDialog extends DeviceDialog {
         return new Callback() {
             @Override
             public void success() {
+                success(null);
+            }
+
+            @Override
+            public void success(String message) {
                 if (!completeOperation(id)) return;
-                if (source != null && !player.isReleased() && source == player.getCurrentMediaItem()) ((CastDialog.Listener) requireActivity()).onCasted();
+                if (source != null && !player.isReleased() && source == player.getCurrentMediaItem()) ((Listener) requireActivity()).onCasted();
+                if (message != null) Notify.show(message);
                 dismiss();
             }
 

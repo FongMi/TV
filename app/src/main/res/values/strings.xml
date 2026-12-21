@@ -4,6 +4,10 @@
     <string name="app_name">TV</string>
 
     <!-- Live -->
+    <string name="epg_today">Today</string>
+    <string name="epg_tomorrow">Tomorrow</string>
+    <string name="epg_yesterday">Yesterday</string>
+    <string name="epg_day_before_yesterday">Day before yesterday</string>
     <string name="live_pass">Pass</string>
     <string name="live_refresh">Refresh</string>
     <string name="live_line">Line <xliff:g name="name">%s</xliff:g></string>
@@ -426,7 +430,7 @@
     <string name="error_video_effect_unsupported">Video settings are unavailable for the current playback mode</string>
     <string name="error_video_effect_drm">Video settings are unavailable for DRM video</string>
     <string name="error_video_effect_tunnel">Video settings are unavailable in tunnel mode</string>
-    <string name="error_video_effect_dolby_vision_passthrough">Video settings are unavailable for Dolby Vision passthrough</string>
+    <string name="error_video_effect_mpv_direct_output">Video settings are unavailable during direct video output</string>
     <string name="error_play_tvbus">Error code: <xliff:g name="name">%s</xliff:g></string>
     <string name="error_detail">No play data</string>
     <string name="error_empty">Nothing here 👀</string>

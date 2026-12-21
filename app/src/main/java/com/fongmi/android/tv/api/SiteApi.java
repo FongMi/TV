@@ -4,6 +4,7 @@ import android.net.Uri;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 import androidx.collection.ArrayMap;
 
@@ -224,7 +225,7 @@ public class SiteApi {
         result.setUrl(Source.get().fetch(result, id));
         String originalId = SourceUrl.original(id);
         if (LOCAL.equals(key) && !originalId.equals(result.getUrl().v()) && result.getSubs().isEmpty()) result.setSubs(LocalSubtitleScanner.scan(result.getUrl().v()));
-        SpiderDebug.log("player", result.toString());
+        logPlayerResult(result, null);
         return result;
     }
 
@@ -258,7 +259,7 @@ public class SiteApi {
     private static Result loadPlayerContent(@NonNull String key, @NonNull String flag, @NonNull String id, boolean builtin) throws Exception {
         id = SourceUrl.original(id);
         if (PUSH.equals(key) && SpiderTestSession.isPreview(id)) {
-            Result result = Result.fromJson(SpiderTestSession.previewResult(id));
+            Result result = SpiderTestSession.previewResult(id);
             result.setKey(key);
             if (result.getFlag().isEmpty()) result.setFlag(flag);
             return result;
@@ -267,16 +268,20 @@ public class SiteApi {
         Site site = VodConfig.get().getSite(key);
         if (site.getType() == 3 || site.getType() == 4) {
             String playerContent;
+            Spider spider = null;
             if (site.getType() == 3) {
-                playerContent = site.recent().spider().playerContent(flag, id, VodConfig.get().getFlags());
+                spider = site.recent().spider();
+                playerContent = spider.playerContent(flag, id, VodConfig.get().getFlags());
             } else {
                 ArrayMap<String, String> params = new ArrayMap<>();
                 params.put("play", id);
                 params.put("flag", flag);
                 playerContent = call(site, params);
             }
-            SpiderDebug.log("player", playerContent);
             Result result = Result.fromJson(playerContent);
+            boolean smb = result.getUrl().captureSmbAuth();
+            if (spider != null) result.bindPlaybackReporter(spider, spider::action);
+            logPlayerResult(result, smb ? null : playerContent);
             result.getVod().setFlags();
             if (result.getFlag().isEmpty()) result.setFlag(flag);
             result.setHeader(site.getHeader());
@@ -292,6 +297,11 @@ public class SiteApi {
         result.setPlayUrl(site.getPlayUrl());
         result.setParse(Sniffer.isVideoFormat(id) && result.getPlayUrl().isEmpty() ? 0 : 1);
         return result;
+    }
+
+    private static void logPlayerResult(Result result, @Nullable String raw) {
+        if (result.hasPlaybackReport()) SpiderDebug.log("player", "Playback reporting enabled, parse=%d", result.getParse());
+        else SpiderDebug.log("player", raw == null ? result.toString() : raw);
     }
 
     private static Result directDetail(String id, String target, String name, @StringRes int source) throws Exception {

@@ -90,10 +90,40 @@ index fd269b7..11a9fc4 100644
 
      /**
 diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
-index b858e17..246a7d4 100644
+index b858e17..9329fe1 100644
 --- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
 +++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/extractors/YoutubeStreamExtractor.java
-@@ -999,7 +999,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+@@ -24,16 +24,20 @@ import static org.schabi.newpipe.extractor.services.youtube.YoutubeDescriptionHe
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.BADGES;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.CONTENT_CHECK_OK;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.CPN;
++import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.DISABLE_PRETTY_PRINT_PARAMETER;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.LABEL;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.METADATA_BADGE_RENDERER;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.RACY_CHECK_OK;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.VIDEO_ID;
++import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.YOUTUBEI_V1_URL;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.fixThumbnailUrl;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.generateContentPlaybackNonce;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getImagesFromThumbnailsArray;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getJsonPostResponse;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getTextFromObject;
++import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getValidJsonResponseBody;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getVisionOsUserAgent;
++import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.getYouTubeHeaders;
+ import static org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper.prepareDesktopJsonBuilder;
+ import static org.schabi.newpipe.extractor.services.youtube.extractors.ItagUtils.getItagDataFromAudioFormat;
+ import static org.schabi.newpipe.extractor.services.youtube.extractors.ItagUtils.getItagDataFromVideoFormat;
+@@ -47,6 +51,8 @@ import org.schabi.newpipe.extractor.Image;
+ import org.schabi.newpipe.extractor.MetaInfo;
+ import org.schabi.newpipe.extractor.MultiInfoItemsCollector;
+ import org.schabi.newpipe.extractor.StreamingService;
++import org.schabi.newpipe.extractor.downloader.AsyncJsonDownloader;
++import org.schabi.newpipe.extractor.downloader.AsyncJsonDownloader.PendingResponse;
+ import org.schabi.newpipe.extractor.downloader.Downloader;
+ import org.schabi.newpipe.extractor.exceptions.AccountTerminatedException;
+ import org.schabi.newpipe.extractor.exceptions.AgeRestrictedContentException;
+@@ -999,7 +1005,8 @@ public class YoutubeStreamExtractor extends StreamExtractor {
 
          return new SabrData(ustreamerConfig,
                  Integer.parseInt(playerResponseAndClientInfo.clientInfo.clientId),
@@ -103,7 +133,71 @@ index b858e17..246a7d4 100644
      }
 
      private void addAdaptiveStreams(@Nonnull final List<Stream> streams,
-@@ -1353,7 +1354,15 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+@@ -1249,10 +1256,10 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+         final Localization localization = getExtractorLocalization();
+         final ContentCountry contentCountry = getExtractorContentCountry();
+
+-        fetchVisionOsClient(localization, contentCountry, videoId);
++        final boolean mobileWeb = fetchPlayerResponse(localization, contentCountry, videoId);
+         setStreamType();
+-
+-        fetchWebClientMetadataAndSetThumbnails(localization, contentCountry, videoId);
++        final JsonObject streamingData = mainPlayerResponse.getObject(STREAMING_DATA);
++        final String sabrUrl = mobileWeb ? streamingData.getString("serverAbrStreamingUrl", "") : "";
+
+         final byte[] nextBody = JsonWriter.string(
+                 prepareDesktopJsonBuilder(localization, contentCountry)
+@@ -1261,12 +1268,35 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+                         .value(RACY_CHECK_OK, true)
+                         .done())
+                 .getBytes(StandardCharsets.UTF_8);
+-        nextResponse = getJsonPostResponse(NEXT, nextBody, localization);
++        try (final PendingResponse next = enqueueNextResponse(downloader, localization, nextBody,
++                sabrUrl)) {
++            if (!sabrUrl.isEmpty()) {
++                streamingData.put("serverAbrStreamingUrl",
++                        YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(
++                                videoId, sabrUrl));
++            }
++            fetchWebClientMetadataAndSetThumbnails(localization, contentCountry, videoId);
++            nextResponse = next == null ? getJsonPostResponse(NEXT, nextBody, localization)
++                    : JsonUtils.toJsonObject(getValidJsonResponseBody(next.await()));
++        }
+
+         // Check for live chat availability
+         findLiveChatContinuation(nextResponse);
+     }
+
++    @Nullable
++    private PendingResponse enqueueNextResponse(final Downloader downloader,
++                                                final Localization localization,
++                                                final byte[] body,
++                                                final String sabrUrl)
++            throws IOException, ExtractionException {
++        if (sabrUrl.isEmpty() || !(downloader instanceof AsyncJsonDownloader async)) {
++            return null;
++        }
++        final String url = YOUTUBEI_V1_URL + NEXT + "?" + DISABLE_PRETTY_PRINT_PARAMETER;
++        return async.enqueueJsonPost(url, getYouTubeHeaders(), body, localization);
++    }
++
+     private void findLiveChatContinuation(final JsonObject response) {
+         try {
+             final JsonObject liveChatRenderer = response
+@@ -1344,16 +1374,24 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+         throw new ContentNotAvailableException("Got error " + status + ": \"" + reason + "\"");
+     }
+
+-    private void fetchVisionOsClient(@Nonnull final Localization localization,
+-                                     @Nonnull final ContentCountry contentCountry,
+-                                     @Nonnull final String videoId) throws IOException,
+-            ExtractionException {
++    private boolean fetchPlayerResponse(@Nonnull final Localization localization,
++                                        @Nonnull final ContentCountry contentCountry,
++                                        @Nonnull final String videoId)
++            throws IOException, ExtractionException {
+         final String visionOsCpn = generateContentPlaybackNonce();
+
          mainPlayerResponse = YoutubeStreamHelper.getVisionOsPlayerResponse(contentCountry,
                  localization, videoId, visionOsCpn);
 
@@ -113,17 +207,20 @@ index b858e17..246a7d4 100644
 +                && "This video is not available".equals(status.getString("reason"))
 +                && !isPlayerResponseNotValid(mainPlayerResponse, videoId)) {
 +            fetchMobileWebClient(localization, contentCountry, videoId);
-+            return;
++            return true;
 +        }
 +
 +        checkPlayabilityStatus(status);
          if (isPlayerResponseNotValid(mainPlayerResponse, videoId)) {
              throw new ExtractionException("VISIONOS player response is not valid");
          }
-@@ -1368,6 +1377,34 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+@@ -1366,6 +1404,28 @@ public class YoutubeStreamExtractor extends StreamExtractor {
+         playerResponseAndClientInfos.add(new PlayerResponseAndClientInfo(mainPlayerResponse,
+                 innertubeClientRequestInfo.clientInfo, innertubeClientRequestInfo.deviceInfo,
                  headers, visionOsCpn, null));
-     }
-
++        return false;
++    }
++
 +    private void fetchMobileWebClient(@Nonnull final Localization localization,
 +                                      @Nonnull final ContentCountry contentCountry,
 +                                      @Nonnull final String videoId)
@@ -139,24 +236,15 @@ index b858e17..246a7d4 100644
 +                || isPlayerResponseNotValid(response, videoId)) {
 +            throw new ExtractionException("MWEB player response is not valid");
 +        }
-+        final JsonObject streamingData = response.getObject(STREAMING_DATA);
-+        final String sabrUrl = streamingData.getString("serverAbrStreamingUrl");
-+        if (!isNullOrEmpty(sabrUrl)) {
-+            streamingData.put("serverAbrStreamingUrl",
-+                    YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(
-+                            videoId, sabrUrl));
-+        }
 +        mainPlayerResponse = response;
 +        playerResponseAndClientInfos.add(new PlayerResponseAndClientInfo(response,
 +                client.clientInfo, client.deviceInfo, YoutubeParsingHelper.getClientHeaders(
 +                        client.clientInfo.clientId, client.clientInfo.clientVersion), cpn, null));
-+    }
-+
+     }
+
      private void fetchWebClientMetadataAndSetThumbnails(
-             @Nonnull final Localization localization,
-             @Nonnull final ContentCountry contentCountry,
 diff --git a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
-index 3d2bbac..c9905a5 100644
+index 3d2bbac..4f49f59 100644
 --- a/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
 +++ b/extractor/src/main/java/org/schabi/newpipe/extractor/services/youtube/stream/SabrData.java
 @@ -18,6 +18,7 @@ public final class SabrData implements Serializable {
@@ -167,15 +255,11 @@ index 3d2bbac..c9905a5 100644
 
      /**
       * Construct a new {@link SabrData} instance.
-@@ -32,9 +33,36 @@ public final class SabrData implements Serializable {
+@@ -31,10 +32,31 @@ public final class SabrData implements Serializable {
+      */
      public SabrData(@Nonnull final String ustreamerConfig,
                      final int clientId,
-                     @Nonnull final String clientVersion) {
-+        this(ustreamerConfig, clientId, clientVersion, "");
-+    }
-+
-+    public SabrData(@Nonnull final String ustreamerConfig,
-+                    final int clientId,
+-                    @Nonnull final String clientVersion) {
 +                    @Nonnull final String clientVersion,
 +                    @Nonnull final String contentPlaybackNonce) {
          this.ustreamerConfig = ustreamerConfig;
@@ -204,7 +288,7 @@ index 3d2bbac..c9905a5 100644
      }
 
      @Override
-@@ -45,7 +73,8 @@ public final class SabrData implements Serializable {
+@@ -45,7 +67,8 @@ public final class SabrData implements Serializable {
 
          return clientId == that.clientId
                  && ustreamerConfig.equals(that.ustreamerConfig)
@@ -214,7 +298,7 @@ index 3d2bbac..c9905a5 100644
      }
 
      @Override
-@@ -53,6 +82,7 @@ public final class SabrData implements Serializable {
+@@ -53,6 +76,7 @@ public final class SabrData implements Serializable {
          int result = ustreamerConfig.hashCode();
          result = 31 * result + clientId;
          result = 31 * result + clientVersion.hashCode();

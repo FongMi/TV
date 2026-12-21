@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: 使用指南
+    url: https://fongmi.github.io/TV
+    about: 查看 TV 的操作說明與功能設定。
+  - name: 討論群組
+    url: https://t.me/fongmi_official
+    about: 到 Telegram 詢問使用方式或參與討論。

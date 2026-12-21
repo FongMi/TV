@@ -1,7 +1,5 @@
 package com.fongmi.android.tv.bean;
 
-import android.text.TextUtils;
-
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.utils.Formatters;
@@ -9,10 +7,13 @@ import com.github.catvod.utils.Trans;
 import com.google.gson.annotations.SerializedName;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Objects;
+import java.util.function.Function;
 
 public class EpgData {
 
@@ -28,7 +29,7 @@ public class EpgData {
     private long endTime;
 
     public String getTitle() {
-        return TextUtils.isEmpty(title) ? "" : title;
+        return title == null ? "" : title;
     }
 
     public void setTitle(String title) {
@@ -36,7 +37,7 @@ public class EpgData {
     }
 
     public String getStart() {
-        return TextUtils.isEmpty(start) ? "" : start;
+        return start == null ? "" : start;
     }
 
     public void setStart(String start) {
@@ -44,7 +45,7 @@ public class EpgData {
     }
 
     public String getEnd() {
-        return TextUtils.isEmpty(end) ? "" : end;
+        return end == null ? "" : end;
     }
 
     public void setEnd(String end) {
@@ -79,12 +80,16 @@ public class EpgData {
         this.endTime = endTime;
     }
 
+    public boolean isValidRange() {
+        return getStartTime() > 0 && getEndTime() > getStartTime();
+    }
+
     public boolean isInRange() {
         return isInRange(System.currentTimeMillis());
     }
 
     boolean isInRange(long now) {
-        return getStartTime() <= now && now < getEndTime();
+        return isValidRange() && getStartTime() <= now && now < getEndTime();
     }
 
     public boolean isFuture() {
@@ -98,13 +103,32 @@ public class EpgData {
     }
 
     public String getTime() {
-        if (getStart().isEmpty() && getEnd().isEmpty()) return "";
-        return formatTime(getStart()) + " ~ " + formatTime(getEnd());
+        return getTime(Formatters.EPG_DATE::format);
     }
 
-    private static String formatTime(String time) {
+    public String getTime(Function<LocalDate, String> dateLabel) {
+        String start = getStart();
+        String end = getEnd();
+        if (start.isEmpty() && end.isEmpty()) return "";
+        return formatTime(start, true, dateLabel) + " ~ " + formatTime(end, !sameDate(start, end), dateLabel);
+    }
+
+    private static boolean sameDate(String start, String end) {
+        return start.length() >= 16 && end.length() >= 16 && start.regionMatches(0, end, 0, 10);
+    }
+
+    private static String formatTime(String time, boolean showDate, Function<LocalDate, String> dateLabel) {
         if (time.isEmpty()) return time;
         if (time.equals("24:00:00")) return "24:00";
+        if (time.length() == 16 || time.length() == 19) {
+            try {
+                LocalDateTime value = LocalDateTime.parse(time, time.length() == 16 ? Formatters.EPG_FULL_SHORT : Formatters.EPG_FULL_LONG);
+                String clock = time.substring(11, 16);
+                return showDate ? dateLabel.apply(value.toLocalDate()) + " " + clock : clock;
+            } catch (DateTimeParseException e) {
+                return time;
+            }
+        }
         try {
             return LocalTime.parse(time).format(Formatters.TIME);
         } catch (DateTimeParseException e) {
@@ -125,11 +149,12 @@ public class EpgData {
     public boolean equals(@Nullable Object obj) {
         if (this == obj) return true;
         if (!(obj instanceof EpgData it)) return false;
-        return Objects.equals(getTitle(), it.getTitle()) && Objects.equals(getEnd(), it.getEnd()) && Objects.equals(getStart(), it.getStart());
+        if (getStartTime() != it.getStartTime() || getEndTime() != it.getEndTime() || !getTitle().equals(it.getTitle())) return false;
+        return isValidRange() || getStart().equals(it.getStart()) && getEnd().equals(it.getEnd());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(getTitle(), getEnd(), getStart());
+        return isValidRange() ? Objects.hash(getTitle(), getStartTime(), getEndTime()) : Objects.hash(getTitle(), getStart(), getEnd(), getStartTime(), getEndTime());
     }
 }

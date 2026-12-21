@@ -118,6 +118,6 @@ final class ProxyRedirectInterceptor implements Interceptor {
     private boolean redirectsToGet(String method, int code) {
         if (code == 303) return !"PROPFIND".equals(method);
         if (code == 307 || code == 308) return false;
-        return !"PROPFIND".equals(method) && !"QUERY".equals(method);
+        return !"PROPFIND".equals(method) && !"QUERY".equals(method) && !"SEARCH".equals(method);
     }
 }

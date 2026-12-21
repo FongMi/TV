@@ -36,7 +36,7 @@
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
-    <com.google.android.material.button.MaterialButtonToggleGroup
+    <com.fongmi.android.tv.ui.custom.PlaybackSettingTabs
         android:id="@+id/tabGroup"
         style="@style/PlaybackDialogTabs"
         android:layout_width="match_parent"
@@ -44,37 +44,33 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabPreset"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
+            style="@style/PlaybackSettingTab"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:text="@string/audio_effect_tab_preset" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabEqualizer"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
+            style="@style/PlaybackSettingTab"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:text="@string/audio_effect_tab_equalizer" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabOffset"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
+            style="@style/PlaybackSettingTab"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:text="@string/setting_tab_offset" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabAdvanced"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
+            style="@style/PlaybackSettingTab"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:text="@string/audio_effect_tab_advanced" />
 
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+    </com.fongmi.android.tv.ui.custom.PlaybackSettingTabs>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/unsupported"

@@ -17,7 +17,7 @@ import okhttp3.RequestBody;
 
 final class NetRequest {
 
-    private static final Set<String> METHODS = Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS");
+    private static final Set<String> METHODS = Set.of("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "PROPFIND", "SEARCH");
     private static final Set<String> POST_TYPES = Set.of("json", "form", "form-data");
 
     static Request build(String url, NetOptions options, boolean socket) {

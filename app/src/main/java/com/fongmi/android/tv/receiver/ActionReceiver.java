@@ -4,20 +4,22 @@ import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.net.Uri;
 
+import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.PlaybackService;
 
 public class ActionReceiver extends BroadcastReceiver {
 
-    public static PendingIntent getPendingIntent(Context context, String action) {
-        return PendingIntent.getBroadcast(context, 0, new Intent(action).setPackage(context.getPackageName()), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    public static PendingIntent getPendingIntent(Context context, String action, String controlId) {
+        Intent intent = new Intent(context, ActionReceiver.class).setAction(action).setData(Uri.fromParts("playback", controlId, null));
+        return PendingIntent.getBroadcast(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
     }
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (!PlaybackService.isRunning() || intent.getAction() == null) return;
-        Intent serviceIntent = new Intent(context, PlaybackService.class);
-        serviceIntent.setAction(intent.getAction());
-        context.startService(serviceIntent);
+        PlaybackService service = Server.get().getService();
+        Uri target = intent.getData();
+        if (service != null && target != null) service.dispatchControl(target.getSchemeSpecificPart(), intent.getAction());
     }
 }

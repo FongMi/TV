@@ -10,6 +10,7 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
 
     private boolean fullscreen;
     private int centerKeyCode = KeyEvent.KEYCODE_UNKNOWN;
+    private int centerKeyDeviceId;
     private long centerKeyDownTime;
 
     public static VodInput create(Context context, Listener listener) {
@@ -45,9 +46,9 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
         if (onSeekKey(event)) return;
         if (KeyUtil.isActionUp(event) && KeyUtil.isUpKey(event)) {
             if (isSpeedPressActive()) finishSpeedPress();
-            else listener.onKeyUp();
+            else if (!event.isCanceled()) listener.onKeyUp();
         } else if (KeyUtil.isActionUp(event) && KeyUtil.isDownKey(event)) {
-            listener.onKeyDown();
+            if (!event.isCanceled()) listener.onKeyDown();
         } else if (KeyUtil.isEnterKey(event)) {
             onCenterKey(event);
         } else if (event.isLongPress() && KeyUtil.isUpKey(event)) {
@@ -58,12 +59,16 @@ public final class VodInput extends SeekInput<VodInput.Listener> {
     private void onCenterKey(KeyEvent event) {
         if (KeyUtil.isActionDown(event) && event.getRepeatCount() == 0) {
             centerKeyCode = event.getKeyCode();
+            centerKeyDeviceId = event.getDeviceId();
             centerKeyDownTime = event.getDownTime();
-        } else if (KeyUtil.isActionUp(event)) {
-            boolean ownsPress = centerKeyCode == event.getKeyCode() && centerKeyDownTime == event.getDownTime();
+        } else if (KeyUtil.isActionUp(event) && ownsCenterPress(event)) {
             centerKeyCode = KeyEvent.KEYCODE_UNKNOWN;
-            if (ownsPress && !event.isCanceled()) listener.onKeyCenter();
+            if (!event.isCanceled()) listener.onKeyCenter();
         }
+    }
+
+    private boolean ownsCenterPress(KeyEvent event) {
+        return centerKeyCode == event.getKeyCode() && centerKeyDeviceId == event.getDeviceId() && centerKeyDownTime == event.getDownTime();
     }
 
     @Override

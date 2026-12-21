@@ -22,13 +22,17 @@ import com.google.gson.annotations.SerializedName;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public class Channel {
 
@@ -72,8 +76,9 @@ public class Channel {
     private Group group;
     private String show;
     private int index;
-    private List<Epg> dataList;
+    private volatile List<Epg> dataList;
     private transient boolean epgFromLive;
+    private transient volatile String xmlEpgApi;
     private transient Auth.Context auth;
 
     public Channel() {
@@ -141,8 +146,16 @@ public class Channel {
         return !epgFromLive && getEpg().startsWith("http");
     }
 
+    public boolean hasXmlEpgApi(String source) {
+        return source.equals(xmlEpgApi);
+    }
+
+    public void setXmlEpgApi(String source) {
+        xmlEpgApi = source;
+    }
+
     public String getName() {
-        return TextUtils.isEmpty(name) ? "" : name;
+        return name == null ? "" : name;
     }
 
     public void setName(String name) {
@@ -198,7 +211,7 @@ public class Channel {
     }
 
     public String getTvgId() {
-        return TextUtils.isEmpty(tvgId) ? getTvgName() : tvgId;
+        return tvgId == null || tvgId.isEmpty() ? getTvgName() : tvgId;
     }
 
     public void setTvgId(String tvgId) {
@@ -206,7 +219,7 @@ public class Channel {
     }
 
     public String getTvgName() {
-        return TextUtils.isEmpty(tvgName) ? getName() : tvgName;
+        return tvgName == null || tvgName.isEmpty() ? getName() : tvgName;
     }
 
     public void setTvgName(String tvgName) {
@@ -257,10 +270,23 @@ public class Channel {
         return getData(ZoneId.systemDefault());
     }
 
-    public void setData(Epg data) {
-        if (dataList == null) dataList = new ArrayList<>();
-        dataList.removeIf(e -> e.equal(data.getDate()));
-        dataList.add(data);
+    public synchronized void setData(Epg data) {
+        List<Epg> days = new ArrayList<>(getDataList());
+        days.removeIf(epg -> epg.equal(data.getDate()));
+        days.add(data);
+        dataList = days;
+    }
+
+    public synchronized void setXmlData(Collection<Epg> days, boolean replace) {
+        Map<String, Epg> merged = new LinkedHashMap<>();
+        for (Epg epg : getDataList()) merged.put(epg.getDate(), epg);
+        for (Epg epg : days) {
+            if (replace) merged.put(epg.getDate(), epg);
+            else merged.putIfAbsent(epg.getDate(), epg);
+        }
+        List<Epg> result = new ArrayList<>(merged.values());
+        if (replace) result.sort(Comparator.comparing(Epg::getDate));
+        dataList = result;
     }
 
     public Epg getData(ZoneId zoneId) {
@@ -268,28 +294,48 @@ public class Channel {
     }
 
     Epg getData(ZoneId zoneId, LocalDate day) {
+        return getData(zoneId, day, false);
+    }
+
+    public Epg getGuide(ZoneId zoneId) {
+        return getData(zoneId, LocalDate.now(zoneId), true);
+    }
+
+    private Epg getData(ZoneId zoneId, LocalDate day, boolean guide) {
         String date = day.format(Formatters.DATE);
-        List<Epg> days = getDataList();
-        Epg today = days.stream().filter(e -> e.equal(date)).findFirst().orElseGet(() -> Epg.create(getTvgId(), date));
         long midnight = day.atStartOfDay(zoneId).toInstant().toEpochMilli();
-        List<EpgData> list = new ArrayList<>();
-        for (Epg epg : days) {
-            if (epg.equal(date)) continue;
-            for (EpgData item : epg.getList()) if (item.getStartTime() < midnight && item.getEndTime() > midnight) list.add(item);
+        long nextMidnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
+        Set<EpgData> programs = new LinkedHashSet<>();
+        for (Epg epg : getDataList()) {
+            if (guide && epg.isXml()) programs.addAll(epg.getList());
+            else addPrograms(programs, epg, date, midnight, nextMidnight);
         }
-        if (list.isEmpty()) return today;
-        list.addAll(today.getList());
-        list.sort(Comparator.comparingLong(EpgData::getStartTime));
         Epg result = Epg.create(getTvgId(), date);
-        result.setList(list);
+        result.getList().addAll(programs);
+        result.getList().sort(Comparator.comparingLong(EpgData::getStartTime));
         return result;
     }
 
-    public List<Epg> getDataList() {
-        return dataList == null ? Collections.emptyList() : dataList;
+    private static void addPrograms(Set<EpgData> programs, Epg epg, String date, long midnight, long nextMidnight) {
+        List<EpgData> entries = epg.getList();
+        boolean headerToday = epg.equal(date);
+        boolean includeHistory = headerToday || entries.stream().anyMatch(item -> startsWithin(item, midnight, nextMidnight));
+        for (EpgData item : entries) {
+            boolean include = item.isValidRange() ? item.getStartTime() < nextMidnight && (includeHistory || item.getEndTime() > midnight) : headerToday;
+            if (include) programs.add(item);
+        }
     }
 
-    public void setDataList(List<Epg> list) {
+    private static boolean startsWithin(EpgData item, long start, long end) {
+        return item.isValidRange() && item.getStartTime() >= start && item.getStartTime() < end;
+    }
+
+    public List<Epg> getDataList() {
+        List<Epg> days = dataList;
+        return days == null ? Collections.emptyList() : Collections.unmodifiableList(days);
+    }
+
+    public synchronized void setDataList(List<Epg> list) {
         this.dataList = new ArrayList<>(list);
     }
 
@@ -418,6 +464,7 @@ public class Channel {
         setDrm(item.getDrm());
         epg = item.getEpg();
         epgFromLive = item.epgFromLive;
+        xmlEpgApi = item.xmlEpgApi;
         auth = item.auth;
         setUa(item.getUa());
         return this;

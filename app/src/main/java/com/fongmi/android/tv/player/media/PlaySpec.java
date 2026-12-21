@@ -13,6 +13,7 @@ import com.fongmi.android.tv.bean.Drm;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Timeshift;
+import com.fongmi.android.tv.player.PlaybackReporter;
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.setting.Setting;
 import com.github.catvod.utils.Auth;
@@ -44,7 +45,7 @@ public class PlaySpec {
     private Timeshift timeshift;
     private long endingMs;
     private Float initialSpeed;
-    private int isoEditionIndex = C.INDEX_UNSET;
+    @Nullable private PlaybackReporter.Target playbackReporter;
 
     private PlaySpec(String key, String url, Map<String, String> headers, String format, Drm drm, List<Sub> subs, List<Danmaku> danmakus, MediaMetadata metadata) {
         this.key = key;
@@ -84,7 +85,13 @@ public class PlaySpec {
         }
         spec.auth = result.getAuth();
         spec.timeshift = result.getTimeshift();
+        spec.playbackReporter = result.getPlaybackReporter();
         return spec;
+    }
+
+    @Nullable
+    public PlaybackReporter.Target getPlaybackReporter() {
+        return playbackReporter;
     }
 
     public String getKey() {
@@ -134,7 +141,7 @@ public class PlaySpec {
     }
 
     public Uri getUri() {
-        String source = auth == null ? url : auth.getUrl(url, headers == null ? Map.of() : headers);
+        String source = auth == null || auth.isSmb() ? url : auth.getUrl(url, headers == null ? Map.of() : headers);
         return ConcatenatingUrl.matches(source) ? Uri.parse(source) : UriUtil.uri(source);
     }
 
@@ -153,14 +160,6 @@ public class PlaySpec {
         format = source.getFormat();
         headers = new HashMap<>(source.getHeader());
         timeshiftDrm = source.getDrm();
-    }
-
-    public int getIsoEditionIndex() {
-        return isoEditionIndex;
-    }
-
-    public void setIsoEditionIndex(int isoEditionIndex) {
-        this.isoEditionIndex = isoEditionIndex;
     }
 
     public Map<String, String> getHeaders() {

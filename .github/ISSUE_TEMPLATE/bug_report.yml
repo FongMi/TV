@@ -5,7 +5,7 @@ body:
     id: app-version
     attributes:
       label: App 版本
-      description: 請填寫版本號，並註明使用手機版或電視版。
+      description: 請填寫版本號及手機版或電視版。若更新後才出現問題，可補上最後正常的版本。
     validations:
       required: true
 
@@ -20,19 +20,36 @@ body:
     id: reproduction
     attributes:
       label: 重現步驟
-      description: 請列出操作步驟，並說明實際結果與預期結果。若與播放有關，請註明使用的播放器。
+      description: 請依序列出操作步驟。若與播放有關，請註明使用的播放器（EXO 或 MPV）及相關設定。
     validations:
       required: true
 
-  - type: markdown
+  - type: textarea
+    id: expected-behavior
     attributes:
-      value: |
-        回報播放問題前，請先讓 AI 擷取出錯前後的日誌。[日誌說明](https://fongmi.github.io/TV/local/#logs)
+      label: 預期結果
+    validations:
+      required: true
+
+  - type: textarea
+    id: actual-behavior
+    attributes:
+      label: 實際結果
+    validations:
+      required: true
 
   - type: textarea
     id: evidence
     attributes:
       label: 截圖、播放日誌、影片檔或接口配置
-      description: 至少提供一項。接口配置需能重現問題。
+      description: |
+        請至少提供一項能協助重現問題的資料。若與播放有關，請依[日誌說明](https://fongmi.github.io/TV/local/#logs)附上出錯前後的日誌。
+        附上接口配置時，請確認仍可重現問題。分享前請移除帳號、金鑰及其他私人資訊。
     validations:
       required: true
+
+  - type: textarea
+    id: ai-disclosure
+    attributes:
+      label: AI 使用說明
+      description: 若有使用 AI，請填寫工具、模型名稱與協助的內容。未使用可留空。
