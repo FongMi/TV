@@ -25,10 +25,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public class Channel {
 
@@ -142,7 +144,7 @@ public class Channel {
     }
 
     public String getName() {
-        return TextUtils.isEmpty(name) ? "" : name;
+        return name == null ? "" : name;
     }
 
     public void setName(String name) {
@@ -198,7 +200,7 @@ public class Channel {
     }
 
     public String getTvgId() {
-        return TextUtils.isEmpty(tvgId) ? getTvgName() : tvgId;
+        return tvgId == null || tvgId.isEmpty() ? getTvgName() : tvgId;
     }
 
     public void setTvgId(String tvgId) {
@@ -206,7 +208,7 @@ public class Channel {
     }
 
     public String getTvgName() {
-        return TextUtils.isEmpty(tvgName) ? getName() : tvgName;
+        return tvgName == null || tvgName.isEmpty() ? getName() : tvgName;
     }
 
     public void setTvgName(String tvgName) {
@@ -269,20 +271,28 @@ public class Channel {
 
     Epg getData(ZoneId zoneId, LocalDate day) {
         String date = day.format(Formatters.DATE);
-        List<Epg> days = getDataList();
-        Epg today = days.stream().filter(e -> e.equal(date)).findFirst().orElseGet(() -> Epg.create(getTvgId(), date));
         long midnight = day.atStartOfDay(zoneId).toInstant().toEpochMilli();
-        List<EpgData> list = new ArrayList<>();
-        for (Epg epg : days) {
-            if (epg.equal(date)) continue;
-            for (EpgData item : epg.getList()) if (item.getStartTime() < midnight && item.getEndTime() > midnight) list.add(item);
-        }
-        if (list.isEmpty()) return today;
-        list.addAll(today.getList());
-        list.sort(Comparator.comparingLong(EpgData::getStartTime));
+        long nextMidnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
+        Set<EpgData> programs = new LinkedHashSet<>();
+        for (Epg epg : getDataList()) addPrograms(programs, epg, date, midnight, nextMidnight);
         Epg result = Epg.create(getTvgId(), date);
-        result.setList(list);
+        result.getList().addAll(programs);
+        result.getList().sort(Comparator.comparingLong(EpgData::getStartTime));
         return result;
+    }
+
+    private static void addPrograms(Set<EpgData> programs, Epg epg, String date, long midnight, long nextMidnight) {
+        List<EpgData> entries = epg.getList();
+        boolean headerToday = epg.equal(date);
+        boolean includeHistory = headerToday || entries.stream().anyMatch(item -> startsWithin(item, midnight, nextMidnight));
+        for (EpgData item : entries) {
+            boolean include = item.isValidRange() ? item.getStartTime() < nextMidnight && (includeHistory || item.getEndTime() > midnight) : headerToday;
+            if (include) programs.add(item);
+        }
+    }
+
+    private static boolean startsWithin(EpgData item, long start, long end) {
+        return item.isValidRange() && item.getStartTime() >= start && item.getStartTime() < end;
     }
 
     public List<Epg> getDataList() {

@@ -69,6 +69,7 @@ import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Biometric;
+import com.fongmi.android.tv.utils.EpgLayout;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PiP;
@@ -79,6 +80,7 @@ import com.fongmi.android.tv.utils.Util;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -312,17 +314,6 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         setWidth(mBinding.channel, width);
     }
 
-    private void setWidth(Epg epg) {
-        int padding = ResUtil.dp2px(48);
-        if (epg.getList().isEmpty()) return;
-        int minWidth = ResUtil.getTextWidth(epg.getList().get(0).getTime(), 12);
-        if (epg.getWidth() == 0) for (EpgData item : epg.getList()) epg.setWidth(Math.max(epg.getWidth(), ResUtil.getTextWidth(item.getTitle(), 14)));
-        int maxWidth = ResUtil.getScreenWidth() / 2;
-        int minContentWidth = Math.min(minWidth + padding, maxWidth);
-        int width = epg.getWidth() == 0 ? 0 : Math.clamp(epg.getWidth() + padding, minContentWidth, maxWidth);
-        setWidth(mBinding.epgData, width);
-    }
-
     private void setWidth(View view, int width) {
         ViewGroup.LayoutParams params = view.getLayoutParams();
         if (params.width == width) return;
@@ -472,8 +463,11 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void showEpg(Channel item) {
-        if (mChannel == null || mChannel.getData(mViewModel.getZoneId()).getList().isEmpty() || mEpgDataAdapter.getItemCount() == 0 || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
-        scrollToPosition(mBinding.epgData, item.getData(mViewModel.getZoneId()).getSelected());
+        if (mChannel == null || mEpgDataAdapter.getItemCount() == 0 || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return;
+        Epg epg = mChannel.getData(getZoneId());
+        if (epg.getList().isEmpty()) return;
+        if (!mEpgDataAdapter.showsDate(epg.getDate())) setEpg(epg);
+        scrollToPosition(mBinding.epgData, epg.getSelected());
         mBinding.epgData.setVisibility(View.VISIBLE);
         mBinding.channel.setVisibility(View.GONE);
         mBinding.group.setVisibility(View.GONE);
@@ -644,10 +638,14 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void onEpgLoaded(Epg epg) {
         if (mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
-        EpgData data = epg.getEpgData();
-        mEpgDataAdapter.addAll(epg.getList());
-        mLive.onEpgChanged(data);
-        setWidth(epg);
+        setEpg(epg);
+        mLive.onEpgChanged(epg.getEpgData());
+    }
+
+    private void setEpg(Epg epg) {
+        LocalDate today = LocalDate.now(getZoneId());
+        mEpgDataAdapter.setEpg(epg, today);
+        if (!epg.getList().isEmpty()) setWidth(mBinding.epgData, EpgLayout.getWidth(mBinding.epgData, epg, today));
     }
 
     private void onXmlParsed(boolean success) {

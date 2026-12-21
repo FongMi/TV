@@ -4,6 +4,10 @@
     <string name="app_name">影視</string>
 
     <!-- Live -->
+    <string name="epg_today">今天</string>
+    <string name="epg_tomorrow">明天</string>
+    <string name="epg_yesterday">昨天</string>
+    <string name="epg_day_before_yesterday">前天</string>
     <string name="live_pass">密碼</string>
     <string name="live_refresh">刷新</string>
     <string name="live_line">來源 <xliff:g name="name">%s</xliff:g></string>
