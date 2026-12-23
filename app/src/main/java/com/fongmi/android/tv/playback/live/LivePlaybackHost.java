@@ -32,7 +32,7 @@ public interface LivePlaybackHost {
 
     void hideProgramGuide();
 
-    void preparePlaybackForRefresh();
+    void preparePlaybackForRefresh(boolean retry);
 
     void stopPlaybackForRefresh();
 

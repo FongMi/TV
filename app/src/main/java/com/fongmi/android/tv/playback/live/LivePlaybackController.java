@@ -49,7 +49,7 @@ public class LivePlaybackController {
         state.setChannel(channel);
         host.renderChannelSelection(channel);
         if (restore) restorePlaybackIfNeeded();
-        else requestLive();
+        else requestLive(false);
     }
 
     public boolean selectEpg(EpgData data) {
@@ -61,7 +61,7 @@ public class LivePlaybackController {
         if (channel == null || data == null || !data.isValidRange()) return false;
         LivePlayRequest active = state.getActiveRequest();
         if (shouldResumeLive(channel, data, active)) {
-            if (active.isCatchup() && !requestLive()) return false;
+            if (active.isCatchup() && !requestLive(false)) return false;
             host.renderEpgSelection(data);
             host.hideProgramGuide();
             return true;
@@ -71,7 +71,7 @@ public class LivePlaybackController {
             host.renderEpgSelection(data);
             startPositionMs = C.TIME_UNSET;
         }
-        return requestPlayback(LivePlayRequest.catchup(channel, data, startPositionMs), false);
+        return requestPlayback(LivePlayRequest.catchup(channel, data, startPositionMs), false, false);
     }
 
     private boolean shouldResumeLive(Channel channel, EpgData data, @Nullable LivePlayRequest active) {
@@ -134,16 +134,23 @@ public class LivePlaybackController {
     }
 
     public void refresh() {
+        refresh(false);
+    }
+
+    public boolean refreshAfterError() {
+        return state.getPendingRequest() != null || refresh(true);
+    }
+
+    private boolean refresh(boolean retry) {
         Channel channel = state.getChannel();
-        if (channel == null) return;
+        if (channel == null) return false;
         LivePlayRequest request = state.getActiveRequest();
         if (request != null && request.isCatchup() && request.getCatchupData().isValidRange() && request.matches(channel)) {
             long position = host.getPlayerPosition();
             long startPositionMs = host.hasPlaybackSession() && position != C.TIME_UNSET ? position : request.getPosition();
-            requestPlayback(LivePlayRequest.catchup(channel, request.getCatchupData(), startPositionMs), true);
-        } else {
-            requestLive();
+            return requestPlayback(LivePlayRequest.catchup(channel, request.getCatchupData(), startPositionMs), true, retry);
         }
+        return requestLive(retry);
     }
 
     public void onPlaybackServiceReady() {
@@ -151,7 +158,7 @@ public class LivePlaybackController {
         syncPlaybackMetadata();
         if (restorePlaybackIfNeeded()) return;
         LivePlayRequest request = state.getActiveRequest();
-        if (state.getChannel() != null && (request == null || !request.matches(state.getChannel()))) requestLive();
+        if (state.getChannel() != null && (request == null || !request.matches(state.getChannel()))) requestLive(false);
     }
 
     private void syncPlaybackMetadata() {
@@ -188,7 +195,7 @@ public class LivePlaybackController {
         if (channel == null || channel.isOnly()) return;
         channel.switchLine(next);
         host.renderLineSelection(channel, show);
-        requestLive();
+        requestLive(false);
     }
 
     private void moveChannel(int delta) {
@@ -241,17 +248,17 @@ public class LivePlaybackController {
         refresh();
     }
 
-    private boolean requestLive() {
+    private boolean requestLive(boolean retry) {
         Channel channel = state.getChannel();
         if (channel == null) return false;
         LiveConfig.get().setKeep(channel);
-        return requestPlayback(LivePlayRequest.live(channel, C.TIME_UNSET), true);
+        return requestPlayback(LivePlayRequest.live(channel, C.TIME_UNSET), true, retry);
     }
 
-    private boolean requestPlayback(LivePlayRequest request, boolean showProgress) {
+    private boolean requestPlayback(LivePlayRequest request, boolean showProgress, boolean retry) {
         if (!host.isPlaybackServiceReady()) return false;
         state.setPendingRequest(request);
-        host.preparePlaybackForRefresh();
+        host.preparePlaybackForRefresh(retry);
         if (request.isCatchup()) host.hideProgramGuide();
         if (showProgress) host.showProgress();
         dataSource.getUrl(request);
