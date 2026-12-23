@@ -1,5 +1,7 @@
 package com.fongmi.android.tv.player.mpv;
 
+import android.media.MediaCodecInfo;
+import android.media.MediaCodecList;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
@@ -25,6 +27,9 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Path;
 import com.github.catvod.utils.RuntimeModule;
+import com.google.common.base.Supplier;
+import com.google.common.base.Suppliers;
+import com.google.common.collect.ImmutableSet;
 
 import org.json.JSONException;
 
@@ -37,6 +42,7 @@ public final class MpvUtil {
     private static final String ASSET_CA_FILE = "cacert.pem";
     private static final int SUBTITLE_REFERENCE_HEIGHT = 720;
     private static final int SUBTITLE_BOTTOM_MARGIN = 29;
+    private static final Supplier<ImmutableSet<String>> SYSTEM_DECODERS = Suppliers.memoize(MpvUtil::getSystemDecoderNames);
     private static String runtimeError;
 
     public static boolean checkInstalled() {
@@ -86,10 +92,26 @@ public final class MpvUtil {
     static MpvPlayer buildPlayer(Player.Listener listener, MpvPlayerConfig config) {
         MpvDecoderMode mode = MpvDecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_MPV, C.TRACK_TYPE_VIDEO));
         MpvPlayer player = new MpvPlayer.Builder(App.get()).setVideoDecoderMode(mode).setConfig(config).build();
+        player.setDecoderMode(C.TRACK_TYPE_AUDIO, PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_MPV, C.TRACK_TYPE_AUDIO));
+        String audioDecoder = getPreferredDecoderName(C.TRACK_TYPE_AUDIO);
+        String videoDecoder = getPreferredDecoderName(C.TRACK_TYPE_VIDEO);
+        if (!audioDecoder.isEmpty()) player.setPreferredDecoderName(C.TRACK_TYPE_AUDIO, audioDecoder);
+        if (!videoDecoder.isEmpty()) player.setPreferredDecoderName(C.TRACK_TYPE_VIDEO, videoDecoder);
         player.setSubtitleContentLoader(new SubtitleFileContent());
         player.setTrackSelectionParameters(TrackUtil.buildSelectionParameters(player.getTrackSelectionParameters().buildUpon()));
         player.addListener(listener);
         return player;
+    }
+
+    public static String getPreferredDecoderName(@C.TrackType int trackType) {
+        String name = PlayerSetting.getPreferredDecoderName(PlayerSetting.ENGINE_MPV, trackType);
+        return name.isEmpty() || SYSTEM_DECODERS.get().contains(name) ? name : "";
+    }
+
+    private static ImmutableSet<String> getSystemDecoderNames() {
+        ImmutableSet.Builder<String> names = ImmutableSet.builder();
+        for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) if (!info.isEncoder()) names.add(info.getName());
+        return names.build();
     }
 
     public static void applySubtitleStyle(MpvPlayer player) {

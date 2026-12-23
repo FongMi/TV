@@ -76,7 +76,7 @@ public interface PlayerEngine {
 
     void release();
 
-    default List<DecoderMode> getSupportedDecoderModes(@C.TrackType int trackType) {
+    default List<DecoderMode> getAvailableDecoderModes(@C.TrackType int trackType) {
         return List.of();
     }
 
@@ -86,6 +86,17 @@ public interface PlayerEngine {
     }
 
     default void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
+    }
+
+    default List<String> getDecoderNames(@C.TrackType int trackType) {
+        return List.of();
+    }
+
+    default void setPreferredDecoderName(@C.TrackType int trackType, String name) {
+    }
+
+    default boolean canRetryAfterDecoderNameChange(@Nullable PlaybackException error, @C.TrackType int trackType) {
+        return false;
     }
 
     default boolean canRetryAfterDecoderChange(@Nullable PlaybackException error, @C.TrackType int trackType, DecoderMode mode) {

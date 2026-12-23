@@ -550,8 +550,14 @@
     <string name="decoder_mode_hardware_detail">Hardware MediaCodec decoding only</string>
     <string name="decoder_mode_software">Software decode</string>
     <string name="decoder_mode_software_detail">Software MediaCodec decoding only</string>
-    <string name="decoder_mode_ffmpeg">Software</string>
+    <string name="decoder_mode_ffmpeg">FFmpeg software</string>
     <string name="decoder_mode_ffmpeg_detail">FFmpeg software decoding</string>
+    <string name="decoder_preferred">Preferred decoder</string>
+    <string name="decoder_preferred_detail">Choose a system decoder for the current format</string>
+    <string name="decoder_preferred_unavailable">No decoder choices are available for the current track.</string>
+    <string name="decoder_preferred_name_unavailable">%1$s is unavailable for the current track</string>
+    <string name="decoder_mode_ffmpeg_audio_detail">Decode audio locally with FFmpeg and output PCM</string>
+    <string name="decoder_mode_ffmpeg_audio_update">Update the MPV module to use FFmpeg audio decoding.</string>
     <string name="decoder_mode_unavailable">This engine has no selectable decoder modes.</string>
 
     <string name="dialog_action_search_subtitles">Search subtitles</string>

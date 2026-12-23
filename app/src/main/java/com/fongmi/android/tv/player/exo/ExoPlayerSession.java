@@ -80,6 +80,10 @@ final class ExoPlayerSession {
         DecoderMode audioMode = DecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_AUDIO));
         DecoderMode videoMode = DecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO));
         this.decoderManager = new DecoderManager(audioMode, videoMode);
+        String audioDecoder = PlayerSetting.getPreferredDecoderName(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_AUDIO);
+        String videoDecoder = PlayerSetting.getPreferredDecoderName(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO);
+        if (!audioDecoder.isEmpty()) decoderManager.setPreferredDecoderName(C.TRACK_TYPE_AUDIO, audioDecoder);
+        if (!videoDecoder.isEmpty()) decoderManager.setPreferredDecoderName(C.TRACK_TYPE_VIDEO, videoDecoder);
         this.decoderManager.setTunnelingEnabled(OutputSetting.isTunnelingEnabled());
         TrackSelector.Factory decodeTrackSelectorFactory = context -> createTrackSelector();
         SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory = new SecondaryTextTrackSelector.Factory(decodeTrackSelectorFactory);

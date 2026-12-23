@@ -248,8 +248,8 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     }
 
     @Override
-    public List<DecoderMode> getSupportedDecoderModes(@C.TrackType int trackType) {
-        return androidx.media3.exoplayer.DecoderMode.getSupportedModes(trackType);
+    public List<DecoderMode> getAvailableDecoderModes(@C.TrackType int trackType) {
+        return session.decoderManager().getAvailableDecoderModes(App.get(), trackType);
     }
 
     @Override
@@ -261,6 +261,21 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
         session.decoderManager().setDecoderMode(trackType, mode);
+    }
+
+    @Override
+    public List<String> getDecoderNames(@C.TrackType int trackType) {
+        return session.decoderManager().getDecoderNames(App.get(), trackType);
+    }
+
+    @Override
+    public void setPreferredDecoderName(@C.TrackType int trackType, String name) {
+        session.decoderManager().setPreferredDecoderName(trackType, name);
+    }
+
+    @Override
+    public boolean canRetryAfterDecoderNameChange(@Nullable PlaybackException error, @C.TrackType int trackType) {
+        return session.decoderManager().canRetryAfterDecoderNameChange(error, trackType);
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.dialog;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
+import androidx.activity.ComponentDialog;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -52,7 +53,7 @@ public final class DecoderSettingDialog {
             if (panel != null) panel.release();
             panel = null;
             if (player == null) return;
-            panel = new DecoderSettingPanel(binding, player);
+            panel = new DecoderSettingPanel(binding, player, (ComponentDialog) requireDialog());
             panel.bind();
         }
 
@@ -84,7 +85,7 @@ public final class DecoderSettingDialog {
             if (panel != null) panel.release();
             panel = null;
             if (player == null) return;
-            panel = new DecoderSettingPanel(binding, player);
+            panel = new DecoderSettingPanel(binding, player, (ComponentDialog) requireDialog());
             panel.bind();
         }
 

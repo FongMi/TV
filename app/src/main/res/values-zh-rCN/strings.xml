@@ -531,8 +531,14 @@
     <string name="decoder_mode_hardware_detail">仅使用硬件 MediaCodec 解码</string>
     <string name="decoder_mode_software">软解</string>
     <string name="decoder_mode_software_detail">仅使用软件 MediaCodec 解码</string>
-    <string name="decoder_mode_ffmpeg">软件</string>
+    <string name="decoder_mode_ffmpeg">FFmpeg 软解</string>
     <string name="decoder_mode_ffmpeg_detail">使用 FFmpeg 软件解码</string>
+    <string name="decoder_preferred">指定解码器</string>
+    <string name="decoder_preferred_detail">选择当前格式的系统解码器</string>
+    <string name="decoder_preferred_unavailable">当前轨道没有可选的解码器。</string>
+    <string name="decoder_preferred_name_unavailable">当前轨道无法使用 %1$s</string>
+    <string name="decoder_mode_ffmpeg_audio_detail">用 FFmpeg 在本机解码音频并输出 PCM</string>
+    <string name="decoder_mode_ffmpeg_audio_update">请更新 MPV 模块以使用 FFmpeg 音频软解。</string>
     <string name="decoder_mode_unavailable">当前播放引擎没有可切换的解码模式。</string>
 
     <string name="dialog_action_search_subtitles">搜索字幕</string>

@@ -86,6 +86,20 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp" />
 
+            <include
+                android:id="@+id/preferred"
+                layout="@layout/view_decoder_mode_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" />
+
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/decoderNames"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:visibility="gone" />
+
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/unavailable"
                 android:layout_width="match_parent"

@@ -461,17 +461,44 @@ public class PlayerManager implements ParseCallback {
         return engine == null ? null : engine.getDecoderMode(trackType);
     }
 
-    public List<DecoderMode> getSupportedDecoderModes(@C.TrackType int trackType) {
-        return engine == null ? List.of() : engine.getSupportedDecoderModes(trackType);
+    public boolean supportsMpvAudioDecoderModes() {
+        return engine instanceof MpvPlayerEngine mpv && mpv.supportsAudioDecoderModes();
+    }
+
+    public List<DecoderMode> getAvailableDecoderModes(@C.TrackType int trackType) {
+        return engine == null ? List.of() : engine.getAvailableDecoderModes(trackType);
     }
 
     public void setDecoderMode(@C.TrackType int trackType, DecoderMode mode) {
         DecoderMode previous = getDecoderMode(trackType);
-        if (previous == null || previous == mode || !getSupportedDecoderModes(trackType).contains(mode)) return;
+        if (previous == null || !getAvailableDecoderModes(trackType).contains(mode)) return;
+        boolean hasPreferredDecoder = !getPreferredDecoderName(trackType).isEmpty();
+        if (previous == mode && !hasPreferredDecoder) return;
+        int engineType = getEngine();
         PlaybackException error = player.getPlayerError();
-        changeDecoder(engine.canRetryAfterDecoderChange(error, trackType, mode) ? error : null, () -> {
+        boolean retry = engine.canRetryAfterDecoderChange(error, trackType, mode);
+        changeDecoder(retry ? error : null, () -> {
             engine.setDecoderMode(trackType, mode);
-            PlayerSetting.putDecoderMode(getEngine(), trackType, mode);
+            PlayerSetting.putDecoderMode(engineType, trackType, mode);
+        });
+    }
+
+    public List<String> getDecoderNames(@C.TrackType int trackType) {
+        return engine == null ? List.of() : engine.getDecoderNames(trackType);
+    }
+
+    public String getPreferredDecoderName(@C.TrackType int trackType) {
+        int engineType = getEngine();
+        return engineType == PlayerSetting.ENGINE_MPV ? MpvUtil.getPreferredDecoderName(trackType) : PlayerSetting.getPreferredDecoderName(engineType, trackType);
+    }
+
+    public void setPreferredDecoderName(@C.TrackType int trackType, String name) {
+        if (engine == null || name.equals(getPreferredDecoderName(trackType)) || !getDecoderNames(trackType).contains(name)) return;
+        int engineType = getEngine();
+        PlaybackException error = player.getPlayerError();
+        changeDecoder(engine.canRetryAfterDecoderNameChange(error, trackType) ? error : null, () -> {
+            engine.setPreferredDecoderName(trackType, name);
+            PlayerSetting.putPreferredDecoderName(engineType, trackType, name);
         });
     }
 

@@ -4,6 +4,8 @@ import static androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL;
 import static androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT;
 import static androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM;
 
+import android.content.SharedPreferences;
+
 import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.DecoderMode;
@@ -56,16 +58,31 @@ public class PlayerSetting {
 
     public static void putDecoderMode(int engine, @C.TrackType int trackType, DecoderMode mode) {
         String key = getDecoderModeKey(engine, trackType);
-        if (key != null && isDecoderModeSupported(engine, trackType, mode)) Prefers.put(key, mode.name());
+        if (key == null || !isDecoderModeSupported(engine, trackType, mode)) return;
+        Prefers.getPrefers().edit().putString(key, mode.name()).remove(key + "_name").apply();
+    }
+
+    public static String getPreferredDecoderName(int engine, @C.TrackType int trackType) {
+        String key = getDecoderModeKey(engine, trackType);
+        if (key == null || getDecoderMode(engine, trackType) != DecoderMode.AUTO) return "";
+        return Prefers.getString(key + "_name");
+    }
+
+    public static void putPreferredDecoderName(int engine, @C.TrackType int trackType, String name) {
+        String key = getDecoderModeKey(engine, trackType);
+        if (key == null) return;
+        SharedPreferences.Editor editor = Prefers.getPrefers().edit().putString(key + "_name", name);
+        if (!name.isEmpty()) editor.putString(key, DecoderMode.AUTO.name());
+        editor.apply();
     }
 
     @Nullable
     private static String getDecoderModeKey(int engine, @C.TrackType int trackType) {
-        if (engine == ENGINE_MPV) return trackType == C.TRACK_TYPE_VIDEO ? "decode_mpv_video_mode" : null;
-        if (engine != ENGINE_EXO) return null;
+        if (engine != ENGINE_EXO && engine != ENGINE_MPV) return null;
+        boolean mpv = engine == ENGINE_MPV;
         return switch (trackType) {
-            case C.TRACK_TYPE_AUDIO -> "decode_exo_audio_mode";
-            case C.TRACK_TYPE_VIDEO -> "decode_exo_video_mode";
+            case C.TRACK_TYPE_AUDIO -> mpv ? "decode_mpv_audio_mode" : "decode_exo_audio_mode";
+            case C.TRACK_TYPE_VIDEO -> mpv ? "decode_mpv_video_mode" : "decode_exo_video_mode";
             default -> null;
         };
     }
