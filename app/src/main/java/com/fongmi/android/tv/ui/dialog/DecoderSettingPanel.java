@@ -4,9 +4,9 @@ import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 
-import androidx.activity.ComponentDialog;
 import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.widget.LinearLayoutCompat;
+import androidx.fragment.app.DialogFragment;
 import androidx.media3.common.C;
 import androidx.media3.common.DecoderMode;
 import androidx.media3.common.Player;
@@ -34,14 +34,13 @@ final class DecoderSettingPanel implements Player.Listener {
     };
     private int trackType = C.TRACK_TYPE_VIDEO;
 
-    DecoderSettingPanel(DialogDecoderModeBinding binding, PlayerManager player, ComponentDialog dialog) {
+    DecoderSettingPanel(DialogDecoderModeBinding binding, PlayerManager player) {
         this.binding = binding;
         this.player = player;
         this.eventSource = player.getVideoSettingEventSource();
-        dialog.getOnBackPressedDispatcher().addCallback(backCallback);
     }
 
-    void bind() {
+    void bind(DialogFragment owner) {
         binding.auto.title.setText(R.string.decoder_mode_auto);
         binding.auto.summary.setText(R.string.decoder_mode_auto_detail);
         binding.hardware.title.setText(R.string.decoder_mode_hardware);
@@ -51,6 +50,7 @@ final class DecoderSettingPanel implements Player.Listener {
         binding.ffmpeg.title.setText(R.string.decoder_mode_ffmpeg);
         binding.preferred.title.setText(R.string.decoder_preferred);
         SettingPanelViews.bindTabs(binding.tabGroup, getTabs(), this::showTab);
+        PlaybackDialog.bindBackCallback(owner, backCallback);
         PlaybackDialogFocus.selectFirstTab(binding.getRoot(), binding.tabGroup, binding.tabVideo);
         if (eventSource != null) eventSource.addListener(this);
         showModes();
@@ -71,7 +71,7 @@ final class DecoderSettingPanel implements Player.Listener {
     @Override
     public void onEvents(Player source, Player.Events events) {
         if (player.isReleased() || !events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAYER_ERROR, Player.EVENT_VIDEO_SIZE_CHANGED)) return;
-        if (!backCallback.isEnabled()) showModes();
+        if (binding.decoderNames.getVisibility() != View.VISIBLE) showModes();
         else if (events.contains(Player.EVENT_TRACKS_CHANGED)) showDecoderNames();
     }
 
@@ -85,8 +85,7 @@ final class DecoderSettingPanel implements Player.Listener {
     }
 
     private void showModes() {
-        backCallback.setEnabled(false);
-        binding.decoderNames.setVisibility(View.GONE);
+        setDecoderNamesVisible(false);
         binding.decoderNames.removeAllViews();
         List<DecoderMode> modes = player.getAvailableDecoderModes(trackType);
         String preferred = player.getPreferredDecoderName(trackType);
@@ -142,10 +141,9 @@ final class DecoderSettingPanel implements Player.Listener {
         if (player.isReleased()) return;
         View focused = binding.decoderNames.findFocus();
         Object focusedName = focused == null ? null : focused.getTag();
-        backCallback.setEnabled(true);
         for (ViewDecoderModeRowBinding row : List.of(binding.auto, binding.hardware, binding.software, binding.ffmpeg, binding.preferred)) row.getRoot().setVisibility(View.GONE);
         binding.decoderNames.removeAllViews();
-        binding.decoderNames.setVisibility(View.VISIBLE);
+        setDecoderNamesVisible(true);
         List<String> names = player.getDecoderNames(trackType);
         binding.unavailable.setText(R.string.decoder_preferred_unavailable);
         binding.unavailable.setVisibility(names.isEmpty() ? View.VISIBLE : View.GONE);
@@ -184,6 +182,11 @@ final class DecoderSettingPanel implements Player.Listener {
     private void selectDecoderName(String name) {
         if (!player.isReleased()) player.setPreferredDecoderName(trackType, name);
         closeDecoderNames();
+    }
+
+    private void setDecoderNamesVisible(boolean visible) {
+        binding.decoderNames.setVisibility(visible ? View.VISIBLE : View.GONE);
+        backCallback.setEnabled(visible);
     }
 
     private void closeDecoderNames() {

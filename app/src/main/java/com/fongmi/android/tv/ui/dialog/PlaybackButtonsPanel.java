@@ -12,7 +12,6 @@ import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.TextView;
 
-import androidx.activity.ComponentDialog;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
@@ -72,11 +71,6 @@ final class PlaybackButtonsPanel {
     private final OnBackPressedCallback backCallback = new OnBackPressedCallback(false) {
         @Override
         public void handleOnBackPressed() {
-            WindowInsetsCompat insets = binding == null ? null : ViewCompat.getRootWindowInsets(binding.getRoot());
-            if (editingPage() && insets != null && insets.isVisible(WindowInsetsCompat.Type.ime())) {
-                Util.hideKeyboard(binding.title);
-                return;
-            }
             back();
         }
     };
@@ -132,7 +126,7 @@ final class PlaybackButtonsPanel {
         binding.primary.setOnClickListener(this::onPrimary);
         binding.title.setOnEditorActionListener(this::onEditorAction);
         binding.command.setOnEditorActionListener(this::onEditorAction);
-        if (owner.requireDialog() instanceof ComponentDialog dialog) dialog.getOnBackPressedDispatcher().addCallback(owner.getViewLifecycleOwner(), backCallback);
+        PlaybackDialog.bindBackCallback(owner, backCallback);
     }
 
     private void restoreState(Bundle savedInstanceState) {
@@ -257,6 +251,7 @@ final class PlaybackButtonsPanel {
     }
 
     private void back() {
+        if (hideEditorKeyboard()) return;
         if (operations.running || isRoot()) return;
         page = switch (page) {
             case RENAME, STATUS -> EDIT;
@@ -264,6 +259,14 @@ final class PlaybackButtonsPanel {
             default -> LIST;
         };
         render(true);
+    }
+
+    private boolean hideEditorKeyboard() {
+        if (binding == null || !editingPage()) return false;
+        WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(binding.getRoot());
+        if (insets == null || !insets.isVisible(WindowInsetsCompat.Type.ime())) return false;
+        Util.hideKeyboard(binding.title);
+        return true;
     }
 
     private PlayerManager player() {

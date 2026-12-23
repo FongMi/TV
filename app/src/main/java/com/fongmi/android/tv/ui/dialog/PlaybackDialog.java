@@ -6,6 +6,9 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.activity.ComponentDialog;
+import androidx.activity.OnBackPressedCallback;
+import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.Observer;
@@ -44,6 +47,10 @@ final class PlaybackDialog {
         TextView text = row instanceof TextView button ? button : row.findViewById(R.id.text);
         text.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_action_check, 0);
         text.setCompoundDrawableTintList(ColorStateList.valueOf(MaterialColors.getColor(text, androidx.appcompat.R.attr.colorPrimary)));
+    }
+
+    static void bindBackCallback(DialogFragment owner, OnBackPressedCallback callback) {
+        if (owner.requireDialog() instanceof ComponentDialog dialog) dialog.getOnBackPressedDispatcher().addCallback(owner.getViewLifecycleOwner(), callback);
     }
 
     static void observe(Fragment fragment, Observer<PlayerManager> observer) {

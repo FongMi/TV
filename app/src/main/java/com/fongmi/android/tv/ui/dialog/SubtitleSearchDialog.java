@@ -4,8 +4,10 @@ import static android.view.View.GONE;
 import static android.view.View.VISIBLE;
 
 import android.app.Dialog;
+import android.content.DialogInterface;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -163,14 +165,18 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
         searchBar.searchSource.setOnClickListener(this::onSource);
         getChildFragmentManager().setFragmentResultListener(SubtitleServicesDialog.RESULT, getViewLifecycleOwner(), (key, result) -> onServicesChanged());
         getChildFragmentManager().setFragmentResultListener(SubtitleSourcesDialog.RESULT, getViewLifecycleOwner(), (key, result) -> onSourceSelected(result));
-        requireDialog().setOnKeyListener((dialog, keyCode, event) -> KeyUtil.isActionDown(event) && KeyUtil.isBackKey(event) && restoreState());
+        requireDialog().setOnKeyListener(this::onDialogKey);
         searchBar.keyword.setOnEditorActionListener((textView, actionId, event) -> onSearchAction(actionId));
         searchBar.episode.setOnEditorActionListener((textView, actionId, event) -> onSearchAction(actionId));
     }
 
+    private boolean onDialogKey(DialogInterface dialog, int keyCode, KeyEvent event) {
+        return KeyUtil.isActionDown(event) && KeyUtil.isBackKey(event) && goBack();
+    }
+
     @Override
     protected void onBackInvoked() {
-        restoreState();
+        goBack();
     }
 
     @Override
@@ -434,7 +440,7 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
         states.push(new State(adapter.getItems(), hasMore()));
     }
 
-    private boolean restoreState() {
+    private boolean goBack() {
         if (binding == null) return false;
         if ((!states.isEmpty() || canCancelRequest()) && !checkSearchPlayback()) return true;
         if (canCancelRequest()) {

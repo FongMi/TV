@@ -5,7 +5,6 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
-import androidx.activity.ComponentDialog;
 import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
@@ -453,8 +452,9 @@ public final class TrackTranslationDialog {
     }
 
     private void bind(DialogFragment fragment) {
+        LifecycleOwner viewOwner = fragment.getViewLifecycleOwner();
         binding = DialogSubtitleTranslationBinding.bind(fragment.requireView());
-        fragment.getViewLifecycleOwner().getLifecycle().addObserver(new DefaultLifecycleObserver() {
+        viewOwner.getLifecycle().addObserver(new DefaultLifecycleObserver() {
             @Override
             public void onDestroy(@NonNull LifecycleOwner owner) {
                 binding.getRoot().removeCallbacks(updateStatus);
@@ -462,10 +462,10 @@ public final class TrackTranslationDialog {
         });
         stop = PlaybackDialog.addActionRow(binding.statusAction, activity.getText(R.string.translation_stop), this::onStopTranslation);
         stop.setId(R.id.stop);
-        if (fragment.requireDialog() instanceof ComponentDialog dialog) dialog.getOnBackPressedDispatcher().addCallback(fragment.getViewLifecycleOwner(), backCallback);
+        PlaybackDialog.bindBackCallback(fragment, backCallback);
         render(step);
         binding.getRoot().postDelayed(updateStatus, STATUS_UPDATE_MS);
-        activity.getPlaybackPlayerState().observe(fragment.getViewLifecycleOwner(), current -> {
+        activity.getPlaybackPlayerState().observe(viewOwner, current -> {
             if (current != player) fragment.dismiss();
         });
     }
