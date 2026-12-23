@@ -30,4 +30,14 @@
         android:textSize="12sp"
         tools:text="18:00 ~ 19:00" />
 
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/catchupRange"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:duplicateParentState="true"
+        android:text="@string/epg_outside_catchup_range"
+        android:textColor="@color/selector_text"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
 </androidx.appcompat.widget.LinearLayoutCompat>

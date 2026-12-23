@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.utils;
 
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
@@ -16,4 +17,9 @@ public final class Formatters {
     public static final DateTimeFormatter EPG_DT_LONG = DateTimeFormatter.ofPattern("yyyy-MM-ddHH:mm:ss", Locale.ROOT);
     public static final DateTimeFormatter EPG_FULL_SHORT = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
     public static final DateTimeFormatter EPG_FULL_LONG = DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT).withResolverStyle(ResolverStyle.STRICT);
+
+    public static LocalDateTime parseEpgDateTime(String time) {
+        if (time.length() >= 8 && time.charAt(4) == '/' && time.charAt(7) == '/') time = time.replace('/', '-');
+        return LocalDateTime.parse(time, time.length() == 16 ? EPG_FULL_SHORT : EPG_FULL_LONG);
+    }
 }

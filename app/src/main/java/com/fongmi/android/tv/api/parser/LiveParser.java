@@ -29,6 +29,7 @@ public class LiveParser {
     private static final Pattern HTTP_USER_AGENT = Pattern.compile(".*http-user-agent=\"(.?|.+?)\".*");
     private static final Pattern CATCHUP_REPLACE = Pattern.compile(".*catchup-replace=\"(.?|.+?)\".*");
     private static final Pattern CATCHUP_SOURCE = Pattern.compile(".*catchup-source=\"(.?|.+?)\".*");
+    private static final Pattern CATCHUP_DAYS = Pattern.compile("\"[^\"]*\"|\\scatchup-days=(\"[^\"]*\"|[^\\s,\"]+)|,");
     private static final Pattern CATCHUP = Pattern.compile(".*catchup=\"(.?|.+?)\".*");
     private static final Pattern TVG_CHNO = Pattern.compile(".*tvg-chno=\"(.?|.+?)\".*");
     private static final Pattern TVG_LOGO = Pattern.compile(".*tvg-logo=\"(.?|.+?)\".*");
@@ -105,9 +106,7 @@ public class LiveParser {
             if (setting.find(line)) {
                 setting.check(line);
             } else if (line.startsWith("#EXTM3U")) {
-                catchup.setType(extract(line, CATCHUP));
-                catchup.setSource(extract(line, CATCHUP_SOURCE));
-                catchup.setReplace(extract(line, CATCHUP_REPLACE));
+                catchup = getCatchup(line);
                 if (live.getEpg().isEmpty()) live.setEpg(extract(line, TVG_URL).replace("\"", ""));
                 if (live.getEpg().isEmpty()) live.setEpg(extract(line, URL_TVG).replace("\"", ""));
                 if (live.getEpg().isEmpty()) live.setEpg(extract(line, "tvg-url=", "url-tvg="));
@@ -119,11 +118,7 @@ public class LiveParser {
                 channel.setNumber(extract(line, TVG_CHNO));
                 channel.setLogo(extract(line, TVG_LOGO));
                 channel.setTvgId(extract(line, TVG_ID));
-                Catchup unknown = Catchup.create();
-                unknown.setType(extract(line, CATCHUP));
-                unknown.setSource(extract(line, CATCHUP_SOURCE));
-                unknown.setReplace(extract(line, CATCHUP_REPLACE));
-                channel.setCatchup(Catchup.decide(unknown, catchup));
+                channel.setCatchup(Catchup.decide(getCatchup(line), catchup));
             } else if (!line.startsWith("#") && line.contains("://")) {
                 String[] parts = line.split("\\|", 2);
                 if (parts.length > 1) setting.headers(parts[1]);
@@ -131,6 +126,26 @@ public class LiveParser {
                 setting.copy(channel).clear();
             }
         }
+    }
+
+    private static Catchup getCatchup(String line) {
+        Catchup item = Catchup.create();
+        item.setType(extract(line, CATCHUP));
+        item.setDays(getCatchupDays(line));
+        item.setSource(extract(line, CATCHUP_SOURCE));
+        item.setReplace(extract(line, CATCHUP_REPLACE));
+        return item;
+    }
+
+    private static String getCatchupDays(String line) {
+        boolean channel = line.startsWith("#EXTINF:");
+        Matcher matcher = CATCHUP_DAYS.matcher(line);
+        while (matcher.find()) {
+            String days = matcher.group(1);
+            if (days != null) return days.replace("\"", "").trim();
+            if (channel && matcher.group().equals(",")) break;
+        }
+        return "";
     }
 
     private static void txt(Live live, String text) {

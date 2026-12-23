@@ -466,8 +466,9 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         if (mChannel == null || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return false;
         Epg epg = mChannel.getGuide(getZoneId());
         if (epg.getList().isEmpty()) return false;
-        if (!mEpgDataAdapter.shows(epg)) setEpg(epg);
-        int position = epg.getSelected();
+        EpgData selected = mLive.getGuideSelection(epg.getCurrent());
+        setEpg(epg, selected);
+        int position = epg.getList().indexOf(selected);
         if (position >= 0) scrollToPosition(mBinding.epgData, position);
         mBinding.epgData.setVisibility(View.VISIBLE);
         mBinding.channel.setVisibility(View.GONE);
@@ -624,7 +625,6 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void setInfo() {
-        mViewModel.getEpg(mChannel);
         mBinding.widget.play.setText("");
         mBinding.widget.name.setMaxEms(48);
         mChannel.loadLogo(mBinding.widget.logo);
@@ -636,18 +636,22 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mBinding.widget.line.setVisibility(mChannel.getLineVisible());
         mBinding.control.action.line.setText(mBinding.widget.line.getText());
         mBinding.control.action.line.setVisibility(mBinding.widget.line.getVisibility());
+        mViewModel.getEpg(mChannel);
     }
 
     private void onEpgLoaded(Epg epg) {
         if (mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
-        setEpg(epg);
-        mLive.onEpgChanged(epg.getEpgData());
+        EpgData current = epg.getCurrent();
+        setEpg(epg, mLive.getGuideSelection(current));
+        mLive.onEpgChanged(current);
     }
 
-    private void setEpg(Epg epg) {
-        LocalDate today = LocalDate.now(getZoneId());
-        mEpgDataAdapter.setEpg(epg, today);
-        if (!epg.getList().isEmpty()) setWidth(mBinding.epgData, EpgLayout.getWidth(mBinding.epgData, epg, today));
+    private void setEpg(Epg epg, EpgData selected) {
+        ZoneId zoneId = getZoneId();
+        LocalDate today = LocalDate.now(zoneId);
+        long catchupStart = mChannel.getCatchupStart(today, zoneId);
+        mEpgDataAdapter.setEpg(epg, today, catchupStart, selected);
+        if (!epg.getList().isEmpty()) setWidth(mBinding.epgData, EpgLayout.getWidth(mBinding.epgData, epg, today, catchupStart));
     }
 
     private void onXmlParsed(boolean success) {
@@ -707,7 +711,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     @Override
-    public void onCatchupRequested() {
+    public void hideProgramGuide() {
         hideUI();
     }
 
@@ -758,6 +762,10 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     @Override
     public void renderChannelSelection(Channel channel) {
         if (mGroup != null) mGroup.setPosition(mChannelAdapter.setSelected(channel.group(mGroup)));
+        if (mChannel != channel) {
+            mViewModel.cancelEpg();
+            mEpgDataAdapter.clear();
+        }
         mChannel = channel;
         setArtwork();
         showInfo();
@@ -795,6 +803,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void resetAdapter() {
+        mViewModel.cancelEpg();
         mBinding.control.action.line.setVisibility(View.GONE);
         mBinding.control.title.setText("");
         mBinding.control.subtitle.setText("");

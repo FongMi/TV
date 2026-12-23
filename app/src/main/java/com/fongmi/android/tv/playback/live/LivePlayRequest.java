@@ -6,8 +6,6 @@ import androidx.annotation.Nullable;
 import com.fongmi.android.tv.bean.Channel;
 import com.fongmi.android.tv.bean.EpgData;
 
-import java.util.Objects;
-
 public final class LivePlayRequest {
 
     private final Channel channel;
@@ -53,9 +51,5 @@ public final class LivePlayRequest {
     public boolean matches(@Nullable Channel current) {
         String currentGroup = current == null || current.getGroup() == null ? "" : current.getGroup().getName();
         return channel.equals(current) && group.equals(currentGroup) && line == current.getIndex();
-    }
-
-    public boolean matches(@Nullable LivePlayRequest request) {
-        return request != null && channel.equals(request.channel) && group.equals(request.group) && line == request.line && position == request.position && Objects.equals(data, request.data);
     }
 }
