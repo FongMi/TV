@@ -24,7 +24,6 @@ import androidx.media3.common.text.SubtitleContent;
 import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Consumer;
-import androidx.media3.common.util.NullableType;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.LiveWindowRecovery;
@@ -321,13 +320,12 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public SideloadedSubtitleSupport getSubtitleAdditionSupport(boolean select) {
-        return navigation.isStarted() ? SideloadedSubtitleSupport.UNAVAILABLE : player.getSubtitleAdditionSupport(select);
+        return navigation.getSubtitleAdditionSupport(select);
     }
 
     @Override
-    public boolean addSubtitleTrack(MediaItem.SubtitleConfiguration subtitle, boolean select, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
-        if (navigation.isStarted()) return false;
-        return player.addSubtitleTrack(subtitle, select, onCompleted);
+    public boolean addSubtitleTrack(MediaItem.SubtitleConfiguration subtitle, boolean select, java.util.function.Consumer<@org.jspecify.annotations.Nullable TrackSelectionOverride> onCompleted) {
+        return navigation.addSubtitleTrack(subtitle, select, onCompleted);
     }
 
     @Override

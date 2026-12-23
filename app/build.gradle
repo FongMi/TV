@@ -134,6 +134,7 @@ dependencies {
     implementation libs.material
     implementation libs.materialdesigncolors
     implementation libs.jsoup
+    implementation libs.jspecify
     implementation libs.nanohttpd
     implementation libs.permissionx
     implementation libs.protobuf.javalite

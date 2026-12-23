@@ -18,7 +18,6 @@ import androidx.media3.common.text.SubtitleOffsets;
 import androidx.media3.common.text.SubtitleSelection.PrimaryResult;
 import androidx.media3.common.text.SubtitleSelectionState;
 import androidx.media3.common.util.Consumer;
-import androidx.media3.common.util.NullableType;
 import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
 import androidx.media3.exoplayer.text.SideloadedSubtitlePlayer;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo;
@@ -217,7 +216,7 @@ public interface PlayerEngine {
         return getPlayer() instanceof SideloadedSubtitlePlayer player ? player.getSubtitleAdditionSupport(select) : SideloadedSubtitleSupport.UNAVAILABLE;
     }
 
-    default boolean addSubtitleTrack(MediaItem.SubtitleConfiguration subtitle, boolean select, Consumer<@NullableType TrackSelectionOverride> onCompleted) {
+    default boolean addSubtitleTrack(MediaItem.SubtitleConfiguration subtitle, boolean select, java.util.function.Consumer<@org.jspecify.annotations.Nullable TrackSelectionOverride> onCompleted) {
         return getPlayer() instanceof SideloadedSubtitlePlayer player && player.addSubtitleTrack(subtitle, select, onCompleted);
     }
 

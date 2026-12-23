@@ -11,7 +11,6 @@ import androidx.media3.common.PriorityTaskManager;
 import androidx.media3.common.TrackSelectionOverride;
 import androidx.media3.common.Tracks;
 import androidx.media3.common.audio.AudioProcessor;
-import androidx.media3.common.util.NullableType;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.DecoderManager;
 import androidx.media3.exoplayer.DecoderMode;
@@ -198,7 +197,7 @@ final class ExoPlayerSession {
     }
 
     @Nullable
-    private Function<Tracks, @NullableType TrackSelectionOverride> findAudioPreference(MediaItem mediaItem) {
+    private Function<Tracks, @org.jspecify.annotations.Nullable TrackSelectionOverride> findAudioPreference(MediaItem mediaItem) {
         Track track = Track.find(mediaItem.mediaId).stream().filter(item -> item.getType() == C.TRACK_TYPE_AUDIO && !item.isSecondary()).findFirst().orElse(null);
         return track == null ? null : tracks -> TrackUtil.findRestorationOverride(tracks, track);
     }
