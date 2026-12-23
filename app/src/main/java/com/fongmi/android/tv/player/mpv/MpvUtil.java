@@ -134,6 +134,7 @@ public final class MpvUtil {
         android.setPreferDirectVideoOutput(OutputSetting.isMpvDirectVideoOutput());
         builder.addAndroidPlaybackDefaults(android, gpuNext, vulkan, motionFps, vulkanSupported);
         builder.setProxyUrl(proxyUrl);
+        builder.setEnableDolbyVisionHdr10PlusConversion(true);
         builder.addTlsCaFileFromAsset(App.get(), ASSET_CA_FILE, Path.files(ASSET_CA_FILE)).addAndroidSubtitleOptions(App.get(), buildSubtitleOptions(font));
         if (preloadSeconds > 0) builder.addDiskCacheOptions(cacheDir, preloadSeconds);
         return builder.build();
