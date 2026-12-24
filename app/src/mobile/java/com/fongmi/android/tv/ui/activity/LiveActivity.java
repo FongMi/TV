@@ -20,6 +20,7 @@ import androidx.media3.common.Player;
 import androidx.media3.ui.PlayerSeekView;
 import androidx.media3.ui.PlayerView;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.SimpleItemAnimator;
 import androidx.viewbinding.ViewBinding;
 
 import com.bumptech.glide.request.transition.Transition;
@@ -55,11 +56,11 @@ import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.setting.LiveSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.adapter.ChannelAdapter;
-import com.fongmi.android.tv.ui.adapter.EpgDataAdapter;
 import com.fongmi.android.tv.ui.adapter.GroupAdapter;
 import com.fongmi.android.tv.ui.custom.PinchScaleFeedback;
 import com.fongmi.android.tv.ui.custom.TouchInput;
 import com.fongmi.android.tv.ui.dialog.CastDialog;
+import com.fongmi.android.tv.ui.dialog.EpgDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.InfoDialog;
 import com.fongmi.android.tv.ui.dialog.LiveDialog;
@@ -69,7 +70,6 @@ import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Biometric;
-import com.fongmi.android.tv.utils.EpgLayout;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PiP;
@@ -80,20 +80,19 @@ import com.fongmi.android.tv.utils.Util;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-public class LiveActivity extends PlaybackActivity implements TouchInput.Listener, Biometric.Callback, PassListener, ConfigListener, LiveListener, GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, EpgDataAdapter.OnClickListener, CastDialog.Listener, InfoDialog.Listener, LivePlaybackHost {
+public class LiveActivity extends PlaybackActivity implements TouchInput.Listener, Biometric.Callback, PassListener, ConfigListener, LiveListener, GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, CastDialog.Listener, InfoDialog.Listener, LivePlaybackHost {
 
     private ActivityLiveBinding mBinding;
+    private EpgDialog mEpgDialog;
     private LiveViewModel mViewModel;
     private LivePlaybackController mLive;
     private GroupAdapter mGroupAdapter;
     private ChannelAdapter mChannelAdapter;
-    private EpgDataAdapter mEpgDataAdapter;
     private TouchInput mInput;
     private PinchScaleFeedback mScaleFeedback;
     private PiP mPiP;
@@ -213,11 +212,9 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void setRecyclerView() {
         mBinding.group.setItemAnimator(null);
-        mBinding.channel.setItemAnimator(null);
-        mBinding.epgData.setItemAnimator(null);
+        ((SimpleItemAnimator) mBinding.channel.getItemAnimator()).setSupportsChangeAnimations(false);
         mBinding.group.setAdapter(mGroupAdapter = new GroupAdapter(this));
         mBinding.channel.setAdapter(mChannelAdapter = new ChannelAdapter(this));
-        mBinding.epgData.setAdapter(mEpgDataAdapter = new EpgDataAdapter(this));
     }
 
     private void setVideoView() {
@@ -451,6 +448,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     private void hideUI() {
         if (isGone(mBinding.recycler)) return;
         mBinding.recycler.setVisibility(View.GONE);
+        hideEpg();
         setPosition();
     }
 
@@ -459,27 +457,28 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mBinding.recycler.setVisibility(View.VISIBLE);
         mBinding.channel.requestFocus();
         setPosition();
-        hideEpg();
     }
 
     private boolean openEpg(Channel item) {
         if (mChannel == null || !mChannel.equals(item) || !mChannel.getGroup().equals(mGroup)) return false;
-        Epg epg = mChannel.getGuide(getZoneId());
+        if (mEpgDialog != null) return true;
+        ZoneId zoneId = getZoneId();
+        Epg epg = mChannel.getGuide(zoneId);
         if (epg.getList().isEmpty()) return false;
         EpgData selected = mLive.getGuideSelection(epg.getCurrent());
-        setEpg(epg, selected);
-        int position = epg.getList().indexOf(selected);
-        if (position >= 0) scrollToPosition(mBinding.epgData, position);
-        mBinding.epgData.setVisibility(View.VISIBLE);
-        mBinding.channel.setVisibility(View.GONE);
-        mBinding.group.setVisibility(View.GONE);
+        mEpgDialog = EpgDialog.show(this, mBinding.recycler, mChannel, epg.getList(), zoneId, selected, this::onProgramClick, this::onEpgDismissed);
+        if (mEpgDialog == null) return false;
+        mBinding.recycler.setVisibility(View.INVISIBLE);
         return true;
     }
 
     private void hideEpg() {
-        mBinding.channel.setVisibility(View.VISIBLE);
-        mBinding.group.setVisibility(View.VISIBLE);
-        mBinding.epgData.setVisibility(View.GONE);
+        if (mEpgDialog != null) mEpgDialog.dismissAllowingStateLoss();
+    }
+
+    private void onEpgDismissed() {
+        mEpgDialog = null;
+        if (mBinding.recycler.getVisibility() == View.INVISIBLE && !isFinishing() && !isDestroyed()) hideUI();
     }
 
     @Override
@@ -597,7 +596,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     @Override
     public boolean onLongClick(Channel item) {
         if (mGroup.isHidden()) return false;
-        boolean exist = Keep.exist(item.getName());
+        boolean exist = Keep.isLiveFavorite(item);
         Notify.show(exist ? R.string.keep_del : R.string.keep_add);
         if (exist) delKeep(item);
         else addKeep(item);
@@ -605,23 +604,19 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         return true;
     }
 
-    @Override
-    public void onItemClick(EpgData item) {
+    private void onProgramClick(EpgData item) {
         mLive.selectEpg(item, player().getPosition());
     }
 
     private void addKeep(Channel item) {
         getKeep().add(item);
-        Keep keep = new Keep();
-        keep.setKey(item.getName());
-        keep.setType(1);
-        keep.save();
+        Keep.saveLiveFavorite(item);
     }
 
     private void delKeep(Channel item) {
         if (mGroup.isKeep()) mChannelAdapter.remove(item);
         getKeep().getChannel().remove(item);
-        Keep.delete(item.getName());
+        Keep.deleteLiveFavorite(item);
     }
 
     private void setInfo() {
@@ -642,16 +637,11 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     private void onEpgLoaded(Epg epg) {
         if (mChannel == null || !mChannel.getTvgId().equals(epg.getKey())) return;
         EpgData current = epg.getCurrent();
-        setEpg(epg, mLive.getGuideSelection(current));
+        if (mEpgDialog != null) {
+            if (epg.getList().isEmpty()) hideEpg();
+            else mEpgDialog.setGuide(mChannel, epg.getList(), getZoneId(), mLive.getGuideSelection(current));
+        }
         mLive.onEpgChanged(current);
-    }
-
-    private void setEpg(Epg epg, EpgData selected) {
-        ZoneId zoneId = getZoneId();
-        LocalDate today = LocalDate.now(zoneId);
-        long catchupStart = mChannel.getCatchupStart(today, zoneId);
-        mEpgDataAdapter.setEpg(epg, today, catchupStart, selected);
-        if (!epg.getList().isEmpty()) setWidth(mBinding.epgData, EpgLayout.getWidth(mBinding.epgData, epg, today, catchupStart));
     }
 
     private void onXmlParsed(boolean success) {
@@ -762,10 +752,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     @Override
     public void renderChannelSelection(Channel channel) {
         if (mGroup != null) mGroup.setPosition(mChannelAdapter.setSelected(channel.group(mGroup)));
-        if (mChannel != channel) {
-            mViewModel.cancelEpg();
-            mEpgDataAdapter.clear();
-        }
+        if (mChannel != channel) mViewModel.cancelEpg();
         mChannel = channel;
         setArtwork();
         showInfo();
@@ -780,7 +767,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     public void renderEpgSelection(EpgData data) {
-        mEpgDataAdapter.setSelected(data);
+        if (mEpgDialog != null) mEpgDialog.setSelected(data);
     }
 
     @Override
@@ -808,7 +795,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mBinding.control.title.setText("");
         mBinding.control.subtitle.setText("");
         mBinding.control.subtitle.setVisibility(View.GONE);
-        mEpgDataAdapter.clear();
+        if (mEpgDialog != null) hideUI();
         mChannelAdapter.clear();
         mGroupAdapter.clear();
         mHides.clear();
@@ -825,7 +812,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
         @Override
         public Boolean isKept() {
-            return mChannel == null || mGroup == null || mGroup.isHidden() ? null : Keep.exist(mChannel.getName());
+            return mChannel == null || mGroup == null || mGroup.isHidden() ? null : Keep.isLiveFavorite(mChannel);
         }
 
         @Override
@@ -1006,7 +993,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         for (int i = 0; i < mGroupAdapter.getItemCount(); i++) groups.add(mGroupAdapter.get(i));
         getKeep().getChannel().clear();
         LiveConfig.get().applyKeepsToGroups(groups);
-        if (mGroup != null && mGroup.isKeep()) mChannelAdapter.addAll(getKeep().getChannel());
+        if (mGroup != null && mGroup.isKeep()) mChannelAdapter.setFavorites(getKeep().getChannel());
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

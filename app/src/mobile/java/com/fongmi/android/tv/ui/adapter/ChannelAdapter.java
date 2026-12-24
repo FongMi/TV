@@ -16,7 +16,7 @@ import java.util.List;
 public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHolder> {
 
     private final OnClickListener listener;
-    private final List<Channel> mItems;
+    private List<Channel> mItems;
 
     public ChannelAdapter(OnClickListener listener) {
         this.listener = listener;
@@ -39,6 +39,12 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
+    }
+
+    public void setFavorites(List<Channel> items) {
+        var diff = ChannelDiffCallback.calculate(mItems, items);
+        mItems = new ArrayList<>(items);
+        diff.dispatchUpdatesTo(this);
     }
 
     public void remove(Channel item) {
@@ -84,8 +90,10 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
         holder.binding.name.setText(item.getShow());
         holder.binding.number.setText(item.getNumber());
         holder.binding.getRoot().setSelected(item.isSelected());
-        holder.binding.getRoot().setOnClickListener(view -> listener.onItemClick(item));
-        holder.binding.getRoot().setOnLongClickListener(view -> listener.onLongClick(item));
+        holder.itemView.setOnClickListener(view -> {
+            if (holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION) listener.onItemClick(item);
+        });
+        holder.itemView.setOnLongClickListener(view -> holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION || listener.onLongClick(item));
     }
 
     @Override

@@ -345,8 +345,26 @@ public class Live {
     }
 
     public Live keep(Channel channel) {
-        setKeep(channel.getGroup().getName() + AppDatabase.SYMBOL + channel.getName() + AppDatabase.SYMBOL + channel.getCurrent());
+        String line = channel.hasM3uKey() ? channel.getLineUrl() : channel.getCurrent();
+        setKeep(channel.getGroup().getName() + AppDatabase.SYMBOL + channel.getSelectionKey() + AppDatabase.SYMBOL + line);
         return this;
+    }
+
+    @Nullable
+    public KeepPosition findKeepPosition(List<Group> groups) {
+        String[] fields = getKeep().split(AppDatabase.SYMBOL, 3);
+        if (fields.length < 2) return null;
+        String line = fields.length == 3 ? fields[2] : "";
+        for (int i = 0; i < groups.size(); i++) {
+            Group group = groups.get(i);
+            if (!group.getName().equals(fields[0])) continue;
+            int index = group.findSavedChannel(fields[1], line);
+            if (index != -1) return new KeepPosition(i, index, line);
+        }
+        return null;
+    }
+
+    public record KeepPosition(int groupIndex, int channelIndex, String line) {
     }
 
     public Live trans() {

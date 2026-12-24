@@ -41,7 +41,11 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     }
 
     static SideSheetDialog createDialog(Fragment fragment) {
-        SideSheetDialog dialog = new SideSheetDialog(fragment.requireContext()) {
+        return createDialog(fragment, 0);
+    }
+
+    static SideSheetDialog createDialog(Fragment fragment, int theme) {
+        SideSheetDialog dialog = new SideSheetDialog(fragment.requireContext(), theme) {
             @Override
             public boolean onKeyDown(int keyCode, @NonNull KeyEvent event) {
                 if (!isEscapeKey(keyCode, event)) return super.onKeyDown(keyCode, event);
@@ -100,6 +104,10 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     public void onStop() {
         hostLayout.stop();
         super.onStop();
+    }
+
+    protected final void updateWidth() {
+        hostLayout.update();
     }
 
     private void applySheetWidth(View host) {

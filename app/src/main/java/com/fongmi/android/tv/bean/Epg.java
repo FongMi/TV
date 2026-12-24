@@ -137,23 +137,10 @@ public class Epg {
         item.trans();
     }
 
-    public EpgData getEpgData() {
-        for (EpgData item : getList()) if (item.isSelected()) return item;
-        return new EpgData();
-    }
-
     public Epg selected() {
-        return selected(System.currentTimeMillis());
-    }
-
-    Epg selected(long now) {
+        long now = System.currentTimeMillis();
         for (EpgData item : getList()) item.setSelected(item.isInRange(now));
         return this;
-    }
-
-    public int getSelected() {
-        for (int i = 0; i < getList().size(); i++) if (getList().get(i).isSelected()) return i;
-        return -1;
     }
 
     public int getInRange() {

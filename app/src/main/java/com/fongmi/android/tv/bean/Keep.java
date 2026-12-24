@@ -55,6 +55,23 @@ public class Keep implements Diffable<Keep> {
         return AppDatabase.get().getKeepDao().find(key) != null;
     }
 
+    public static boolean isLiveFavorite(Channel channel) {
+        return channel.isFavorite(Keep::exist);
+    }
+
+    public static void saveLiveFavorite(Channel channel) {
+        Keep keep = new Keep();
+        keep.setKey(channel.getSelectionKey());
+        keep.setType(1);
+        keep.save();
+    }
+
+    public static void deleteLiveFavorite(Channel channel) {
+        delete(channel.getSelectionKey());
+        String legacy = channel.getLegacyFavoriteKey();
+        if (legacy != null) delete(legacy);
+    }
+
     public static void deleteAll() {
         AppDatabase.get().getKeepDao().delete();
     }

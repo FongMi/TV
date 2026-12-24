@@ -6,6 +6,7 @@ import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.media3.common.util.HlsSampleAesConfig;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -70,6 +71,8 @@ public class Result implements Parcelable {
     private Map<String, String> header;
 
     private transient Auth.Context auth;
+    private transient Map<String, String> manifestHeaders;
+    private transient HlsSampleAesConfig hlsSampleAesConfig;
     private transient SabrSource sabr;
     private transient String sabrUrl;
     private transient String youTubeVideoId;
@@ -310,6 +313,24 @@ public class Result implements Parcelable {
         return header == null ? new HashMap<>() : header;
     }
 
+    @Nullable
+    public Map<String, String> getManifestHeaders() {
+        return manifestHeaders;
+    }
+
+    public void setManifestHeaders(@Nullable Map<String, String> headers) {
+        manifestHeaders = headers;
+    }
+
+    @Nullable
+    public HlsSampleAesConfig getHlsSampleAesConfig() {
+        return hlsSampleAesConfig;
+    }
+
+    public void setHlsSampleAesConfig(@Nullable HlsSampleAesConfig configuration) {
+        hlsSampleAesConfig = configuration;
+    }
+
     public Auth.Context getAuth() {
         Auth.Context smb = url == null ? null : url.getSmbAuth();
         return smb == null ? auth : smb;
@@ -335,6 +356,8 @@ public class Result implements Parcelable {
             youTubeDirectQuality = qualities.n(YOUTUBE_DIRECT_QUALITY);
         }
         header = null;
+        manifestHeaders = null;
+        hlsSampleAesConfig = null;
         auth = null;
         click = null;
         format = null;

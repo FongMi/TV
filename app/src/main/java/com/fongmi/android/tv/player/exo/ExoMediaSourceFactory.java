@@ -217,19 +217,38 @@ public class ExoMediaSourceFactory implements MediaSource.Factory {
     private DataSource.Factory createPlaybackDataSource(MediaItem mediaItem) {
         Map<String, String> headers = PlaybackRequestHeaders.from(mediaItem);
         Auth.Context auth = ExoUtil.extractAuth(mediaItem);
+        MediaItemFactory.M3uTag m3u = MediaItemFactory.getM3uTag(mediaItem);
+        if (m3u != null && m3u.manifestHeaders() != null) return createUpstreamDataSourceFactory(Map.of(), auth);
         DataSource.Factory upstream = upstreamFactory == null ? createUpstreamDataSourceFactory(headers, auth) : upstreamFactory;
         if (mediaItem.localConfiguration.tag instanceof SabrSource sabr) return new SabrLoader(sabr, OkHttp.player()).wrap(upstream);
-        return ProgressiveIsoCache.withReadOnlyCache(upstream, sourceCache == null ? getCache() : sourceCache, PlaybackCacheKey.create(headers, auth));
+        return ProgressiveIsoCache.withReadOnlyCache(upstream, getSourceCache(), PlaybackCacheKey.create(headers, auth));
+    }
+
+    private Cache getSourceCache() {
+        return sourceCache == null ? getCache() : sourceCache;
     }
 
     private MediaSource createConfiguredSource(LibassPlaybackSession.SourceFactory factories, DataSource.Factory upstream, MediaItem mediaItem) {
         boolean sabr = mediaItem.localConfiguration.tag instanceof SabrSource;
-        DataSource.Factory dataSourceFactory = sabr ? upstream : ContentTypeResolvingMediaSource.withManifestReuse(upstream);
+        MediaItemFactory.M3uTag m3u = MediaItemFactory.getM3uTag(mediaItem);
+        DataSource.Factory dataSourceFactory = upstream;
+        if (m3u != null && m3u.manifestHeaders() != null) {
+            Map<String, String> headers = PlaybackRequestHeaders.from(mediaItem);
+            dataSourceFactory = ContentTypeResolvingMediaSource.withManifestReuse(upstream, headers, m3u.manifestHeaders(), getSourceCache(), PlaybackCacheKey.create(headers, m3u.auth()));
+        } else if (!sabr) {
+            dataSourceFactory = ContentTypeResolvingMediaSource.withManifestReuse(upstream);
+        }
         DefaultMediaSourceFactory factory = factories.create(dataSourceFactory);
         LoadErrorHandlingPolicy policy = sabr ? SABR_LOAD_POLICY : loadErrorHandlingPolicy;
         factory.setLoadErrorHandlingPolicy(policy).setProgressiveLiveFromMediaItem(mediaItem);
-        if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
+        configureDrm(factory, mediaItem);
         return new ContentTypeResolvingMediaSource.Factory(factory, dataSourceFactory).setMediaUriResolver(UrlUtil::resolveProxy).createMediaSource(mediaItem);
+    }
+
+    private void configureDrm(DefaultMediaSourceFactory factory, MediaItem item) {
+        MediaItemFactory.M3uTag m3u = MediaItemFactory.getM3uTag(item);
+        if (m3u != null && m3u.drm() != null && m3u.drm().hasLicenseFormat()) factory.setDrmSessionManagerProvider(source -> DrmLicenseCallback.createManager(source, m3u.drm()));
+        else if (drmProvider != null) factory.setDrmSessionManagerProvider(drmProvider);
     }
 
     private static DefaultExtractorsFactory createDefaultExtractorsFactory() {

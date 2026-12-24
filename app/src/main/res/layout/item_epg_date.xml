@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.textview.MaterialTextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_margin="@dimen/epg_item_margin"
+    android:background="@drawable/epg_item_background"
+    android:clickable="true"
+    android:ellipsize="end"
+    android:focusable="true"
+    android:fontFeatureSettings="tnum"
+    android:gravity="center"
+    android:maxLines="3"
+    android:textColor="@color/epg_text"
+    android:textSize="@dimen/epg_item_text_size" />

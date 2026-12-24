@@ -58,7 +58,8 @@ public final class PlayerEngineFactory {
     }
 
     private static boolean requiresExo(PlaySpec spec, SourceType source) {
-        return source != SourceType.DEFAULT || spec.getRtspRange() != null || spec.getDrm() != null && !MpvPlayerEngine.supportsDrm(spec);
+        if (source != SourceType.DEFAULT || spec.getRtspRange() != null || spec.hasCustomM3uRequests()) return true;
+        return (spec.getDrm() != null || spec.getHlsSampleAesConfig() != null) && !MpvPlayerEngine.supportsDrm(spec);
     }
 
     private static SourceType getSourceType(PlaySpec spec) {

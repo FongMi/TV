@@ -53,6 +53,7 @@ public final class ExoUtil {
         if (item.localConfiguration == null) return null;
         Object tag = item.localConfiguration.tag;
         if (tag instanceof MediaItemFactory.CmgTag cmg) return cmg.auth();
+        if (tag instanceof MediaItemFactory.M3uTag m3u) return m3u.auth();
         return tag instanceof Auth.Context auth ? auth : null;
     }
 

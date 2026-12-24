@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/epg_item_margin"
+    android:layout_marginBottom="@dimen/epg_item_margin"
+    android:background="@drawable/epg_item_background"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:minHeight="@dimen/epg_program_height"
+    android:orientation="vertical">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:duplicateParentState="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="@dimen/epg_time_gap"
+            android:alpha="0.85"
+            android:duplicateParentState="true"
+            android:fontFeatureSettings="tnum"
+            android:gravity="end"
+            android:textColor="@color/epg_text"
+            android:textSize="@dimen/epg_item_text_size"
+            tools:text="08:00 ~ 10:00" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/title"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:duplicateParentState="true"
+            android:ellipsize="marquee"
+            android:singleLine="true"
+            android:textColor="@color/epg_text"
+            android:textSize="@dimen/epg_item_text_size"
+            tools:text="經濟半小時" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/catchupRange"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:alpha="0.7"
+        android:duplicateParentState="true"
+        android:text="@string/epg_outside_catchup_range"
+        android:textColor="@color/epg_text"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

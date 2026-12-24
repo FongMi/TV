@@ -8,6 +8,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.MediaSegment;
+import androidx.media3.common.util.HlsSampleAesConfig;
 import androidx.media3.common.util.LocalClearKeyLicense;
 import androidx.media3.common.util.PlaybackRequestHeaders;
 import androidx.media3.common.util.Util;
@@ -30,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 public final class MediaItemFactory {
@@ -67,7 +69,7 @@ public final class MediaItemFactory {
         Uri source = spec.getUri();
         Uri uri = IsoUri.withEditionSelection(source, spec.getIsoEdition());
         MediaItem item = new MediaItem.Builder().setUri(uri)
-                .setTag(spec.getSabr() == null ? spec.getAuth() : spec.getSabr())
+                .setTag(getPlaybackTag(spec))
                 .setSubtitleConfigurations(buildSubtitleConfigs(spec))
                 .setDrmConfiguration(buildDrmConfig(spec.getDrm()))
                 .setRequestMetadata(buildRequestMetadata(spec, source))
@@ -81,9 +83,18 @@ public final class MediaItemFactory {
 
     public static MediaItem withCmgConfiguration(MediaItem item) {
         MediaItem.LocalConfiguration local = item.localConfiguration;
-        if (local == null || MediaSegment.hasSegments(item) || local.tag != null && !(local.tag instanceof Auth.Context)) return item;
+        if (local == null || MediaSegment.hasSegments(item) || local.tag != null && !(local.tag instanceof Auth.Context) && !(local.tag instanceof M3uTag)) return item;
         CmgConfiguration cmg = getCmgConfiguration(local.uri);
-        return cmg == null ? item : item.buildUpon().setTag(new CmgTag((Auth.Context) local.tag, cmg)).build();
+        if (cmg == null) return item;
+        M3uTag m3u = getM3uTag(item);
+        CmgTag tag = new CmgTag(m3u == null ? (Auth.Context) local.tag : m3u.auth(), cmg, m3u);
+        return item.buildUpon().setTag(tag).build();
+    }
+
+    private static Object getPlaybackTag(PlaySpec spec) {
+        if (spec.getSabr() != null) return spec.getSabr();
+        if (!spec.hasM3uOptions()) return spec.getAuth();
+        return new M3uTag(spec.getAuth(), spec.getManifestHeaders(), spec.getDrm());
     }
 
     @Nullable
@@ -108,10 +119,18 @@ public final class MediaItemFactory {
 
     public static boolean hasCustomProxyConfiguration(MediaItem item) {
         MediaItem.LocalConfiguration local = item.localConfiguration;
-        return local != null && "proxy".equals(local.uri.getScheme()) && local.tag != null && !(local.tag instanceof Auth.Context);
+        return local != null && "proxy".equals(local.uri.getScheme()) && local.tag != null && !(local.tag instanceof Auth.Context) && !(local.tag instanceof M3uTag);
     }
 
-    public record CmgTag(Auth.Context auth, CmgConfiguration configuration) implements CmgConfiguration.Provider {
+    @Nullable
+    public static M3uTag getM3uTag(MediaItem item) {
+        if (item.localConfiguration == null) return null;
+        Object tag = item.localConfiguration.tag;
+        if (tag instanceof CmgTag cmg) return cmg.m3u();
+        return tag instanceof M3uTag m3u ? m3u : null;
+    }
+
+    public record CmgTag(Auth.Context auth, CmgConfiguration configuration, @Nullable M3uTag m3u) implements CmgConfiguration.Provider {
 
         @Override
         public CmgConfiguration getCmgConfiguration() {
@@ -119,9 +138,19 @@ public final class MediaItemFactory {
         }
     }
 
+    public record M3uTag(Auth.Context auth, @Nullable Map<String, String> manifestHeaders, @Nullable Drm drm) {
+
+        @Override
+        public String toString() {
+            return "M3uTag";
+        }
+    }
+
     private static MediaItem.RequestMetadata buildRequestMetadata(PlaySpec spec, Uri source) {
         MediaItem.RequestMetadata metadata = new MediaItem.RequestMetadata.Builder().setMediaUri(source).setRtspRange(spec.getRtspRange()).setExtras(PlaybackRequestHeaders.toBundle(spec.getHeaders())).build();
-        return MediaSegment.withSegments(metadata, spec.getSegments(source));
+        metadata = MediaSegment.withSegments(metadata, spec.getSegments(source));
+        HlsSampleAesConfig config = spec.getHlsSampleAesConfig();
+        return config == null ? metadata : HlsSampleAesConfig.withKeyAndIv(metadata, config.getKey(), config.getIv());
     }
 
     private static List<MediaItem.SubtitleConfiguration> buildSubtitleConfigs(PlaySpec spec) {

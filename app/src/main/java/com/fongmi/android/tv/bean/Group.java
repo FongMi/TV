@@ -141,14 +141,34 @@ public class Group {
         return -1;
     }
 
-    public int find(String name) {
-        return getChannel().lastIndexOf(Channel.create(name));
+    public int find(String key) {
+        if (key.isEmpty()) return -1;
+        List<Channel> items = getChannel();
+        for (int i = items.size() - 1; i >= 0; i--) if (items.get(i).getSelectionKey().equals(key)) return i;
+        return -1;
+    }
+
+    public int findSavedChannel(String key, String line) {
+        int index = find(key);
+        if (index != -1) return index;
+        int named = -1, withLine = -1, names = 0, lines = 0;
+        List<Channel> items = getChannel();
+        for (int i = 0; i < items.size(); i++) {
+            Channel item = items.get(i);
+            if (!item.hasM3uKey() || !item.getName().equals(key)) continue;
+            named = i;
+            names++;
+            if (line.isEmpty() || item.findLine(line) == -1) continue;
+            withLine = i;
+            lines++;
+        }
+        return names == 1 ? named : lines == 1 ? withLine : -1;
     }
 
     public void add(Channel channel) {
         Channel exist = getChannel().stream().filter(item -> item.equals(channel)).findFirst().orElse(null);
-        if (exist != null) exist.getUrls().addAll(channel.getUrls());
-        else getChannel().add(Channel.create(channel));
+        if (exist == null) getChannel().add(Channel.create(channel));
+        else if (!channel.hasM3uKey()) exist.getUrls().addAll(channel.getUrls());
     }
 
     public Channel find(Channel channel) {

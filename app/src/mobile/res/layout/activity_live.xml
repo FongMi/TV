@@ -74,17 +74,6 @@
             tools:itemCount="5"
             tools:listitem="@layout/adapter_channel" />
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/epgData"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:padding="8dp"
-            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            tools:itemCount="5"
-            tools:listitem="@layout/adapter_epg_data" />
-
     </androidx.appcompat.widget.LinearLayoutCompat>
 </FrameLayout>
 

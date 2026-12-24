@@ -16,7 +16,7 @@ import java.util.List;
 public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHolder> {
 
     private final OnClickListener mListener;
-    private final List<Channel> mItems;
+    private List<Channel> mItems;
 
     public ChannelAdapter(OnClickListener listener) {
         mListener = listener;
@@ -27,6 +27,12 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ViewHold
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
+    }
+
+    public void setFavorites(List<Channel> items) {
+        var diff = ChannelDiffCallback.calculate(mItems, items);
+        mItems = new ArrayList<>(items);
+        diff.dispatchUpdatesTo(this);
     }
 
     public void remove(Channel item) {
