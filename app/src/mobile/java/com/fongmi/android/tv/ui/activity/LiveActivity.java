@@ -873,6 +873,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     @Override
     protected void onTracksChanged() {
+        if (mInput != null) mInput.cancelSubtitleDrag();
         setTrackVisible();
     }
 
@@ -1183,6 +1184,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     @Override
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode, @NonNull Configuration newConfig) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig);
+        mInput.cancelSubtitleDrag();
         if (!isBindingOwner()) return;
         if (isInPictureInPictureMode) {
             setAudioOnly(false);
@@ -1198,6 +1200,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        mInput.cancelSubtitleDrag();
         Util.hideSystemUI(this);
     }
 
@@ -1216,6 +1219,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     @Override
     protected void onStop() {
         super.onStop();
+        mInput.cancelSubtitleDrag();
         if (!isAudioOnly()) setStop(true);
     }
 

@@ -1536,6 +1536,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     protected void onTracksChanged() {
+        if (mInput != null) mInput.cancelSubtitleDrag();
         setTrackVisible();
     }
 
@@ -1558,6 +1559,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     public void onDiscMenuStateChanged(@NonNull DiscMenuState state) {
         if (!isNativePlaybackCurrent()) return;
         super.onDiscMenuStateChanged(state);
+        if (mInput != null && isDiscMenuActive()) mInput.cancelSubtitleDrag();
         updateDiscMenuVisibility();
         if (isDiscMenuTransition()) hideProgress();
     }
@@ -1940,6 +1942,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     @Override
     public void onPictureInPictureModeChanged(boolean inPictureInPictureMode, @NonNull Configuration newConfig) {
         super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig);
+        mInput.cancelSubtitleDrag();
         if (!isBindingOwner()) return;
         if (inPictureInPictureMode) onEnterPictureInPicture();
         else onExitPictureInPicture();
@@ -1962,6 +1965,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        mInput.cancelSubtitleDrag();
         if (isWebPlaybackActive()) return;
         if (isAutoRotate() && isPort() && newConfig.orientation == Configuration.ORIENTATION_PORTRAIT && !isRotate() && !isLock()) exitFullscreen();
         if (isAutoRotate() && isPort() && newConfig.orientation == Configuration.ORIENTATION_LANDSCAPE) enterFullscreen();
@@ -1984,6 +1988,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     @Override
     protected void onStop() {
         super.onStop();
+        mInput.cancelSubtitleDrag();
         mInput.cancelSeekTaps();
         mSeekFeedback.clear();
         saveHistory(false);

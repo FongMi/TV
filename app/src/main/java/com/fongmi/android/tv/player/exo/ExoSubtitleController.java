@@ -10,6 +10,7 @@ import androidx.media3.exoplayer.libass.LibassSubtitleController;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.SubtitleView;
 import androidx.media3.ui.libass.LibassPlayerViewController;
+import androidx.media3.ui.libass.LibassPlayerViewController.SubtitleDragTarget;
 
 import com.fongmi.android.tv.player.subtitle.ExternalFont;
 import com.fongmi.android.tv.setting.SubtitleSetting;
@@ -34,6 +35,11 @@ final class ExoSubtitleController {
 
     void bindPlayerView(PlayerView playerView) {
         playerViewController.bind(playerView);
+    }
+
+    @Nullable
+    SubtitleDragTarget getSubtitleDragTarget(PlayerView view, float x, float y, float reach) {
+        return playerViewController.getSubtitleDragTarget(view, x, y, reach);
     }
 
     void applySubtitleStyle() {

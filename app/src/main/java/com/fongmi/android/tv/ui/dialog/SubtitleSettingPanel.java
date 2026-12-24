@@ -43,10 +43,8 @@ final class SubtitleSettingPanel implements Player.Listener {
 
     private static final float STEP_TEXT_SCALE = 0.05f;
     private static final float STEP_BRIGHTNESS = 0.05f;
-    private static final float STEP_POSITION_PERCENT = 0.5f;
     private static final float STEP_OPACITY = 0.05f;
     private static final float STEP_EDGE = 0.5f;
-    private static final float STEP_SECONDARY_POSITION = 1.0f;
     private static final int SECONDARY_UI_MODE_SELECT = 0;
 
     private final DialogSubtitleSettingBinding binding;
@@ -134,8 +132,8 @@ final class SubtitleSettingPanel implements Player.Listener {
         var adjust = binding.adjust;
         setupSlider(adjust.size, R.string.subtitle_size, SubtitleSetting.MIN_SCALE, SubtitleSetting.MAX_SCALE, STEP_TEXT_SCALE, SubtitleSetting.getScale(), this::formatPercent, SubtitleSetting::putScale);
         setupSlider(adjust.brightness, R.string.subtitle_brightness, SubtitleSetting.MIN_BITMAP_BRIGHTNESS, SubtitleSetting.MAX_BITMAP_BRIGHTNESS, STEP_BRIGHTNESS, SubtitleSetting.getBitmapBrightness(), this::formatPercent, SubtitleSetting::putBitmapBrightness);
-        setupSlider(adjust.position, R.string.subtitle_position, SubtitleSetting.MIN_POSITION, SubtitleSetting.MAX_POSITION, STEP_POSITION_PERCENT, SubtitleSetting.getPosition(), this::formatPosition, SubtitleSetting::putPosition);
-        setupSlider(adjust.secondaryPosition, R.string.subtitle_secondary_position, SubtitleSetting.MIN_SECONDARY_POSITION, SubtitleSetting.MAX_SECONDARY_POSITION, STEP_SECONDARY_POSITION, SubtitleSetting.getSecondaryPosition(), this::formatSecondaryPosition, SubtitleSetting::putSecondaryPosition);
+        setupSlider(adjust.position, R.string.subtitle_position, SubtitleSetting.MIN_POSITION, SubtitleSetting.MAX_POSITION, SubtitleSetting.POSITION_STEP, SubtitleSetting.getPosition(), this::formatPosition, SubtitleSetting::putPosition);
+        setupSlider(adjust.secondaryPosition, R.string.subtitle_secondary_position, SubtitleSetting.MIN_SECONDARY_POSITION, SubtitleSetting.MAX_SECONDARY_POSITION, SubtitleSetting.SECONDARY_POSITION_STEP, SubtitleSetting.getSecondaryPosition(), this::formatSecondaryPosition, SubtitleSetting::putSecondaryPosition);
         updatePositionControls();
     }
 

@@ -363,6 +363,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return getPlayerView().getSubtitleView();
     }
 
+    @Nullable
+    public PlayerManager getSubtitleDragPlayer() {
+        if (!initialized || !isNativePlaybackCurrent() || isInPictureInPictureMode() || isAudioOnly() || isLock() || isScrubbing() || isDiscMenuActive()) return null;
+        PlayerManager player = player();
+        return !player.isReleased() && player.getEngine() == PlayerSetting.ENGINE_EXO ? player : null;
+    }
+
     private void updatePlaybackPlayerState() {
         PlayerManager current = initialized && isPlaybackCurrent() && !player().isReleased() ? player() : null;
         if (playbackPlayerState.getValue() != current) playbackPlayerState.setValue(current);

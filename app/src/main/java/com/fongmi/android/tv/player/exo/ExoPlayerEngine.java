@@ -38,6 +38,7 @@ import androidx.media3.exoplayer.source.preload.PreloadedMediaItemQueue;
 import androidx.media3.exoplayer.text.SubtitleTrackInfo;
 import androidx.media3.exoplayer.util.EventLogger;
 import androidx.media3.ui.PlayerView;
+import androidx.media3.ui.libass.LibassPlayerViewController.SubtitleDragTarget;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
@@ -421,6 +422,11 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public void applySubtitleStyle() {
         subtitles.applySubtitleStyle();
+    }
+
+    @Nullable
+    public SubtitleDragTarget getSubtitleDragTarget(PlayerView view, float x, float y, float reach) {
+        return subtitles.getSubtitleDragTarget(view, x, y, reach);
     }
 
     @Override

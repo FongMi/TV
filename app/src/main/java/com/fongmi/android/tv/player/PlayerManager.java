@@ -48,6 +48,7 @@ import androidx.media3.mpvplayer.MpvPlayer.VideoOutputOption;
 import androidx.media3.transformer.AudioClipReader;
 import androidx.media3.ui.PlayerView;
 import androidx.media3.ui.danmaku.DanmakuConfig;
+import androidx.media3.ui.libass.LibassPlayerViewController.SubtitleDragTarget;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
@@ -207,6 +208,11 @@ public class PlayerManager implements ParseCallback {
     @Nullable
     public ExoPlayer getExoPlayer() {
         return engine instanceof ExoPlayerEngine exo ? exo.getExoPlayer() : null;
+    }
+
+    @Nullable
+    public SubtitleDragTarget getSubtitleDragTarget(PlayerView view, float x, float y, float reach) {
+        return engine instanceof ExoPlayerEngine exo ? exo.getSubtitleDragTarget(view, x, y, reach) : null;
     }
 
     @Nullable

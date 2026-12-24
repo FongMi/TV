@@ -1,11 +1,12 @@
 package com.fongmi.android.tv.ui.custom;
 
-import android.app.Activity;
 import android.content.Context;
 import android.graphics.RectF;
 import android.media.AudioManager;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
@@ -13,7 +14,9 @@ import androidx.media3.common.VideoTransform;
 import androidx.media3.ui.PlayerView;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.setting.LiveSetting;
+import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 
@@ -27,10 +30,13 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
     private final PinchScale pinchScale = new PinchScale();
     private final RectF pinchContentBounds = new RectF();
     private final AudioManager manager;
-    private final Activity activity;
+    private final PlaybackActivity activity;
     private final PlayerView videoView;
+    private final int touchSlop;
     private final Runnable endScaleCooldown = () -> scaling = false;
     private ScrollAction scrollAction = ScrollAction.PENDING;
+    private SubtitleDrag subtitleDrag;
+    private boolean draggingSubtitle;
     private boolean scaling;
     private boolean doubleTap;
     private boolean touchEnded;
@@ -44,36 +50,116 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
     private float initialBrightness;
     private float initialVolume;
 
-    public static TouchInput create(Activity activity, PlayerView videoView, Listener listener) {
+    public static TouchInput create(PlaybackActivity activity, PlayerView videoView, Listener listener) {
         return new TouchInput(activity, videoView, listener);
     }
 
-    private TouchInput(Activity activity, PlayerView videoView, Listener listener) {
+    private TouchInput(PlaybackActivity activity, PlayerView videoView, Listener listener) {
         super(activity, listener);
         this.manager = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
         this.scaleDetector = new ScaleGestureDetector(activity, this);
         this.scaleDetector.setQuickScaleEnabled(false);
         this.videoView = videoView;
         this.activity = activity;
+        this.touchSlop = ViewConfiguration.get(activity).getScaledTouchSlop();
+        activity.getPlaybackPlayerState().observe(activity, player -> cancelSubtitleDrag());
+        videoView.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom) cancelSubtitleDrag();
+        });
     }
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         int action = e.getActionMasked();
         if (action == MotionEvent.ACTION_DOWN) {
+            cancelSubtitleDrag();
+            draggingSubtitle = false;
             finishSpeedPress();
             touchEnded = false;
             multiTouch = false;
             doubleTap = false;
+            subtitleDrag = findSubtitleDrag(e);
         }
-        if (action == MotionEvent.ACTION_POINTER_DOWN) multiTouch = true;
+        if (draggingSubtitle || (action == MotionEvent.ACTION_MOVE && startSubtitleDrag(e))) return onSubtitleDrag(e);
+        if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            multiTouch = true;
+            subtitleDrag = null;
+        }
         boolean handled = super.onTouchEvent(e);
         handled = scaleDetector.onTouchEvent(e) || handled;
-        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) finishGesture(action == MotionEvent.ACTION_UP);
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            subtitleDrag = null;
+            finishGesture(action == MotionEvent.ACTION_UP);
+        }
         return handled;
     }
 
+    private SubtitleDrag findSubtitleDrag(MotionEvent event) {
+        if (locked || scaling || animating || isSeekTapActive()) return null;
+        PlayerManager player = activity.getSubtitleDragPlayer();
+        return player == null ? null : SubtitleDrag.find(player, videoView, event, isEdgeTouch(event));
+    }
+
+    private boolean startSubtitleDrag(MotionEvent event) {
+        if (subtitleDrag == null) return false;
+        float x = subtitleDrag.distanceX(event);
+        float y = subtitleDrag.distanceY(event);
+        if (Math.max(x, y) <= touchSlop) return false;
+        if (!canStartSubtitleDrag(x, y)) {
+            subtitleDrag = null;
+            return false;
+        }
+        cancelSeekTaps();
+        cancelDetectedGesture();
+        cancelScaleGesture(event);
+        draggingSubtitle = true;
+        videoView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        return true;
+    }
+
+    private boolean canStartSubtitleDrag(float x, float y) {
+        if (y <= x || locked || doubleTap || multiTouch || scaling) return false;
+        if (isSpeedPressActive() || scrollAction != ScrollAction.PENDING) return false;
+        return subtitleDrag.isCurrent(activity.getSubtitleDragPlayer(), videoView);
+    }
+
+    private void cancelScaleGesture(MotionEvent event) {
+        MotionEvent cancel = MotionEvent.obtain(event);
+        try {
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            scaleDetector.onTouchEvent(cancel);
+        } finally {
+            cancel.recycle();
+        }
+    }
+
+    private boolean onSubtitleDrag(MotionEvent event) {
+        int action = event.getActionMasked();
+        PlayerManager player = activity.getSubtitleDragPlayer();
+        if (subtitleDrag != null) {
+            if (player == null || !subtitleDrag.isCurrent(player, videoView) || action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_POINTER_DOWN) {
+                cancelSubtitleDrag();
+            } else if (action == MotionEvent.ACTION_MOVE) {
+                subtitleDrag.preview(event);
+            } else if (action == MotionEvent.ACTION_UP) {
+                subtitleDrag.commit(player, event);
+                subtitleDrag = null;
+            }
+        }
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            draggingSubtitle = false;
+            finishGesture(false);
+        }
+        return true;
+    }
+
+    public void cancelSubtitleDrag() {
+        if (draggingSubtitle && subtitleDrag != null) subtitleDrag.cancel();
+        subtitleDrag = null;
+    }
+
     public void resetScale() {
+        cancelSubtitleDrag();
         App.removeCallbacks(endScaleCooldown);
         scaling = false;
         pinchScale.reset();
@@ -83,7 +169,10 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
 
     public void setLock(boolean locked) {
         this.locked = locked;
-        if (locked) cancelSeekTaps();
+        if (locked) {
+            cancelSeekTaps();
+            cancelSubtitleDrag();
+        }
     }
 
     public void cancelSeek() {
@@ -139,7 +228,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
 
     @Override
     public boolean onDown(@NonNull MotionEvent e) {
-        if (isMultiTouch(e) || isEdgeTouch(e) || scaling || locked) return true;
+        if (isMultiTouch(e) || (isEdgeTouch(e) && subtitleDrag == null) || scaling || locked) return true;
         beginGesture();
         return true;
     }
