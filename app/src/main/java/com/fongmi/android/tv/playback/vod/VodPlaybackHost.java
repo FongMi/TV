@@ -99,6 +99,10 @@ public interface VodPlaybackHost {
         return false;
     }
 
+    default boolean isSeekPreviewActive() {
+        return false;
+    }
+
     @Nullable
     default Player getNativeSkipPlayer() {
         return null;

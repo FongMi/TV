@@ -861,6 +861,11 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     @Override
+    public void onPlaybackRestarting() {
+        playerCallbacks.forEach(PlayerCallback::onPlaybackRestarting);
+    }
+
+    @Override
     public void onPrepare() {
         if (binding != null && getBrowsePlayback() == null) browsePlayback = null;
         playerCallbacks.forEach(PlayerCallback::onPrepare);
@@ -1035,6 +1040,9 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         }
 
         default void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {
+        }
+
+        default void onPlaybackRestarting() {
         }
 
         default void onPrepare() {

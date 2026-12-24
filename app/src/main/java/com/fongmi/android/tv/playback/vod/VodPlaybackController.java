@@ -20,6 +20,7 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.SkipSegment;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.playback.PlaybackResult;
+import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.extractor.SabrSource;
 import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.utils.Notify;
@@ -31,6 +32,7 @@ import com.github.catvod.utils.Trans;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.LongConsumer;
 import java.util.stream.Collectors;
 
 public class VodPlaybackController {
@@ -49,6 +51,7 @@ public class VodPlaybackController {
     private SkipSegment activeSkip;
     private boolean manualEndingTriggered;
     private PlaybackRegionObserver<SkipSegment> nativeSkipObserver;
+    private VodSkipEditor skipEditor;
 
     public VodPlaybackController(VodPlaybackHost host, VodDataSource dataSource, VodPlaybackState state) {
         this.host = host;
@@ -452,6 +455,7 @@ public class VodPlaybackController {
     }
 
     public void playbackEnded() {
+        if (isEditingSkip()) return;
         nextEpisode(true);
     }
 
@@ -557,15 +561,16 @@ public class VodPlaybackController {
         History history = exit ? historyForExit() : currentHistory();
         if (host.isLivePlayback()) historyPolicy.saveVisit(history, exit, time);
         else if (host.isIsoNavigationPlayback()) historyPolicy.saveDiscVisit(history, exit, time);
+        else if (isEditingSkip()) historyPolicy.saveProgress(history, exit, time, skipEditor.getOriginalPosition(), skipEditor.getDuration());
         else historyPolicy.saveProgress(history, exit, time, position, duration);
     }
 
     public void onPlayingChanged(boolean playing) {
-        preloader.onPlayingChanged(playing);
+        if (!isEditingSkip()) preloader.onPlayingChanged(playing);
     }
 
     public void onPlaybackSeek() {
-        preloader.onPlayingChanged(host.isPlayerPlaying());
+        onPlayingChanged(host.isPlayerPlaying());
     }
 
     public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
@@ -575,7 +580,7 @@ public class VodPlaybackController {
     }
 
     private void applyRepeatOpening(Player.PositionInfo oldPosition, Player.PositionInfo newPosition) {
-        if (state.getPlayingRequest() == null || oldPosition.adGroupIndex != C.INDEX_UNSET || newPosition.adGroupIndex != C.INDEX_UNSET) return;
+        if (isEditingSkip() || state.getPlayingRequest() == null || oldPosition.adGroupIndex != C.INDEX_UNSET || newPosition.adGroupIndex != C.INDEX_UNSET) return;
         History history = currentHistory();
         long opening = history == null ? 0 : history.getOpening();
         if (opening <= 0 || opening <= newPosition.positionMs || opening >= oldPosition.positionMs) return;
@@ -591,6 +596,7 @@ public class VodPlaybackController {
     }
 
     public void bindNativeSkip() {
+        if (isEditingSkip()) return;
         VodPlayRequest request = state.getPlayingRequest();
         Player source = request == null ? null : host.getNativeSkipPlayer();
         if (isObservingNativeSkip(source)) return;
@@ -617,6 +623,7 @@ public class VodPlaybackController {
 
     private boolean onNativeSkip(Player source, VodPlayRequest request, SkipSegment segment) {
         if (state.getPlayingRequest() != request || source != host.getNativeSkipPlayer()) return false;
+        if (isScrubbing(source)) return false;
         History history = currentHistory();
         long duration = host.getPlayerDuration();
         if (isFixedEndingReached(history, source.getCurrentPosition(), duration)) return false;
@@ -627,16 +634,22 @@ public class VodPlaybackController {
 
     public void onTimeChanged(long time, long position, long duration) {
         VodPlayRequest request = state.getPlayingRequest();
-        if (request == null) return;
+        if (request == null || isEditingSkip()) return;
+        Player source = host.getNativeSkipPlayer();
+        if (isScrubbing(source)) return;
         preloader.onTimeChanged();
         History history = currentHistory();
         historyPolicy.updateProgress(history, time, position, duration);
         if (isFixedEndingReached(history, position, duration)) {
-            skipUnmanagedEnding(history, duration, request);
+            if (!host.isPlaybackEndingManaged()) skipFixedEnding(history, duration, request);
             return;
         }
         manualEndingTriggered = false;
-        if (!isObservingNativeSkip(host.getNativeSkipPlayer())) skipSegment(history, position, duration, request);
+        if (!isObservingNativeSkip(source)) skipSegment(history, position, duration, request);
+    }
+
+    private boolean isScrubbing(@Nullable Player source) {
+        return host.isSeekPreviewActive() || source != null && source.getPlaybackSuppressionReason() == Player.PLAYBACK_SUPPRESSION_REASON_SCRUBBING;
     }
 
     private static boolean isFixedEndingReached(History history, long position, long duration) {
@@ -644,8 +657,8 @@ public class VodPlaybackController {
         return ending > 0 && ending < duration && position >= duration - ending;
     }
 
-    private void skipUnmanagedEnding(History history, long duration, VodPlayRequest request) {
-        if (host.isPlaybackEndingManaged() || manualEndingTriggered) return;
+    private void skipFixedEnding(History history, long duration, VodPlayRequest request) {
+        if (manualEndingTriggered) return;
         boolean triggered = skipToEnd(history, duration);
         if (state.getPlayingRequest() == request) manualEndingTriggered = triggered;
     }
@@ -699,6 +712,64 @@ public class VodPlaybackController {
 
     public void onPreloadResult(PlaybackResult<VodPlayRequest> preload) {
         preloader.onResult(preload);
+    }
+
+    @Nullable
+    public VodSkipEditor beginSkipEdit(PlayerManager manager, boolean opening) {
+        VodPlayRequest request = state.getPlayingRequest();
+        Player player = host.getNativeSkipPlayer();
+        if (skipEditor != null || request == null || state.getHistory() == null || player == null || manager.getPlayer() != player) return null;
+        if (!canEditSkip(manager, player)) return null;
+        long position = manager.getPosition();
+        long duration = manager.getDuration();
+        if (position > duration || !(opening ? manager.canSetOpening(position, duration) : manager.canSetEnding(position, duration))) return null;
+        skipEditor = new VodSkipEditor(manager, opening, position, duration, () -> state.getPlayingRequest() == request && host.getNativeSkipPlayer() == player);
+        releaseNativeSkip();
+        preloader.onPlayingChanged(false);
+        skipEditor.begin();
+        return skipEditor;
+    }
+
+    private boolean canEditSkip(PlayerManager manager, Player player) {
+        int playbackState = player.getPlaybackState();
+        return (playbackState == Player.STATE_READY || playbackState == Player.STATE_BUFFERING) && !player.isPlayingAd() && manager.canSeek() && !isScrubbing(player);
+    }
+
+    private boolean isEditingSkip() {
+        return skipEditor != null && skipEditor.isCurrent();
+    }
+
+    public void finishSkipEdit(VodSkipEditor editor, @Nullable LongConsumer save) {
+        finishSkipEdit(editor, save, false);
+    }
+
+    public void resetSkipEdit(VodSkipEditor editor, LongConsumer save) {
+        finishSkipEdit(editor, save, true);
+    }
+
+    private void finishSkipEdit(VodSkipEditor editor, @Nullable LongConsumer save, boolean reset) {
+        if (skipEditor != editor) return;
+        boolean savePosition = save != null && !reset;
+        long originalPosition = editor.getOriginalPosition();
+        long position = savePosition ? editor.getPosition() : originalPosition;
+        long resumePosition = editor.isOpening() ? position : originalPosition;
+        try {
+            editor.endPreview(resumePosition, savePosition);
+            if (save == null || !editor.isCurrent()) return;
+            save.accept(reset ? History.AUTO_SKIP : editor.getValue(position));
+            historyPolicy.saveProgress(currentHistory(), false, System.currentTimeMillis(), resumePosition, editor.getDuration());
+        } finally {
+            restoreSkipPlayback(editor);
+        }
+        if (savePosition && !editor.isOpening() && editor.isCurrent()) skipFixedEnding(currentHistory(), editor.getDuration(), state.getPlayingRequest());
+    }
+
+    private void restoreSkipPlayback(VodSkipEditor editor) {
+        editor.restorePlayback();
+        skipEditor = null;
+        if (!editor.isCurrent()) return;
+        bindNativeSkip();
+        onPlayingChanged(host.isPlayerPlaying());
     }
 
     public void setOpening(long opening) {

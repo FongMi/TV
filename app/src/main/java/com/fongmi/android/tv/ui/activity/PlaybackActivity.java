@@ -42,6 +42,8 @@ import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.SeekPosition;
 import androidx.media3.common.VideoSize;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.mpvplayer.MpvPlayer;
 import androidx.media3.session.MediaController;
 import androidx.media3.ui.DefaultTimeBar;
 import androidx.media3.ui.PlayerSeekView;
@@ -426,6 +428,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected void stopPlaybackForRefresh(boolean episodeTransition) {
+        cancelSeekPreview();
         stopWebPlayback();
         if (episodeTransition) {
             mService.stopPlaybackForEpisodeTransition(getNavigationCallback());
@@ -726,7 +729,11 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     protected long getActivePlaybackPosition() {
-        if (!isWebPlaybackActive()) return isPlaybackCurrent() ? player().getPosition() : C.TIME_UNSET;
+        if (!isWebPlaybackActive()) {
+            if (!isPlaybackCurrent()) return C.TIME_UNSET;
+            long scrubStartPosition = getSeekView().getScrubPreviewStartPosition();
+            return scrubStartPosition == C.TIME_UNSET ? player().getPosition() : scrubStartPosition;
+        }
         long position = webView.getVideoPosition();
         return position < 0 ? C.TIME_UNSET : position;
     }
@@ -799,6 +806,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     private void startPlayerInternal(String key, Result result, boolean useParse, long timeout, long startPositionMs, MediaMetadata metadata) {
+        cancelSeekPreview();
         discMenuKeys.reset();
         updateNavigationKey(key);
         boolean parse = result.needParse() || useParse;
@@ -857,6 +865,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     private void addSeekListener() {
         PlayerSeekView seekView = getSeekView();
         seekView.setResumePlaybackOnScrub(true);
+        seekView.setScrubPreview(this::getScrubbingPlayer, this::getScrubbingMode);
         TimeBar timeBar = seekView.getTimeBar();
         if (Util.isLeanback()) ((DefaultTimeBar) timeBar).setKeyScrubAccelerationIntervalMs(1000);
         seekView.setScrubListener(new PlayerSeekView.ScrubListener() {
@@ -874,6 +883,33 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected boolean isScrubbing() {
         return getSeekView().isScrubbing();
+    }
+
+    @Nullable
+    private Player getScrubbingPlayer() {
+        if (mController == null || !isNativePlaybackCurrent() || ExternalPlayback.returnsResult(getIntent())) return null;
+        PlayerManager current = player();
+        if (current.isReleased() || !current.isVod() || isIsoNavigationPlayback()) return null;
+        ExoPlayer exo = current.getExoPlayer();
+        if (exo != null) return exo.isReleased() ? null : exo;
+        Player source = current.getPlayer();
+        return source instanceof MpvPlayer && source.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) ? source : null;
+    }
+
+    @Nullable
+    private Consumer<Boolean> getScrubbingMode(Player source) {
+        if (!(source instanceof ExoPlayer exo)) return null;
+        return enabled -> {
+            if (!exo.isReleased()) exo.setScrubbingModeEnabled(enabled);
+        };
+    }
+
+    public boolean isSeekPreviewActive() {
+        return getSeekView().getScrubPreviewStartPosition() != C.TIME_UNSET;
+    }
+
+    private void cancelSeekPreview() {
+        getSeekView().cancelScrubPreview();
     }
 
     private void syncSeekPlayer() {
@@ -1183,7 +1219,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         }
 
         @Override
+        public void onPlaybackRestarting() {
+            cancelSeekPreview();
+        }
+
+        @Override
         public void onPrepare() {
+            cancelSeekPreview();
             if (isNativePlaybackOwner()) {
                 playbackReplaced = false;
                 playbackCompletion.reset();
@@ -1215,6 +1257,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
         @Override
         public void onError(String msg) {
+            cancelSeekPreview();
             if (isNativePlaybackOwner()) PlaybackActivity.this.onError(msg);
         }
 
@@ -1271,7 +1314,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     public void onEvents(@NonNull Player player, @NonNull Player.Events events) {
         if (events.contains(Player.EVENT_MEDIA_ITEM_TRANSITION) && pendingResume != null && (mService == null || !pendingResume.matches(player().getPlayer()))) pendingResume = null;
         if (events.containsAny(Player.EVENT_TIMELINE_CHANGED, Player.EVENT_POSITION_DISCONTINUITY, Player.EVENT_MEDIA_ITEM_TRANSITION, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_AVAILABLE_COMMANDS_CHANGED)) updateKeyIncrement();
-        if (isNativePlaybackCurrent() && playbackCompletion.update(player().getPlayer(), events)) onPlaybackEnded();
+        if (isNativePlaybackCurrent() && !isSeekPreviewActive() && playbackCompletion.update(player().getPlayer(), events)) onPlaybackEnded();
     }
 
     @Override
@@ -1344,6 +1387,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     @Override
     protected void onPause() {
+        cancelSeekPreview();
         if (webView != null && !isInPictureInPictureMode()) webView.onPause();
         super.onPause();
         if (isRedirect()) pausePlayback();

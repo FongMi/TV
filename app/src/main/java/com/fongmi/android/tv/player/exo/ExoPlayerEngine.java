@@ -351,6 +351,11 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Override
     public void setEnding(long endingMs) {
         session.nextPreload().setEndTrimDurationMs(endingMs);
+        setCurrentEnding(endingMs);
+    }
+
+    @Override
+    public void setCurrentEnding(long endingMs) {
         session.nextPreload().setCurrentEndTrimDurationMs(endingMs);
     }
 

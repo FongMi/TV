@@ -35,6 +35,7 @@ import androidx.media3.common.util.TrackSelectionRestorer;
 import androidx.media3.common.util.TrackSelectionUtil;
 import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.datasource.DataSource;
+import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.iso.IsoDiscPreparation;
 import androidx.media3.exoplayer.iso.IsoNavigationPlayerController;
 import androidx.media3.exoplayer.source.MediaSource.SideloadedSubtitleSupport;
@@ -204,8 +205,14 @@ public class PlayerManager implements ParseCallback {
     }
 
     @Nullable
+    public ExoPlayer getExoPlayer() {
+        return engine instanceof ExoPlayerEngine exo ? exo.getExoPlayer() : null;
+    }
+
+    @Nullable
     public Player getVideoSettingEventSource() {
-        return engine instanceof ExoPlayerEngine exo ? exo.getExoPlayer() : player;
+        ExoPlayer exo = getExoPlayer();
+        return exo == null ? player : exo;
     }
 
     @Nullable
@@ -639,6 +646,10 @@ public class PlayerManager implements ParseCallback {
 
     public boolean isEndingManaged() {
         return engine != null && engine.isEndingManaged();
+    }
+
+    public void setEndingPreview(boolean preview) {
+        if (spec != null && engine != null) engine.setCurrentEnding(preview ? 0 : spec.getEnding());
     }
 
     public String getDurationTime() {
@@ -1785,6 +1796,7 @@ public class PlayerManager implements ParseCallback {
     }
 
     private PlaybackSnapshot capturePlaybackSnapshot() {
+        callback.onPlaybackRestarting();
         SubtitleOffsets offsets = player.isCommandAvailable(Player.COMMAND_GET_TEXT_OFFSET) ? getSubtitleOffsets() : null;
         return PlaybackSnapshot.fromPlayer(player, getPosition(), offsets);
     }
@@ -2070,6 +2082,9 @@ public class PlayerManager implements ParseCallback {
         }
 
         default void onPreloadTransition(Object tag, long oldPositionMs, long oldDurationMs) {
+        }
+
+        default void onPlaybackRestarting() {
         }
 
         void onPrepare();
