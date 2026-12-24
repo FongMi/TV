@@ -461,10 +461,6 @@ public class PlayerManager implements ParseCallback {
         return engine == null ? null : engine.getDecoderMode(trackType);
     }
 
-    public boolean supportsMpvAudioDecoderModes() {
-        return engine instanceof MpvPlayerEngine mpv && mpv.supportsAudioDecoderModes();
-    }
-
     public List<DecoderMode> getAvailableDecoderModes(@C.TrackType int trackType) {
         return engine == null ? List.of() : engine.getAvailableDecoderModes(trackType);
     }

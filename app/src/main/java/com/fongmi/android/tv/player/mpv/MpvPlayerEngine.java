@@ -335,10 +335,6 @@ public class MpvPlayerEngine implements PlayerEngine, Player.Listener {
         return player.getUntrimmedDurationMs();
     }
 
-    public boolean supportsAudioDecoderModes() {
-        return player.getSupportedDecoderModes(C.TRACK_TYPE_AUDIO).contains(DecoderMode.FFMPEG);
-    }
-
     @Override
     public List<DecoderMode> getAvailableDecoderModes(@C.TrackType int trackType) {
         return player.getAvailableDecoderModes(trackType);

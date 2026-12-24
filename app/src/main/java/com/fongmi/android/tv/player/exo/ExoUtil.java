@@ -79,7 +79,6 @@ public final class ExoUtil {
         FfmpegMotionRenderersFactory factory = new FfmpegMotionRenderersFactory(App.get(), motionFps == 0 ? 60 : motionFps, 480, motionFps != 0);
         if (decoderManager == null) factory.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
         else factory.setDecoderManager(decoderManager);
-        factory.setEnableAudioDecoderFallback(false);
         factory.setEnableSurfaceControlFrameRetention(true);
         factory.setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough());
         factory.setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());

@@ -15,8 +15,8 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogDecoderModeBinding;
 import com.fongmi.android.tv.databinding.ViewDecoderModeRowBinding;
 import com.fongmi.android.tv.player.PlayerManager;
-import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.button.MaterialButton;
 
 import java.util.List;
@@ -48,6 +48,7 @@ final class DecoderSettingPanel implements Player.Listener {
         binding.software.title.setText(R.string.decoder_mode_software);
         binding.software.summary.setText(R.string.decoder_mode_software_detail);
         binding.ffmpeg.title.setText(R.string.decoder_mode_ffmpeg);
+        binding.ffmpeg.summary.setText(R.string.decoder_mode_ffmpeg_detail);
         binding.preferred.title.setText(R.string.decoder_preferred);
         SettingPanelViews.bindTabs(binding.tabGroup, getTabs(), this::showTab);
         PlaybackDialog.bindBackCallback(owner, backCallback);
@@ -79,12 +80,17 @@ final class DecoderSettingPanel implements Player.Listener {
         return new MaterialButton[]{binding.tabVideo, binding.tabAudio};
     }
 
+    private MaterialButton getSelectedTab() {
+        return trackType == C.TRACK_TYPE_AUDIO ? binding.tabAudio : binding.tabVideo;
+    }
+
     private void showTab(int index) {
         trackType = index == 0 ? C.TRACK_TYPE_VIDEO : C.TRACK_TYPE_AUDIO;
         showModes();
     }
 
     private void showModes() {
+        if (Util.isLeanback() && binding.decoderNames.hasFocus()) getSelectedTab().requestFocus();
         setDecoderNamesVisible(false);
         binding.decoderNames.removeAllViews();
         List<DecoderMode> modes = player.getAvailableDecoderModes(trackType);
@@ -95,18 +101,8 @@ final class DecoderSettingPanel implements Player.Listener {
         bindMode(binding.auto, DecoderMode.AUTO, modes, selected);
         bindMode(binding.hardware, DecoderMode.HARDWARE, modes, selected);
         bindMode(binding.software, DecoderMode.SOFTWARE, modes, selected);
-        bindFfmpegMode(modes, selected);
-        bindPreferredMode(preferred, !modes.isEmpty());
-    }
-
-    private void bindFfmpegMode(List<DecoderMode> modes, DecoderMode selected) {
-        boolean mpvAudio = player.getEngine() == PlayerSetting.ENGINE_MPV && trackType == C.TRACK_TYPE_AUDIO;
-        boolean needsMpvUpdate = mpvAudio && !player.supportsMpvAudioDecoderModes();
-        int ffmpegDetail = mpvAudio ? R.string.decoder_mode_ffmpeg_audio_detail : R.string.decoder_mode_ffmpeg_detail;
-        binding.ffmpeg.summary.setText(needsMpvUpdate ? R.string.decoder_mode_ffmpeg_audio_update : ffmpegDetail);
         bindMode(binding.ffmpeg, DecoderMode.FFMPEG, modes, selected);
-        if (needsMpvUpdate) binding.ffmpeg.getRoot().setVisibility(View.VISIBLE);
-        binding.ffmpeg.getRoot().setEnabled(!needsMpvUpdate);
+        bindPreferredMode(preferred, !modes.isEmpty());
     }
 
     private void bindPreferredMode(String preferred, boolean supported) {
@@ -141,6 +137,7 @@ final class DecoderSettingPanel implements Player.Listener {
         if (player.isReleased()) return;
         View focused = binding.decoderNames.findFocus();
         Object focusedName = focused == null ? null : focused.getTag();
+        if (Util.isLeanback()) getSelectedTab().requestFocus();
         for (ViewDecoderModeRowBinding row : List.of(binding.auto, binding.hardware, binding.software, binding.ffmpeg, binding.preferred)) row.getRoot().setVisibility(View.GONE);
         binding.decoderNames.removeAllViews();
         setDecoderNamesVisible(true);
@@ -148,8 +145,7 @@ final class DecoderSettingPanel implements Player.Listener {
         binding.unavailable.setText(R.string.decoder_preferred_unavailable);
         binding.unavailable.setVisibility(names.isEmpty() ? View.VISIBLE : View.GONE);
         View focus = bindDecoderNames(names, player.getPreferredDecoderName(trackType), focusedName);
-        MaterialButton tab = trackType == C.TRACK_TYPE_AUDIO ? binding.tabAudio : binding.tabVideo;
-        PlaybackDialogFocus.request(binding.getRoot(), focus == null ? tab : focus);
+        if (focus != null) PlaybackDialogFocus.request(binding.getRoot(), focus);
     }
 
     private View bindDecoderNames(List<String> names, String selected, Object focusedName) {
