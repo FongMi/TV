@@ -1,0 +1,26 @@
+<resources>
+
+    <item type="id" name="backup" />
+    <item type="id" name="restore" />
+    <item type="id" name="backupExport" />
+    <item type="id" name="backupTab" />
+    <item type="id" name="backupSyncTab" />
+    <item type="id" name="device" />
+    <item type="id" name="webdav" />
+    <item type="id" name="autoBackup" />
+
+    <string name="setting_backup_sync">Backup and sync</string>
+    <string name="backup_menu_sync">Sync</string>
+    <string name="backup_auto">Auto backup</string>
+    <string name="backup_menu_pairing">Scan this QR code from Device sync on your phone.</string>
+    <string name="backup_menu_confirm_restore">Restore %1$s? This overwrites local data.</string>
+
+    <string name="backup_export">Export</string>
+    <string name="restore_choose_file">Choose file</string>
+    <string name="backup_manual">Manual backup</string>
+    <string name="backup_manual_dated" translatable="false">%1$s · %2$s</string>
+    <string name="backup_include_config_folder">Include local configuration</string>
+    <string name="backup_export_empty">Create a manual backup first</string>
+    <string name="backup_export_downloads">Exported to Downloads</string>
+
+</resources>

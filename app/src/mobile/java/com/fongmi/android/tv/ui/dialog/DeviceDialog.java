@@ -149,7 +149,6 @@ public abstract class DeviceDialog extends BaseBottomSheetDialog implements Devi
         binding.empty.setText(networkDenied ? R.string.device_network_denied : includeDlnaDevices() ? R.string.device_dlna_searching : R.string.device_empty);
         binding.pendingLayout.setVisibility(pending || searching ? View.VISIBLE : View.GONE);
         if (!pending && searching) binding.pendingText.setText(R.string.device_searching);
-        binding.mode.setEnabled(!pending);
         binding.scan.setEnabled(!pending);
         binding.refresh.setEnabled(!pending);
     }

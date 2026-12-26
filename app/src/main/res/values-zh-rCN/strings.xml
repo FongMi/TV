@@ -590,7 +590,6 @@
 
     <string name="phone_input">远程输入</string>
     <string name="log_action">日志</string>
-    <string name="device_open_web">操作</string>
     <string name="device_view_logs">日志</string>
     <string name="device_rename">命名设备</string>
     <string name="device_identity_invalid">此设备没有有效的标识码</string>
@@ -600,13 +599,10 @@
     <string name="device_empty">未找到设备，请确认设备都在同一网络。</string>
     <string name="device_network_denied">需要本地网络权限才能搜索或连接设备。请在应用设置中允许，再点刷新。</string>
     <string name="device_cast_pending">正在投屏到 %1$s…</string>
-    <string name="device_sync_pending">正在向 %1$s 发送同步…</string>
     <string name="device_connect">设备连接</string>
     <string name="device_searching">正在搜索设备…</string>
     <string name="device_dlna_searching">正在搜索投屏设备，可点击刷新。</string>
     <string name="device_cast_title">投屏到设备</string>
-    <string name="device_sync_history_title">同步历史</string>
-    <string name="device_sync_keep_title">同步收藏</string>
     <string name="error_mpv_runtime">MPV 无法使用，改用 ExoPlayer：%1$s</string>
     <string name="transfer_paused">已暂停</string>
     <string name="transfer_resume">继续</string>

@@ -73,9 +73,6 @@
     <string name="dialog_action_toggle_hint">%1$s：%2$s，長按套用全部</string>
     <string name="dialog_action_bulk_result">已批次設定%1$s：%2$s</string>
     <string name="dialog_action_scan">掃描 QR Code</string>
-    <string name="dialog_action_sync_two">同步模式：雙向</string>
-    <string name="dialog_action_sync_upload">同步模式：上傳</string>
-    <string name="dialog_action_sync_download">同步模式：下載</string>
 
 
 </resources>

@@ -4,7 +4,9 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 
+import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -23,20 +25,31 @@ public class LocalConnectDialog extends BaseAlertDialog {
     private DialogPhoneConnectBinding binding;
 
     public static void show(FragmentActivity activity, String tab) {
-        PermissionUtil.requestLocalNetwork(activity, granted -> onPermissionResult(activity, tab, granted));
+        PermissionUtil.requestLocalNetwork(activity, granted -> {
+            if (granted) showConnect(activity.getSupportFragmentManager(), tab);
+        });
     }
 
-    private static void onPermissionResult(FragmentActivity activity, String tab, boolean granted) {
-        if (!granted || activity.getSupportFragmentManager().isStateSaved() || activity.getSupportFragmentManager().findFragmentByTag(TAG) != null) return;
+    static boolean showInput(Fragment fragment) {
+        return showConnect(fragment.getChildFragmentManager(), "settings");
+    }
+
+    static void dismissInput(Fragment fragment) {
+        if (fragment.getChildFragmentManager().findFragmentByTag(TAG) instanceof LocalConnectDialog dialog) dialog.dismiss();
+    }
+
+    private static boolean showConnect(FragmentManager manager, String tab) {
+        if (manager.isStateSaved() || manager.findFragmentByTag(TAG) != null) return false;
         if (!Server.get().start()) {
             Notify.show(R.string.server_start_failed);
-            return;
+            return false;
         }
         Bundle args = new Bundle();
         args.putString("tab", tab);
         LocalConnectDialog dialog = new LocalConnectDialog();
         dialog.setArguments(args);
-        dialog.show(activity.getSupportFragmentManager(), TAG);
+        dialog.showNow(manager, TAG);
+        return true;
     }
 
     @Override

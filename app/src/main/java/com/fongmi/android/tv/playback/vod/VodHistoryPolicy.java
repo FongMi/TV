@@ -49,7 +49,7 @@ public class VodHistoryPolicy {
         if (history == null || !history.canSave() || Setting.isIncognito()) return;
         History copy = copyForSave(history);
         Task.executeSerial(() -> {
-            copy.merge().save();
+            copy.save(true);
             if (exit) RefreshEvent.history();
         });
     }

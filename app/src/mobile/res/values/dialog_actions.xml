@@ -1,0 +1,73 @@
+<resources>
+
+    <style name="ThemeOverlay.DialogActions" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="buttonBarPositiveButtonStyle">@style/DialogPrimaryButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogSecondaryButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogAuxiliaryButton</item>
+    </style>
+
+    <style name="ThemeOverlay.DialogDestructive" parent="ThemeOverlay.DialogActions">
+        <item name="buttonBarPositiveButtonStyle">@style/DialogDangerButton</item>
+    </style>
+
+    <style name="DialogPrimaryButton" parent="DialogSecondaryButton" />
+
+    <style name="DialogSaveButton" parent="DialogPrimaryButton" />
+
+    <style name="DialogAuxiliaryButton" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:minWidth">64dp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <style name="DialogSecondaryButton" parent="DialogAuxiliaryButton" />
+
+    <style name="DialogDangerButton" parent="DialogSecondaryButton">
+        <item name="android:textColor">@color/selector_dialog_error_outline</item>
+    </style>
+
+    <style name="DialogTitle">
+        <item name="android:tag">bottom_sheet_header</item>
+        <item name="android:textAppearance">?attr/textAppearanceHeadlineSmall</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="DialogTitleWithIcon" parent="DialogTitle">
+        <item name="android:textAppearance">?attr/textAppearanceTitleMedium</item>
+    </style>
+
+    <style name="DialogHeaderWithActions">
+        <item name="android:tag">bottom_sheet_header</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <style name="DialogIconButton" parent="Widget.Material3.Button.IconButton">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:paddingLeft">8dp</item>
+        <item name="android:paddingRight">8dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="backgroundTint">@color/selector_dialog_choice_background</item>
+        <item name="iconSize">24dp</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconTint">@color/selector_dialog_control_icon</item>
+        <item name="toggleCheckedStateOnClick">false</item>
+    </style>
+
+    <style name="DialogSurfaceIconButton" parent="DialogIconButton">
+        <item name="iconTint">@color/selector_dialog_surface_icon</item>
+    </style>
+
+    <style name="DialogSourceActionButton" parent="DialogIconButton">
+        <item name="android:layout_marginStart">12dp</item>
+    </style>
+
+</resources>

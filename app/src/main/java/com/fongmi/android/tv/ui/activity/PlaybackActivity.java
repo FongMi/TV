@@ -70,7 +70,6 @@ import com.fongmi.android.tv.player.danmaku.MGTVFetcher;
 import com.fongmi.android.tv.player.danmaku.QQFetcher;
 import com.fongmi.android.tv.player.danmaku.YoukuFetcher;
 import com.fongmi.android.tv.player.media.PlaySpec;
-import com.fongmi.android.tv.player.subtitle.SubtitleExport;
 import com.fongmi.android.tv.player.subtitle.SubtitleTranslation;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.service.PlaybackServiceConnection;
@@ -81,6 +80,7 @@ import com.fongmi.android.tv.setting.SubtitleSetting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.BrowserWebView;
 import com.fongmi.android.tv.ui.dialog.CloudflareDialog;
+import com.fongmi.android.tv.utils.FileExport;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.PlaybackKeyEvents;
@@ -209,7 +209,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void writeSubtitleToDownloads(PendingSubtitleExport export, String filename) {
         try {
-            SubtitleExport.toDownloads(getContentResolver(), export.file(), filename);
+            FileExport.toDownloads(getContentResolver(), export.file(), filename);
             App.post(() -> Notify.show(R.string.content_translation_export_downloads));
         } catch (IOException | SecurityException e) {
             App.post(() -> Notify.show(Notify.getError(R.string.error_file_save, e)));
@@ -237,7 +237,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void writeSubtitleExport(PendingSubtitleExport export, Uri destination) {
         try {
-            SubtitleExport.copy(getContentResolver(), export.file(), destination);
+            FileExport.copy(getContentResolver(), export.file(), destination);
         } catch (IOException | SecurityException e) {
             App.post(() -> Notify.show(Notify.getError(R.string.error_file_save, e)));
             return;

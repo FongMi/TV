@@ -73,9 +73,6 @@
     <string name="dialog_action_toggle_hint">%1$s: %2$s. Long press to apply to all.</string>
     <string name="dialog_action_bulk_result">Bulk setting applied — %1$s: %2$s</string>
     <string name="dialog_action_scan">Scan QR code</string>
-    <string name="dialog_action_sync_two">Sync mode: two-way</string>
-    <string name="dialog_action_sync_upload">Sync mode: upload</string>
-    <string name="dialog_action_sync_download">Sync mode: download</string>
 
 
 </resources>

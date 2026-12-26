@@ -11,9 +11,7 @@
         android:layout_width="match_parent"
         android:gravity="center_vertical"
         app:buttonGravity="center_vertical"
-        app:menu="@menu/menu_translation_services"
-        app:title="@string/translation_service"
-        app:titleTextAppearance="@style/ToolbarTextAppearance">
+        app:menu="@menu/menu_translation_services">
 
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/serviceTabs"

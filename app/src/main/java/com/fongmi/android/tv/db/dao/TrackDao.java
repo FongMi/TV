@@ -18,6 +18,9 @@ public abstract class TrackDao extends BaseDao<Track> {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     public abstract Long insert(Track item);
 
+    @Query("UPDATE OR IGNORE Track SET `key` = :newKey WHERE `key` = :oldKey")
+    public abstract void move(String oldKey, String newKey);
+
     @Query("DELETE FROM Track WHERE `key` = :key")
     public abstract void delete(String key);
 

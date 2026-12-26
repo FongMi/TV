@@ -8,7 +8,6 @@ import android.view.View;
 
 import androidx.annotation.Nullable;
 import androidx.core.view.OneShotPreDrawListener;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
@@ -19,6 +18,7 @@ import com.fongmi.android.tv.player.audio.AudioTranslationService;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.ui.adapter.TranslationServiceAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.custom.SettingsTabs;
 import com.fongmi.android.tv.ui.custom.TranslationServiceAutoSort;
 import com.fongmi.android.tv.ui.custom.TranslationServiceTabs;
 import com.fongmi.android.tv.ui.dialog.TranslationServiceDialog;
@@ -29,6 +29,7 @@ import org.greenrobot.eventbus.ThreadMode;
 public final class TranslationServicesActivity extends BaseActivity {
 
     private static final String AUDIO = "audio";
+    private static final String FOCUSED_SERVICE = "focusedService";
 
     private ViewTranslationServicesBinding binding;
     private TranslationServiceAutoSort autoSort;
@@ -46,9 +47,7 @@ public final class TranslationServicesActivity extends BaseActivity {
 
     @Override
     protected ViewBinding getBinding() {
-        binding = ViewTranslationServicesBinding.inflate(getLayoutInflater());
-        binding.getRoot().setFitsSystemWindows(true);
-        return binding;
+        return binding = ViewTranslationServicesBinding.inflate(getLayoutInflater());
     }
 
     @Override
@@ -56,10 +55,9 @@ public final class TranslationServicesActivity extends BaseActivity {
         TranslationServiceAdapter<Service> subtitles = TranslationServiceAdapter.subtitles(this::openService, this::startSorting);
         TranslationServiceAdapter<AudioTranslationService> audio = TranslationServiceAdapter.audio(this::openAudioService, this::startSorting);
         tabs = new TranslationServiceTabs(binding, subtitles, audio, selected -> onTabChanged());
-        tabs.disableTabFocus();
         autoSort = new TranslationServiceAutoSort(binding, subtitles, audio, tabs::currentList);
         tabs.show(savedInstanceState == null ? getIntent().getBooleanExtra(AUDIO, false) : savedInstanceState.getBoolean(AUDIO));
-        OneShotPreDrawListener.add(binding.pager, this::focusFirstService);
+        focusService(getFocusPosition(savedInstanceState));
     }
 
     private void onTabChanged() {
@@ -67,6 +65,7 @@ public final class TranslationServicesActivity extends BaseActivity {
         if (moving != null) finishSorting(false);
         autoSort.refreshAvailability();
         bindSortFocus();
+        if (binding.pager.isLaidOut()) focusService(0);
     }
 
     private void bindSortFocus() {
@@ -74,11 +73,24 @@ public final class TranslationServicesActivity extends BaseActivity {
         if (action != null) action.setNextFocusDownId(tabs.currentList().getId());
     }
 
-    private void focusFirstService() {
+    private int getFocusPosition(@Nullable Bundle state) {
+        long id = state == null ? RecyclerView.NO_ID : state.getLong(FOCUSED_SERVICE, RecyclerView.NO_ID);
+        if (id == RecyclerView.NO_ID) return 0;
+        RecyclerView.Adapter<?> adapter = tabs.currentList().getAdapter();
+        for (int i = 0; i < adapter.getItemCount(); i++) if (adapter.getItemId(i) == id) return i;
+        return 0;
+    }
+
+    private void focusService(int position) {
         RecyclerView list = tabs.currentList();
-        LinearLayoutManager layout = (LinearLayoutManager) list.getLayoutManager();
-        RecyclerView.ViewHolder first = list.findViewHolderForAdapterPosition(layout.findFirstVisibleItemPosition());
-        if (first != null) first.itemView.requestFocusFromTouch();
+        list.scrollToPosition(position);
+        OneShotPreDrawListener.add(list, () -> requestServiceFocus(list, position));
+    }
+
+    private void requestServiceFocus(RecyclerView list, int position) {
+        if (list != tabs.currentList()) return;
+        RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
+        if (holder != null) holder.itemView.requestFocusFromTouch();
     }
 
     @Override
@@ -129,6 +141,9 @@ public final class TranslationServicesActivity extends BaseActivity {
     protected void onSaveInstanceState(Bundle state) {
         super.onSaveInstanceState(state);
         state.putBoolean(AUDIO, tabs.isAudio());
+        RecyclerView list = tabs.currentList();
+        View focus = list.getFocusedChild();
+        if (focus != null) state.putLong(FOCUSED_SERVICE, list.getChildItemId(focus));
     }
 
     private void startSorting(TranslationServiceAdapter<?> adapter) {
@@ -174,19 +189,9 @@ public final class TranslationServicesActivity extends BaseActivity {
     }
 
     private boolean dispatchBrowseKeyEvent(KeyEvent event) {
-        int key = event.getKeyCode();
-        if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
-            if (event.getAction() == KeyEvent.ACTION_DOWN) switchTab(key);
-            return true;
-        }
-        if (key == KeyEvent.KEYCODE_DPAD_UP && event.getAction() == KeyEvent.ACTION_DOWN && focusSortFromList()) return true;
+        if (SettingsTabs.onKey(binding.serviceTabs, binding.pager, event)) return true;
+        if (event.getKeyCode() == KeyEvent.KEYCODE_DPAD_UP && event.getAction() == KeyEvent.ACTION_DOWN && focusSortFromList()) return true;
         return super.dispatchKeyEvent(event);
-    }
-
-    private void switchTab(int key) {
-        int audioKey = binding.serviceTabs.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL ? KeyEvent.KEYCODE_DPAD_LEFT : KeyEvent.KEYCODE_DPAD_RIGHT;
-        boolean audio = key == audioKey;
-        if (tabs.isAudio() != audio) tabs.show(audio, true);
     }
 
     private boolean focusSortFromList() {

@@ -29,6 +29,7 @@ import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.databinding.ActivityHomeBinding;
 import com.fongmi.android.tv.db.BackupManager;
+import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.event.ServerEvent;
@@ -43,6 +44,7 @@ import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.FragmentStateManager;
+import com.fongmi.android.tv.ui.fragment.BackupFragment;
 import com.fongmi.android.tv.ui.fragment.ModuleFragment;
 import com.fongmi.android.tv.ui.fragment.TranslationServicesFragment;
 import com.fongmi.android.tv.ui.fragment.SettingDanmakuFragment;
@@ -169,16 +171,19 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
             case 6 -> ModuleFragment.newInstance();
             case 7 -> TranslationServicesFragment.newInstance();
             case 8 -> new SubtitleServicesFragment();
+            case 9 -> new BackupFragment();
             default -> null;
         };
     }
 
     private void checkPermission() {
-        PermissionUtil.requestLocalNetwork(this, this::onNetworkPermissionResult);
+        boolean requestingNetwork = !PermissionUtil.hasLocalNetwork(this);
+        PermissionUtil.requestLocalNetwork(this, granted -> onNetworkPermissionResult(granted, requestingNetwork));
     }
 
-    private void onNetworkPermissionResult(boolean allGranted) {
+    private void onNetworkPermissionResult(boolean allGranted, boolean requestingNetwork) {
         PermissionUtil.requestNotify(this);
+        if (allGranted && requestingNetwork) WebDavSync.onForeground();
         initConfig();
     }
 
@@ -252,6 +257,10 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         change(8);
     }
 
+    public void showBackup() {
+        change(9);
+    }
+
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onConfigEvent(ConfigEvent event) {
         switch (event.type()) {
@@ -311,7 +320,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
             setNavigation();
         } else if (mManager.isVisible(3) || mManager.isVisible(4) || mManager.isVisible(5) || mManager.isVisible(7) || mManager.isVisible(8)) {
             change(2);
-        } else if (mManager.isVisible(2) || mManager.isVisible(6)) {
+        } else if (mManager.isVisible(2) || mManager.isVisible(6) || mManager.isVisible(9)) {
             change(1);
         } else if (mManager.isVisible(1)) {
             change(0);
@@ -324,7 +333,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     @Override
     protected void onDestroy() {
         if (--instanceCount == 0 && !isChangingConfigurations()) {
-            BackupManager.backup();
+            BackupManager.backupAutomatically();
             releaseResources();
         }
         super.onDestroy();

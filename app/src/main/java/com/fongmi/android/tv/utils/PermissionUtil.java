@@ -1,12 +1,15 @@
 package com.fongmi.android.tv.utils;
 
 import android.Manifest;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.Settings;
 
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 
@@ -24,14 +27,18 @@ public class PermissionUtil {
     }
 
     public static void requestLocalNetwork(FragmentActivity activity, Consumer<Boolean> callback) {
-        if (Build.VERSION.SDK_INT < 37 || isGranted(activity, Manifest.permission.ACCESS_LOCAL_NETWORK)) callback.accept(true);
+        if (hasLocalNetwork(activity)) callback.accept(true);
         else post(activity, () -> PermissionX.init(activity).permissions(Manifest.permission.ACCESS_LOCAL_NETWORK).request(new PermissionCallback(callback)));
     }
 
     public static void requestLocalNetwork(Fragment fragment, Consumer<Boolean> callback) {
         FragmentActivity activity = fragment.requireActivity();
-        if (Build.VERSION.SDK_INT < 37 || isGranted(activity, Manifest.permission.ACCESS_LOCAL_NETWORK)) callback.accept(true);
+        if (hasLocalNetwork(activity)) callback.accept(true);
         else post(fragment, () -> PermissionX.init(fragment).permissions(Manifest.permission.ACCESS_LOCAL_NETWORK).request(new PermissionCallback(callback)));
+    }
+
+    public static boolean hasLocalNetwork(Context context) {
+        return Build.VERSION.SDK_INT < 37 || ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
     }
 
     public static void requestFile(FragmentActivity activity, Consumer<Boolean> callback) {

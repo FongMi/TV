@@ -1,11 +1,13 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import androidx.fragment.app.FragmentActivity;
+import android.view.View;
+
+import androidx.core.view.OneShotPreDrawListener;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogRestoreBinding;
-import com.fongmi.android.tv.db.BackupManager;
-import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.ui.adapter.RestoreAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -16,19 +18,10 @@ public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnC
 
     private DialogRestoreBinding binding;
     private RestoreAdapter adapter;
-    private Callback callback;
 
-    public static RestoreDialog create() {
-        return new RestoreDialog();
-    }
-
-    public RestoreDialog callback(Callback callback) {
-        this.callback = callback;
-        return this;
-    }
-
-    public void show(FragmentActivity activity) {
-        show(activity.getSupportFragmentManager(), null);
+    public static void show(FragmentManager manager) {
+        if (manager.isStateSaved() || manager.findFragmentByTag(RestoreConfirmation.RESTORE) != null) return;
+        new RestoreDialog().showNow(manager, RestoreConfirmation.RESTORE);
     }
 
     @Override
@@ -48,23 +41,46 @@ public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnC
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
+        updateList();
+    }
+
+    @Override
+    protected void initEvent() {
+        binding.chooseFile.setOnClickListener(view -> RestoreConfirmation.chooseFile(this));
     }
 
     @Override
     public void onItemClick(File item) {
-        BackupManager.restore(item, callback);
-        dismiss();
+        RestoreConfirmation.confirmRestore(this, item);
     }
 
     @Override
     public void onDeleteClick(File item) {
-        if (adapter.remove(item) == 0) dismiss();
+        adapter.remove(item);
+        updateList();
+    }
+
+    private void updateList() {
+        boolean empty = adapter.getItemCount() == 0;
+        binding.recycler.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (empty) binding.chooseFile.requestFocusFromTouch();
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        if (adapter.getItemCount() == 0) dismiss();
-        else setWidth(0.4f);
+        setWidth(0.4f);
+        OneShotPreDrawListener.add(binding.getRoot(), this::focusFirstBackup);
+    }
+
+    private void focusFirstBackup() {
+        var holder = binding.recycler.findViewHolderForAdapterPosition(0);
+        if (holder == null) {
+            binding.chooseFile.requestFocusFromTouch();
+        } else {
+            View item = holder.itemView.findViewById(R.id.text);
+            item.setNextFocusUpId(R.id.chooseFile);
+            item.requestFocusFromTouch();
+        }
     }
 }

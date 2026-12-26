@@ -1,4 +1,4 @@
-package com.fongmi.android.tv.player.subtitle;
+package com.fongmi.android.tv.utils;
 
 import static com.github.catvod.utils.Path.deleteIfExists;
 
@@ -17,11 +17,11 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-public final class SubtitleExport {
+public final class FileExport {
 
     public static void copy(ContentResolver resolver, File source, Uri destination) throws IOException {
         try (OutputStream output = resolver.openOutputStream(destination, "wt")) {
-            if (output == null) throw new IOException("Missing subtitle export destination");
+            if (output == null) throw new IOException("Missing export destination");
             Files.copy(source.toPath(), output);
         }
     }
@@ -63,7 +63,7 @@ public final class SubtitleExport {
     private static void publishDownload(ContentResolver resolver, Uri uri) throws IOException {
         ContentValues values = new ContentValues();
         values.put(MediaStore.Downloads.IS_PENDING, 0);
-        if (resolver.update(uri, values, null, null) != 1) throw new IOException("Could not publish the downloaded subtitle");
+        if (resolver.update(uri, values, null, null) != 1) throw new IOException("Could not publish the download");
     }
 
     private static void deleteDownload(ContentResolver resolver, Uri uri, Exception failure) {
@@ -74,7 +74,7 @@ public final class SubtitleExport {
         }
     }
 
-    static Path toDirectory(Path source, Path directory, String filename) throws IOException {
+    public static Path toDirectory(Path source, Path directory, String filename) throws IOException {
         Files.createDirectories(directory);
         Path target = reserveFile(directory, filename);
         try (OutputStream output = Files.newOutputStream(target)) {
@@ -103,6 +103,6 @@ public final class SubtitleExport {
         }
     }
 
-    private SubtitleExport() {
+    private FileExport() {
     }
 }

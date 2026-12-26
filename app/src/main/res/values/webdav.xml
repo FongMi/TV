@@ -1,0 +1,48 @@
+<resources>
+
+    <string name="setting_webdav">WebDAV Sync</string>
+    <string name="webdav_options">WebDAV sync settings</string>
+    <string name="webdav_connection">Connection settings</string>
+    <string name="webdav_upload">Upload backup</string>
+    <string name="webdav_upload_item_error">%1$s: %2$s</string>
+    <string name="webdav_upload_error_detail">%1$s %2$s</string>
+    <string name="webdav_upload_prepare_failed">Could not prepare the local backup.</string>
+    <string name="webdav_upload_paths_failed">Could not read the local configuration path mappings.</string>
+    <string name="webdav_upload_read_failed">Could not read the remote backup.</string>
+    <string name="webdav_upload_merge_failed">Could not merge the local and remote backup data.</string>
+    <string name="webdav_upload_write_failed">Could not write the remote backup.</string>
+    <string name="webdav_remote_field_invalid">The remote backup has missing or invalid data for %1$s.</string>
+    <string name="webdav_remote_deletions">deleted records</string>
+    <string name="webdav_remote_compression_invalid">The remote backup has an invalid or incomplete compressed file.</string>
+    <string name="webdav_remote_json_invalid">Could not parse the JSON in the remote backup.</string>
+    <string name="webdav_remote_data_invalid">The remote backup contains invalid data.</string>
+    <string name="webdav_restore">Download and restore</string>
+    <string name="webdav_restore_confirm">Overwrite the selected data?</string>
+    <string name="webdav_delete_partial">Deleted: %1$s\n%2$s</string>
+    <string name="webdav_no_backup">No backup for the selected items</string>
+    <string name="webdav_url">Directory URL</string>
+    <string name="webdav_auth_failed">Authentication failed</string>
+    <string name="webdav_username">Username</string>
+    <string name="webdav_password">Password</string>
+    <string name="webdav_sync_now">Sync now</string>
+    <string name="webdav_invalid_url">Enter an HTTP or HTTPS URL</string>
+    <string name="webdav_invalid_username">Enter a username without a colon, or leave both credentials empty.</string>
+    <string name="webdav_sync_progress">Syncing…</string>
+    <string name="webdav_check_progress">Connecting…</string>
+    <string name="webdav_sync_changed">WebDAV settings changed. Start the sync again.</string>
+    <string name="webdav_sync_busy">A WebDAV sync is already running.</string>
+    <string name="webdav_sync_conflict">Another device updated the sync file. Sync again.</string>
+    <string name="webdav_sync_etag">The server did not provide the ETag required for safe synchronization.</string>
+    <string name="webdav_sync_http">WebDAV request failed (HTTP %1$d).</string>
+    <string name="webdav_sync_invalid_data">The WebDAV sync file is invalid.</string>
+    <string name="webdav_missing_config">Cannot back up the local configuration file: %1$s</string>
+    <string name="webdav_sync_too_large">WebDAV sync file is too large</string>
+    <string name="webdav_sync_failed">Sync failed. Check the WebDAV connection and local network permissions.</string>
+
+    <string name="webdav_auto_upload">Auto upload</string>
+    <string name="webdav_auto_download">Auto download</string>
+
+    <string name="webdav_last_sync">Last sync %1$s</string>
+    <string name="webdav_last_sync_failed">Sync failed</string>
+
+</resources>

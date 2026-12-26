@@ -39,6 +39,7 @@ import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityHomeBinding;
 import com.fongmi.android.tv.db.BackupManager;
+import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.event.CastEvent;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
@@ -211,12 +212,14 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void checkPermission() {
-        PermissionUtil.requestLocalNetwork(this, this::onNetworkPermissionResult);
+        boolean requestingNetwork = !PermissionUtil.hasLocalNetwork(this);
+        PermissionUtil.requestLocalNetwork(this, granted -> onNetworkPermissionResult(granted, requestingNetwork));
     }
 
-    private void onNetworkPermissionResult(boolean allGranted) {
+    private void onNetworkPermissionResult(boolean allGranted, boolean requestingNetwork) {
         PermissionUtil.requestNotify(this);
         if (allGranted) DLNARendererService.start(this);
+        if (allGranted && requestingNetwork) WebDavSync.onForeground();
         initConfig();
         setTitle();
         setLogo();
@@ -475,7 +478,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public void onItemDelete(History item) {
-        mHistoryAdapter.remove(item.delete());
+        mHistoryAdapter.remove(item.remove());
         if (mHistoryAdapter.size() > 0) return;
         mAdapter.removeItems(getHistoryIndex(), 1);
         mPresenter.setDelete(false);
@@ -539,7 +542,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onDestroy() {
         if (--instanceCount == 0 && !isChangingConfigurations()) {
-            BackupManager.backup();
+            BackupManager.backupAutomatically();
             releaseResources();
         }
         super.onDestroy();

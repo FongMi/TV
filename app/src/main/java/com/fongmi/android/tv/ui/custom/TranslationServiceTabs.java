@@ -6,8 +6,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
-import androidx.annotation.StringRes;
-import androidx.appcompat.content.res.AppCompatResources;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.PagerAdapter;
@@ -37,22 +35,9 @@ public final class TranslationServiceTabs {
 
     private void bindTabs() {
         TabLayout tabs = binding.serviceTabs;
-        addTab(tabs, R.id.subtitleServices, R.string.translation_subtitle_tab);
-        addTab(tabs, R.id.audioServices, R.string.translation_audio_tab);
-        tabs.addOnTabSelectedListener(new TabLayout.ViewPagerOnTabSelectedListener(binding.pager));
-        binding.pager.addOnPageChangeListener(new TabLayout.TabLayoutOnPageChangeListener(tabs) {
-            @Override
-            public void onPageSelected(int position) {
-                super.onPageSelected(position);
-                selectPage(position);
-            }
-        });
-    }
-
-    private void addTab(TabLayout tabs, @IdRes int id, @StringRes int text) {
-        tabs.addTab(tabs.newTab().setId(id).setText(text));
-        View tab = tabs.findViewById(id);
-        tab.setForeground(AppCompatResources.getDrawable(tab.getContext(), R.drawable.ripple_translation_service_tab));
+        SettingsTabs.add(tabs, R.id.subtitleServices, R.string.translation_subtitle_tab);
+        SettingsTabs.add(tabs, R.id.audioServices, R.string.translation_audio_tab);
+        SettingsTabs.bind(tabs, binding.pager, this::selectPage);
     }
 
     private RecyclerView newList(@IdRes int id, TranslationServiceAdapter<?> adapter) {
@@ -71,17 +56,8 @@ public final class TranslationServiceTabs {
         return binding.pager.getCurrentItem() == 1;
     }
 
-    public void disableTabFocus() {
-        binding.serviceTabs.findViewById(R.id.subtitleServices).setFocusable(false);
-        binding.serviceTabs.findViewById(R.id.audioServices).setFocusable(false);
-    }
-
     public void show(boolean audioTab) {
-        show(audioTab, false);
-    }
-
-    public void show(boolean audioTab, boolean smoothScroll) {
-        binding.pager.setCurrentItem(audioTab ? 1 : 0, smoothScroll);
+        binding.pager.setCurrentItem(audioTab ? 1 : 0, false);
         selectPage(binding.pager.getCurrentItem());
     }
 
@@ -98,9 +74,7 @@ public final class TranslationServiceTabs {
     }
 
     public void release() {
-        binding.pager.clearOnPageChangeListeners();
-        binding.serviceTabs.clearOnTabSelectedListeners();
-        binding.pager.setAdapter(null);
+        SettingsTabs.release(binding.serviceTabs, binding.pager);
         for (RecyclerView list : lists) list.setAdapter(null);
     }
 

@@ -251,6 +251,8 @@
 
         <activity android:name=".ui.activity.TranslationServicesActivity" />
 
+        <activity android:name=".ui.activity.BackupActivity" android:exported="false" />
+
         <activity android:name=".ui.activity.SubtitleServicesActivity" />
 
         <activity

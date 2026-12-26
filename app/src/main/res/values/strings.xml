@@ -618,7 +618,6 @@
 
     <string name="phone_input">Remote input</string>
     <string name="log_action">Logs</string>
-    <string name="device_open_web">Controls</string>
     <string name="device_view_logs">Logs</string>
     <string name="device_rename">Name device</string>
     <string name="device_identity_invalid">This device has no valid identifier</string>
@@ -628,13 +627,10 @@
     <string name="device_empty">No devices found. Use the same network.</string>
     <string name="device_network_denied">Local network permission is required to discover or connect to devices. Grant it in app settings, then refresh.</string>
     <string name="device_cast_pending">Sending cast to %1$s…</string>
-    <string name="device_sync_pending">Sending sync to %1$s…</string>
     <string name="device_connect">Device connection</string>
     <string name="device_searching">Searching for devices…</string>
     <string name="device_dlna_searching">Searching for cast devices. You can refresh to search again.</string>
     <string name="device_cast_title">Cast to a device</string>
-    <string name="device_sync_history_title">Sync history</string>
-    <string name="device_sync_keep_title">Sync favorites</string>
     <string name="error_mpv_runtime">MPV is unavailable. Using ExoPlayer: %1$s</string>
     <string name="transfer_paused">Paused</string>
     <string name="transfer_resume">Continue</string>

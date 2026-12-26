@@ -16,7 +16,7 @@
             android:id="@+id/image"
             android:layout_width="90dp"
             android:layout_height="120dp"
-            android:background="@color/black_10"
+            android:background="?attr/colorSurfaceContainerHigh"
             app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
 
         <include

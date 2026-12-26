@@ -1,0 +1,16 @@
+<resources>
+
+    <string name="setting_backup_sync">備份同步</string>
+    <string name="backup_menu_sync">同步</string>
+    <string name="backup_auto">自動備份</string>
+    <string name="backup_menu_pairing">在手機的「裝置同步」掃描此 QR 碼。</string>
+    <string name="backup_menu_confirm_restore">要還原 %1$s 嗎？這會覆蓋本機資料。</string>
+
+    <string name="backup_export">匯出</string>
+    <string name="restore_choose_file">選擇檔案</string>
+    <string name="backup_manual">手動備份</string>
+    <string name="backup_include_config_folder">包含本地配置</string>
+    <string name="backup_export_empty">請先建立手動備份</string>
+    <string name="backup_export_downloads">已匯出至下載資料夾</string>
+
+</resources>

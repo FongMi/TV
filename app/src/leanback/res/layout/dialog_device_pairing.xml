@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:paddingHorizontal="@dimen/playback_dialog_inset"
+    android:paddingTop="@dimen/service_dialog_title_spacing"
+    android:paddingBottom="@dimen/playback_dialog_inset">
+
+    <include
+        android:id="@+id/qr"
+        layout="@layout/dialog_phone_connect" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@android:id/button1"
+        style="@style/DialogButton"
+        android:layout_width="match_parent"
+        android:layout_marginTop="@dimen/dialog_action_spacing"
+        android:layout_weight="0"
+        android:text="@string/dialog_positive" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

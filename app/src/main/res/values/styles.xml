@@ -12,6 +12,17 @@
         <item name="colorSurface">?attr/colorSurfaceContainerHigh</item>
     </style>
 
+    <style name="DialogTitle">
+        <item name="android:textAppearance">?attr/textAppearanceTitleLarge</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="DialogTitleWithIcon" parent="DialogTitle">
+        <item name="android:textAppearance">?attr/textAppearanceHeadlineSmall</item>
+    </style>
+
+    <style name="PlaybackFilterChip" parent="Widget.Material3.Chip.Filter" />
+
     <style name="TranslationServiceTabs" parent="Widget.Material3.TabLayout.OnSurface">
         <item name="android:layout_height">wrap_content</item>
     </style>

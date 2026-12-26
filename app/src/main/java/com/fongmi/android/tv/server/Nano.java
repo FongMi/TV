@@ -4,6 +4,7 @@ import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.bean.Device;
 import com.fongmi.android.tv.server.impl.Process;
 import com.fongmi.android.tv.server.process.Action;
+import com.fongmi.android.tv.server.process.BackupTransfer;
 import com.fongmi.android.tv.server.process.Cache;
 import com.fongmi.android.tv.server.process.Fetch;
 import com.fongmi.android.tv.server.process.Image;
@@ -19,6 +20,7 @@ import com.fongmi.android.tv.server.process.SpiderTest;
 import com.fongmi.android.tv.server.process.Upload;
 import com.github.catvod.utils.Asset;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -36,6 +38,7 @@ public class Nano extends NanoHTTPD {
     private final SpiderTest spiderTest = new SpiderTest();
     private final Fetch fetch = new Fetch();
     private final Ocr ocr = new Ocr();
+    private final BackupTransfer backupTransfer = new BackupTransfer();
 
     public Nano(int port) {
         this(port, null);
@@ -127,6 +130,7 @@ public class Nano extends NanoHTTPD {
     public Response serve(IHTTPSession session) {
         String url = session.getUri().trim();
         if (Ocr.isRequest(url)) return ocr.serve(session, url);
+        if (BackupTransfer.isRequest(url)) return backupTransfer.serve(session, url);
         Map<String, String> files = new HashMap<>();
         if (session.getMethod() == Method.POST) parse(session, files);
         if (url.startsWith("/tvbus")) return ok(LiveConfig.getResp());
@@ -147,11 +151,15 @@ public class Nano extends NanoHTTPD {
 
     private void parse(IHTTPSession session, Map<String, String> files) {
         try {
-            String ct = session.getHeaders().get("content-type");
-            if (ct != null) session.getHeaders().put("content-type", ct.replace("multipart/form-data", "multipart/form-data; charset=utf-8"));
-            session.parseBody(files);
+            parseBody(session, files);
         } catch (Exception ignored) {
         }
+    }
+
+    public static void parseBody(IHTTPSession session, Map<String, String> files) throws IOException, ResponseException {
+        String ct = session.getHeaders().get("content-type");
+        if (ct != null) session.getHeaders().put("content-type", ct.replace("multipart/form-data", "multipart/form-data; charset=utf-8"));
+        session.parseBody(files);
     }
 
     private Response getAssets(String path) {

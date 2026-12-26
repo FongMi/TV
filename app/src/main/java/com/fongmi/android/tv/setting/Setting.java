@@ -98,7 +98,7 @@ public class Setting {
     }
 
     public static int getSyncMode() {
-        return Math.clamp(Prefers.getInt("sync_mode"), MIN_SYNC_MODE, MAX_SYNC_MODE);
+        return Math.clamp(Prefers.getInt("sync_mode", 1), MIN_SYNC_MODE, MAX_SYNC_MODE);
     }
 
     public static void putSyncMode(int mode) {

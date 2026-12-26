@@ -14,13 +14,14 @@ import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.db.AppDatabase;
+import com.fongmi.android.tv.db.BackupSync;
+import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.impl.Diffable;
+import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.setting.SpeedSetting;
 import com.github.catvod.utils.Task;
 import com.google.gson.annotations.SerializedName;
-import com.google.gson.reflect.TypeToken;
 
-import java.lang.reflect.Type;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
@@ -81,12 +82,6 @@ public class History implements Diffable<History> {
         return App.gson().fromJson(str, History.class);
     }
 
-    public static List<History> arrayFrom(String str) {
-        Type listType = TypeToken.getParameterized(List.class, History.class).getType();
-        List<History> items = App.gson().fromJson(str, listType);
-        return items == null ? Collections.emptyList() : items;
-    }
-
     public static List<History> get() {
         return get(VodConfig.getCid());
     }
@@ -112,21 +107,15 @@ public class History implements Diffable<History> {
     }
 
     public static void clear(int cid) {
-        Task.executeSerial(() -> delete(cid));
-    }
-
-    public static void sync(List<History> targets) {
-        targets.forEach(History::sync);
-    }
-
-    private void sync() {
-        List<History> items = findByName(getVodName());
-        if (items.isEmpty()) {
-            cid(VodConfig.getCid()).save();
-        } else {
-            long latestTime = items.stream().mapToLong(History::getCreateTime).max().orElse(0L);
-            if (getCreateTime() > latestTime) cid(VodConfig.getCid()).mergeFrom(items, true).save();
-        }
+        Task.executeSerial(() -> {
+            AppDatabase db = AppDatabase.get();
+            boolean removed = db.runInTransaction(() -> {
+                boolean recorded = RecordDeletion.rememberHistory(db, cid, db.getHistoryDao().find(cid));
+                db.getHistoryDao().delete(cid);
+                return recorded;
+            });
+            if (removed) WebDavSync.onLocalChange(BackupSync.HISTORY);
+        });
     }
 
     @NonNull
@@ -304,8 +293,8 @@ public class History implements Diffable<History> {
         return isRevPlay() ? R.string.play_backward_hint : R.string.play_forward_hint;
     }
 
-    private boolean shouldMerge(History item, boolean force) {
-        if (!force && getKey().equals(item.getKey())) return false;
+    private boolean shouldMerge(History item) {
+        if (getKey().equals(item.getKey())) return false;
         if (getDuration() <= 0 || item.getDuration() <= 0) return false;
         return Math.abs(getDuration() - item.getDuration()) <= TimeUnit.MINUTES.toMillis(10);
     }
@@ -344,35 +333,66 @@ public class History implements Diffable<History> {
         return item;
     }
 
-    public History merge() {
-        return merge(false);
-    }
-
-    private History merge(boolean force) {
-        return mergeFrom(findByName(getVodName()), force);
-    }
-
-    private History mergeFrom(List<History> items, boolean force) {
-        List<History> matches = items.stream().filter(item -> item.shouldMerge(this, force)).toList();
-        if (matches.isEmpty()) return this;
+    private void merge(AppDatabase db) {
+        List<History> items = db.getHistoryDao().findByName(cid, getVodName());
+        List<History> matches = items.stream().filter(item -> item.shouldMerge(this)).toList();
+        if (matches.isEmpty()) return;
         if (getEnding() == C.TIME_UNSET) setEnding(matches.get(0).getEnding());
         if (getOpening() == C.TIME_UNSET) setOpening(matches.get(0).getOpening());
+        RecordDeletion.rememberHistory(db, cid, matches);
         matches.forEach(History::delete);
-        return this;
     }
 
     public void replace(String key) {
-        delete();
+        if (getKey().equals(key)) return;
+        if (Setting.isIncognito()) {
+            delete();
+        } else {
+            AppDatabase db = AppDatabase.get();
+            if (db.runInTransaction(() -> replace(db, key))) WebDavSync.onLocalChange(BackupSync.HISTORY);
+        }
         setKey(key);
     }
 
-    public History save(int cid) {
-        return cid(cid).merge(true).save();
+    private boolean replace(AppDatabase db, String newKey) {
+        History current = db.getHistoryDao().find(cid, key);
+        if (current == null || createTime > current.getCreateTime()) current = this;
+        boolean recorded = RecordDeletion.rememberHistory(db, cid, List.of(current));
+        delete();
+        RecordDeletion deletion = RecordDeletion.find(db, BackupSync.HISTORY, cid, newKey);
+        if (deletion != null) createTime = Math.max(createTime, deletion.getTime() + 1);
+        return recorded;
     }
 
     public History save() {
+        return save(false);
+    }
+
+    public History save(boolean merge) {
         saveTime = System.currentTimeMillis();
-        AppDatabase.get().getHistoryDao().insertOrUpdate(this);
+        AppDatabase db = AppDatabase.get();
+        boolean saved = db.runInTransaction(() -> {
+            RecordDeletion deletion = RecordDeletion.find(db, BackupSync.HISTORY, cid, key);
+            if (deletion != null && deletion.getTime() >= createTime) return false;
+            if (deletion != null) db.getRecordDeletionDao().delete(deletion);
+            if (merge) merge(db);
+            db.getHistoryDao().insertOrUpdate(this);
+            return true;
+        });
+        if (saved) WebDavSync.onLocalChange(BackupSync.HISTORY);
+        return this;
+    }
+
+    public History remove() {
+        AppDatabase db = AppDatabase.get();
+        boolean removed = db.runInTransaction(() -> {
+            History current = db.getHistoryDao().find(cid, key);
+            if (current == null) return false;
+            boolean recorded = RecordDeletion.rememberHistory(db, cid, List.of(current));
+            delete();
+            return recorded;
+        });
+        if (removed) WebDavSync.onLocalChange(BackupSync.HISTORY);
         return this;
     }
 
