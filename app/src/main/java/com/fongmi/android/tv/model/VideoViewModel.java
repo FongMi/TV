@@ -6,6 +6,7 @@ import androidx.lifecycle.MutableLiveData;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.bean.Result;
+import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.playback.PlaybackResult;
 import com.fongmi.android.tv.playback.vod.VodDataSource;
 import com.fongmi.android.tv.playback.vod.VodDetailResult;
@@ -14,6 +15,8 @@ import com.fongmi.android.tv.playback.vod.VodPlaybackController;
 import com.fongmi.android.tv.playback.vod.VodPlaybackHost;
 import com.fongmi.android.tv.playback.vod.VodPlaybackState;
 import com.fongmi.android.tv.utils.Notify;
+
+import java.util.List;
 
 public class VideoViewModel extends SiteViewModel implements VodDataSource {
 
@@ -113,6 +116,11 @@ public class VideoViewModel extends SiteViewModel implements VodDataSource {
         error.printStackTrace();
         String message = Notify.getError(error);
         return message != null ? Result.error(message) : Result.empty();
+    }
+
+    @Override
+    public void searchContent(List<Site> sites, String keyword, boolean quick, Runnable onComplete) {
+        super.searchContent(sites, keyword, quick, onComplete);
     }
 
     @Override

@@ -81,12 +81,17 @@ public class VodPlaybackState {
         sources.addAll(items);
     }
 
-    Vod removeFirstSource() {
-        return sources.remove(0);
+    @Nullable
+    Vod removeFirstPlayableSource() {
+        for (int i = 0; i < sources.size(); i++) {
+            if (!sources.get(i).isFolder()) return sources.remove(i);
+        }
+        return null;
     }
 
-    boolean hasSources() {
-        return !sources.isEmpty();
+    boolean hasPlayableSources() {
+        for (Vod item : sources) if (!item.isFolder()) return true;
+        return false;
     }
 
     List<Flag> getFlags() {

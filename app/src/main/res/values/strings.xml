@@ -420,6 +420,7 @@
     <string name="error_episode_missing">Cannot restore the saved episode. Select another episode.</string>
     <string name="error_episode_not_found">Cannot find the requested episode. Select another episode.</string>
     <string name="error_play_flag">No flag data</string>
+    <string name="error_source_not_found">No playable sources found</string>
     <string name="error_youtube_verification">YouTube requires verification to continue playback</string>
     <string name="error_youtube_pending">YouTube playback verification is still pending</string>
     <string name="error_youtube_quality">%1$s. Select %2$s to resume playback.</string>

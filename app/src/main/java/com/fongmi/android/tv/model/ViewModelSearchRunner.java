@@ -29,9 +29,20 @@ final class ViewModelSearchRunner {
     }
 
     void start(List<Site> sites, Function<Site, Callable<Result>> taskFactory, Consumer<Result> onResult) {
+        start(sites, taskFactory, onResult, null);
+    }
+
+    void start(List<Site> sites, Function<Site, Callable<Result>> taskFactory, Consumer<Result> onResult, Runnable onComplete) {
         int current = nextEpoch();
         cancelFutures();
-        sites.forEach(site -> execute(taskFactory.apply(site), current, onResult));
+        if (sites.isEmpty()) {
+            if (onComplete != null) callbackExecutor.execute(() -> {
+                if (epoch.get() == current) onComplete.run();
+            });
+            return;
+        }
+        AtomicInteger remaining = new AtomicInteger(sites.size());
+        sites.forEach(site -> execute(taskFactory.apply(site), current, remaining, onResult, onComplete));
     }
 
     void stop() {
@@ -48,13 +59,21 @@ final class ViewModelSearchRunner {
         futures.clear();
     }
 
-    private void execute(Callable<Result> callable, int current, Consumer<Result> onResult) {
+    private void execute(Callable<Result> callable, int current, AtomicInteger remaining, Consumer<Result> onResult, Runnable onComplete) {
         ListenableFuture<Result> future = Task.submitLarge(callable, Constant.TIMEOUT_SEARCH);
         futures.add(future);
         Futures.addCallback(future, Task.callback(
                 result -> {
-                    if (epoch.get() == current) onResult.accept(result);
-                }
+                    if (epoch.get() != current) return;
+                    onResult.accept(result);
+                    finish(current, remaining, onComplete);
+                },
+                error -> finish(current, remaining, onComplete)
         ), callbackExecutor);
+    }
+
+    private void finish(int current, AtomicInteger remaining, Runnable onComplete) {
+        if (epoch.get() != current) return;
+        if (remaining.decrementAndGet() == 0 && onComplete != null) onComplete.run();
     }
 }

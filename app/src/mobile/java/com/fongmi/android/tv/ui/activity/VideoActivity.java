@@ -976,6 +976,10 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public void onItemClick(Vod item) {
+        if (item.isFolder()) {
+            FolderActivity.start(this, item.getSiteKey().isEmpty() ? getKey() : item.getSiteKey(), Result.folder(item));
+            return;
+        }
         mVod.selectSource(item);
     }
 

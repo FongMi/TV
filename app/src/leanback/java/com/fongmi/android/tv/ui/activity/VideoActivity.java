@@ -1901,6 +1901,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onItemClick(Vod item) {
+        if (item.isFolder()) {
+            VodActivity.start(this, item.getSiteKey().isEmpty() ? getKey() : item.getSiteKey(), Result.folder(item));
+            return;
+        }
         mVod.selectSource(item);
     }
 

@@ -416,6 +416,7 @@
     <string name="error_episode_missing">無法恢復上次的播放項目，請重新選集</string>
     <string name="error_episode_not_found">找不到指定的播放項目，請重新選集</string>
     <string name="error_play_flag">暫無線路資料</string>
+    <string name="error_source_not_found">找不到可用的播放來源</string>
     <string name="error_youtube_verification">YouTube 要求驗證才能繼續播放</string>
     <string name="error_youtube_pending">YouTube 尚未完成播放驗證</string>
     <string name="error_youtube_quality">%1$s，可切換至 %2$s 繼續播放</string>

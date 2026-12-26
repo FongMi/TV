@@ -1,10 +1,12 @@
 package com.fongmi.android.tv.playback.vod;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Vod;
+import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -15,12 +17,21 @@ class VodFallbackPolicy {
     private final VodPlaybackState state;
     private final VodPlaybackHost host;
     private final VodDataSource dataSource;
+    private int searchSession;
+    private boolean searching;
+    private boolean searchFound;
 
     VodFallbackPolicy(VodPlaybackController controller, VodPlaybackState state, VodPlaybackHost host, VodDataSource dataSource) {
         this.controller = controller;
         this.state = state;
         this.host = host;
         this.dataSource = dataSource;
+    }
+
+    void reset() {
+        searchSession++;
+        searching = false;
+        searchFound = false;
     }
 
     void playbackError() {
@@ -43,18 +54,28 @@ class VodFallbackPolicy {
         state.setSearchKeyword(keyword);
         state.setAutoFallback(autoFallback);
         state.setSelectFirstSource(autoFallback);
+        int session = ++searchSession;
+        searching = true;
+        searchFound = false;
         host.onSearchStarted(keyword);
-        dataSource.searchContent(getSearchableSites(), keyword, true);
+        dataSource.searchContent(getSearchableSites(), keyword, true, () -> onSearchFinished(session));
     }
 
     void onSearchResult(Result result) {
         List<Vod> items = new ArrayList<>(result.getList());
         items.removeIf(this::mismatch);
+        if (!items.isEmpty()) searchFound = true;
         state.setSources(items);
-        if (state.isSelectFirstSource() && state.hasSources()) nextSource();
+        if (state.isSelectFirstSource() && state.hasPlayableSources()) nextSource();
         else host.renderSources(state.getSources());
         if (items.isEmpty()) return;
         host.onSearchResult();
+    }
+
+    private void onSearchFinished(int session) {
+        if (session != searchSession || !searching || host.isHostFinishing()) return;
+        searching = false;
+        if (!searchFound) host.showDetailMessage(ResUtil.getString(R.string.error_source_not_found));
     }
 
     private void fallbackToNextLineOrSource() {
@@ -75,13 +96,13 @@ class VodFallbackPolicy {
     }
 
     private void fallbackToNextSource(boolean force) {
-        if (!state.hasSources()) search(host.getVodName(), true);
+        if (!state.hasPlayableSources()) search(host.getVodName(), true);
         else if (state.isAutoFallback() || force) nextSource();
     }
 
     private void nextSource() {
-        if (!state.hasSources()) return;
-        Vod item = state.removeFirstSource();
+        Vod item = state.removeFirstPlayableSource();
+        if (item == null) return;
         host.renderSources(state.getSources());
         host.showSwitchSource(item);
         state.addFailedId(host.getVodId());

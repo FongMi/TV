@@ -63,6 +63,7 @@ public class VodPlaybackController {
         verificationRetry.reset();
         dataSource.cancelContent();
         preloader.clear();
+        fallbackPolicy.reset();
         state.reset();
         clearSkipState();
     }
@@ -103,7 +104,11 @@ public class VodPlaybackController {
         if (detail == null || !detail.matches(host.getVodKey(), host.getVodId())) return;
         Result result = detail.result();
         if (result.getList().isEmpty()) detailEmpty(result.hasMsg());
-        else detailLoaded(result.getVod());
+        else {
+            Vod item = result.getVod();
+            if (item.isFolder() || item.getFlags().isEmpty()) detailEmpty(false);
+            else detailLoaded(item);
+        }
         host.showDetailMessage(result.getMsg());
     }
 

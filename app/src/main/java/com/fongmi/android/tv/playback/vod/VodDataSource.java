@@ -21,5 +21,5 @@ public interface VodDataSource {
 
     void cancelPreloadContent();
 
-    void searchContent(List<Site> sites, String keyword, boolean quick);
+    void searchContent(List<Site> sites, String keyword, boolean quick, Runnable onComplete);
 }
