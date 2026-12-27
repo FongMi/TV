@@ -26,7 +26,7 @@ import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.FileUtil;
 
-public final class DanmakuDialog extends BaseBottomSheetDialog implements DanmakuAdapter.OnClickListener {
+public final class DanmakuDialog extends BaseListSheetDialog implements DanmakuAdapter.OnClickListener {
 
     private DialogDanmakuBinding binding;
     private PlayerManager player;
@@ -63,7 +63,6 @@ public final class DanmakuDialog extends BaseBottomSheetDialog implements Danmak
     @Override
     protected void initView() {
         binding.recycler.setItemAnimator(null);
-        binding.recycler.setHasFixedSize(true);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
         PlaybackDialog.observe(this, this::bindPlayer);
     }

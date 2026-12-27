@@ -15,7 +15,6 @@ import com.fongmi.android.tv.impl.LiveListener;
 import com.fongmi.android.tv.ui.adapter.LiveAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.Notify;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
@@ -60,8 +59,6 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
         adapter.setAction(!isFull());
         binding.recycler.setAdapter(adapter);
         binding.recycler.setItemAnimator(null);
-        binding.recycler.setHasFixedSize(true);
-        if (isFull()) binding.recycler.setMaxHeight(ResUtil.dp2px(264));
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 8));
         binding.recycler.post(() -> binding.recycler.scrollToPosition(LiveConfig.getHomeIndex()));
     }

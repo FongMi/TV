@@ -1,0 +1,24 @@
+<resources>
+
+    <dimen name="fullscreen_control_icon_size">20dp</dimen>
+    <dimen name="fullscreen_control_icon_min_width">48dp</dimen>
+    <dimen name="fullscreen_reorder_size">24dp</dimen>
+
+    <string name="control_shortcuts">Controls</string>
+    <string name="control_customize">Edit</string>
+    <string name="control_restore">Reset</string>
+    <string name="control_mode_shortcuts">Use icons</string>
+    <string name="control_action_value_hint" translatable="false">%1$s · %2$s</string>
+    <string name="control_action_on_hint">%1$s on</string>
+    <string name="control_action_off_hint">%1$s off</string>
+    <string name="control_move_up">Move up</string>
+    <string name="control_move_down">Move down</string>
+    <string name="control_reorder">Reorder %1$s</string>
+    <string name="control_reordering">Reordering</string>
+    <string name="control_scale">Aspect ratio</string>
+    <string name="control_live_source">Source</string>
+    <string name="control_live_line">Line</string>
+
+    <string name="detail_episode">Episode</string>
+
+</resources>

@@ -1,0 +1,7 @@
+<resources>
+
+    <item name="edit_controls" type="id" />
+    <item name="episodes" type="id" />
+    <item name="playPause" type="id" />
+
+</resources>

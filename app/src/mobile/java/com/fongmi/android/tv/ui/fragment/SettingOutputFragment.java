@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.ui.fragment;
 
 import android.content.DialogInterface;
-import android.os.Build;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -51,20 +50,20 @@ public class SettingOutputFragment extends BaseFragment {
         mBinding.tunnel.setOnClickListener(this::setTunnel);
         mBinding.motion.setOnClickListener(this::showMotion);
         mBinding.mpvGpuNext.setOnClickListener(this::setMpvGpuNext);
-        mBinding.mpvVulkan.setOnClickListener(this::setMpvVulkan);
+        mBinding.mpvVulkan.setOnClickListener(this::setVulkan);
         mBinding.aac.setOnClickListener(this::setAAC);
     }
 
     private void setVisible() {
         boolean exo = PlayerSetting.isExo();
-        boolean vulkan = !exo && MpvUtil.isVulkanSupported();
-        boolean motionSupported = exo ? Build.VERSION.SDK_INT >= Build.VERSION_CODES.O : vulkan;
+        boolean vulkan = MpvUtil.isVulkanSupported();
+        boolean motionSupported = vulkan && OutputSetting.isMpvVulkan();
         boolean showMpvOptions = !exo && !MpvUtil.isMotionEnabled();
         mBinding.mpvDirectVideoOutput.setVisibility(showMpvOptions ? View.VISIBLE : View.GONE);
         mBinding.tunnel.setVisibility(exo ? View.VISIBLE : View.GONE);
         mBinding.motion.setVisibility(motionSupported ? View.VISIBLE : View.GONE);
         mBinding.mpvGpuNext.setVisibility(showMpvOptions ? View.VISIBLE : View.GONE);
-        mBinding.mpvVulkan.setVisibility(showMpvOptions && vulkan ? View.VISIBLE : View.GONE);
+        mBinding.mpvVulkan.setVisibility(vulkan ? View.VISIBLE : View.GONE);
     }
 
     private void refresh() {
@@ -141,9 +140,11 @@ public class SettingOutputFragment extends BaseFragment {
         mBinding.mpvGpuNextText.setText(Setting.getSwitch(OutputSetting.isMpvGpuNext()));
     }
 
-    private void setMpvVulkan(View view) {
+    private void setVulkan(View view) {
         OutputSetting.putMpvVulkan(!OutputSetting.isMpvVulkan());
         mBinding.mpvVulkanText.setText(Setting.getSwitch(OutputSetting.isMpvVulkan()));
+        updateMotion();
+        setVisible();
     }
 
     private void setAAC(View view) {

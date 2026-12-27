@@ -3,7 +3,10 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:fillViewport="true"
-    android:padding="24dp">
+    android:paddingStart="24dp"
+    android:paddingTop="24dp"
+    android:paddingEnd="24dp"
+    android:paddingBottom="16dp">
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"
@@ -11,31 +14,49 @@
         android:orientation="vertical">
 
         <com.google.android.material.textview.MaterialTextView
+            android:tag="bottom_sheet_header"
             android:id="@+id/title"
+            style="@style/DialogTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:ellipsize="middle"
-            android:linksClickable="false"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="20sp" />
+            android:ellipsize="end"
+            android:textAppearance="?attr/textAppearanceTitleMedium"
+            android:textSize="18sp" />
 
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/header"
+        <com.fongmi.android.tv.ui.custom.TrackSummaryView
+            android:id="@+id/formats"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:textColor="?attr/colorOnSurface"
             android:textSize="14sp" />
 
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/url"
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:id="@+id/connection"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:autoLink="all"
-            android:linksClickable="false"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="14sp" />
+            android:orientation="vertical">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/header"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="13sp" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/url"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:breakStrategy="simple"
+                android:gravity="center_vertical"
+                android:minHeight="48dp"
+                android:textColor="?attr/colorPrimary"
+                android:textSize="13sp" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 </androidx.core.widget.NestedScrollView>

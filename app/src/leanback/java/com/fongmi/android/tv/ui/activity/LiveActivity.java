@@ -59,6 +59,7 @@ import com.fongmi.android.tv.ui.custom.CustomLiveListView;
 import com.fongmi.android.tv.ui.dialog.EpgDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.LiveDialog;
+import com.fongmi.android.tv.ui.dialog.LivePlaybackListDialog;
 import com.fongmi.android.tv.ui.dialog.PassDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
@@ -79,7 +80,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, LiveInput.Listener, CustomLiveListView.Callback, PassListener, ConfigListener, LiveListener, LivePlaybackHost {
+public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, LiveInput.Listener, CustomLiveListView.Callback, PassListener, ConfigListener, LiveListener, LivePlaybackHost, LivePlaybackListDialog.LineListener {
 
     private ActivityLiveBinding mBinding;
     private EpgDialog mEpgDialog;
@@ -209,7 +210,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void setVideoView() {
         setScale(LiveSetting.getScale());
-        setSeekNextFocusDown(R.id.config);
+        setSeekNextFocusDown(mBinding.control.action.shortcuts);
         setActionFocusBoundary(mBinding.control.action.getRoot());
         PlayerEngineDialog.setText(mBinding.control.action.player);
         mBinding.control.action.invert.setSelected(LiveSetting.isInvert());
@@ -356,12 +357,29 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void onHome() {
         if (LiveConfig.isOnly()) setLive(getHome());
+        else if (LivePlaybackListDialog.canShowSideSheet(this)) LivePlaybackListDialog.showSites(this);
         else LiveDialog.create().show(this);
         hideControl();
     }
 
     private void onLine() {
-        nextLine(false);
+        if (!LivePlaybackListDialog.canShowSideSheet(this)) {
+            nextLine(false);
+        } else if (mChannel != null && mChannel.getUrls().size() > 1) {
+            LivePlaybackListDialog.showLines(this, 0);
+            hideControl();
+        }
+    }
+
+    @Nullable
+    @Override
+    public Channel getLiveChannel() {
+        return mChannel;
+    }
+
+    @Override
+    public void selectLiveLine(Channel channel, int position) {
+        mLive.selectLine(channel, position);
     }
 
     private void onScale() {
@@ -387,7 +405,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
     }
 
     private void onConfig() {
-        HistoryDialog.create().live().readOnly().show(this);
+        if (LivePlaybackListDialog.canShowSideSheet(this)) LivePlaybackListDialog.showConfigs(this);
+        else HistoryDialog.create().live().readOnly().show(this);
         hideControl();
     }
 
@@ -552,6 +571,7 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void updatePlayControl(boolean isPlaying) {
         mBinding.control.action.playPause.setText(isPlaying ? R.string.pause : R.string.play);
+        mBinding.control.action.playPause.setControlIcon(isPlaying ? R.drawable.ic_control_pause : R.drawable.ic_control_play);
     }
 
     @Override
@@ -612,7 +632,9 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
         mInput.cancelSeek();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
         mBinding.widget.top.setVisibility(View.VISIBLE);
-        App.post(view::requestFocus, 25);
+        App.post(() -> {
+            if (!view.isShown() || !view.requestFocus()) mBinding.control.action.shortcuts.getFocusTarget(view).requestFocus();
+        }, 25);
         setR1Callback();
         hideInfo();
     }

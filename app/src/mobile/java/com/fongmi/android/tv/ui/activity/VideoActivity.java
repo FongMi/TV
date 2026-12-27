@@ -105,6 +105,7 @@ import com.fongmi.android.tv.ui.dialog.InfoDialog;
 import com.fongmi.android.tv.ui.dialog.ParseDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.ReceiveDialog;
+import com.fongmi.android.tv.ui.dialog.SkipAdjustDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Clock;
@@ -125,7 +126,7 @@ import org.greenrobot.eventbus.ThreadMode;
 import java.util.List;
 import java.util.Objects;
 
-public class VideoActivity extends PlaybackActivity implements Clock.Callback, TouchInput.Listener, ControlDialog.Listener, ParseDialog.Listener, VodPlaybackHost, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, CastDialog.Listener, InfoDialog.Listener {
+public class VideoActivity extends PlaybackActivity implements Clock.Callback, TouchInput.Listener, ParseDialog.Listener, VodPlaybackHost, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, CastDialog.Listener, InfoDialog.Listener {
 
     private ActivityVideoBinding mBinding;
     private VideoViewModel mViewModel;
@@ -287,7 +288,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     private void setScale(int scale) {
         mVod.setScale(scale);
         mBinding.player.setResizeMode(PlayerSetting.getScaleMode(scale));
-        mBinding.control.action.scale.setText(ResUtil.getStringArray(R.array.select_scale)[scale]);
     }
 
     @Override
@@ -393,7 +393,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.content.setOnClickListener(view -> onContent());
         mBinding.reverse.setOnClickListener(view -> onReverse());
         mBinding.director.setOnClickListener(view -> onDirector());
-        mBinding.name.setOnLongClickListener(view -> onChange());
         mBinding.content.setOnLongClickListener(view -> onCopy());
         mBinding.control.back.setOnClickListener(view -> onBack());
         mBinding.control.cast.setOnClickListener(view -> onCast());
@@ -403,7 +402,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.control.next.setOnClickListener(view -> checkNext());
         mBinding.control.prev.setOnClickListener(view -> checkPrev());
         mBinding.control.setting.setOnClickListener(view -> onSetting());
-        mBinding.control.heading.setOnLongClickListener(view -> onChange());
         mBinding.control.right.lock.setOnClickListener(view -> onLock());
         mBinding.control.right.rotate.setOnClickListener(view -> onRotate());
         mBinding.control.danmaku.setOnClickListener(view -> onDanmakuShow());
@@ -560,6 +558,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     private void setPlaybackMode() {
         if (isWebPlaybackActive()) return;
         PlaybackAction.setPlaybackMode(player(), mBinding.control.action.player);
+        ControlDialog.refresh(this);
     }
 
     private void setViewModel() {
@@ -698,6 +697,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     public void onPlaybackRequested() {
+        SkipAdjustDialog.cancel(this);
         showProgress();
     }
 
@@ -914,12 +914,14 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.control.action.opening.setText(openingText(history.getOpening()));
         mBinding.control.action.ending.setText(endingText(history.getEnding()));
         setScale(getScale());
+        ControlDialog.refresh(this);
     }
 
     @Override
     public void renderUseParse(boolean useParse) {
         setUseParse(useParse);
         mBinding.control.action.parse.setVisibility(isUseParse() ? View.VISIBLE : View.GONE);
+        ControlDialog.refresh(this);
     }
 
     @Override
@@ -1073,6 +1075,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.episode.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
         mBinding.more.setVisibility(items.size() < 10 ? View.GONE : View.VISIBLE);
         mEpisodeAdapter.addAll(items);
+        ControlDialog.refresh(this);
     }
 
     private void setQualityVisible(boolean visible) {
@@ -1107,9 +1110,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mVod.reverseEpisode(false);
     }
 
-    private boolean onChange() {
+    public void switchSource() {
         mVod.manualSwitchSource();
-        return true;
     }
 
     private boolean onCopy() {
@@ -1166,7 +1168,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onSetting() {
-        ControlDialog.create().parent(mBinding).parse(isUseParse()).player(player()).show(this);
+        ControlDialog.show(this);
     }
 
     private void onLock() {
@@ -1227,11 +1229,18 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     @Override
     public void onRepeatModeChanged(int repeatMode) {
         mBinding.control.action.repeat.setSelected(player().isRepeatOne());
+        ControlDialog.refresh(this);
     }
 
     private void onScale() {
-        if (mInput.isScaled()) mInput.resetScale();
-        else setScale((getScale() + 1) % ResUtil.getStringArray(R.array.select_scale).length);
+        int scale = getScale();
+        if (mInput.isScaled()) {
+            mInput.resetScale();
+        } else {
+            scale = (scale + 1) % ResUtil.getStringArray(R.array.select_scale).length;
+            setScale(scale);
+        }
+        PlaybackAction.showScaleHint(mBinding.widget.message, scale);
         setR1Callback();
     }
 
@@ -1270,6 +1279,11 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         long duration = player().getDuration();
         if (player().canSetEnding(position, duration)) setEnding(duration - position);
         setR1Callback();
+    }
+
+    public void showSkipAdjustment(boolean opening) {
+        mInput.cancelSeekTaps();
+        if (SkipAdjustDialog.show(this, mVod, getPlaybackPlayer(), opening, mBinding.widget.message, opening ? this::setOpening : this::setEnding)) hideControl();
     }
 
     private boolean onEndingReset() {
@@ -1415,7 +1429,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         if (isDiscMenuActive()) updatePlayControl(isPlayingForControls());
         updateDiscMenuVisibility();
         mBinding.control.danmaku.setVisibility(isLock() || !player().haveDanmaku() ? View.GONE : View.VISIBLE);
-        mBinding.control.setting.setVisibility(mHistory == null || isFullscreen() ? View.GONE : View.VISIBLE);
+        mBinding.control.setting.setVisibility(mHistory == null ? View.GONE : View.VISIBLE);
         boolean expanded = isFullscreen();
         mBinding.control.right.rotate.setVisibility(isFullscreen() && !mFold.isSplit() && !isLock() ? View.VISIBLE : View.GONE);
         mBinding.control.keep.setVisibility(mHistory == null || expanded ? View.GONE : View.VISIBLE);
@@ -1429,6 +1443,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.control.back.setVisibility(isLock() ? View.GONE : View.VISIBLE);
         mBinding.control.top.setVisibility(isLock() ? View.GONE : View.VISIBLE);
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
+        ControlDialog.refresh(this);
         setR1Callback();
     }
 
@@ -1632,6 +1647,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     protected void onError(String msg) {
+        SkipAdjustDialog.cancel(this);
         mVod.playbackError(msg);
     }
 
@@ -1646,6 +1662,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         super.onDiscMenuStateChanged(state);
         if (mInput != null && isDiscMenuActive()) mInput.cancelSubtitleDrag();
         updateDiscMenuVisibility();
+        ControlDialog.refresh(this);
         if (isDiscMenuTransition()) hideProgress();
     }
 
@@ -1800,6 +1817,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
             setMediaOptionVisible();
             mBinding.control.action.danmaku.setVisibility(DanmakuSetting.isLoad() ? View.VISIBLE : View.GONE);
         }
+        ControlDialog.refresh(this);
     }
 
     @Override
@@ -1817,11 +1835,13 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         if (isWebPlaybackActive()) return;
         boolean hasVideoQualities = mVod != null && mVod.getYouTubeVideoQualities() != null;
         PlaybackAction.setTracks(getPlaybackPlayer(), mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, hasVideoQualities);
+        ControlDialog.refresh(this);
     }
 
     private void setMediaOptionVisible() {
         if (isWebPlaybackActive()) return;
         PlaybackAction.setMediaOptions(player(), mBinding.control.action.edition, mBinding.control.action.chapter);
+        ControlDialog.refresh(this);
     }
 
     private void onPaused() {
@@ -1845,6 +1865,11 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     private boolean isFullscreen() {
         return fullscreen;
+    }
+
+    @Override
+    public boolean isPlaybackFullscreen() {
+        return isFullscreen();
     }
 
     private void setFullscreen(boolean fullscreen) {
@@ -2080,6 +2105,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Override
     protected void onStop() {
+        SkipAdjustDialog.cancel(this);
         super.onStop();
         mFold.stop();
         mInput.cancelSubtitleDrag();

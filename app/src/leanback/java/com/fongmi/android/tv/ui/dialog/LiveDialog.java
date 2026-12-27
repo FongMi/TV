@@ -47,7 +47,6 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
         adapter = new LiveAdapter(this);
         adapter.setAction(action);
         binding.recycler.setAdapter(adapter);
-        binding.recycler.setHasFixedSize(true);
         binding.recycler.setItemAnimator(null);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
         binding.recycler.post(() -> binding.recycler.scrollToPosition(LiveConfig.getHomeIndex()));

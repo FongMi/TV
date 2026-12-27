@@ -33,8 +33,10 @@ import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.player.exo.ExoCommand;
 import com.fongmi.android.tv.player.mpv.MpvScriptSession;
 import com.fongmi.android.tv.player.mpv.MpvScripts;
+import com.fongmi.android.tv.setting.FullscreenControlLayout.Entry;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
+import com.fongmi.android.tv.ui.custom.FullscreenControlsView;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.fongmi.android.tv.utils.Notify;
@@ -385,7 +387,7 @@ final class PlaybackButtonsPanel {
 
     private Row createItemRow(MpvScripts.Item item, PlayerManager player) {
         String suffix = getString(item.enabled ? R.string.mpv_script_enabled : R.string.mpv_script_disabled);
-        if (!automatic && item.hidden) suffix += " · " + getString(R.string.mpv_script_hidden);
+        if (!automatic && !isButtonVisible(item)) suffix += " · " + getString(R.string.mpv_script_hidden);
         if (!exoMode && item.isCommand()) suffix += " · " + getString(R.string.mpv_script_command);
         MpvScriptSession.Status status = automatic && player != null ? player.getMpvScriptStatus(item.id) : null;
         if (status != null && status.state() == MpvScriptSession.State.ERROR) suffix += " · " + getString(R.string.mpv_script_failed);
@@ -400,7 +402,7 @@ final class PlaybackButtonsPanel {
             actions.add(R.string.mpv_script_rename);
             actions.add(R.string.mpv_script_replace);
         }
-        if (!automatic) addButtonActions();
+        if (!automatic) actions.add(isButtonVisible(selected) ? R.string.mpv_script_hide : R.string.mpv_script_show);
         actions.add(selected.enabled ? R.string.mpv_script_disable : R.string.mpv_script_enable);
         actions.add(R.string.mpv_script_delete);
         for (int actionResId : actions) rows.add(new Row(getString(actionResId), ""));
@@ -418,6 +420,26 @@ final class PlaybackButtonsPanel {
         }
     }
 
+    private FullscreenControlsView controls() {
+        return owner.requireActivity().findViewById(R.id.shortcuts);
+    }
+
+    private boolean isButtonVisible(MpvScripts.Item item) {
+        FullscreenControlsView controls = controls();
+        Entry entry = controls == null ? null : controls.findShortcut(item.id);
+        return entry == null || entry.visible();
+    }
+
+    private void setButtonVisible(MpvScripts.Item item, boolean visible) {
+        FullscreenControlsView controls = controls();
+        if (controls == null || !controls.setShortcutVisible(item.id, visible)) {
+            Notify.show(exoMode ? R.string.exo_command_unavailable : R.string.mpv_script_unavailable);
+            return;
+        }
+        page = LIST;
+        render(true);
+    }
+
     private void updateItemSpacing() {
         int spacing = owner.getResources().getInteger(page == EDIT ? R.integer.playback_action_spacing : R.integer.mpv_script_item_spacing);
         if (itemSpacing == spacing) return;
@@ -429,22 +451,6 @@ final class PlaybackButtonsPanel {
 
     private boolean editingPage() {
         return page == RENAME || page == COMMAND;
-    }
-
-    private void addButtonActions() {
-        actions.add(selected.hidden ? R.string.mpv_script_show : R.string.mpv_script_hide);
-        if (neighboringButton(true) != null) actions.add(R.string.mpv_script_move_earlier);
-        if (neighboringButton(false) != null) actions.add(R.string.mpv_script_move_later);
-    }
-
-    private MpvScripts.Item neighboringButton(boolean moveEarlier) {
-        List<MpvScripts.Item> buttons = readItems(false);
-        for (int i = 0; i < buttons.size(); i++) {
-            if (!buttons.get(i).id.equals(selected.id)) continue;
-            int neighborIndex = i + (moveEarlier ? -1 : 1);
-            return neighborIndex >= 0 && neighborIndex < buttons.size() ? buttons.get(neighborIndex) : null;
-        }
-        return null;
     }
 
     private void renderStatus() {
@@ -510,16 +516,7 @@ final class PlaybackButtonsPanel {
             page = STATUS;
             render(true);
         } else if (actionResId == R.string.mpv_script_hide || actionResId == R.string.mpv_script_show) {
-            runOperation(() -> {
-                MpvScripts.setHidden(item.id, !item.hidden);
-                return item.id;
-            });
-        } else if (actionResId == R.string.mpv_script_move_earlier || actionResId == R.string.mpv_script_move_later) {
-            MpvScripts.Item neighbor = neighboringButton(actionResId == R.string.mpv_script_move_earlier);
-            if (neighbor != null) runOperation(() -> {
-                MpvScripts.move(item.id, neighbor.id);
-                return item.id;
-            });
+            setButtonVisible(item, actionResId == R.string.mpv_script_show);
         } else if (actionResId == R.string.mpv_script_enable || actionResId == R.string.mpv_script_disable) {
             runOperationAndReloadMpv(() -> {
                 MpvScripts.setEnabled(item.id, !item.enabled);

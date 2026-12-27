@@ -4,6 +4,9 @@ import android.view.View;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 
+import androidx.core.view.OneShotPreDrawListener;
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
@@ -21,6 +24,20 @@ final class PlaybackDialogFocus {
 
     static void request(View root, View target) {
         if (Util.isLeanback()) root.post(target::requestFocus);
+    }
+
+    static void selectRow(RecyclerView recycler, int position) {
+        RecyclerView.LayoutManager layout = recycler.getLayoutManager();
+        RecyclerView.Adapter<?> adapter = recycler.getAdapter();
+        if (layout == null || adapter == null || position < 0 || position >= adapter.getItemCount()) return;
+        layout.scrollToPosition(position);
+        if (Util.isLeanback()) OneShotPreDrawListener.add(recycler, () -> focusRow(recycler, adapter, position));
+    }
+
+    private static void focusRow(RecyclerView recycler, RecyclerView.Adapter<?> adapter, int position) {
+        if (recycler.getAdapter() != adapter) return;
+        RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(position);
+        if (holder != null) holder.itemView.requestFocus();
     }
 
     static void preferCheckedChips(View root) {

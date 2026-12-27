@@ -34,12 +34,11 @@ import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
-import com.google.android.material.sidesheet.SideSheetDialog;
 
 import java.util.List;
 import java.util.Objects;
 
-public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements DanmakuAdapter.OnClickListener, DanmakuListener {
+public final class DanmakuSearchDialog extends BaseListSheetDialog implements DanmakuAdapter.OnClickListener, DanmakuListener {
 
     private final DanmakuApi api = new DanmakuApi();
     private final DanmakuAdapter adapter;
@@ -99,7 +98,6 @@ public final class DanmakuSearchDialog extends BaseBottomSheetDialog implements 
 
     @Override
     protected void initView() {
-        if (requireDialog() instanceof SideSheetDialog) binding.recycler.setMaxHeight(0);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);

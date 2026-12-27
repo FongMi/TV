@@ -33,6 +33,15 @@
     <string name="pause">暂停</string>
     <string name="play_op">片头</string>
     <string name="play_ed">片尾</string>
+    <string name="play_op_adjust">片头微调</string>
+    <string name="play_ed_adjust">片尾微调</string>
+    <string name="play_skip_back_five">−5 秒</string>
+    <string name="play_skip_back_one">−1 秒</string>
+    <string name="play_skip_forward_one">+1 秒</string>
+    <string name="play_skip_forward_five">+5 秒</string>
+    <string name="play_skip_preview">试播</string>
+    <string name="play_skip_save">保存</string>
+    <string name="play_skip_adjust_unavailable">当前播放位置无法微调</string>
     <string name="play_exo">EXO</string>
     <string name="play_mpv">MPV</string>
     <string name="play_other">其它</string>
@@ -353,6 +362,7 @@
     <string name="player_aac_track">AAC优先</string>
     <string name="player_adblock">智能去广</string>
     <string name="player_tunnel">隧道模式</string>
+    <string name="player_deinterlace">去除交错</string>
     <string name="player_buffer">缓冲时间</string>
     <string name="player_output_setting">输出设置</string>
     <string name="player_preload_setting">预载设置</string>
@@ -584,8 +594,6 @@
     <string name="mpv_script_hide">隐藏按钮</string>
     <string name="mpv_script_show">显示按钮</string>
     <string name="mpv_script_hidden">已隐藏</string>
-    <string name="mpv_script_move_earlier">往前移</string>
-    <string name="mpv_script_move_later">往后移</string>
     <string name="mpv_script_loading">载入中</string>
     <string name="mpv_script_loaded">已载入</string>
 

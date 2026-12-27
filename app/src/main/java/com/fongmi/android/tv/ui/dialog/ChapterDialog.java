@@ -18,7 +18,7 @@ import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.ui.adapter.ChapterAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 
-public final class ChapterDialog extends BaseBottomSheetDialog implements ChapterAdapter.OnClickListener {
+public final class ChapterDialog extends BaseListSheetDialog implements ChapterAdapter.OnClickListener {
 
     private DialogChapterBinding binding;
     private PlayerManager player;
@@ -42,7 +42,6 @@ public final class ChapterDialog extends BaseBottomSheetDialog implements Chapte
     @Override
     protected void initView() {
         binding.recycler.setItemAnimator(null);
-        binding.recycler.setHasFixedSize(true);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
         binding.title.setText(R.string.dialog_select_chapter);
         PlaybackDialog.observe(this, this::bindPlayer);

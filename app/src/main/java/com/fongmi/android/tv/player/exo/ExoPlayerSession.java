@@ -16,6 +16,7 @@ import androidx.media3.decoder.ffmpeg.FfmpegMotionInterpolationController;
 import androidx.media3.exoplayer.DecoderManager;
 import androidx.media3.exoplayer.DecoderMode;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.RenderersFactory;
 import androidx.media3.exoplayer.libass.LibassConfiguration;
 import androidx.media3.exoplayer.libass.LibassPlaybackSession;
 import androidx.media3.exoplayer.libass.LibassSubtitleController;
@@ -70,18 +71,25 @@ final class ExoPlayerSession {
     private boolean audioPassThrough;
     private @DolbyVisionOutputPolicy.Mode int dolbyVisionOutputPolicy;
     private final boolean decoderPrewarmingEnabled;
+    private final boolean vulkanEnabled;
     private final int initialMotionFps;
     private final ExoPlayer player;
     private final FfmpegMotionInterpolationController motionController;
 
     ExoPlayerSession(AudioProcessor audioProcessor, PriorityTaskManager priorityTaskManager) {
+        this(audioProcessor, priorityTaskManager, false);
+    }
+
+    ExoPlayerSession(AudioProcessor audioProcessor, PriorityTaskManager priorityTaskManager, boolean deinterlacingEnabled) {
         this.audioPassThrough = OutputSetting.isAudioPassThrough();
         this.dolbyVisionOutputPolicy = OutputSetting.getDolbyVisionOutputPolicy();
-        this.initialMotionFps = OutputSetting.getMotionFps();
+        this.vulkanEnabled = ExoUtil.isVulkanEnabled();
+        this.initialMotionFps = vulkanEnabled ? OutputSetting.getMotionFps() : 0;
         this.decoderPrewarmingEnabled = PreloadSetting.shouldPrewarmDecoder();
         DecoderMode audioMode = DecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_AUDIO));
         DecoderMode videoMode = DecoderMode.fromCommonDecoderMode(PlayerSetting.getDecoderMode(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO));
         this.decoderManager = new DecoderManager(audioMode, videoMode);
+        this.decoderManager.setMpeg2DeinterlacingEnabled(deinterlacingEnabled);
         String audioDecoder = PlayerSetting.getPreferredDecoderName(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_AUDIO);
         String videoDecoder = PlayerSetting.getPreferredDecoderName(PlayerSetting.ENGINE_EXO, C.TRACK_TYPE_VIDEO);
         if (!audioDecoder.isEmpty()) decoderManager.setPreferredDecoderName(C.TRACK_TYPE_AUDIO, audioDecoder);
@@ -139,7 +147,7 @@ final class ExoPlayerSession {
 
     boolean hasPlaybackSettingsChanged() {
         boolean outputChanged = isTunnelingEnabled() != OutputSetting.isTunnelingEnabled() || audioPassThrough != OutputSetting.isAudioPassThrough() || dolbyVisionOutputPolicy != OutputSetting.getDolbyVisionOutputPolicy();
-        return outputChanged || getConfiguredMotionFps() != OutputSetting.getMotionFps();
+        return outputChanged || vulkanEnabled != ExoUtil.isVulkanEnabled() || vulkanEnabled && getConfiguredMotionFps() != OutputSetting.getMotionFps();
     }
 
     void setDolbyVisionOutputPolicy(@DolbyVisionOutputPolicy.Mode int policy) {
@@ -235,7 +243,8 @@ final class ExoPlayerSession {
     }
 
     private DefaultPreloadManager.Builder createPreloadManagerBuilder(AudioProcessor audioProcessor, SecondaryTextTrackSelector.Factory secondaryTextTrackSelectorFactory, SecondaryTextOutput secondaryTextOutput) {
-        return new DefaultPreloadManager.Builder(App.get(), ignored -> DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(nextPreload.getStartPositionMs(), PRELOAD_DURATION_MS)).setMediaSourceFactorySupplier(mediaSourceFactorySupplier).setRenderersFactory(ExoUtil.buildRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, decoderManager, initialMotionFps, decoderPrewarmingEnabled)).setTrackSelectorFactory(secondaryTextTrackSelectorFactory).setLoadControl(ExoUtil.buildLoadControl(MAX_PRELOAD_BUFFER_BYTES));
+        RenderersFactory renderersFactory = ExoUtil.buildRenderersFactory(audioProcessor, secondaryTextOutput, libassPlaybackSession, decoderManager, initialMotionFps, vulkanEnabled, decoderPrewarmingEnabled);
+        return new DefaultPreloadManager.Builder(App.get(), ignored -> DefaultPreloadManager.PreloadStatus.specifiedRangeLoaded(nextPreload.getStartPositionMs(), PRELOAD_DURATION_MS)).setMediaSourceFactorySupplier(mediaSourceFactorySupplier).setRenderersFactory(renderersFactory).setTrackSelectorFactory(secondaryTextTrackSelectorFactory).setLoadControl(ExoUtil.buildLoadControl(MAX_PRELOAD_BUFFER_BYTES));
     }
 
     private static LibassPlaybackSession createLibassPlaybackSession() {

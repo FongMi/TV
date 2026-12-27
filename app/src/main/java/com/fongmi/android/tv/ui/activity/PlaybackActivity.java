@@ -79,6 +79,7 @@ import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.SubtitleSetting;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.BrowserWebView;
+import com.fongmi.android.tv.ui.custom.FullscreenControlsView;
 import com.fongmi.android.tv.ui.dialog.CloudflareDialog;
 import com.fongmi.android.tv.utils.FileExport;
 import com.fongmi.android.tv.utils.Notify;
@@ -359,6 +360,14 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return playbackPlayerState;
     }
 
+    public boolean isPlaybackFullscreen() {
+        return true;
+    }
+
+    public FullscreenControlsView getFullscreenControls() {
+        return findViewById(R.id.shortcuts);
+    }
+
     public PlayerView getPlaybackPlayerView() {
         return getPlayerView();
     }
@@ -504,9 +513,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         setRedirect(true);
     }
 
-    protected void setSeekNextFocusDown(int id) {
+    protected void setSeekNextFocusDown(FullscreenControlsView controls) {
         View timeBar = getSeekView().findViewById(androidx.media3.ui.R.id.exo_progress);
-        if (timeBar != null) timeBar.setNextFocusDownId(id);
+        if (timeBar == null) return;
+        timeBar.setOnKeyListener((view, key, event) -> {
+            if (key != KeyEvent.KEYCODE_DPAD_DOWN || event.getAction() != KeyEvent.ACTION_DOWN || !event.hasNoModifiers()) return false;
+            return controls.getFocusTarget(null).requestFocus(View.FOCUS_DOWN);
+        });
     }
 
     protected void setActionFocusBoundary(View view) {

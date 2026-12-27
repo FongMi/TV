@@ -493,10 +493,14 @@ public class Channel {
     }
 
     public String getLine() {
+        return getLine(getIndex());
+    }
+
+    public String getLine(int position) {
         if (getUrls().size() <= 1) return "";
-        String[] sp = getUrls().get(getIndex()).split("\\$");
+        String[] sp = getUrls().get(position).split("\\$");
         if (sp.length > 1 && !sp[1].isEmpty()) return sp[1];
-        return ResUtil.getString(R.string.live_line, getIndex() + 1);
+        return ResUtil.getString(R.string.live_line, position + 1);
     }
 
     public Channel group(Group group) {

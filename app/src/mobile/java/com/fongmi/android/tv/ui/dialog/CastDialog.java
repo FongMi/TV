@@ -23,7 +23,6 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.OkHttp;
 
 import java.io.IOException;
@@ -83,7 +82,7 @@ public class CastDialog extends DeviceDialog {
 
     @Override
     protected boolean usesSideSheet() {
-        return Util.isFullscreenLand(requireActivity());
+        return PlaybackDialog.usesSideSheet(requireActivity());
     }
 
     @Override

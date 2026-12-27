@@ -50,7 +50,7 @@ import com.fongmi.android.tv.utils.Util;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TrackDialog extends BaseBottomSheetDialog implements Player.Listener {
+public final class TrackDialog extends BaseListSheetDialog implements Player.Listener {
 
     private final TrackNameProvider provider;
     private DialogTrackBinding binding;
@@ -181,7 +181,6 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
     private void setRecyclerView(boolean focusTracks) {
         TrackAdapter adapter = new TrackAdapter(getTrack());
         binding.recycler.setItemAnimator(null);
-        binding.recycler.setHasFixedSize(true);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
         if (adapter.getItemCount() == 0) return;

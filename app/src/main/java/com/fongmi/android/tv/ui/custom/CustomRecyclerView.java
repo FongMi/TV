@@ -18,7 +18,6 @@ public class CustomRecyclerView extends RecyclerView {
     private int minWidth;
     private int minHeight;
     private int maxWidth;
-    private int maxHeight;
     private int touchSlop;
     private float x1;
     private float y1;
@@ -49,7 +48,6 @@ public class CustomRecyclerView extends RecyclerView {
         minWidth = a.getDimensionPixelSize(R.styleable.CustomRecyclerView_android_minWidth, 0);
         minHeight = a.getDimensionPixelSize(R.styleable.CustomRecyclerView_android_minHeight, 0);
         maxWidth = a.getDimensionPixelSize(R.styleable.CustomRecyclerView_maxWidth, 0);
-        maxHeight = a.getDimensionPixelSize(R.styleable.CustomRecyclerView_maxHeight, 0);
         a.recycle();
     }
 
@@ -65,23 +63,12 @@ public class CustomRecyclerView extends RecyclerView {
         this.minHeight = minHeight;
     }
 
-    public void setMaxHeight(int maxHeight) {
-        this.maxHeight = maxHeight;
-    }
-
-    private int getConstrainedSize(int measuredSize, int minSize, int maxSize) {
-        int finalSize = measuredSize;
-        if (maxSize > 0) finalSize = Math.min(finalSize, maxSize);
-        if (minSize > 0) finalSize = Math.max(finalSize, minSize);
-        return finalSize;
-    }
-
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-        int finalWidth = getConstrainedSize(getMeasuredWidth(), minWidth, maxWidth);
-        int finalHeight = getConstrainedSize(getMeasuredHeight(), minHeight, maxHeight);
-        setMeasuredDimension(finalWidth, finalHeight);
+        int width = getMeasuredWidth();
+        if (maxWidth > 0) width = Math.min(width, maxWidth);
+        setMeasuredDimension(Math.max(width, minWidth), Math.max(getMeasuredHeight(), minHeight));
     }
 
     private void focus(int position) {

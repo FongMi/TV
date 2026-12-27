@@ -6,9 +6,10 @@ import android.content.SharedPreferences;
 import android.util.AttributeSet;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
+import androidx.annotation.StringRes;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.Observer;
@@ -25,11 +26,18 @@ import com.github.catvod.utils.Prefers;
 
 import org.json.JSONException;
 
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Consumer;
+
 public final class PlaybackButtonsView extends LinearLayout implements SharedPreferences.OnSharedPreferenceChangeListener {
 
     private final Observer<PlayerManager> playerObserver = this::updateVisibility;
     private LiveData<PlayerManager> players;
+    private PlaybackControlView managerButton;
     private int activeEngine = -1;
+    private Consumer<List<MpvScripts.Item>> shortcutListener;
+    private boolean iconMode;
 
     public PlaybackButtonsView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -53,7 +61,6 @@ public final class PlaybackButtonsView extends LinearLayout implements SharedPre
         if (players != null) players.removeObserver(playerObserver);
         players = null;
         setVisibility(GONE);
-        updateFocusNeighbors();
         Prefers.getPrefers().unregisterOnSharedPreferenceChangeListener(this);
         super.onDetachedFromWindow();
     }
@@ -66,89 +73,97 @@ public final class PlaybackButtonsView extends LinearLayout implements SharedPre
 
     @Override
     public void onSharedPreferenceChanged(SharedPreferences preferences, String key) {
-        if (MpvScripts.PREFERENCE_KEY.equals(key)) refresh();
+        if (key == null || MpvScripts.PREFERENCE_KEY.equals(key)) refresh();
+    }
+
+    void setShortcutListener(Consumer<List<MpvScripts.Item>> listener) {
+        shortcutListener = listener;
+    }
+
+    void setIconMode(boolean iconMode) {
+        this.iconMode = iconMode;
+        if (managerButton != null) managerButton.setIconMode(iconMode);
     }
 
     private void refresh() {
-        boolean exo = activeEngine == PlayerSetting.ENGINE_EXO;
-        View focused = getFocusedChild();
-        Object focusedId = focused == null ? null : focused.getTag();
-        removeAllViews();
-        TextView manage = addButton(getContext().getString(exo ? R.string.exo_command_buttons : R.string.mpv_script_buttons));
-        manage.setOnClickListener(view -> manage(null));
-        addScriptButtons(manage, exo);
-        updateFocusNeighbors();
-        if (focused != null) {
-            View target = focusedId == null ? manage : findViewWithTag(focusedId);
-            (target == null ? manage : target).requestFocus();
-        }
+        if (managerButton == null) addManagerButton();
+        managerButton.setText(getManagerTitle());
+        managerButton.setContentDescription(null);
+        bindShortcuts();
     }
 
-    private void addScriptButtons(TextView manage, boolean exo) {
+    private void addManagerButton() {
+        managerButton = createButton(this);
+        managerButton.bindAction(FullscreenControlsView.Action.COMMANDS);
+        managerButton.setIconMode(iconMode);
+        managerButton.setOnClickListener(view -> showManager());
+        addView(managerButton);
+    }
+
+    @StringRes
+    public int getManagerTitle() {
+        int engine = activeEngine < 0 ? PlayerSetting.getEngine() : activeEngine;
+        return engine == PlayerSetting.ENGINE_MPV ? R.string.mpv_script_buttons : R.string.exo_command_buttons;
+    }
+
+    private void bindShortcuts() {
+        if (shortcutListener == null) return;
+        List<MpvScripts.Item> items;
         try {
-            for (MpvScripts.Item button : MpvScripts.read()) {
-                if (button.automatic || button.hidden || (exo && (!button.isCommand() || !ExoCommand.isSupported(button.command)))) continue;
-                addScriptButton(button);
-            }
+            items = MpvScripts.read();
         } catch (JSONException e) {
-            manage.setContentDescription(Notify.getError(exo ? R.string.exo_command_error : R.string.mpv_script_error, e));
+            managerButton.setContentDescription(Notify.getError(activeEngine == PlayerSetting.ENGINE_EXO ? R.string.exo_command_error : R.string.mpv_script_error, e));
+            items = Collections.emptyList();
         }
+        shortcutListener.accept(items);
     }
 
-    private void addScriptButton(MpvScripts.Item button) {
-        TextView view = addButton(button.title);
+    boolean isShortcutAvailable(MpvScripts.Item item) {
+        return activeEngine == PlayerSetting.ENGINE_MPV || (activeEngine == PlayerSetting.ENGINE_EXO && supportsExo(item));
+    }
+
+    private boolean supportsExo(MpvScripts.Item item) {
+        return item.isCommand() && ExoCommand.isSupported(item.command);
+    }
+
+    PlaybackControlView createShortcut(ViewGroup parent, MpvScripts.Item item) {
+        PlaybackControlView view = createButton(parent);
+        bindShortcut(view, item);
+        return view;
+    }
+
+    void bindShortcut(PlaybackControlView view, MpvScripts.Item button) {
+        view.setText(button.title);
         view.setAlpha(button.enabled ? 1f : 0.5f);
-        if (!button.enabled) view.setContentDescription(button.title + " · " + getContext().getString(R.string.mpv_script_disabled));
-        view.setTag(button.id);
+        view.setContentDescription(button.enabled ? null : button.title + " · " + getContext().getString(R.string.mpv_script_disabled));
         view.setOnClickListener(v -> run(button));
         view.setOnLongClickListener(v -> {
-            manage(button.id);
+            showManager(button.id);
             return true;
         });
     }
 
-    private TextView addButton(String title) {
-        TextView view = (TextView) LayoutInflater.from(getContext()).inflate(R.layout.view_mpv_script_button, this, false);
-        view.setText(title);
+    private PlaybackControlView createButton(ViewGroup parent) {
+        PlaybackControlView view = (PlaybackControlView) LayoutInflater.from(getContext()).inflate(R.layout.view_mpv_script_button, parent, false);
         view.setId(View.generateViewId());
         view.setNextFocusDownId(view.getId());
-        addView(view);
         return view;
-    }
-
-    private void updateFocusNeighbors() {
-        boolean visible = getVisibility() == VISIBLE;
-        View first = getChildAt(0);
-        View last = getChildAt(getChildCount() - 1);
-        View left = getRootView().findViewById(getNextFocusLeftId());
-        View right = getRootView().findViewById(getNextFocusRightId());
-        if (left != null) {
-            first.setNextFocusLeftId(left.getId());
-            left.setNextFocusRightId(visible ? first.getId() : getNextFocusRightId());
-        }
-        if (right != null) {
-            last.setNextFocusRightId(right.getId());
-            right.setNextFocusLeftId(visible ? last.getId() : getNextFocusLeftId());
-        }
     }
 
     private void updateVisibility(PlayerManager manager) {
         int engine = manager == null ? -1 : manager.getEngine();
-        boolean visible = engine == PlayerSetting.ENGINE_MPV || engine == PlayerSetting.ENGINE_EXO;
-        boolean restoreFocus = !visible && hasFocus();
         if (activeEngine != engine) {
             activeEngine = engine;
             refresh();
         }
-        setVisibility(visible ? VISIBLE : GONE);
-        updateFocusNeighbors();
-        if (restoreFocus) {
-            View target = getRootView().findViewById(getNextFocusLeftId());
-            if (target != null && target.isShown()) target.requestFocus();
-        }
+        setVisibility(engine == PlayerSetting.ENGINE_MPV || engine == PlayerSetting.ENGINE_EXO ? VISIBLE : GONE);
     }
 
-    private void manage(String id) {
+    public void showManager() {
+        showManager(null);
+    }
+
+    private void showManager(String id) {
         FragmentActivity activity = activity();
         if (activity != null) PlaybackButtonsDialog.show(activity, id);
     }

@@ -22,7 +22,6 @@
 
     <!-- Detail -->
     <string name="detail_flag">Flag</string>
-    <string name="detail_episode">Episode</string>
     <string name="detail_quality">Quality</string>
     <string name="detail_content">Summary</string>
     <string name="detail_search">Searching <xliff:g name="name">%s</xliff:g></string>
@@ -35,11 +34,21 @@
 
     <!-- Control -->
     <string name="seek_seconds">%+d s</string>
-    <string name="control_speed">Speed</string>
+    <string name="control_title">Playback settings</string>
+    <string name="control_scale">Ratio</string>
     <string name="pinch_zoom">Zoom %1$d%%</string>
     <string name="pinch_size">W %1$d%% · H %2$d%%</string>
-    <string name="control_track">Track</string>
-    <string name="control_other">Other</string>
+    <string name="control_source">Sources</string>
+    <string name="control_content">Content</string>
+    <string name="control_tools">Tools</string>
+
+    <string name="info_title">Playback info</string>
+    <string name="info_resolution" translatable="false">%1$d × %2$d</string>
+    <string name="info_bitrate" translatable="false">%1$.2f Mbps</string>
+    <string name="info_mono">Mono</string>
+    <string name="info_stereo">Stereo</string>
+    <string name="info_surround">Surround sound</string>
+    <string name="info_surround_channels">%1$s surround sound</string>
 
     <!-- Dialog -->
     <string name="dialog_delete_record">Delete all records?</string>

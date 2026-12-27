@@ -34,7 +34,7 @@
         app:trackThickness="2dp"
         tools:visibility="visible" />
 
-    <com.fongmi.android.tv.ui.custom.CustomRecyclerView
+    <com.fongmi.android.tv.ui.custom.DialogRecyclerView
         android:id="@+id/recycler"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -47,7 +47,6 @@
         android:paddingBottom="24dp"
         android:visibility="gone"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        app:maxHeight="204dp"
         tools:listitem="@layout/adapter_subtitle"
         tools:visibility="visible" />
 

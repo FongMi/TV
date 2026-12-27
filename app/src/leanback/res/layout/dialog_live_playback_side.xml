@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.leanback.widget.VerticalGridView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/recycler"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipToPadding="false"
+    android:overScrollMode="never"
+    android:padding="@dimen/playback_dialog_inset"
+    app:focusOutEnd="false"
+    app:focusOutFront="false"
+    app:focusOutSideEnd="false"
+    app:focusOutSideStart="false" />

@@ -142,7 +142,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     }
 
     private void setVideoView() {
-        setSeekNextFocusDown(R.id.reset);
+        setSeekNextFocusDown(mBinding.control.action.shortcuts);
         setScale(scale = PlayerSetting.getScale());
         setActionFocusBoundary(mBinding.control.action.getRoot());
         PlayerEngineDialog.setText(mBinding.control.action.player);
@@ -294,7 +294,7 @@ public class CastActivity extends PlaybackActivity implements VodInput.Listener 
     private void showControl() {
         mInput.cancelSeek();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
-        mBinding.control.action.reset.requestFocus();
+        mBinding.control.action.shortcuts.getFocusTarget(mBinding.control.action.reset).requestFocus();
         setR1Callback();
     }
 

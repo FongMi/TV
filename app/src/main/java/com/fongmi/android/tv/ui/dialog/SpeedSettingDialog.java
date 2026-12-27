@@ -14,7 +14,6 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogSpeedSettingBinding;
 import com.fongmi.android.tv.utils.ResUtil;
-import com.fongmi.android.tv.utils.Util;
 
 public final class SpeedSettingDialog {
 
@@ -26,7 +25,7 @@ public final class SpeedSettingDialog {
         FragmentManager manager = activity.getSupportFragmentManager();
         if (manager.isStateSaved()) return;
         for (Fragment fragment : manager.getFragments()) if (fragment instanceof BottomSheet || fragment instanceof SideSheet) return;
-        DialogFragment dialog = Util.isFullscreenLand(activity) || Util.isLeanback() ? new SideSheet() : new BottomSheet();
+        DialogFragment dialog = PlaybackDialog.usesSideSheet(activity) ? new SideSheet() : new BottomSheet();
         dialog.show(manager, null);
     }
 

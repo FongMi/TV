@@ -226,7 +226,7 @@ public final class MpvScriptSession {
     }
 
     List<String> bindings() throws JSONException {
-        return player.getScriptBindings().stream().filter(name -> !name.matches("tv_[a-f0-9]{32}/run")).toList();
+        return player.getScriptBindings().stream().filter(name -> !MpvAnime4k.isBinding(name) && !name.matches("tv_[a-f0-9]{32}/run")).toList();
     }
 
     private void updateStatus(MpvScripts.Item item, State state, String error) {

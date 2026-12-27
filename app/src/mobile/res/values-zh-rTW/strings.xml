@@ -22,7 +22,6 @@
 
     <!-- Detail -->
     <string name="detail_flag">線路</string>
-    <string name="detail_episode">選集</string>
     <string name="detail_quality">畫質</string>
     <string name="detail_content">簡介</string>
     <string name="detail_search">快搜「<xliff:g name="name">%s</xliff:g>」</string>
@@ -35,11 +34,19 @@
 
     <!-- Control -->
     <string name="seek_seconds">%+d 秒</string>
-    <string name="control_speed">倍速</string>
+    <string name="control_title">播放設定</string>
+    <string name="control_scale">比例</string>
     <string name="pinch_zoom">縮放 %1$d%%</string>
     <string name="pinch_size">寬 %1$d%% · 高 %2$d%%</string>
-    <string name="control_track">軌道</string>
-    <string name="control_other">其它</string>
+    <string name="control_source">來源</string>
+    <string name="control_content">內容</string>
+    <string name="control_tools">工具</string>
+
+    <string name="info_title">播放資訊</string>
+    <string name="info_mono">單聲道</string>
+    <string name="info_stereo">立體聲</string>
+    <string name="info_surround">環繞音效</string>
+    <string name="info_surround_channels">%1$s 環繞音效</string>
 
     <!-- Dialog -->
     <string name="dialog_delete_record">刪除全部紀錄？</string>

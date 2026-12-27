@@ -190,10 +190,20 @@ public class LivePlaybackController {
         switchLine(true, show);
     }
 
+    public void selectLine(Channel channel, int position) {
+        if (channel != state.getChannel() || position < 0 || position >= channel.getUrls().size() || position == channel.getIndex()) return;
+        channel.setIndex(position);
+        playLine(channel, false);
+    }
+
     private void switchLine(boolean next, boolean show) {
         Channel channel = state.getChannel();
         if (channel == null || channel.isOnly()) return;
         channel.switchLine(next);
+        playLine(channel, show);
+    }
+
+    private void playLine(Channel channel, boolean show) {
         host.renderLineSelection(channel, show);
         requestLive(false);
     }

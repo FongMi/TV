@@ -33,6 +33,15 @@
     <string name="pause">暫停</string>
     <string name="play_op">片頭</string>
     <string name="play_ed">片尾</string>
+    <string name="play_op_adjust">片頭微調</string>
+    <string name="play_ed_adjust">片尾微調</string>
+    <string name="play_skip_back_five">−5 秒</string>
+    <string name="play_skip_back_one">−1 秒</string>
+    <string name="play_skip_forward_one">+1 秒</string>
+    <string name="play_skip_forward_five">+5 秒</string>
+    <string name="play_skip_preview">試播</string>
+    <string name="play_skip_save">儲存</string>
+    <string name="play_skip_adjust_unavailable">目前播放位置無法微調</string>
     <string name="play_exo">EXO</string>
     <string name="play_mpv">MPV</string>
     <string name="play_other">其它</string>
@@ -78,7 +87,7 @@
 
     <!-- Speed Setting -->
     <string name="speed_setting">倍速設定</string>
-    <string name="speed_setting_reset">重置</string>
+    <string name="speed_setting_reset">重設</string>
     <string name="speed_setting_current">播放速度</string>
     <string name="speed_setting_long_press">長按倍速</string>
     <string name="speed_setting_quick">快速選擇</string>
@@ -87,7 +96,7 @@
     <!-- Audio Setting -->
     <string name="audio_setting">音質設定</string>
     <string name="audio_effect_compare">比較</string>
-    <string name="audio_effect_reset">重置</string>
+    <string name="audio_effect_reset">重設</string>
     <string name="audio_effect_tab_preset">效果</string>
     <string name="audio_effect_tab_equalizer">調整</string>
     <string name="audio_effect_tab_advanced">進階</string>
@@ -128,7 +137,7 @@
     <!-- Video Setting -->
     <string name="video_setting">畫質設定</string>
     <string name="video_effect_compare">比較</string>
-    <string name="video_effect_reset">重置</string>
+    <string name="video_effect_reset">重設</string>
     <string name="video_effect_tab_preset">效果</string>
     <string name="video_effect_tab_adjust">調整</string>
     <string name="video_effect_category_boost">增強</string>
@@ -158,7 +167,7 @@
     <!-- Subtitle Setting -->
     <string name="subtitle_setting">字幕設定</string>
     <string name="subtitle_search_token_hint">Token</string>
-    <string name="subtitle_reset">重置</string>
+    <string name="subtitle_reset">重設</string>
     <string name="subtitle_tab_appearance">外觀</string>
     <string name="subtitle_tab_adjust">調整</string>
     <string name="subtitle_tab_advanced">進階</string>
@@ -353,6 +362,7 @@
     <string name="player_aac_track">AAC優先</string>
     <string name="player_adblock">智慧去廣</string>
     <string name="player_tunnel">隧道模式</string>
+    <string name="player_deinterlace">去除交錯</string>
     <string name="player_buffer">緩衝時間</string>
     <string name="player_output_setting">輸出設定</string>
     <string name="player_preload_setting">預載設定</string>
@@ -584,8 +594,6 @@
     <string name="mpv_script_hide">隱藏按鈕</string>
     <string name="mpv_script_show">顯示按鈕</string>
     <string name="mpv_script_hidden">已隱藏</string>
-    <string name="mpv_script_move_earlier">往前移</string>
-    <string name="mpv_script_move_later">往後移</string>
     <string name="mpv_script_loading">載入中</string>
     <string name="mpv_script_loaded">已載入</string>
 

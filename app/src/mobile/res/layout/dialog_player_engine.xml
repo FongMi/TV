@@ -5,6 +5,7 @@
     android:orientation="vertical">
 
     <androidx.appcompat.widget.LinearLayoutCompat
+        android:tag="bottom_sheet_header"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
@@ -40,34 +41,28 @@
         android:paddingEnd="24dp"
         android:paddingBottom="24dp">
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/exo"
+            style="@style/PlaybackOptionButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/shape_accent"
-            android:text="@string/play_exo"
-            android:textColor="@color/selector_control"
-            android:textSize="14sp" />
+            android:text="@string/play_exo" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/mpv"
+            style="@style/PlaybackOptionButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/shape_accent"
-            android:text="@string/play_mpv"
-            android:textColor="@color/selector_control"
-            android:textSize="14sp" />
+            android:text="@string/play_mpv" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/other"
+            style="@style/PlaybackOptionButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/shape_accent"
-            android:text="@string/play_other"
-            android:textColor="@color/selector_control"
-            android:textSize="14sp" />
+            android:text="@string/play_other" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 </androidx.appcompat.widget.LinearLayoutCompat>

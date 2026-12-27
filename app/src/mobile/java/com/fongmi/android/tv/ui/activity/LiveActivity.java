@@ -64,10 +64,12 @@ import com.fongmi.android.tv.ui.custom.PinchScaleFeedback;
 import com.fongmi.android.tv.ui.custom.PlaybackFold;
 import com.fongmi.android.tv.ui.custom.TouchInput;
 import com.fongmi.android.tv.ui.dialog.CastDialog;
+import com.fongmi.android.tv.ui.dialog.ControlDialog;
 import com.fongmi.android.tv.ui.dialog.EpgDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.InfoDialog;
 import com.fongmi.android.tv.ui.dialog.LiveDialog;
+import com.fongmi.android.tv.ui.dialog.LivePlaybackListDialog;
 import com.fongmi.android.tv.ui.dialog.PassDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
@@ -89,7 +91,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-public class LiveActivity extends PlaybackActivity implements TouchInput.Listener, Biometric.Callback, PassListener, ConfigListener, LiveListener, GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, CastDialog.Listener, InfoDialog.Listener, LivePlaybackHost {
+public class LiveActivity extends PlaybackActivity implements TouchInput.Listener, Biometric.Callback, PassListener, ConfigListener, LiveListener, GroupAdapter.OnClickListener, ChannelAdapter.OnClickListener, CastDialog.Listener, InfoDialog.Listener, LivePlaybackHost, LivePlaybackListDialog.LineListener {
 
     private ActivityLiveBinding mBinding;
     private PlaybackFold mFold;
@@ -199,6 +201,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mBinding.control.back.setOnClickListener(view -> onBack());
         mBinding.control.cast.setOnClickListener(view -> onCast());
         mBinding.control.info.setOnClickListener(view -> onInfo());
+        mBinding.control.setting.setOnClickListener(view -> onSetting());
         mBinding.control.play.setOnClickListener(view -> checkPlay());
         mBinding.control.next.setOnClickListener(view -> nextChannel());
         mBinding.control.prev.setOnClickListener(view -> prevChannel());
@@ -241,12 +244,12 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     private void setPlaybackMode() {
         if (isWebPlaybackActive()) return;
         PlaybackAction.setPlaybackMode(player(), mBinding.control.action.player);
+        ControlDialog.refresh(this);
     }
 
     private void setScale(int scale) {
         LiveSetting.putScale(scale);
         mBinding.player.setResizeMode(PlayerSetting.getScaleMode(scale));
-        mBinding.control.action.scale.setText(ResUtil.getStringArray(R.array.select_scale)[scale]);
     }
 
     private void setViewModel() {
@@ -296,6 +299,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void getLive() {
         mBinding.control.action.home.setText(LiveConfig.isOnly() ? getString(R.string.live_refresh) : getHome().getName());
+        ControlDialog.refresh(this);
         mViewModel.parse(getHome());
         showProgress();
     }
@@ -332,6 +336,11 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private boolean isAdaptivePlayback() {
         return mFold.isSplit() || PlaybackFold.isWide(getResources().getConfiguration()) || isInMultiWindowMode();
+    }
+
+    @Override
+    public boolean isPlaybackFullscreen() {
+        return !mSplitPlayback;
     }
 
     private void setDefaultOrientation() {
@@ -412,6 +421,10 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         InfoDialog.create(player()).show(this);
     }
 
+    private void onSetting() {
+        ControlDialog.show(this);
+    }
+
     private void onLock() {
         setLock(!isLock());
         setRequestedOrientation(getLockOrient());
@@ -439,17 +452,40 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void onHome() {
         if (LiveConfig.isOnly()) setLive(getHome());
+        else if (LivePlaybackListDialog.canShowSideSheet(this)) LivePlaybackListDialog.showSites(this);
         else LiveDialog.show(this);
         hideControl();
     }
 
     private void onLine() {
-        nextLine(false);
+        if (!LivePlaybackListDialog.canShowLines(this)) {
+            mLive.nextLine(false);
+        } else if (mChannel != null && mChannel.getUrls().size() > 1) {
+            LivePlaybackListDialog.showLines(this, R.layout.adapter_live_playback_bottom_choice);
+            hideControl();
+        }
+    }
+
+    @Nullable
+    @Override
+    public Channel getLiveChannel() {
+        return mChannel;
+    }
+
+    @Override
+    public void selectLiveLine(Channel channel, int position) {
+        mLive.selectLine(channel, position);
     }
 
     private void onScale() {
-        if (mInput.isScaled()) mInput.resetScale();
-        else setScale((LiveSetting.getScale() + 1) % ResUtil.getStringArray(R.array.select_scale).length);
+        int scale = LiveSetting.getScale();
+        if (mInput.isScaled()) {
+            mInput.resetScale();
+        } else {
+            scale = (scale + 1) % ResUtil.getStringArray(R.array.select_scale).length;
+            setScale(scale);
+        }
+        PlaybackAction.showScaleHint(mBinding.widget.message, scale);
         setR1Callback();
     }
 
@@ -465,7 +501,8 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     }
 
     private void onConfig() {
-        HistoryDialog.create().live().readOnly().show(this);
+        if (LivePlaybackListDialog.canShowSideSheet(this)) LivePlaybackListDialog.showConfigs(this);
+        else HistoryDialog.create().live().readOnly().show(this);
         hideControl();
     }
 
@@ -705,6 +742,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mBinding.widget.line.setVisibility(mChannel.getLineVisible());
         mBinding.control.action.line.setText(mBinding.widget.line.getText());
         mBinding.control.action.line.setVisibility(mBinding.widget.line.getVisibility());
+        ControlDialog.refresh(this);
         mViewModel.getEpg(mChannel);
     }
 
@@ -1098,12 +1136,15 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         if (!active) {
             setPlaybackMode();
             setTrackVisible();
+        } else {
+            ControlDialog.refresh(this);
         }
     }
 
     private void setTrackVisible() {
         if (isWebPlaybackActive()) return;
         PlaybackAction.setTracks(player(), mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, mBinding.control.action.speed);
+        ControlDialog.refresh(this);
     }
 
     private void prevChannel() {
@@ -1112,10 +1153,6 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void nextChannel() {
         mLive.nextChannel();
-    }
-
-    private void nextLine(boolean show) {
-        mLive.nextLine(show);
     }
 
     private void onPaused() {

@@ -33,6 +33,15 @@
     <string name="pause">Pause</string>
     <string name="play_op">OP</string>
     <string name="play_ed">ED</string>
+    <string name="play_op_adjust">Adjust opening</string>
+    <string name="play_ed_adjust">Adjust ending</string>
+    <string name="play_skip_back_five">−5 s</string>
+    <string name="play_skip_back_one">−1 s</string>
+    <string name="play_skip_forward_one">+1 s</string>
+    <string name="play_skip_forward_five">+5 s</string>
+    <string name="play_skip_preview">Preview</string>
+    <string name="play_skip_save">Save</string>
+    <string name="play_skip_adjust_unavailable">The current position cannot be adjusted</string>
     <string name="play_exo">EXO</string>
     <string name="play_mpv">MPV</string>
     <string name="play_other">Other</string>
@@ -357,6 +366,7 @@
     <string name="player_aac_track">Prefer aac track</string>
     <string name="player_adblock">Remove ads</string>
     <string name="player_tunnel">Tunnel mode</string>
+    <string name="player_deinterlace">Deinterlacing</string>
     <string name="player_buffer">Buffer time</string>
     <string name="player_output_setting">Output settings</string>
     <string name="player_preload_setting">Preload setting</string>
@@ -603,8 +613,6 @@
     <string name="mpv_script_hide">Hide button</string>
     <string name="mpv_script_show">Show button</string>
     <string name="mpv_script_hidden">Hidden</string>
-    <string name="mpv_script_move_earlier">Move earlier</string>
-    <string name="mpv_script_move_later">Move later</string>
     <string name="mpv_script_loading">Loading</string>
     <string name="mpv_script_loaded">Loaded</string>
 

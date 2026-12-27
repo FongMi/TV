@@ -22,6 +22,8 @@ import com.google.android.material.sidesheet.SideSheetDialog;
 
 public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
 
+    static final int MAX_WIDTH_DP = 420;
+
     private final DialogHostLayout hostLayout = new DialogHostLayout(this::applySheetWidth);
 
     protected abstract ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container);
@@ -31,7 +33,7 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     }
 
     static int getDefaultWidth(View host) {
-        return Math.min(ResUtil.dp2px(host.getContext(), 420), host.getWidth() / 2);
+        return Math.min(ResUtil.dp2px(host.getContext(), MAX_WIDTH_DP), host.getWidth() / 2);
     }
 
     @NonNull

@@ -35,6 +35,7 @@ final class MotionSettingPanel {
     private final Runnable motionListener = this::updateMotion;
     @Nullable private Integer pendingFps;
     private boolean released;
+    private boolean resetting;
 
     MotionSettingPanel(ViewMotionSettingBinding binding, @Nullable Player eventSource, @Nullable FfmpegMotionInterpolationController exo) {
         this.binding = binding;
@@ -96,7 +97,18 @@ final class MotionSettingPanel {
 
     void updateMotion() {
         if (released || !hasController()) return;
-        if (isUpdatePending()) {
+        boolean visible = OutputSetting.isMpvVulkan();
+        binding.getRoot().setVisibility(visible ? View.VISIBLE : View.GONE);
+        if (!visible) {
+            checkOption(0);
+            updateStatus("");
+            return;
+        }
+        if (isMpvDirectOutput()) {
+            updateDirectOutputMotion();
+            return;
+        }
+        if (resetting || isUpdatePending()) {
             if (pendingFps != null) checkOption(getOptionIndex(pendingFps));
             else if (binding.motionGroup.getCheckedChipId() == View.NO_ID) checkOption(getOptionIndex(getTargetFps()));
             for (Chip option : options) option.setClickable(false);
@@ -121,6 +133,16 @@ final class MotionSettingPanel {
             options[i].setClickable(enabled);
         }
         updateStatus(getStatus(supported, fps, index));
+    }
+
+    private void updateDirectOutputMotion() {
+        checkOption(0);
+        boolean canChange = !resetting && !isUpdatePending();
+        for (int i = 0; i < options.length; i++) {
+            options[i].setEnabled(i == 0);
+            options[i].setClickable(i == 0 && canChange);
+        }
+        updateStatus("");
     }
 
     private void updateExoMotion() {
@@ -155,12 +177,18 @@ final class MotionSettingPanel {
     }
 
     private boolean canChangeMotion(int fps) {
-        if (released || isUpdatePending()) return false;
+        if (released || resetting || isUpdatePending() || !OutputSetting.isMpvVulkan()) return false;
+        if (fps > 0 && isMpvDirectOutput()) return false;
         return mpv != null ? mpv.canSetMotionInterpolationFps(fps) : exo != null && exo.canSetTargetFps(fps);
     }
 
-    private boolean isUpdatePending() {
+    boolean isUpdatePending() {
         return pendingFps != null || (mpv != null ? mpv.isMotionInterpolationUpdatePending() : exo != null && exo.isUpdatePending());
+    }
+
+    void setResetting(boolean resetting) {
+        this.resetting = resetting;
+        updateMotion();
     }
 
     private int getTargetFps() {
@@ -178,6 +206,10 @@ final class MotionSettingPanel {
             if (effectiveFps > 0 && effectiveFps < fps - 0.001f) return ResUtil.getString(R.string.player_motion_capped, effectiveFps);
         }
         return index < 0 ? formatRate(fps) : "";
+    }
+
+    private boolean isMpvDirectOutput() {
+        return mpv != null && mpv.getVideoEffectsSupport() == MpvPlayer.VIDEO_EFFECTS_UNSUPPORTED_DIRECT_OUTPUT;
     }
 
     private boolean isMpvVideoOutputReady() {

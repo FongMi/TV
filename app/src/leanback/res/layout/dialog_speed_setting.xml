@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical">
@@ -27,7 +28,7 @@
             style="@style/PlaybackDialogAction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:nextFocusDown="@id/slider"
+            android:nextFocusDown="@id/speedSlider"
             android:text="@string/speed_setting_reset"
             android:textColor="?attr/colorPrimary" />
 
@@ -46,8 +47,18 @@
             android:paddingBottom="24dp">
 
             <include
-                android:id="@+id/speed"
-                layout="@layout/view_setting_slider" />
+                android:id="@+id/speedHeading"
+                layout="@layout/view_playback_speed_heading" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/speedSlider"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:contentDescription="@string/speed_setting_current"
+                android:focusable="true"
+                app:tickVisible="false" />
 
             <include
                 android:id="@+id/longPressSpeed"

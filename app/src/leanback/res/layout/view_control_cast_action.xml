@@ -1,30 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:fillViewport="true"
     android:scrollbars="none">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
+    <com.fongmi.android.tv.ui.custom.FullscreenControlsView
+        android:id="@+id/shortcuts"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        app:controlLayout="cast">
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
+            android:id="@+id/edit_controls"
+            style="@style/Control"
+            android:layout_marginEnd="8dp"
+            android:nextFocusDown="@id/edit_controls"
+            android:text="@string/control_customize"
+            android:visibility="gone" />
+
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/player"
             style="@style/Control"
             android:layout_marginEnd="8dp"
-            android:nextFocusLeft="@id/video"
             android:text="@string/play_exo" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/decoder"
             style="@style/Control"
             android:layout_marginEnd="8dp"
             android:text="@string/decoder_action" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/reset"
             style="@style/Control"
             android:layout_marginEnd="8dp"
@@ -37,7 +47,7 @@
             android:fontFeatureSettings="tnum"
             android:text="@string/play_speed" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/scale"
             style="@style/Control"
             android:layout_marginEnd="8dp"
@@ -50,19 +60,18 @@
             android:tag="3"
             android:text="@string/play_track_text" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/audio"
             style="@style/Control"
             android:layout_marginEnd="8dp"
             android:tag="1"
             android:text="@string/play_track_audio" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/video"
             style="@style/Control"
-            android:nextFocusRight="@id/player"
             android:tag="2"
             android:text="@string/play_track_video" />
 
-    </androidx.appcompat.widget.LinearLayoutCompat>
+    </com.fongmi.android.tv.ui.custom.FullscreenControlsView>
 </HorizontalScrollView>

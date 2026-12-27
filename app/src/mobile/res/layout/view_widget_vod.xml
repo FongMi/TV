@@ -25,6 +25,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="top|center"
         android:layout_marginTop="24dp"
+        android:accessibilityLiveRegion="polite"
         android:background="@drawable/shape_widget"
         android:fontFeatureSettings="tnum"
         android:gravity="center"

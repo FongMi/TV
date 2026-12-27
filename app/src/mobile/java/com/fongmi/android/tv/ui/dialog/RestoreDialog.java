@@ -15,7 +15,7 @@ import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 
 import java.io.File;
 
-public class RestoreDialog extends BaseBottomSheetDialog implements RestoreAdapter.OnClickListener {
+public class RestoreDialog extends BaseListSheetDialog implements RestoreAdapter.OnClickListener {
 
     private DialogRestoreBinding binding;
     private RestoreAdapter adapter;

@@ -43,7 +43,6 @@ public class DohDialog extends BaseAlertDialog implements DohAdapter.OnClickList
         adapter = new DohAdapter(this);
         adapter.setSelect(index);
         binding.recycler.setAdapter(adapter);
-        binding.recycler.setHasFixedSize(true);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
         binding.recycler.post(() -> binding.recycler.scrollToPosition(adapter.getSelect()));
     }

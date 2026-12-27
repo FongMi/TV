@@ -13,7 +13,6 @@ import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogMpvScriptButtonBinding;
-import com.fongmi.android.tv.utils.Util;
 
 public final class PlaybackButtonsDialog {
 
@@ -22,7 +21,7 @@ public final class PlaybackButtonsDialog {
     public static void show(FragmentActivity activity, String id) {
         FragmentManager manager = activity.getSupportFragmentManager();
         if (manager.isStateSaved() || manager.findFragmentByTag(TAG) != null) return;
-        DialogFragment dialog = Util.isFullscreenLand(activity) || Util.isLeanback() ? new SideSheet() : new BottomSheet();
+        DialogFragment dialog = PlaybackDialog.usesSideSheet(activity) ? new SideSheet() : new BottomSheet();
         Bundle args = new Bundle();
         args.putString("selected", id);
         dialog.setArguments(args);

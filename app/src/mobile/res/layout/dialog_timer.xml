@@ -33,51 +33,43 @@
         android:visibility="gone"
         tools:visibility="visible">
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/time1"
+            style="@style/PlaybackOptionButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            android:background="@drawable/shape_accent"
             android:tag="5"
-            android:text="@string/timer_5"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="14sp" />
+            android:text="@string/timer_5" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/time2"
+            style="@style/PlaybackOptionButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:background="@drawable/shape_accent"
             android:tag="15"
-            android:text="@string/timer_15"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="14sp" />
+            android:text="@string/timer_15" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/time3"
+            style="@style/PlaybackOptionButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:layout_marginBottom="8dp"
-            android:background="@drawable/shape_accent"
             android:tag="30"
-            android:text="@string/timer_30"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="14sp" />
+            android:text="@string/timer_30" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/time4"
+            style="@style/PlaybackOptionButton"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:background="@drawable/shape_accent"
             android:tag="60"
-            android:text="@string/timer_60"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="14sp" />
+            android:text="@string/timer_60" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 

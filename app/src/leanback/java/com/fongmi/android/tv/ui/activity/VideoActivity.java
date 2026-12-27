@@ -88,6 +88,7 @@ import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.ui.dialog.EditionDialog;
 import com.fongmi.android.tv.ui.dialog.ParseDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
+import com.fongmi.android.tv.ui.dialog.SkipAdjustDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Clock;
@@ -466,7 +467,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void setVideoView() {
-        setSeekNextFocusDown(R.id.next);
+        setSeekNextFocusDown(mBinding.control.action.shortcuts);
         setActionFocusBoundary(mBinding.control.action.getRoot());
         PlayerEngineDialog.setText(mBinding.control.action.player);
         mBinding.control.action.danmaku.setVisibility(DanmakuSetting.isLoad() ? View.VISIBLE : View.GONE);
@@ -613,6 +614,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onPlaybackRequested() {
+        SkipAdjustDialog.cancel(this);
         mInput.cancelSeek();
         showProgress();
     }
@@ -1420,9 +1422,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onOpening() {
-        long position = player().getPosition();
-        long duration = player().getDuration();
-        if (player().canSetOpening(position, duration)) setOpening(position);
+        showSkipAdjustment(true);
     }
 
     private void onOpeningAdd() {
@@ -1448,9 +1448,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onEnding() {
-        long position = player().getPosition();
-        long duration = player().getDuration();
-        if (player().canSetEnding(position, duration)) setEnding(duration - position);
+        showSkipAdjustment(false);
+    }
+
+    private void showSkipAdjustment(boolean opening) {
+        mInput.cancelSeek();
+        if (SkipAdjustDialog.show(this, mVod, getPlaybackPlayer(), opening, mBinding.widget.message, opening ? this::setOpening : this::setEnding)) hideControl();
     }
 
     private void onEndingAdd() {
@@ -1561,7 +1564,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mInput.cancelSeek();
         updateDiscMenuVisibility();
         mBinding.control.getRoot().setVisibility(View.VISIBLE);
-        view.requestFocus();
+        if (!view.isShown() || !view.requestFocus()) mBinding.control.action.shortcuts.getFocusTarget(view).requestFocus();
         setR1Callback();
     }
 
@@ -1734,6 +1737,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onError(String msg) {
+        SkipAdjustDialog.cancel(this);
         mVod.playbackError(msg);
     }
 
@@ -1755,7 +1759,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         boolean focused = button.hasFocus();
         boolean available = hasDiscMenu();
         button.setVisibility(available ? View.VISIBLE : View.GONE);
-        if (!available && focused && mBinding.control.getRoot().getVisibility() == View.VISIBLE) mBinding.control.action.opening.requestFocus();
+        if (!available && focused && mBinding.control.getRoot().getVisibility() == View.VISIBLE) mBinding.control.action.shortcuts.getFocusTarget(mBinding.control.action.opening).requestFocus();
     }
 
     @Override
@@ -1945,6 +1949,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return fullscreen;
     }
 
+    @Override
+    public boolean isPlaybackFullscreen() {
+        return isFullscreen();
+    }
+
     private void setFullscreen(boolean fullscreen) {
         this.fullscreen = fullscreen;
     }
@@ -2065,6 +2074,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onStop() {
+        SkipAdjustDialog.cancel(this);
         mInput.cancelSeek();
         super.onStop();
         saveHistory(false);

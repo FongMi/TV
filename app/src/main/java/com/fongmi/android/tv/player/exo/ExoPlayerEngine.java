@@ -76,17 +76,17 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
     @Nullable private Runnable audioOutputListener;
     private EventLogger eventLogger;
 
-    public ExoPlayerEngine(Player.Listener listener) {
-        this(listener, RealtimeAudioTranslation::openSocket);
+    public ExoPlayerEngine(Player.Listener listener, boolean deinterlacingEnabled) {
+        this(listener, RealtimeAudioTranslation::openSocket, deinterlacingEnabled);
     }
 
-    ExoPlayerEngine(Player.Listener listener, WebSocket.Factory translationSocket) {
+    ExoPlayerEngine(Player.Listener listener, WebSocket.Factory translationSocket, boolean deinterlacingEnabled) {
         this.effect = new ExoPlayerEffect();
         PriorityTaskManager priorityTaskManager = new PriorityTaskManager();
         this.preload = new ExoDiskPreload(priorityTaskManager);
         this.provider = new ExoErrorMessageProvider();
         this.translationTap = new CapturingAudioProcessor(effect.getAudioProcessor());
-        this.session = new ExoPlayerSession(translationTap, priorityTaskManager);
+        this.session = new ExoPlayerSession(translationTap, priorityTaskManager, deinterlacingEnabled);
         this.player = session.player();
         this.translationTap.bindToPlayer(player);
         this.audioTranslation = new AudioSubtitleTranslation(player, new BufferedPlaybackPcmCapture(translationTap), translationSocket, this::getAudioTranslationOutputError);
@@ -152,7 +152,19 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public boolean canReuseForPreload() {
-        return !session.hasPlaybackSettingsChanged();
+        return !isDeinterlacingEnabled() && !session.hasPlaybackSettingsChanged();
+    }
+
+    public boolean isDeinterlacingEnabled() {
+        return session.decoderManager().isMpeg2DeinterlacingEnabled();
+    }
+
+    public void setDeinterlacingEnabled(boolean enabled) {
+        session.decoderManager().setMpeg2DeinterlacingEnabled(enabled);
+    }
+
+    public boolean canEnableDeinterlacing() {
+        return session.decoderManager().supportsMpeg2Deinterlacing();
     }
 
     @Override
@@ -286,6 +298,7 @@ public class ExoPlayerEngine implements PlayerEngine, AnalyticsListener {
 
     @Override
     public void prepareForNewMedia() {
+        setDeinterlacingEnabled(false);
         subtitles.prepareForNewMedia();
     }
 

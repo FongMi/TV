@@ -21,6 +21,7 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
+import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.player.track.TrackUtil;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
@@ -62,12 +63,16 @@ public final class ExoUtil {
         trackSelector.setParameters(TrackUtil.buildSelectionParameters(builder));
     }
 
-    static RenderersFactory buildRenderersFactory() {
-        return createRenderersFactory(null, 0);
+    static boolean isVulkanEnabled() {
+        return OutputSetting.isMpvVulkan() && MpvUtil.isVulkanSupported();
     }
 
-    static RenderersFactory buildRenderersFactory(@Nullable AudioProcessor audioProcessor, @Nullable TextOutput secondaryTextOutput, @Nullable LibassPlaybackSession libassPlaybackSession, DecoderManager decoderManager, int motionFps, boolean decoderPrewarmingEnabled) {
-        DefaultRenderersFactory factory = createRenderersFactory(decoderManager, motionFps)
+    static RenderersFactory buildRenderersFactory() {
+        return createRenderersFactory(null, 0, isVulkanEnabled());
+    }
+
+    static RenderersFactory buildRenderersFactory(@Nullable AudioProcessor audioProcessor, @Nullable TextOutput secondaryTextOutput, @Nullable LibassPlaybackSession libassPlaybackSession, DecoderManager decoderManager, int motionFps, boolean vulkanEnabled, boolean decoderPrewarmingEnabled) {
+        DefaultRenderersFactory factory = createRenderersFactory(decoderManager, motionFps, vulkanEnabled)
                 .setEnableRuntimeUpdates(true)
                 .experimentalSetEnableMediaCodecVideoRendererPrewarming(decoderPrewarmingEnabled)
                 .setSecondaryTextOutput(secondaryTextOutput);
@@ -76,11 +81,13 @@ public final class ExoUtil {
         return factory;
     }
 
-    private static FfmpegMotionRenderersFactory createRenderersFactory(@Nullable DecoderManager decoderManager, int motionFps) {
+    private static FfmpegMotionRenderersFactory createRenderersFactory(@Nullable DecoderManager decoderManager, int motionFps, boolean vulkanEnabled) {
         FfmpegMotionRenderersFactory factory = new FfmpegMotionRenderersFactory(App.get(), motionFps == 0 ? 60 : motionFps, 480, motionFps != 0);
         if (decoderManager == null) factory.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON);
         else factory.setDecoderManager(decoderManager);
+        factory.setVulkanEnabled(vulkanEnabled);
         factory.setEnableSurfaceControlFrameRetention(true);
+        factory.setEnableOpenGlSdrOutput(true);
         factory.setAudioPassthroughEnabled(OutputSetting.isAudioPassThrough());
         factory.setDolbyVisionOutputPolicy(OutputSetting.getDolbyVisionOutputPolicy());
         factory.experimentalSetEnableDolbyVisionHdr10PlusConversion(true);

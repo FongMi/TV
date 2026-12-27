@@ -17,7 +17,7 @@ import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.ui.adapter.EditionAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 
-public final class EditionDialog extends BaseBottomSheetDialog implements EditionAdapter.OnClickListener {
+public final class EditionDialog extends BaseListSheetDialog implements EditionAdapter.OnClickListener {
 
     private final EditionAdapter adapter;
     private DialogEditionBinding binding;
@@ -49,7 +49,6 @@ public final class EditionDialog extends BaseBottomSheetDialog implements Editio
     @Override
     protected void initView() {
         binding.recycler.setItemAnimator(null);
-        binding.recycler.setHasFixedSize(true);
         binding.recycler.setAdapter(adapter.addAll(player.getCurrentMediaEditions()));
         binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
         binding.title.setText(R.string.dialog_select_edition);

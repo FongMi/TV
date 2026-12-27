@@ -6,6 +6,7 @@
     <dimen name="playback_dialog_tab_content_spacing">16dp</dimen>
 
     <style name="PlaybackDialogHeader">
+        <item name="android:tag">bottom_sheet_header</item>
         <item name="android:paddingStart">@dimen/playback_dialog_inset</item>
         <item name="android:paddingTop">16dp</item>
         <item name="android:paddingEnd">@dimen/playback_dialog_inset</item>
@@ -58,6 +59,57 @@
 
     <style name="PlaybackDialogBody">
         <item name="android:paddingBottom">@dimen/playback_dialog_inset</item>
+    </style>
+
+    <style name="PlaybackControlHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">@dimen/playback_dialog_inset</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingEnd">@dimen/playback_dialog_inset</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <style name="PlaybackControlOptions">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingStart">@dimen/playback_dialog_inset</item>
+        <item name="android:paddingEnd">@dimen/playback_dialog_inset</item>
+        <item name="flexWrap">wrap</item>
+        <item name="alignItems">center</item>
+    </style>
+
+    <style name="PlaybackOptionButton" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetTop">8dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetBottom">8dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textAppearance">?attr/textAppearanceLabelLarge</item>
+        <item name="android:textColor">@color/selector_control</item>
+        <item name="backgroundTint">@color/selector_button</item>
+        <item name="rippleColor">?attr/colorControlHighlight</item>
+        <item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
+        <item name="strokeColor">@color/selector_stroke</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="PlaybackSpeedPreset" parent="PlaybackOptionButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">4dp</item>
+        <item name="android:layout_marginEnd">4dp</item>
+        <item name="android:checkable">true</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textAlignment">center</item>
     </style>
 
 </resources>

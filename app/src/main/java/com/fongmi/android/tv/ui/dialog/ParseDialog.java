@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.content.res.Configuration;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
@@ -34,13 +35,18 @@ public class ParseDialog extends BaseBottomSheetDialog implements ParseAdapter.O
     }
 
     @Override
+    protected boolean usesSideSheet() {
+        return PlaybackDialog.usesSideSheet(requireActivity());
+    }
+
+    @Override
     protected void initView() {
         adapter = new ParseAdapter(this);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setHasFixedSize(true);
         binding.recycler.setItemAnimator(null);
         binding.recycler.addItemDecoration(new SpaceItemDecoration(8));
-        binding.recycler.post(() -> binding.recycler.scrollToPosition(adapter.getPosition()));
+        PlaybackDialogFocus.selectRow(binding.recycler, adapter.getPosition());
     }
 
     @Override
@@ -53,6 +59,12 @@ public class ParseDialog extends BaseBottomSheetDialog implements ParseAdapter.O
     public void onStart() {
         super.onStart();
         if (adapter.getItemCount() == 0) dismiss();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        PlaybackDialog.dismissInvalidSideSheet(this);
     }
 
     public interface Listener {

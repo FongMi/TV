@@ -20,7 +20,6 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -60,7 +59,7 @@ public final class MpvScripts {
         } else if (!name.equals(new File(name).getName()) || name.contains("\\") || !name.endsWith(".lua")) {
             throw new JSONException("Invalid script filename");
         }
-        return new Item(id, validateTitle(object.getString("title")), name, automatic, object.getBoolean("enabled"), command, object.optBoolean("hidden", false));
+        return new Item(id, validateTitle(object.getString("title")), name, automatic, object.getBoolean("enabled"), command);
     }
 
     private static void write(List<Item> items) throws JSONException {
@@ -70,7 +69,7 @@ public final class MpvScripts {
     }
 
     private static JSONObject writeItem(Item item) throws JSONException {
-        return new JSONObject().put("id", item.id).put("title", item.title).put("fileName", item.fileName).put("automatic", item.automatic).put("enabled", item.enabled).put("command", item.command).put("hidden", item.hidden);
+        return new JSONObject().put("id", item.id).put("title", item.title).put("fileName", item.fileName).put("automatic", item.automatic).put("enabled", item.enabled).put("command", item.command);
     }
 
     public static Item importFrom(Uri uri, boolean automatic, String replaceId) throws IOException, JSONException {
@@ -221,7 +220,7 @@ public final class MpvScripts {
 
     public static synchronized Item addCommand(String title, String command) throws JSONException {
         List<Item> items = read();
-        Item item = new Item(UUID.randomUUID().toString().replace("-", ""), validateTitle(title), "", false, true, validateCommand(command), false);
+        Item item = new Item(UUID.randomUUID().toString().replace("-", ""), validateTitle(title), "", false, true, validateCommand(command));
         items.add(item);
         write(items);
         return item;
@@ -234,7 +233,7 @@ public final class MpvScripts {
         int index = requireIndex(items, id);
         Item item = items.get(index);
         if (!item.isCommand()) throw new JSONException("Item is not a command button");
-        items.set(index, new Item(item.id, validatedTitle, "", false, item.enabled, validatedCommand, item.hidden));
+        items.set(index, new Item(item.id, validatedTitle, "", false, item.enabled, validatedCommand));
         write(items);
     }
 
@@ -245,25 +244,11 @@ public final class MpvScripts {
 
     public static void rename(String id, String title) throws JSONException {
         String name = validateTitle(title);
-        update(id, item -> new Item(item.id, name, item.fileName, item.automatic, item.enabled, item.command, item.hidden));
+        update(id, item -> new Item(item.id, name, item.fileName, item.automatic, item.enabled, item.command));
     }
 
     public static void setEnabled(String id, boolean enabled) throws JSONException {
-        update(id, item -> new Item(item.id, item.title, item.fileName, item.automatic, enabled, item.command, item.hidden));
-    }
-
-    public static void setHidden(String id, boolean hidden) throws JSONException {
-        update(id, item -> new Item(item.id, item.title, item.fileName, item.automatic, item.enabled, item.command, hidden));
-    }
-
-    public static synchronized void move(String buttonId, String neighborButtonId) throws JSONException {
-        List<Item> items = read();
-        int index = requireIndex(items, buttonId);
-        int neighborIndex = requireIndex(items, neighborButtonId);
-        if (items.get(index).automatic || items.get(neighborIndex).automatic) throw new JSONException("Only action buttons can be moved");
-        if (index == neighborIndex) return;
-        Collections.swap(items, index, neighborIndex);
-        write(items);
+        update(id, item -> new Item(item.id, item.title, item.fileName, item.automatic, enabled, item.command));
     }
 
     private static synchronized void update(String id, UnaryOperator<Item> operation) throws JSONException {
@@ -333,20 +318,18 @@ public final class MpvScripts {
         public final boolean automatic;
         public final boolean enabled;
         public final String command;
-        public final boolean hidden;
 
         Item(String id, String title, String fileName, boolean automatic, boolean enabled) {
-            this(id, title, fileName, automatic, enabled, "", false);
+            this(id, title, fileName, automatic, enabled, "");
         }
 
-        private Item(String id, String title, String fileName, boolean automatic, boolean enabled, String command, boolean hidden) {
+        private Item(String id, String title, String fileName, boolean automatic, boolean enabled, String command) {
             this.id = id;
             this.title = title;
             this.fileName = fileName;
             this.automatic = automatic;
             this.enabled = enabled;
             this.command = command;
-            this.hidden = hidden;
         }
 
         public boolean isCommand() {

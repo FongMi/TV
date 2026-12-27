@@ -45,7 +45,6 @@ import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
-import com.google.android.material.sidesheet.SideSheetDialog;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -57,7 +56,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements SubtitleAdapter.OnClickListener {
+public final class SubtitleSearchDialog extends BaseListSheetDialog implements SubtitleAdapter.OnClickListener {
 
     private final SubtitleApi api = new SubtitleApi();
     private final ArrayDeque<State> states;
@@ -132,7 +131,6 @@ public final class SubtitleSearchDialog extends BaseBottomSheetDialog implements
 
     @Override
     protected void initView() {
-        if (requireDialog() instanceof SideSheetDialog) binding.recycler.setMaxHeight(0);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);

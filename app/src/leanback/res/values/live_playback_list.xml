@@ -1,0 +1,6 @@
+<resources>
+
+    <item name="adapter_live_playback_choice" type="layout">@layout/adapter_episode</item>
+    <dimen name="live_playback_list_min_width">280dp</dimen>
+
+</resources>

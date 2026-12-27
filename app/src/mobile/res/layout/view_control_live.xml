@@ -77,6 +77,15 @@
                 android:scaleType="center"
                 android:src="@drawable/ic_control_info" />
 
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/setting"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/control_title"
+                android:scaleType="center"
+                android:src="@drawable/ic_control_setting" />
+
         </androidx.appcompat.widget.LinearLayoutCompat>
     </androidx.appcompat.widget.LinearLayoutCompat>
 

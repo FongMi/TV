@@ -46,12 +46,18 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
         if (usesSideSheet()) return BaseSideSheetDialog.createDialog(this);
         boolean fullscreen = Util.isFullscreen(getActivity());
         usesFullscreenInsets = fullscreen && Util.isMobile() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
-        BottomSheetDialog dialog = usesFullscreenInsets ? new BottomSheetDialog(requireContext(), R.style.ThemeOverlay_FullscreenBottomSheetDialog) : (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
+        BottomSheetDialog dialog = createBottomSheet(savedInstanceState);
         Window window = dialog.getWindow();
         if (window == null) return dialog;
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         if (fullscreen) Util.hideSystemUI(window);
         return dialog;
+    }
+
+    private BottomSheetDialog createBottomSheet(Bundle savedInstanceState) {
+        int theme = usesFullscreenInsets ? R.style.ThemeOverlay_FullscreenBottomSheetDialog : getTheme();
+        if (Util.isMobile()) return new MobileBottomSheetDialog(requireContext(), theme);
+        return (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
     }
 
     @Nullable
@@ -103,8 +109,16 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
         return false;
     }
 
+    protected boolean allowsSheetDragging() {
+        return true;
+    }
+
     protected boolean usesSideSheet() {
         return false;
+    }
+
+    protected int getSideSheetWidth(View host) {
+        return BaseSideSheetDialog.getDefaultWidth(host);
     }
 
     protected boolean fillsMaxHeight() {
@@ -112,7 +126,7 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
     }
 
     private void watchSideSheetWidth(SideSheetDialog sheet) {
-        hostLayout = new DialogHostLayout(host -> BaseSideSheetDialog.setWidth(sheet, BaseSideSheetDialog.getDefaultWidth(host)));
+        hostLayout = new DialogHostLayout(host -> BaseSideSheetDialog.setWidth(sheet, getSideSheetWidth(host)));
         hostLayout.start(requireActivity());
     }
 
@@ -120,6 +134,7 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
         FrameLayout sheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
         if (sheet == null) return;
         BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(sheet);
+        if (!Util.isMobile() && !allowsSheetDragging()) behavior.setDraggable(false);
         if (limitsHeightToHalf()) watchSheetHeight(sheet, behavior);
         if (usesFullscreenInsets || hostLayout != null) watchSheetInsets(sheet);
         behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
