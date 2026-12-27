@@ -16,6 +16,9 @@
  */
 package com.fongmi.android.tv.player.danmaku;
 
+import android.os.CancellationSignal;
+
+import androidx.annotation.Nullable;
 import androidx.media3.common.util.Util;
 
 import java.io.IOException;
@@ -23,6 +26,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Map;
 
+import okhttp3.Call;
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.Response;
@@ -59,15 +63,30 @@ final class FetcherUtil {
     }
 
     static byte[] fetchBytes(OkHttpClient client, String url, Map<String, String> headers) throws IOException {
+        return fetchBytes(client, url, headers, null);
+    }
+
+    static byte[] fetchBytes(OkHttpClient client, String url, Map<String, String> headers, @Nullable CancellationSignal signal) throws IOException {
         Request.Builder requestBuilder = new Request.Builder().url(url);
         for (Map.Entry<String, String> header : headers.entrySet()) requestBuilder.header(header.getKey(), header.getValue());
-        try (Response response = client.newCall(requestBuilder.build()).execute()) {
-            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code() + " for " + url);
-            ResponseBody body = response.body();
-            if (body.contentLength() > MAX_RESPONSE_BYTES) throw new IOException("Danmaku response exceeds limit for " + url);
-            BufferedSource source = body.source();
-            if (source.request(MAX_RESPONSE_BYTES + 1)) throw new IOException("Danmaku response exceeds limit for " + url);
-            return source.readByteArray();
+        try (Response response = execute(client, requestBuilder.build(), signal)) {
+            return boundedBody(response).source().readByteArray();
         }
+    }
+
+    static Response execute(OkHttpClient client, Request request, @Nullable CancellationSignal signal) throws IOException {
+        Call call = client.newCall(request);
+        if (signal != null) signal.setOnCancelListener(call::cancel);
+        return call.execute();
+    }
+
+    static ResponseBody boundedBody(Response response) throws IOException {
+        String url = response.request().url().toString();
+        if (!response.isSuccessful()) throw new IOException("HTTP " + response.code() + " for " + url);
+        ResponseBody body = response.body();
+        if (body.contentLength() > MAX_RESPONSE_BYTES) throw new IOException("Danmaku response exceeds limit for " + url);
+        BufferedSource source = body.source();
+        if (source.request(MAX_RESPONSE_BYTES + 1)) throw new IOException("Danmaku response exceeds limit for " + url);
+        return body;
     }
 }

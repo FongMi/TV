@@ -17,6 +17,7 @@
 package com.fongmi.android.tv.player.danmaku;
 
 import android.net.Uri;
+import android.os.CancellationSignal;
 import android.util.Base64;
 
 import androidx.annotation.NonNull;
@@ -66,7 +67,7 @@ public final class YoukuFetcher implements Fetcher {
     private YoukuFetcher() {
     }
 
-    private static List<Danmaku> fetchSegment(String vid, int segmentIndex, String token, OkHttpClient client) throws IOException {
+    private static List<Danmaku> fetchSegment(String vid, int segmentIndex, String token, OkHttpClient client, CancellationSignal signal) throws IOException {
         long timestamp = System.currentTimeMillis();
         String messageSource = String.format(Locale.US, DANMU_MESSAGE_FORMAT, timestamp, GUID, segmentIndex, vid);
         String encodedMessage = Base64.encodeToString(Util.getUtf8Bytes(messageSource), Base64.NO_WRAP);
@@ -74,7 +75,7 @@ public final class YoukuFetcher implements Fetcher {
         String dataJson = String.format(Locale.US, DANMU_DATA_FORMAT, timestamp, GUID, vid, segmentIndex, encodedMessage, dataSignature);
         String requestSignature = FetcherUtil.md5Hex(token + "&" + timestamp + "&24679788&" + dataJson);
         String requestUrl = String.format(Locale.US, DANMU_API_URL_FORMAT, timestamp, requestSignature);
-        String responseJson = httpPost(client, requestUrl, "data=" + Uri.encode(dataJson));
+        String responseJson = httpPost(client, requestUrl, "data=" + Uri.encode(dataJson), signal);
         return parseResponse(responseJson);
     }
 
@@ -107,20 +108,23 @@ public final class YoukuFetcher implements Fetcher {
     }
 
     private static String httpGet(OkHttpClient client, String url) throws IOException {
-        Request request = new Request.Builder().url(url).header("User-Agent", FetcherUtil.UA).build();
-        return execute(client, request);
+        return httpGet(client, url, null);
     }
 
-    private static String httpPost(OkHttpClient client, String url, String formBody) throws IOException {
+    private static String httpGet(OkHttpClient client, String url, @Nullable CancellationSignal signal) throws IOException {
+        Request request = new Request.Builder().url(url).header("User-Agent", FetcherUtil.UA).build();
+        return execute(client, request, signal);
+    }
+
+    private static String httpPost(OkHttpClient client, String url, String formBody, CancellationSignal signal) throws IOException {
         RequestBody body = RequestBody.create(formBody, FORM_MEDIA_TYPE);
         Request request = new Request.Builder().url(url).header("User-Agent", FetcherUtil.UA).addHeader("Referer", "https://v.youku.com").post(body).build();
-        return execute(client, request);
+        return execute(client, request, signal);
     }
 
-    private static String execute(OkHttpClient client, Request request) throws IOException {
-        try (Response response = client.newCall(request).execute()) {
-            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code() + " for " + request.url());
-            return response.body().string();
+    private static String execute(OkHttpClient client, Request request, @Nullable CancellationSignal signal) throws IOException {
+        try (Response response = FetcherUtil.execute(client, request, signal)) {
+            return FetcherUtil.boundedBody(response).string();
         }
     }
 
@@ -151,8 +155,8 @@ public final class YoukuFetcher implements Fetcher {
         throw new IOException("Cannot obtain " + TOKEN_COOKIE_NAME + " cookie from Youku");
     }
 
-    private static String obtainToken(SessionCookieJar cookieJar, OkHttpClient client) throws IOException {
-        httpGet(client, TOKEN_COOKIE_URL);
+    private static String obtainToken(SessionCookieJar cookieJar, OkHttpClient client, @Nullable CancellationSignal signal) throws IOException {
+        httpGet(client, TOKEN_COOKIE_URL, signal);
         return currentToken(cookieJar);
     }
 
@@ -169,7 +173,7 @@ public final class YoukuFetcher implements Fetcher {
         OkHttpClient sessionClient = client.newBuilder().cookieJar(cookieJar).build();
         String vid = resolveVid(url, sessionClient);
         double durationSec = resolveDurationSec(vid, durationMs, sessionClient);
-        obtainToken(cookieJar, sessionClient);
+        obtainToken(cookieJar, sessionClient, null);
         int segmentCount = (int) Math.ceil(durationSec / 60.0);
         return new YoukuSession(vid, segmentCount, cookieJar, sessionClient);
     }
@@ -210,13 +214,18 @@ public final class YoukuFetcher implements Fetcher {
 
         @Override
         public List<Danmaku> fetchSegment(int segmentNumber) throws IOException {
+            return fetchSegment(segmentNumber, new CancellationSignal());
+        }
+
+        @Override
+        public List<Danmaku> fetchSegment(int segmentNumber, CancellationSignal signal) throws IOException {
             String token;
             try {
                 token = currentToken(cookieJar);
             } catch (IOException e) {
-                token = obtainToken(cookieJar, client);
+                token = obtainToken(cookieJar, client, signal);
             }
-            return YoukuFetcher.fetchSegment(vid, segmentNumber - 1, token, client);
+            return YoukuFetcher.fetchSegment(vid, segmentNumber - 1, token, client, signal);
         }
     }
 }

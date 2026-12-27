@@ -17,6 +17,7 @@
 package com.fongmi.android.tv.player.danmaku;
 
 import android.net.Uri;
+import android.os.CancellationSignal;
 
 import androidx.annotation.Nullable;
 import androidx.media3.ui.danmaku.Danmaku;
@@ -113,11 +114,16 @@ public final class IQIYIFetcher implements Fetcher {
 
         @Override
         public List<Danmaku> fetchSegment(int segmentNumber) throws IOException {
+            return fetchSegment(segmentNumber, new CancellationSignal());
+        }
+
+        @Override
+        public List<Danmaku> fetchSegment(int segmentNumber, CancellationSignal signal) throws IOException {
             String dir1 = tvid.substring(tvid.length() - 4, tvid.length() - 2);
             String dir2 = tvid.substring(tvid.length() - 2);
             String token = generateToken(tvid, segmentNumber);
             String segmentUrl = String.format(Locale.US, SEGMENT_URL, dir1, dir2, tvid, segmentNumber, token);
-            byte[] data = FetcherUtil.fetchBytes(client, segmentUrl, HEADERS);
+            byte[] data = FetcherUtil.fetchBytes(client, segmentUrl, HEADERS, signal);
             try (BrotliInputStream inputStream = new BrotliInputStream(new ByteArrayInputStream(data))) {
                 return IQIYIParser.INSTANCE.parse(inputStream);
             }

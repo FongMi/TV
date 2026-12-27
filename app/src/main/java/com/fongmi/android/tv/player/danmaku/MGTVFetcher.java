@@ -17,6 +17,7 @@
 package com.fongmi.android.tv.player.danmaku;
 
 import android.net.Uri;
+import android.os.CancellationSignal;
 
 import androidx.annotation.Nullable;
 import androidx.media3.common.util.Util;
@@ -105,24 +106,6 @@ public final class MGTVFetcher implements Fetcher {
         return bases;
     }
 
-    static List<Danmaku> fetchFirstAvailableSegment(OkHttpClient client, List<String> segmentUrls, boolean fallback, AtomicBoolean canceled) throws IOException {
-        @Nullable IOException failure = null;
-        for (String segmentUrl : segmentUrls) {
-            if (canceled.get()) throw new IOException("MGTV danmaku segment load canceled");
-            try {
-                byte[] data = FetcherUtil.fetchBytes(client, segmentUrl, HEADERS);
-                if (fallback && hasNullItems(data)) throw new IOException("MGTV fallback returned no segment items");
-                return MGTVParser.INSTANCE.parse(new ByteArrayInputStream(data));
-            } catch (IOException e) {
-                if (canceled.get()) throw e;
-                if (failure != null) e.addSuppressed(failure);
-                failure = e;
-            }
-        }
-        if (failure != null) throw failure;
-        throw new IOException("No MGTV danmaku segment URL available");
-    }
-
     private static boolean hasNullItems(byte[] data) throws IOException {
         try {
             JSONObject payload = new JSONObject(Util.fromUtf8Bytes(data)).optJSONObject("data");
@@ -193,11 +176,34 @@ public final class MGTVFetcher implements Fetcher {
 
         @Override
         public List<Danmaku> fetchSegment(int segmentNumber) throws IOException {
+            return fetchSegment(segmentNumber, new CancellationSignal());
+        }
+
+        @Override
+        public List<Danmaku> fetchSegment(int segmentNumber, CancellationSignal signal) throws IOException {
             List<String> segmentUrls = new ArrayList<>(segmentBaseUrls.size());
             for (String segmentBaseUrl : segmentBaseUrls) segmentUrls.add(segmentBaseUrl + "/" + (segmentNumber - 1) + ".json");
             boolean fallback = segmentUrls.isEmpty();
             if (fallback) segmentUrls.add(String.format(Locale.US, FALLBACK_SEGMENT_URL, vid, cid, (long) (segmentNumber - 1) * 60_000L));
-            return fetchFirstAvailableSegment(client, segmentUrls, fallback, canceled);
+            return fetchFirstAvailableSegment(segmentUrls, fallback, signal);
+        }
+
+        private List<Danmaku> fetchFirstAvailableSegment(List<String> segmentUrls, boolean fallback, CancellationSignal signal) throws IOException {
+            @Nullable IOException failure = null;
+            for (String segmentUrl : segmentUrls) {
+                if (canceled.get() || signal.isCanceled()) throw new IOException("MGTV danmaku segment load canceled");
+                try {
+                    byte[] data = FetcherUtil.fetchBytes(client, segmentUrl, HEADERS, signal);
+                    if (fallback && hasNullItems(data)) throw new IOException("MGTV fallback returned no segment items");
+                    return MGTVParser.INSTANCE.parse(new ByteArrayInputStream(data));
+                } catch (IOException e) {
+                    if (canceled.get() || signal.isCanceled()) throw e;
+                    if (failure != null) e.addSuppressed(failure);
+                    failure = e;
+                }
+            }
+            if (failure != null) throw failure;
+            throw new IOException("No MGTV danmaku segment URL available");
         }
     }
 }

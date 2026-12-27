@@ -343,6 +343,10 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     protected void onDiscMenuLongPress() {
     }
 
+    public void setDanmakuTranscriptRequested(boolean requested) {
+        danmakuController.setTranscriptRequested(requested && isNativePlaybackOwner());
+    }
+
     public List<Danmaku> getDanmakuItems() {
         return danmakuController.getItems();
     }
@@ -1056,6 +1060,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     private void detachPlayerView() {
         liveDanmaku.setDataSource(null);
+        danmakuController.setTranscriptRequested(false);
         PlayerView playerView = getPlayerView();
         if (mService != null) player().unbindPlayerView(playerView);
         playerView.setPlayer(null);

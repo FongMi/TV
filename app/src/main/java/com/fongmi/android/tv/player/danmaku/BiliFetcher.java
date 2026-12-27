@@ -17,6 +17,7 @@
 package com.fongmi.android.tv.player.danmaku;
 
 import android.net.Uri;
+import android.os.CancellationSignal;
 
 import androidx.media3.ui.danmaku.Danmaku;
 import androidx.media3.ui.danmaku.fetcher.Fetcher;
@@ -60,13 +61,23 @@ public final class BiliFetcher implements Fetcher {
     private record BiliSession(String cid, OkHttpClient client) implements Session {
 
         @Override
+        public boolean loadsEntireTimeline() {
+            return true;
+        }
+
+        @Override
         public int segmentCount() {
             return 1;
         }
 
         @Override
         public List<Danmaku> fetchSegment(int segmentNumber) throws IOException {
-            byte[] data = FetcherUtil.fetchBytes(client, String.format(Locale.US, COMMENT_URL, cid), HEADERS);
+            return fetchSegment(segmentNumber, new CancellationSignal());
+        }
+
+        @Override
+        public List<Danmaku> fetchSegment(int segmentNumber, CancellationSignal signal) throws IOException {
+            byte[] data = FetcherUtil.fetchBytes(client, String.format(Locale.US, COMMENT_URL, cid), HEADERS, signal);
             return BiliParser.INSTANCE.parse(new ByteArrayInputStream(data));
         }
     }

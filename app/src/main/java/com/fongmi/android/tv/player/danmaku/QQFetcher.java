@@ -17,6 +17,7 @@
 package com.fongmi.android.tv.player.danmaku;
 
 import android.net.Uri;
+import android.os.CancellationSignal;
 
 import androidx.annotation.Nullable;
 import androidx.media3.ui.danmaku.Danmaku;
@@ -89,9 +90,14 @@ public final class QQFetcher implements Fetcher {
 
         @Override
         public List<Danmaku> fetchSegment(int segmentNumber) throws IOException {
+            return fetchSegment(segmentNumber, new CancellationSignal());
+        }
+
+        @Override
+        public List<Danmaku> fetchSegment(int segmentNumber, CancellationSignal signal) throws IOException {
             long startMs = (long) (segmentNumber - 1) * 60_000L;
             String segmentUrl = String.format(Locale.US, SEGMENT_URL, vid, startMs, startMs + 60_000L);
-            byte[] data = FetcherUtil.fetchBytes(client, segmentUrl, HEADERS);
+            byte[] data = FetcherUtil.fetchBytes(client, segmentUrl, HEADERS, signal);
             return QQParser.INSTANCE.parse(new ByteArrayInputStream(data));
         }
     }

@@ -189,6 +189,7 @@ final class PlaybackContentPanel implements PlaybackContentAdapter.OnClickListen
         locateCurrent = false;
         PlayerManager player = player();
         if (player != null) player.setSubtitleContentEnabled(false);
+        activity.setDanmakuTranscriptRequested(false);
         App.removeCallbacks(runnable, search);
         saveScroll();
     }
@@ -238,6 +239,7 @@ final class PlaybackContentPanel implements PlaybackContentAdapter.OnClickListen
         boolean isSubtitle = state.tab == PlaybackContentDialog.SUBTITLE;
         SubtitleSelections selections = isSubtitle ? getSelectedSelections(player) : SubtitleSelections.EMPTY;
         player.setSubtitleContentEnabled(running && isSubtitle);
+        activity.setDanmakuTranscriptRequested(running && !isSubtitle);
         int empty = R.string.content_empty;
         String status = "";
         if (isSubtitle) {
