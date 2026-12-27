@@ -117,6 +117,12 @@
             android:layout_marginEnd="8dp"
             android:text="@string/play_change" />
 
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
+            android:id="@id/sleep_timer"
+            style="@style/Control"
+            android:layout_marginEnd="8dp"
+            android:text="@string/play_timer" />
+
         <com.fongmi.android.tv.ui.custom.PlaybackButtonsView
             android:id="@+id/commands"
             android:layout_width="wrap_content"

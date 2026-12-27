@@ -293,10 +293,31 @@ public class History implements Diffable<History> {
         return isRevPlay() ? R.string.play_backward_hint : R.string.play_forward_hint;
     }
 
-    private boolean shouldMerge(History item) {
-        if (getKey().equals(item.getKey())) return false;
+    private boolean hasSimilarDuration(History item) {
         if (getDuration() <= 0 || item.getDuration() <= 0) return false;
         return Math.abs(getDuration() - item.getDuration()) <= TimeUnit.MINUTES.toMillis(10);
+    }
+
+    public boolean sameSeries(History item) {
+        return !TextUtils.isEmpty(vodName) && vodName.equals(item.getVodName()) && !getSiteKey().equals(item.getSiteKey()) && matchesSeason(item);
+    }
+
+    private boolean matchesSeason(History item) {
+        Integer first = episodeSeason();
+        Integer second = item.episodeSeason();
+        return first == null || second == null ? hasSimilarDuration(item) : first.equals(second);
+    }
+
+    @Nullable
+    private Integer episodeSeason() {
+        if (TextUtils.isEmpty(vodRemarks)) return null;
+        EpisodeIdentity episode = EpisodeIdentity.from(vodRemarks, vodFlag == null ? "" : vodFlag, vodName);
+        if (episode == null) return null;
+        return episode.season() < 0 ? 1 : episode.season();
+    }
+
+    private boolean shouldMerge(History item) {
+        return !getKey().equals(item.getKey()) && hasSimilarDuration(item) && matchesSeason(item);
     }
 
     private void copyTo(History item) {
@@ -335,12 +356,14 @@ public class History implements Diffable<History> {
 
     private void merge(AppDatabase db) {
         List<History> items = db.getHistoryDao().findByName(cid, getVodName());
-        List<History> matches = items.stream().filter(item -> item.shouldMerge(this)).toList();
+        List<History> matches = items.stream().filter(this::shouldMerge).toList();
         if (matches.isEmpty()) return;
         if (getEnding() == C.TIME_UNSET) setEnding(matches.get(0).getEnding());
         if (getOpening() == C.TIME_UNSET) setOpening(matches.get(0).getOpening());
-        RecordDeletion.rememberHistory(db, cid, matches);
-        matches.forEach(History::delete);
+        String site = getSiteKey();
+        List<History> replaced = matches.stream().filter(item -> site.equals(item.getSiteKey())).toList();
+        RecordDeletion.rememberHistory(db, cid, replaced);
+        replaced.forEach(History::delete);
     }
 
     public void replace(String key) {
@@ -369,6 +392,10 @@ public class History implements Diffable<History> {
     }
 
     public History save(boolean merge) {
+        return save(merge, false);
+    }
+
+    public History save(boolean merge, boolean exit) {
         saveTime = System.currentTimeMillis();
         AppDatabase db = AppDatabase.get();
         boolean saved = db.runInTransaction(() -> {
@@ -379,7 +406,8 @@ public class History implements Diffable<History> {
             db.getHistoryDao().insertOrUpdate(this);
             return true;
         });
-        if (saved) WebDavSync.onLocalChange(BackupSync.HISTORY);
+        if (saved && exit) WebDavSync.onPlaybackExit();
+        else if (saved) WebDavSync.onLocalChange(BackupSync.HISTORY);
         return this;
     }
 
@@ -403,31 +431,37 @@ public class History implements Diffable<History> {
     }
 
     public void findEpisode(List<Flag> flags) {
-        if (flags.isEmpty()) return;
-        Flag first = flags.get(0);
-        if (first.isBlockedByMissingNewPipe()) first = Flag.firstWithEpisodes(flags);
+        Flag first = Flag.firstWithEpisodes(flags);
         if (first == null) return;
-        setVodFlag(first.getFlag());
-        if (!first.getEpisodes().isEmpty()) setVodRemarks(first.getEpisodes().get(0).getName());
-        for (History item : findByName(getVodName())) {
-            if (getPosition() >= 0) break;
-            findEpisode(item, flags);
-        }
+        selectEpisode(first, first.getEpisodes().get(0));
+        List<History> histories = findByName(getVodName());
+        for (History item : histories) if (getKey().equals(item.getKey()) && restoreEpisode(item, flags)) return;
+        for (History item : histories) if (findEpisode(item, flags)) return;
     }
 
-    private void findEpisode(History item, List<Flag> flags) {
+    private boolean findEpisode(History item, List<Flag> flags) {
+        EpisodeIdentity.Match match = EpisodeIdentity.find(flags, item.getVodRemarks(), item.getVodFlag(), getVodName());
+        if (match == null) return false;
+        selectEpisode(match.flag(), match.episode());
+        return true;
+    }
+
+    private boolean restoreEpisode(History item, List<Flag> flags) {
         for (Flag flag : flags) {
-            Episode episode = flag.find(item.getVodRemarks(), true);
-            if (episode == null) continue;
-            applyEpisode(item, flag, episode);
-            return;
+            if (!flag.getFlag().equals(item.getVodFlag())) continue;
+            Episode episode = flag.findById(item.getEpisodeUrl());
+            if (episode == null) return false;
+            item.copyTo(this);
+            setPosition(item.getPosition());
+            setDuration(item.getDuration());
+            selectEpisode(flag, episode);
+            return true;
         }
+        return false;
     }
 
-    private void applyEpisode(History item, Flag flag, Episode episode) {
-        item.copyTo(this);
+    private void selectEpisode(Flag flag, Episode episode) {
         setVodFlag(flag.getFlag());
-        setPosition(item.getPosition());
         setEpisodeUrl(episode.getUrl());
         setVodRemarks(episode.getName());
     }

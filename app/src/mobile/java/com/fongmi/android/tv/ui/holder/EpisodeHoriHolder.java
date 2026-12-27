@@ -22,10 +22,10 @@ public class EpisodeHoriHolder extends BaseEpisodeHolder {
     }
 
     @Override
-    public void initView(Episode item) {
+    public void initView(Episode item, String label) {
         binding.text.setMaxWidth(maxWidth);
         binding.text.setSelected(item.isSelected());
-        binding.text.setText(item.getDesc().concat(item.getName()));
+        binding.text.setText(label);
         binding.text.setOnClickListener(v -> listener.onItemClick(item));
     }
 }

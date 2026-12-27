@@ -86,6 +86,7 @@ import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.PlaybackKeyEvents;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.Timer;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.crawler.SpiderDebug;
@@ -748,6 +749,14 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return webView != null && webView.isVideoPlaying();
     }
 
+    protected boolean canStopAfterWebVideo() {
+        return isWebPlaybackActive() && webPlaybackState != Player.STATE_ENDED && webView.getVideoDuration() > 0;
+    }
+
+    protected void setWebEpisodeRepeatSuppressed(boolean suppressed) {
+        if (isWebPlaybackActive()) webView.setVideoLoopSuppressed(suppressed);
+    }
+
     protected boolean hasActivePlaybackSession() {
         return isWebPlaybackActive() || (isPlaybackCurrent() && player().hasPlaySpec());
     }
@@ -770,6 +779,33 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
 
     protected boolean canTrackActivePlaybackProgress() {
         return getActivePlaybackPosition() >= 0 && getActivePlaybackDuration() > 0;
+    }
+
+    protected void stopPlaybackForSourceSwitch() {
+        if (isWebPlaybackActive()) releaseWebView();
+        if (!isBindingOwner()) return;
+        stopPlaybackForRefresh(false);
+        player().clearMediaItems();
+    }
+
+    public boolean isSourcePlaybackReady() {
+        if (isWebPlaybackActive()) return isBindingOwner() && webPlaybackState == Player.STATE_READY && getActivePlaybackPosition() >= 0;
+        if (mController == null || !isNativePlaybackCurrent()) return false;
+        Player current = player().getPlayer();
+        MediaItem item = current.getCurrentMediaItem();
+        return current.getPlaybackState() == Player.STATE_READY && item != null && item.mediaId.equals(getPlaybackKey());
+    }
+
+    public boolean canSeekSourceResume(long position) {
+        if (isSeekPreviewActive() || position >= getActivePlaybackDuration()) return false;
+        if (isWebPlaybackActive()) return supportsWebSeek();
+        Player current = player().getPlayer();
+        return player().isVod() && !isIsoNavigationPlayback() && !current.isCurrentMediaItemDynamic() && !current.isPlayingAd() && player().canSeek() && position < player().getSeekDuration();
+    }
+
+    public void seekSourceResume(long position) {
+        if (isWebPlaybackActive()) webView.seekVideo(position);
+        else mController.seekTo(position);
     }
 
     protected boolean replayWebPlayback(long position) {
@@ -1005,6 +1041,32 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         return mService == null ? null : mService.getControlId(getNavigationCallback());
     }
 
+    @Nullable
+    public Timer getPlaybackTimer() {
+        return mService == null ? null : mService.getPlaybackTimer(getNavigationCallback());
+    }
+
+    protected boolean isEpisodeEndTimerArmed() {
+        return false;
+    }
+
+    protected void updatePlaybackTimerControl() {
+        View button = findViewById(R.id.sleep_timer);
+        if (button == null) return;
+        Timer timer = getPlaybackTimer();
+        button.setSelected(isEpisodeEndTimerArmed() || timer != null && timer.isRunning());
+    }
+
+    protected void cancelPlaybackTimer() {
+        Timer timer = getPlaybackTimer();
+        if (timer != null) timer.reset();
+    }
+
+    private boolean finishIfPlaybackTimerExpired() {
+        Timer timer = getPlaybackTimer();
+        return timer != null && timer.finishIfExpired();
+    }
+
     protected void completeCast() {
         if (mService != null) mService.completeCast(getNavigationCallback());
     }
@@ -1021,12 +1083,16 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
             finish();
             return false;
         }
-        mService.claimBinding(getNavigationCallback(), this::onPlaybackReplaced);
+        mService.claimBinding(getNavigationCallback(), this::onPlaybackReplaced, this::finishPlaybackOnTimer);
+        Timer timer = getPlaybackTimer();
+        if (timer != null) timer.setRunningListener(this::updatePlaybackTimerControl);
+        updatePlaybackTimerControl();
         mService.setSessionActivity(buildSessionIntent());
         return true;
     }
 
     private void onPlaybackReplaced(boolean closePage) {
+        onPlaybackBindingReplaced();
         if (!isFinishing() && (closePage || closeOnPlaybackReplacement())) finish();
         playbackReplaced = true;
         PlayerSeekView seekView = getSeekView();
@@ -1036,6 +1102,9 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (isWebPlaybackActive()) pauseWebPlaybackForResume();
         detachPlayerView();
         seekView.setPlayer(null);
+    }
+
+    protected void onPlaybackBindingReplaced() {
     }
 
     protected boolean closeOnPlaybackReplacement() {
@@ -1051,7 +1120,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     }
 
     private void activateService() {
-        if (!canActivate() || !claimBinding()) return;
+        if (!canActivate() || !claimBinding() || finishIfPlaybackTimerExpired()) return;
         if (!isRedirect()) updateNavigationKey();
         dispatchPendingObservers();
         initService();
@@ -1186,6 +1255,13 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         if (isFinishing() || (pendingResume != null && !pendingResume.matches(current))) pendingResume = null;
         if (!isFinishing() && current != null && current.getPlayWhenReady() && canResume(current) && current.getCurrentMediaItem() != null) pendingResume = new PlaybackResume(current, current.getCurrentMediaItem());
         player().pause();
+    }
+
+    protected void finishPlaybackOnTimer() {
+        if (isFinishing() || isDestroyed() || !isBindingOwner()) return;
+        pendingResume = null;
+        getNavigationCallback().onStop();
+        if (!pauseWebPlayback()) player().pause();
     }
 
     private boolean canResume(Player player) {
@@ -1385,6 +1461,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
         pendingResume = null;
         initialized = false;
         mService = null;
+        updatePlaybackTimerControl();
     }
 
     @Override
@@ -1396,7 +1473,7 @@ public abstract class PlaybackActivity extends BaseActivity implements MediaCont
     @Override
     protected void onResume() {
         super.onResume();
-        if (isFinishing() || !claimBinding()) return;
+        if (isFinishing() || !claimBinding() || finishIfPlaybackTimerExpired()) return;
         setRedirect(false);
         if (!initialized) activateService();
         dispatchPendingObservers();

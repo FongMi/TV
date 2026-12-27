@@ -6,23 +6,22 @@
     android:padding="@dimen/playback_dialog_inset">
 
     <com.google.android.material.textview.MaterialTextView
+        style="@style/DialogTitle"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="@dimen/service_dialog_title_spacing"
-        android:text="@string/webdav_sync_now"
-        android:textColor="?attr/colorOnSurface"
-        android:textSize="16sp" />
+        android:text="@string/webdav_sync_now" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/upload"
-        style="@style/PlaybackDialogAction"
+        style="@style/PlaybackDialogBodyAction"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/webdav_upload" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/download"
-        style="@style/PlaybackDialogAction"
+        style="@style/PlaybackDialogBodyAction"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/playback_dialog_spacing"

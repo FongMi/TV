@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.content.res.Configuration;
 import android.graphics.Paint;
 import android.util.TypedValue;
 import android.view.LayoutInflater;
@@ -13,16 +14,16 @@ import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.bean.Episode;
-import com.fongmi.android.tv.databinding.DialogEpisodeListBinding;
+import com.fongmi.android.tv.databinding.DialogLivePlaybackSideBinding;
 import com.fongmi.android.tv.ui.adapter.EpisodeAdapter;
 import com.fongmi.android.tv.ui.base.ViewType;
 import com.fongmi.android.tv.utils.ResUtil;
 
 import java.util.List;
 
-public class EpisodeListDialog extends BaseSideSheetDialog implements EpisodeAdapter.OnClickListener {
+public class EpisodeListDialog extends BaseBottomSheetDialog implements EpisodeAdapter.OnClickListener {
 
-    private DialogEpisodeListBinding binding;
+    private DialogLivePlaybackSideBinding binding;
     private EpisodeAdapter adapter;
     private List<Episode> episodes;
 
@@ -42,11 +43,21 @@ public class EpisodeListDialog extends BaseSideSheetDialog implements EpisodeAda
 
     @Override
     protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
-        return binding = DialogEpisodeListBinding.inflate(inflater, container, false);
+        return binding = DialogLivePlaybackSideBinding.inflate(inflater, container, false);
     }
 
     @Override
-    protected int getWidth(View host) {
+    protected boolean usesSideSheet() {
+        return PlaybackDialog.usesSideSheet(requireActivity());
+    }
+
+    @Override
+    protected boolean limitsHeightToHalf() {
+        return true;
+    }
+
+    @Override
+    protected int getSideSheetWidth(View host) {
         int minWidth = ResUtil.dp2px(host.getContext(), 200);
         Paint paint = new Paint();
         paint.setTextSize((int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 14, host.getResources().getDisplayMetrics()));
@@ -58,18 +69,24 @@ public class EpisodeListDialog extends BaseSideSheetDialog implements EpisodeAda
     protected void initView() {
         setRecyclerView();
         adapter.addAll(episodes);
-        binding.recycler.scrollToPosition(adapter.getPosition());
+        binding.getRoot().scrollToPosition(adapter.getPosition());
     }
 
     private void setRecyclerView() {
-        binding.recycler.setHasFixedSize(true);
-        binding.recycler.setItemAnimator(null);
-        binding.recycler.setAdapter(adapter = new EpisodeAdapter(this, ViewType.GRID));
+        binding.getRoot().setHasFixedSize(true);
+        binding.getRoot().setItemAnimator(null);
+        binding.getRoot().setAdapter(adapter = new EpisodeAdapter(this, ViewType.GRID));
     }
 
     @Override
     public void onItemClick(Episode item) {
         ((EpisodeAdapter.OnClickListener) requireActivity()).onItemClick(item);
         dismiss();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        PlaybackDialog.dismissInvalidSideSheet(this);
     }
 }

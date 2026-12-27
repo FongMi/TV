@@ -9,6 +9,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterQuickBinding;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.Util;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,28 +23,23 @@ public class QuickAdapter extends RecyclerView.Adapter<QuickAdapter.ViewHolder> 
     public QuickAdapter(OnClickListener listener) {
         mListener = listener;
         mItems = new ArrayList<>();
-        int space = ResUtil.dp2px(24) + ResUtil.dp2px(32);
-        width = (ResUtil.getScreenWidth() - space) / 4;
+        width = Util.isLeanback() ? (ResUtil.getScreenWidth() - ResUtil.dp2px(24) - ResUtil.dp2px(32)) / 4 : 0;
     }
 
-    public void addAll(List<Vod> items) {
-        int start = mItems.size();
-        mItems.addAll(items);
-        notifyItemRangeInserted(start, items.size());
-    }
-
-    public void remove(int position) {
-        mItems.remove(position);
-        notifyItemRemoved(position);
-    }
-
-    public void clear() {
-        mItems.clear();
-        notifyDataSetChanged();
-    }
-
-    public Vod get(int position) {
-        return mItems.get(position);
+    public void setItems(List<Vod> items) {
+        int start = 0;
+        int end = Math.min(mItems.size(), items.size());
+        while (start < end && mItems.get(start) == items.get(start)) start++;
+        int removed = mItems.size() - start;
+        int inserted = items.size() - start;
+        if (removed > 0) {
+            mItems.subList(start, mItems.size()).clear();
+            notifyItemRangeRemoved(start, removed);
+        }
+        if (inserted > 0) {
+            mItems.addAll(items.subList(start, items.size()));
+            notifyItemRangeInserted(start, inserted);
+        }
     }
 
     public boolean isEmpty() {
@@ -59,7 +55,7 @@ public class QuickAdapter extends RecyclerView.Adapter<QuickAdapter.ViewHolder> 
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         ViewHolder holder = new ViewHolder(AdapterQuickBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
-        holder.binding.getRoot().getLayoutParams().width = width;
+        if (width > 0) holder.itemView.getLayoutParams().width = width;
         return holder;
     }
 

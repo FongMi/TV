@@ -114,7 +114,7 @@ final class VodPreloader {
 
     @Nullable
     private Episode findNextEpisode() {
-        if (!state.hasEpisode() || !host.canPreloadNext()) return null;
+        if (state.getEpisodeEndTimer() != null || !state.hasEpisode() || !host.canPreloadNext()) return null;
         History history = state.getHistory();
         int offset = history != null && history.isRevPlay() ? -1 : 1;
         Episode episode = state.getRelativeEpisode(offset);

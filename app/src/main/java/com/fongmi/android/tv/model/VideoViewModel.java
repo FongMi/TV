@@ -3,6 +3,7 @@ package com.fongmi.android.tv.model;
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.bean.Result;
@@ -27,7 +28,7 @@ public class VideoViewModel extends SiteViewModel implements VodDataSource {
         detail = new MutableLiveData<>();
         preload = new MutableLiveData<>();
         playback = new MutableLiveData<>();
-        requestTasks = new ViewModelTaskRunner<>(TaskType.class);
+        requestTasks = new ViewModelTaskRunner<>(TaskType.class, App::post);
         playbackState = new VodPlaybackState();
     }
 
@@ -54,12 +55,13 @@ public class VideoViewModel extends SiteViewModel implements VodDataSource {
 
     @Override
     public void detailContent(String key, String id, boolean builtin) {
+        detail.setValue(null);
         requestTasks.execute(
                 TaskType.DETAIL,
                 Constant.TIMEOUT_VOD,
                 () -> new VodDetailResult(key, id, SiteApi.detailContent(key, id, builtin)),
-                detail::postValue,
-                error -> detail.postValue(new VodDetailResult(key, id, handleError(error))));
+                detail::setValue,
+                error -> detail.setValue(new VodDetailResult(key, id, handleError(error))));
     }
 
     @Override
@@ -85,6 +87,11 @@ public class VideoViewModel extends SiteViewModel implements VodDataSource {
     @Override
     public void cancelPreloadContent() {
         requestTasks.cancel(TaskType.PRELOAD);
+    }
+
+    @Override
+    public void cancelPlaybackContent() {
+        requestTasks.cancel(TaskType.PLAYBACK);
     }
 
     @Override

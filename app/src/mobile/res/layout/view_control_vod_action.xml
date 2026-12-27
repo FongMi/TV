@@ -37,6 +37,11 @@
             android:text="@string/decoder_action" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
+            android:id="@id/switch_source"
+            style="@style/Control"
+            android:text="@string/play_change" />
+
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/reset"
             style="@style/Control"
             android:text="@string/play_reset" />
@@ -117,6 +122,11 @@
             android:id="@+id/ending"
             style="@style/Control"
             android:text="@string/play_ed" />
+
+        <com.fongmi.android.tv.ui.custom.PlaybackControlView
+            android:id="@id/sleep_timer"
+            style="@style/Control"
+            android:text="@string/play_timer" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackButtonsView
             android:id="@+id/commands"

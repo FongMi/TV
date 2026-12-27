@@ -8,6 +8,7 @@
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:tag="bottom_sheet_header"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="24dp"
@@ -15,11 +16,10 @@
         android:paddingBottom="16dp">
 
         <com.google.android.material.textview.MaterialTextView
+            style="@style/DialogTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="@string/detail_episode"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="16sp" />
+            android:text="@string/detail_episode" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 

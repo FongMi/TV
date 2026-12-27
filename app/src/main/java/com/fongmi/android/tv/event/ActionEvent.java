@@ -12,5 +12,6 @@ public final class ActionEvent {
     public static final String AUDIO = BuildConfig.APPLICATION_ID.concat(".audio");
     public static final String REPEAT = BuildConfig.APPLICATION_ID.concat(".repeat");
     public static final String REPLAY = BuildConfig.APPLICATION_ID.concat(".replay");
+    public static final String SLEEP_TIMER = BuildConfig.APPLICATION_ID.concat(".sleep_timer");
 
 }

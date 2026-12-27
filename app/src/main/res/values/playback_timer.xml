@@ -1,0 +1,34 @@
+<resources>
+
+    <style name="PlaybackTimerPreset" parent="PlaybackDialogTab">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
+    </style>
+
+    <style name="PlaybackTimerExtend" parent="Widget.Material3.Button" />
+
+    <style name="PlaybackTimerSideAction" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="strokeColor">@color/selector_playback_timer_focus</item>
+        <item name="strokeWidth">2dp</item>
+    </style>
+
+    <string name="timer_5">5 min</string>
+    <string name="timer_15">15 min</string>
+    <string name="timer_30">30 min</string>
+    <string name="timer_60">1 hr</string>
+    <string name="timer_delay">Add 5 minutes</string>
+    <string name="timer_episode_end">Stop after this episode</string>
+    <string name="timer_cancel">Cancel timer</string>
+
+</resources>

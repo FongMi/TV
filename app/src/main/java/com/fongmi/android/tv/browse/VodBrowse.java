@@ -11,6 +11,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Episode;
+import com.fongmi.android.tv.bean.EpisodeIdentity;
 import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Keep;
@@ -21,6 +22,7 @@ import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.SourceUrl;
 import com.google.common.collect.ImmutableList;
 
 import java.util.List;
@@ -73,9 +75,9 @@ class VodBrowse {
         Flag flag = findResumeFlag(vod, history);
         if (flag == null || flag.getEpisodes().isEmpty()) return ImmutableList.of();
         synchronized (VodBrowse.class) {
-            if (buildEpIndex(key, flag, history, generation) == C.INDEX_UNSET) return ImmutableList.of();
+            if (!buildEpIndex(key, flag, history, generation)) return ImmutableList.of();
             ImmutableList.Builder<MediaItem> items = ImmutableList.builder();
-            items.add(BrowseTree.playable(VOD_PLAY + key, ResUtil.getString(R.string.auto_resume), history.getVodRemarks(), BrowseTree.icon(R.drawable.ic_browse_resume)));
+            if (findCurrentIndex(vod, flag, history) != C.INDEX_UNSET) items.add(BrowseTree.playable(VOD_PLAY + key, ResUtil.getString(R.string.auto_resume), history.getVodRemarks(), BrowseTree.icon(R.drawable.ic_browse_resume)));
             for (int i = 0; i < flag.getEpisodes().size(); i++) items.add(episodeItem(key, flag, i, history, vod));
             return items.build();
         }
@@ -184,8 +186,8 @@ class VodBrowse {
         History history = createHistory(historyKey, vod);
         Flag resumeFlag = findResumeFlag(vod, history);
         if (resumeFlag == null || resumeFlag.getEpisodes().isEmpty()) return null;
-        int currentIdx = buildEpIndex(historyKey, resumeFlag, history, generation);
-        return epNavMap.get(epNavKey(historyKey, resumeFlag.getFlag(), currentIdx));
+        if (!buildEpIndex(historyKey, resumeFlag, history, generation)) return null;
+        return epNavMap.get(epNavKey(historyKey, resumeFlag.getFlag(), findCurrentIndex(vod, resumeFlag, history)));
     }
 
     @Nullable
@@ -217,12 +219,12 @@ class VodBrowse {
         if (vod == null) return null;
         Flag flag = findResumeFlag(vod, history);
         if (flag == null || flag.getEpisodes().isEmpty()) return null;
-        int currentIdx = buildEpIndex(historyKey, flag, history, generation);
-        return epNavMap.get(epNavKey(historyKey, flag.getFlag(), currentIdx));
+        if (!buildEpIndex(historyKey, flag, history, generation)) return null;
+        return epNavMap.get(epNavKey(historyKey, flag.getFlag(), findCurrentIndex(vod, flag, history)));
     }
 
-    private static synchronized int buildEpIndex(@NonNull String historyKey, @NonNull Flag flag, @NonNull History history, int generation) {
-        if (generation != cacheGeneration) return C.INDEX_UNSET;
+    private static synchronized boolean buildEpIndex(@NonNull String historyKey, @NonNull Flag flag, @NonNull History history, int generation) {
+        if (generation != cacheGeneration) return false;
         String prefix = historyKey + KEY_SEPARATOR;
         epEntries.values().removeIf(entry -> entry.historyKey.equals(historyKey));
         epNavMap.keySet().removeIf(key -> key.startsWith(prefix));
@@ -231,7 +233,7 @@ class VodBrowse {
         List<Episode> episodes = flag.getEpisodes();
         epCountMap.put(epCountKey(historyKey, flagName), episodes.size());
         for (int i = 0; i < episodes.size(); i++) indexEpisode(historyKey, flagName, i, history);
-        return findCurrentIndex(flag, history);
+        return true;
     }
 
     private static void indexEpisode(@NonNull String historyKey, @NonNull String flagName, int index, @NonNull History history) {
@@ -241,12 +243,16 @@ class VodBrowse {
         epNavMap.put(key, id);
     }
 
-    private static int findCurrentIndex(@NonNull Flag flag, @NonNull History history) {
-        String currentUrl = history.getEpisode() != null ? history.getEpisode().getUrl() : null;
-        if (TextUtils.isEmpty(currentUrl)) return 0;
-        List<Episode> episodes = flag.getEpisodes();
-        for (int i = 0; i < episodes.size(); i++) if (episodes.get(i).getUrl().equals(currentUrl)) return i;
-        return 0;
+    private static int findCurrentIndex(@NonNull Vod vod, @NonNull Flag flag, @NonNull History history) {
+        String id = history.getEpisodeUrl();
+        if (id.isEmpty() && history.getVodRemarks().isEmpty()) return 0;
+        boolean savedFlag = flag.getFlag().equals(history.getVodFlag());
+        Episode saved = savedFlag ? flag.findById(id) : null;
+        if (saved != null) return flag.getEpisodes().indexOf(saved);
+        if (SourceUrl.isResolved(id)) return C.INDEX_UNSET;
+        List<Flag> flags = savedFlag ? List.of(flag) : vod.getFlags();
+        EpisodeIdentity.Match match = EpisodeIdentity.find(flags, history.getVodRemarks(), history.getVodFlag(), history.getVodName());
+        return match == null || match.flag() != flag ? C.INDEX_UNSET : flag.getEpisodes().indexOf(match.episode());
     }
 
     @Nullable
@@ -306,7 +312,7 @@ class VodBrowse {
         String flagName = mediaId.substring(flagSeparator + 1, indexSeparator);
         Flag flag = vod.getFlags().stream().filter(item -> item.getFlag().equals(flagName)).findFirst().orElse(null);
         if (flag == null || flag.getEpisodes().isEmpty()) return null;
-        if (buildEpIndex(historyKey, flag, history, generation) == C.INDEX_UNSET) return null;
+        if (!buildEpIndex(historyKey, flag, history, generation)) return null;
         return epEntries.get(mediaId);
     }
 
@@ -369,8 +375,10 @@ class VodBrowse {
 
     @Nullable
     private static Flag findResumeFlag(Vod vod, History history) {
-        Flag flag = findFlag(vod, history.getVodFlag());
-        return flag != null && flag.isBlockedByMissingNewPipe() ? Flag.firstWithEpisodes(vod.getFlags()) : flag;
+        List<Flag> flags = vod.getFlags();
+        for (Flag flag : flags) if (flag.getFlag().equals(history.getVodFlag()) && !flag.getEpisodes().isEmpty()) return flag;
+        EpisodeIdentity.Match match = EpisodeIdentity.find(flags, history.getVodRemarks(), history.getVodFlag(), history.getVodName());
+        return match == null ? Flag.firstWithEpisodes(flags) : match.flag();
     }
 
     @Nullable

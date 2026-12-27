@@ -13,12 +13,22 @@
         <item name="android:paddingBottom">@dimen/playback_dialog_spacing</item>
     </style>
 
-    <style name="PlaybackDialogTitle">
-        <item name="android:textAppearance">?attr/textAppearanceHeadlineSmall</item>
-        <item name="android:textColor">?attr/colorOnSurface</item>
-    </style>
+    <style name="PlaybackDialogTitle" parent="DialogTitle" />
 
     <style name="PlaybackDialogAction" parent="Widget.Material3.Button.TonalButton" />
+
+    <style name="PlaybackTimerExtend" parent="PlaybackDialogAction" />
+
+    <style name="PlaybackDialogBodyAction" parent="PlaybackDialogAction">
+        <item name="backgroundTint">@color/selector_dialog_choice_background</item>
+        <item name="strokeColor">@color/selector_stroke</item>
+        <item name="strokeWidth">1dp</item>
+    </style>
+
+    <style name="PlaybackFilterChip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipSurfaceColor">@android:color/transparent</item>
+        <item name="chipBackgroundColor">@color/selector_dialog_choice_background</item>
+    </style>
 
     <style name="PlaybackDialogTabs">
         <item name="android:layout_marginStart">@dimen/playback_dialog_inset</item>

@@ -9,7 +9,6 @@ import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.impl.Diffable;
-import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.Trans;
 import com.google.gson.annotations.SerializedName;
 
@@ -17,7 +16,6 @@ import org.simpleframework.xml.Attribute;
 import org.simpleframework.xml.Text;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -141,20 +139,11 @@ public class Flag implements Parcelable, Diffable<Flag> {
         else getEpisodes().forEach(Episode::deselect);
     }
 
-    public Episode find(String remarks, boolean strict) {
-        if (getEpisodes().isEmpty()) return null;
-        if (getEpisodes().size() == 1) return getEpisodes().get(0);
-        Episode episode = findByName(remarks);
-        if (episode != null) return episode;
-        return isPositionValid() ? getEpisodes().get(getPosition()) : strict ? null : getEpisodes().get(0);
-    }
-
-    public Episode findByName(String name) {
-        int number = Util.getNumber(name);
-        return getEpisodes().stream()
-                .map(episode -> new Episode.Rule(episode, episode.getScore(name, number)))
-                .filter(Episode.Rule::find).max(Comparator.comparingInt(Episode.Rule::score)).map(Episode.Rule::episode)
-                .orElse(null);
+    @Nullable
+    public Episode findById(String id) {
+        if (id.isEmpty()) return null;
+        for (Episode episode : getEpisodes()) if (episode.getUrl().equals(id)) return episode;
+        return null;
     }
 
     private boolean isPositionValid() {

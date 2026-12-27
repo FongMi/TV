@@ -6,11 +6,12 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.AdapterArrayBinding;
-import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.setting.Setting;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -18,24 +19,18 @@ import java.util.List;
 public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> {
 
     private final OnClickListener mListener;
-    private final List<String> mItems;
-    private final String backward;
-    private final String forward;
-    private final String reverse;
+    private final List<Item> mItems;
     private int nextFocusDown;
     private int nextFocusUp;
 
     public ArrayAdapter(OnClickListener listener) {
         mListener = listener;
         mItems = new ArrayList<>();
-        forward = ResUtil.getString(R.string.play_forward);
-        reverse = ResUtil.getString(R.string.play_reverse);
-        backward = ResUtil.getString(R.string.play_backward);
         nextFocusDown = R.id.part;
         nextFocusUp = R.id.episode;
     }
 
-    public void addAll(List<String> items) {
+    public void addAll(List<Item> items) {
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
@@ -72,25 +67,44 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        String text = mItems.get(position);
-        holder.binding.text.setText(text);
-        applyFocus(holder.binding.text);
-        if (text.equals(reverse)) {
-            holder.binding.text.setOnFocusChangeListener(null);
-            holder.binding.getRoot().setOnClickListener(view -> mListener.onRevSort());
-        } else if (text.equals(backward) || text.equals(forward)) {
-            holder.binding.text.setOnFocusChangeListener(null);
-            holder.binding.getRoot().setOnClickListener(view -> mListener.onRevPlay(holder.binding.text));
+        Item item = mItems.get(position);
+        TextView text = holder.binding.text;
+        text.setId(item.action() == Action.NAMES ? R.id.episodeNames : R.id.text);
+        if (item.action() == Action.NAMES) {
+            bindNamesIcon(text);
         } else {
-            holder.binding.text.setOnFocusChangeListener((view, hasFocus) -> onRangeFocus(holder, hasFocus));
-            holder.binding.getRoot().setOnClickListener(null);
+            text.setText(item.title());
+            text.setContentDescription(null);
+            ViewCompat.setStateDescription(text, null);
+            text.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
+        }
+        applyFocus(text);
+        text.setOnFocusChangeListener(null);
+        switch (item.action()) {
+            case REVERSE -> text.setOnClickListener(view -> mListener.onRevSort());
+            case NAMES -> text.setOnClickListener(view -> {
+                mListener.onEpisodeNames();
+                bindNamesIcon(text);
+            });
+            case PLAY_ORDER -> text.setOnClickListener(view -> mListener.onRevPlay(text));
+            case RANGE -> {
+                text.setOnClickListener(null);
+                text.setOnFocusChangeListener((view, hasFocus) -> {
+                    if (hasFocus && holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION) mListener.onArrayFocus(item.firstEpisode());
+                });
+            }
         }
     }
 
-    private void onRangeFocus(ViewHolder holder, boolean hasFocus) {
-        if (!hasFocus) return;
-        int position = holder.getBindingAdapterPosition();
-        if (position > 1) mListener.onArrayFocus(position);
+    private void bindNamesIcon(TextView text) {
+        boolean compact = Setting.isCompactEpisodeNames();
+        int icon = compact ? R.drawable.ic_action_episode_names_compact : R.drawable.ic_action_episode_names_original;
+        int action = compact ? R.string.episode_names_original : R.string.episode_names_compact;
+        int mode = compact ? R.string.episode_names_compact : R.string.episode_names_original;
+        text.setText(null);
+        text.setContentDescription(text.getContext().getString(action));
+        ViewCompat.setStateDescription(text, text.getContext().getString(R.string.episode_names_state, text.getContext().getString(mode)));
+        text.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
     }
 
     @Override
@@ -99,9 +113,19 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
         applyFocus(holder.binding.text);
     }
 
+    public enum Action { REVERSE, NAMES, PLAY_ORDER, RANGE }
+
+    public record Item(Action action, String title, int firstEpisode) {
+
+        public Item(Action action, String title) {
+            this(action, title, 0);
+        }
+    }
+
     public interface OnClickListener {
 
         void onRevSort();
+        void onEpisodeNames();
 
         void onRevPlay(TextView view);
 

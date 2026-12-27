@@ -4,6 +4,7 @@ import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public interface VodDataSource {
 
@@ -13,6 +14,10 @@ public interface VodDataSource {
 
     void cancelContent();
 
+    default void cancelPlaybackContent() {
+        cancelContent();
+    }
+
     void playerContent(VodPlayRequest request);
 
     void resolveContent(VodPlayRequest request, Result result);
@@ -21,5 +26,7 @@ public interface VodDataSource {
 
     void cancelPreloadContent();
 
-    void searchContent(List<Site> sites, String keyword, boolean quick);
+    void stopSearch();
+
+    void searchSources(List<Site> sites, String keyword, Consumer<Result> onResult, Runnable onComplete);
 }

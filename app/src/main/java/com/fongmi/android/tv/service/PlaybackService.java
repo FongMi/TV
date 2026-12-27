@@ -52,6 +52,7 @@ import com.fongmi.android.tv.setting.SpeedSetting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.Timer;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.utils.Task;
 import com.google.common.collect.ImmutableList;
@@ -104,11 +105,11 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         return running;
     }
 
-    public void claimBinding(NavigationCallback owner, Consumer<Boolean> onReplaced) {
+    public void claimBinding(NavigationCallback owner, Consumer<Boolean> onReplaced, Runnable onTimerExpired) {
         if (ownsBinding(owner)) return;
         saveProgress();
         replacePlayback();
-        binding = new ActivityBinding(owner, onReplaced);
+        binding = new ActivityBinding(owner, onReplaced, new Timer(this, onTimerExpired));
         running = true;
     }
 
@@ -117,7 +118,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
             cancelPlaybackRequests();
             return;
         }
-        if (binding != null) binding.onReplaced.accept(false);
+        if (binding != null) {
+            binding.timer.reset();
+            binding.onReplaced.accept(false);
+        }
         stopAndClear();
         player.clear();
     }
@@ -131,6 +135,11 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         return ownsBinding(owner) ? binding.controlId : null;
     }
 
+    @Nullable
+    public Timer getPlaybackTimer(NavigationCallback owner) {
+        return ownsBinding(owner) ? binding.timer : null;
+    }
+
     public boolean hasBrowseSelection() {
         return getBrowsePlayback() != null || mediaItemsTask != null && !mediaItemsTask.isDone();
     }
@@ -138,6 +147,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     public boolean releaseBinding(NavigationCallback owner) {
         if (navigation != null && navigation.owner() == owner) setNavigationCallback(null, null);
         if (!ownsBinding(owner)) return false;
+        binding.timer.reset();
         binding = null;
         return true;
     }
@@ -226,6 +236,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     public void dispatchControl(@Nullable String controlId, @Nullable String action) {
+        if (ActionEvent.SLEEP_TIMER.equals(action)) {
+            if (running && binding != null) binding.timer.onAlarm(controlId);
+            return;
+        }
         if (!running || !canDispatchNavigation() || !binding.controlId.equals(controlId)) return;
         if (ActionEvent.PLAY.equals(action)) dispatchPlayPause(true);
         else if (ActionEvent.PAUSE.equals(action)) dispatchPlayPause(false);
@@ -357,6 +371,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     @Override
     public void onDestroy() {
         running = false;
+        if (binding != null) binding.timer.reset();
         liveMetadata.cancel();
         cancelNavigation();
         library.release();
@@ -401,6 +416,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     public void completeCast(NavigationCallback owner) {
         if (!ownsBinding(owner)) return;
         saveProgress();
+        binding.timer.reset();
         renewPlaybackControls(owner);
         cancelPlaybackRequests();
         player.stop();
@@ -421,6 +437,7 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     public void shutdown() {
         if (!running) return;
         running = false;
+        if (binding != null) binding.timer.reset();
         stopAndClear();
         stopSelf();
     }
@@ -743,6 +760,12 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
         }
 
         @Override
+        protected ListenableFuture<?> handleSetRepeatMode(@Player.RepeatMode int repeatMode) {
+            player.setRepeatMode(repeatMode);
+            return Futures.immediateVoidFuture();
+        }
+
+        @Override
         protected ListenableFuture<?> handleSetMediaItems(List<MediaItem> items, int startIndex, long startPositionMs) {
             setBrowseItems(items, startIndex, startPositionMs);
             return Futures.immediateVoidFuture();
@@ -817,7 +840,10 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
     }
 
     private void activateBrowsePlayback(BrowsePlayback selection, long startPositionMs) {
-        if (binding != null) binding.onReplaced.accept(true);
+        if (binding != null) {
+            binding.timer.reset();
+            binding.onReplaced.accept(true);
+        }
         binding = null;
         browsePlayback = selection;
         running = true;
@@ -1134,12 +1160,14 @@ public class PlaybackService extends MediaLibraryService implements MediaLibrary
 
         private final NavigationCallback owner;
         private final Consumer<Boolean> onReplaced;
+        private final Timer timer;
         private String controlId = UUID.randomUUID().toString();
         private WebPlayback webPlayback;
 
-        private ActivityBinding(NavigationCallback owner, Consumer<Boolean> onReplaced) {
+        private ActivityBinding(NavigationCallback owner, Consumer<Boolean> onReplaced, Timer timer) {
             this.owner = owner;
             this.onReplaced = onReplaced;
+            this.timer = timer;
         }
     }
 

@@ -68,12 +68,13 @@ import com.fongmi.android.tv.playback.vod.VodPlayRequest;
 import com.fongmi.android.tv.playback.vod.VodPlaybackController;
 import com.fongmi.android.tv.playback.vod.VodPlaybackHost;
 import com.fongmi.android.tv.playback.vod.VodPlaybackMedia;
-import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.player.media.PlaySpec;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.setting.DanmakuSetting;
 import com.fongmi.android.tv.setting.PlayerSetting;
+import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.adapter.ArrayAdapter;
+import com.fongmi.android.tv.ui.adapter.ArrayAdapter.Action;
 import com.fongmi.android.tv.ui.adapter.EpisodeAdapter;
 import com.fongmi.android.tv.ui.adapter.FlagAdapter;
 import com.fongmi.android.tv.ui.adapter.PartAdapter;
@@ -88,8 +89,8 @@ import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.ui.dialog.EditionDialog;
 import com.fongmi.android.tv.ui.dialog.ParseDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
-import com.fongmi.android.tv.ui.dialog.SkipAdjustDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
+import com.fongmi.android.tv.ui.dialog.TimerDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Clock;
 import com.fongmi.android.tv.utils.FileChooser;
@@ -142,10 +143,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     private String mEpisodeMeasureEnvKey;
     private int mEpisodeAvailableWidth;
     private boolean mEpisodePendingConfigRefresh;
-
-    private static String episodeTitle(Episode item) {
-        return item.getDesc().concat(item.getName());
-    }
 
     private static final class EpisodeListMetrics {
         final Set<String> titles;
@@ -402,6 +399,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.control.action.speed.setOnClickListener(view -> onSpeed());
         mBinding.control.action.speed.setUpListener(this::onSpeedAdd);
         mBinding.control.action.speed.setDownListener(this::onSpeedSub);
+        mBinding.control.action.switchSource.setOnClickListener(view -> onChange());
         mBinding.control.action.reset.setOnClickListener(view -> onReset());
         mBinding.control.action.replay.setOnClickListener(view -> onReplay());
         mBinding.control.action.parse.setOnClickListener(view -> onParse());
@@ -415,6 +413,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.control.action.discMenu.setOnClickListener(this::onDiscMenu);
         mBinding.control.action.discMenu.setOnLongClickListener(this::onDiscMenuLong);
         mBinding.control.action.opening.setOnClickListener(view -> onOpening());
+        mBinding.control.action.sleepTimer.setOnClickListener(view -> onTimer());
         mBinding.control.action.speed.setOnLongClickListener(view -> onSpeedLong());
         mBinding.control.action.ending.setOnLongClickListener(view -> onEndingReset());
         mBinding.control.action.opening.setOnLongClickListener(view -> onOpeningReset());
@@ -482,12 +481,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mViewModel = new ViewModelProvider(this).get(VideoViewModel.class);
         mVod = mViewModel.createPlaybackController(this);
         observeWhenServiceReady(mViewModel.getDetail(), this::onDetailObserved);
-        observeWhenServiceReady(mViewModel.getSearch(), this::onSearchObserved);
         observeWhenServiceReady(mViewModel.getPreload(), this::onPreloadObserved);
         observeWhenServiceReady(mViewModel.getPlayback(), this::onPlaybackObserved);
     }
 
     private void onDetailObserved(VodDetailResult result) {
+        if (result == null || !result.matches(getVodKey(), getVodId())) return;
         ExternalPlayback.applyTitle(result.result(), getIntent());
         mVod.onDetailResult(result);
     }
@@ -498,10 +497,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void onPreloadObserved(PlaybackResult<VodPlayRequest> result) {
         mVod.onPreloadResult(result);
-    }
-
-    private void onSearchObserved(Result result) {
-        mVod.onSearchResult(result);
     }
 
     @Override
@@ -535,6 +530,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public String getVodMark() {
         return getMark();
+    }
+
+    @Override
+    public void clearVodMark() {
+        getIntent().removeExtra("mark");
     }
 
     @Override
@@ -587,6 +587,40 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return isNativePlaybackCurrent() && !ExternalPlayback.returnsResult(getIntent()) && player().canPreloadNext();
     }
 
+    public boolean canArmEpisodeEndTimer() {
+        if (mVod == null || !isBindingOwner() || ExternalPlayback.returnsResult(getIntent())) return false;
+        if (isWebPlaybackActive()) return canStopAfterWebVideo();
+        return isNativePlaybackCurrent() && player().isVod() && !isIdle() && !isEnded();
+    }
+
+    @Override
+    public boolean isEpisodeEndTimerArmed() {
+        return mVod != null && mVod.isEpisodeEndTimerArmed();
+    }
+
+    public void armEpisodeEndTimer() {
+        if (canArmEpisodeEndTimer() && mVod.armEpisodeEndTimer()) cancelPlaybackTimer();
+    }
+
+    public void cancelEpisodeEndTimer() {
+        mVod.cancelEpisodeEndTimer();
+    }
+
+    @Override
+    public void onEpisodeEndTimerChanged(boolean armed) {
+        if (isBindingOwner()) {
+            player().setEpisodeRepeatSuppressed(armed);
+            setWebEpisodeRepeatSuppressed(armed);
+        }
+        updatePlaybackTimerControl();
+        TimerDialog.refresh(this);
+    }
+
+    @Override
+    public void finishAtEpisodeEnd() {
+        finishPlaybackOnTimer();
+    }
+
     @Override
     public boolean usesResolvedEpisodeTransition() {
         return player().getEngine() == PlayerSetting.ENGINE_MPV;
@@ -614,7 +648,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onPlaybackRequested() {
-        SkipAdjustDialog.cancel(this);
         mInput.cancelSeek();
         showProgress();
     }
@@ -623,17 +656,16 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     public void prepareSource(Vod item) {
         clearFullscreenEpisodeFocus();
         mInput.cancelSeek();
+        mClock.setCallback(null);
+        stopPlaybackForSourceSwitch();
         ExternalPlayback.clearOptions(getIntent());
         getIntent().putExtra("key", item.getSiteKey());
         getIntent().putExtra("id", item.getId());
         getIntent().putExtra("playId", item.getPlayId());
-        if (!item.getPlayId().isEmpty()) getIntent().removeExtra("mark");
+        if (!item.getPlayId().isEmpty()) clearVodMark();
         putPic(getIntent(), item.getPic());
         mBinding.scroll.scrollTo(0, 0);
-        mClock.setCallback(null);
         updateNavigationKey();
-        player().reset();
-        player().stop();
     }
 
     @Override
@@ -819,7 +851,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void renderSources(List<Vod> items) {
-        mQuickAdapter.addAll(items);
+        mQuickAdapter.setItems(items);
         mBinding.quick.setVisibility(mQuickAdapter.isEmpty() ? View.GONE : View.VISIBLE);
         updateFocus();
     }
@@ -852,10 +884,12 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public void renderPlaybackMetadata(MediaMetadata metadata) {
         if (isPlaybackCurrent()) player().setMetadata(metadata);
-        mBinding.widget.title.setText(MediaItemFactory.getDisplayTitle(metadata));
-        mBinding.widget.title.setSelected(true);
-        mBinding.widget.subtitle.setText(metadata.subtitle);
-        mBinding.widget.subtitle.setVisibility(TextUtils.isEmpty(metadata.subtitle) ? View.GONE : View.VISIBLE);
+        updatePlaybackTitle();
+    }
+
+    private void updatePlaybackTitle() {
+        MediaMetadata metadata = mVod.getPlaybackMetadata();
+        if (metadata != null) mEpisodeAdapter.bindPlaybackTitle(mBinding.widget.title, mBinding.widget.subtitle, metadata, SiteApi.PUSH.equals(getVodKey()));
     }
 
     @Override
@@ -865,17 +899,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onDetailFallbackCancelled() {
-        App.removeCallbacks(mR4);
-    }
-
-    @Override
-    public void onSearchStarted(String keyword) {
-        mBinding.part.setTag(keyword);
-        mQuickAdapter.clear();
-    }
-
-    @Override
-    public void onSearchResult() {
         App.removeCallbacks(mR4);
     }
 
@@ -892,6 +915,13 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     @Override
     public void showSwitchSource(Vod item) {
         Notify.show(getString(R.string.play_switch_site, item.getSiteName()));
+    }
+
+    @Override
+    public void showSourceEpisodeSelection(String message) {
+        if (isFullscreen()) exitFullscreen();
+        showError(message);
+        getEpisodeView().requestFocus();
     }
 
     @Override
@@ -945,10 +975,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return new ClickableSpan() {
             @Override
             public void onClick(@NonNull View view) {
-                VodActivity.start(getActivity(), getKey(), result);
-                setRedirect(true);
+                openFolder(getKey(), result);
             }
         };
+    }
+
+    private void openFolder(String key, Result result) {
+        VodActivity.start(this, key, result);
+        setRedirect(true);
     }
 
     @Override
@@ -973,15 +1007,23 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void setEpisodeAdapter(List<Episode> items, boolean restoreSelection) {
         BaseGridView previous = getEpisodeView();
+        mEpisodeAdapter.addAll(items);
+        updatePlaybackTitle();
         setArrayAdapter(items.size());
         mEpisodeMetrics = getEpisodeListMetrics(items);
         BaseGridView active = updateEpisodeLayout(items.size());
-        mEpisodeAdapter.addAll(items);
         if (restoreSelection || active != previous) {
             int position = restoreSelection && !items.isEmpty() ? mEpisodeAdapter.getPosition() : mEpisodeAdapter.findSelectedPosition();
             if (position >= 0) active.setSelectedPosition(position);
         }
         updateFocus();
+    }
+
+    @Override
+    public void onEpisodeNames() {
+        Setting.putCompactEpisodeNames(!Setting.isCompactEpisodeNames());
+        refreshEpisodeLayout(true);
+        updatePlaybackTitle();
     }
 
     private void onEpisodeWidthChanged() {
@@ -1130,7 +1172,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         Paint paint = getEpisodeMeasureBinding().text.getPaint();
         Map<String, Integer> titles = new HashMap<>();
         for (Episode item : items) {
-            String title = episodeTitle(item);
+            String title = mEpisodeAdapter.getLabel(item);
             titles.put(title, titles.getOrDefault(title, 0) + 1);
         }
         EpisodeListMetrics cached = mEpisodeListCache.get(titles);
@@ -1155,8 +1197,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
-    public void onArrayFocus(int position) {
-        if (mEpisodeAdapter.getItemCount() > EPISODE_RANGE_SIZE && position > 1) getEpisodeView().setSelectedPosition((position - 2) * EPISODE_RANGE_SIZE);
+    public void onArrayFocus(int firstEpisode) {
+        if (mEpisodeAdapter.getItemCount() > EPISODE_RANGE_SIZE) getEpisodeView().setSelectedPosition(firstEpisode);
     }
 
     @Override
@@ -1176,12 +1218,18 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void setArrayAdapter(int size) {
-        List<String> items = new ArrayList<>();
-        items.add(getString(R.string.play_reverse));
-        items.add(getString(mHistory.getRevPlayText()));
-        mBinding.array.setVisibility(size > 1 ? View.VISIBLE : View.GONE);
-        if (mHistory.isRevSort()) for (int i = size; i > 0; i -= EPISODE_RANGE_SIZE) items.add(i + "-" + Math.max(i - EPISODE_RANGE_SIZE + 1, 1));
-        else for (int i = 0; i < size; i += EPISODE_RANGE_SIZE) items.add((i + 1) + "-" + Math.min(i + EPISODE_RANGE_SIZE, size));
+        List<ArrayAdapter.Item> items = new ArrayList<>();
+        if (size > 1) items.add(new ArrayAdapter.Item(Action.REVERSE, getString(R.string.play_reverse)));
+        if (mEpisodeAdapter.hasCompactNames()) items.add(new ArrayAdapter.Item(Action.NAMES, ""));
+        if (size > 1) {
+            items.add(new ArrayAdapter.Item(Action.PLAY_ORDER, getString(mHistory.getRevPlayText())));
+            for (int i = 0; i < size; i += EPISODE_RANGE_SIZE) {
+                int end = Math.min(i + EPISODE_RANGE_SIZE, size);
+                String title = mHistory.isRevSort() ? (size - i) + "-" + (size - end + 1) : (i + 1) + "-" + end;
+                items.add(new ArrayAdapter.Item(Action.RANGE, title, i));
+            }
+        }
+        mBinding.array.setVisibility(items.isEmpty() ? View.GONE : View.VISIBLE);
         mArrayAdapter.addAll(items);
     }
 
@@ -1389,6 +1437,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         hideControl();
     }
 
+    private void onTimer() {
+        if (TimerDialog.show(this)) hideControl();
+    }
+
     private void onSpeedAdd() {
         PlaybackAction.adjustSpeed(player(), mBinding.widget.message, true);
     }
@@ -1422,7 +1474,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onOpening() {
-        showSkipAdjustment(true);
+        long position = player().getPosition();
+        long duration = player().getDuration();
+        if (player().canSetOpening(position, duration)) setOpening(position);
     }
 
     private void onOpeningAdd() {
@@ -1448,12 +1502,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onEnding() {
-        showSkipAdjustment(false);
-    }
-
-    private void showSkipAdjustment(boolean opening) {
-        mInput.cancelSeek();
-        if (SkipAdjustDialog.show(this, mVod, getPlaybackPlayer(), opening, mBinding.widget.message, opening ? this::setOpening : this::setEnding)) hideControl();
+        long position = player().getPosition();
+        long duration = player().getDuration();
+        if (player().canSetEnding(position, duration)) setEnding(duration - position);
     }
 
     private void onEndingAdd() {
@@ -1737,7 +1788,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onError(String msg) {
-        SkipAdjustDialog.cancel(this);
         mVod.playbackError(msg);
     }
 
@@ -1773,6 +1823,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             case Player.STATE_READY:
                 hideProgress();
                 player().reset();
+                mVod.onSourcePlaybackReady();
                 mVod.bindNativeSkip();
                 mClock.setCallback(this);
                 break;
@@ -1872,6 +1923,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onWebPlaybackChanged(boolean active) {
+        if (active) setWebEpisodeRepeatSuppressed(isEpisodeEndTimerArmed());
         PlaybackAction.setWebPlaybackMode(active, mBinding.control.action.player, mBinding.control.action.decoder, mBinding.control.action.reset, mBinding.control.action.replay, mBinding.control.action.repeat, mBinding.control.action.speed, mBinding.control.action.scale, mBinding.control.action.text, mBinding.control.action.audio, mBinding.control.action.video, mBinding.control.action.danmaku, mBinding.control.action.edition, mBinding.control.action.chapter, mBinding.control.action.opening, mBinding.control.action.ending);
         if (!active) {
             setPlaybackMode();
@@ -1905,7 +1957,8 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     public void onItemClick(Vod item) {
-        mVod.selectSource(item);
+        if (item.isFolder()) openFolder(item.getSiteKey(), Result.folder(item));
+        else mVod.selectSource(item);
     }
 
     @Override
@@ -2074,7 +2127,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     @Override
     protected void onStop() {
-        SkipAdjustDialog.cancel(this);
         mInput.cancelSeek();
         super.onStop();
         saveHistory(false);
@@ -2109,6 +2161,11 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     @Override
+    protected void onPlaybackBindingReplaced() {
+        if (mVod != null) mVod.clearEpisodeEndTimer();
+    }
+
+    @Override
     protected void onDestroy() {
         clearFullscreenEpisodeFocus();
         mBinding.scroll.removeCallbacks(mEpisodeRefreshRunnable);
@@ -2116,7 +2173,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mEpisodeMetrics = null;
         mEpisodeListCache.evictAll();
         mInput.cancelSeek();
-        if (mVod != null) mVod.releaseNativeSkip();
+        if (mVod != null) {
+            mVod.clearEpisodeEndTimer();
+            mVod.releaseNativeSkip();
+        }
         mClock.release();
         saveHistory(true);
         if (isBindingOwner()) DanmakuApi.cancelAutomaticSearch();

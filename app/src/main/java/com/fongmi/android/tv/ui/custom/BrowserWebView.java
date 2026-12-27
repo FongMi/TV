@@ -147,6 +147,7 @@ public final class BrowserWebView extends WebView {
     private boolean awaitingPlaybackStart;
     private boolean videoPlaying;
     private boolean videoPlayWhenReady;
+    private boolean videoLoopSuppressed;
     @Nullable
     private PlaybackState playbackState;
     private final String downloadBridgeToken = UUID.randomUUID().toString();
@@ -248,7 +249,8 @@ public final class BrowserWebView extends WebView {
         int load = loadGeneration;
         int page = pageGeneration;
         if (!canObservePlayback(load, page)) return;
-        evaluateJavascript(BrowserScripts.ACTIVATE, value -> onTargetScanned(load, page, value));
+        String script = videoLoopSuppressed ? BrowserScripts.VIDEO_LOOP_SUPPRESSED + BrowserScripts.ACTIVATE : BrowserScripts.ACTIVATE;
+        evaluateJavascript(script, value -> onTargetScanned(load, page, value));
     }
 
     private void requestTargetScan() {
@@ -281,8 +283,15 @@ public final class BrowserWebView extends WebView {
         reportPlaying(false);
     }
 
+    public void setVideoLoopSuppressed(boolean suppressed) {
+        if (released || !playbackActive || videoLoopSuppressed == suppressed) return;
+        videoLoopSuppressed = suppressed;
+        evaluateJavascript(suppressed ? BrowserScripts.VIDEO_LOOP_SUPPRESSED : BrowserScripts.VIDEO_LOOP_RESTORED, null);
+    }
+
     public void stopPlayback() {
         if (released || !playbackActive) return;
+        setVideoLoopSuppressed(false);
         hideCustomView();
         setVisibility(View.INVISIBLE);
         clearPlaybackRequest();
@@ -417,6 +426,7 @@ public final class BrowserWebView extends WebView {
     private void clearPlaybackRequest() {
         playbackActive = false;
         awaitingPlaybackStart = false;
+        videoLoopSuppressed = false;
         previousPlaybackUrl = null;
         requestedPlaybackUrl = null;
     }

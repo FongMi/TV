@@ -16,6 +16,7 @@ import com.fongmi.android.tv.utils.Notify;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 public class SiteViewModel extends ViewModel {
 
@@ -99,6 +100,10 @@ public class SiteViewModel extends ViewModel {
 
     public void searchContent(List<Site> sites, String keyword, boolean quick) {
         searches.start(sites, site -> new SearchTask(site, keyword, quick, "1"), search::setValue);
+    }
+
+    public void searchSources(List<Site> sites, String keyword, Consumer<Result> onResult, Runnable onComplete) {
+        searches.start(sites, site -> new SearchTask(site, keyword, true, "1"), onResult, onComplete);
     }
 
     private void execute(TaskType type, MutableLiveData<Result> liveData, Callable<Result> callable) {

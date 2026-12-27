@@ -13,5 +13,5 @@ public abstract class BaseEpisodeHolder extends RecyclerView.ViewHolder {
         super(itemView);
     }
 
-    public abstract void initView(Episode item);
+    public abstract void initView(Episode item, String label);
 }

@@ -111,6 +111,14 @@ public class Setting {
         Prefers.put("sync_mode", Math.clamp(mode, MIN_SYNC_MODE, MAX_SYNC_MODE));
     }
 
+    public static boolean isCompactEpisodeNames() {
+        return Prefers.getBoolean("compact_episode_names", false);
+    }
+
+    public static void putCompactEpisodeNames(boolean compact) {
+        Prefers.put("compact_episode_names", compact);
+    }
+
     public static boolean isIncognito() {
         return Prefers.getBoolean("incognito");
     }

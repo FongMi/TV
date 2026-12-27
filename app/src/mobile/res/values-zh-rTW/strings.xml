@@ -35,6 +35,7 @@
     <!-- Control -->
     <string name="seek_seconds">%+d 秒</string>
     <string name="control_title">播放設定</string>
+    <string name="control_playback">控制</string>
     <string name="control_scale">比例</string>
     <string name="pinch_zoom">縮放 %1$d%%</string>
     <string name="pinch_size">寬 %1$d%% · 高 %2$d%%</string>
@@ -52,14 +53,6 @@
     <string name="dialog_delete_record">刪除全部紀錄？</string>
     <string name="dialog_delete_keep">收藏紀錄將會全部刪除。</string>
     <string name="dialog_delete_history">觀看紀錄將會全部刪除。</string>
-
-    <!-- Timer -->
-    <string name="timer_5">5 分鐘</string>
-    <string name="timer_15">15 分鐘</string>
-    <string name="timer_30">30 分鐘</string>
-    <string name="timer_60">1 小時</string>
-    <string name="timer_delay">延長 5 分鐘</string>
-    <string name="timer_cancel">取消定時器</string>
 
     <!-- Hint -->
     <string name="shortcut"> 已於主螢幕新增捷徑。</string>

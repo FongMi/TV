@@ -74,6 +74,7 @@ import com.fongmi.android.tv.ui.dialog.PassDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
+import com.fongmi.android.tv.ui.dialog.TimerDialog;
 import com.fongmi.android.tv.ui.dialog.TrackDialog;
 import com.fongmi.android.tv.utils.Biometric;
 import com.fongmi.android.tv.utils.ImgUtil;
@@ -220,6 +221,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
         mBinding.control.action.change.setOnClickListener(view -> onChange());
         mBinding.control.action.player.setOnClickListener(view -> onPlayer());
         mBinding.control.action.decoder.setOnClickListener(view -> onDecoder());
+        mBinding.control.action.sleepTimer.setOnClickListener(view -> onTimer());
         mBinding.control.action.speed.setOnLongClickListener(view -> onSpeedLong());
         mBinding.control.action.getRoot().setOnTouchListener(this::onActionTouch);
         mBinding.playerPane.setOnTouchListener((view, event) -> mInput.onTouchEvent(event));
@@ -423,6 +425,10 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
 
     private void onSetting() {
         ControlDialog.show(this);
+    }
+
+    private void onTimer() {
+        TimerDialog.show(this);
     }
 
     private void onLock() {

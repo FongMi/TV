@@ -338,6 +338,7 @@ public final class FullscreenControlsView extends LinearLayoutCompat implements 
         PARSE(R.id.parse, R.string.parse, R.drawable.ic_control_parse),
         PLAYER(R.id.player, R.string.player_engine, R.drawable.ic_control_player),
         DECODER(R.id.decoder, R.string.decoder_action, R.drawable.ic_control_decoder),
+        SWITCH_SOURCE(R.id.switch_source, R.string.play_change, R.drawable.ic_control_change),
         RESET(R.id.reset, R.string.play_reset, R.drawable.ic_action_refresh),
         REPLAY(R.id.replay, R.string.play_replay, R.drawable.ic_control_replay),
         REPEAT(R.id.repeat, R.string.play_repeat, R.drawable.ic_control_repeat),
@@ -352,6 +353,7 @@ public final class FullscreenControlsView extends LinearLayoutCompat implements 
         DISC_MENU(R.id.disc_menu, R.string.play_disc_menu, R.drawable.ic_control_disc),
         OPENING(R.id.opening, R.string.play_op, R.drawable.ic_control_opening),
         ENDING(R.id.ending, R.string.play_ed, R.drawable.ic_control_ending),
+        TIMER(R.id.sleep_timer, R.string.play_timer, R.drawable.ic_control_timer),
         COMMANDS(R.id.commands, R.string.exo_command_buttons, R.drawable.ic_control_terminal),
         NEXT(R.id.next, R.string.play_next, R.drawable.ic_control_next),
         PREV(R.id.prev, R.string.play_prev, R.drawable.ic_control_previous),
@@ -380,8 +382,7 @@ public final class FullscreenControlsView extends LinearLayoutCompat implements 
         boolean showsClickHint() {
             return switch (this) {
                 case SCALE -> Util.isLeanback();
-                case OPENING, ENDING -> Util.isMobile();
-                case RESET, REPLAY, REPEAT, NEXT, PREV, LINE, PLAY_PAUSE, INVERT, ACROSS, CHANGE -> true;
+                case OPENING, ENDING, RESET, REPLAY, REPEAT, NEXT, PREV, LINE, PLAY_PAUSE, INVERT, ACROSS, CHANGE -> true;
                 default -> false;
             };
         }

@@ -5,6 +5,7 @@ import androidx.media3.common.C;
 import androidx.media3.common.MediaMetadata;
 
 import com.fongmi.android.tv.bean.Episode;
+import com.fongmi.android.tv.bean.EpisodeIdentity;
 import com.fongmi.android.tv.bean.Flag;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Result;
@@ -17,60 +18,71 @@ import java.util.Set;
 
 public class VodPlaybackState {
 
-    private final Set<String> failedIds;
+    private final Set<SourceId> failedSources;
     private final List<Vod> sources;
     private final List<Flag> flags;
     private VodPlayRequest pendingRequest;
     private VodPlayRequest playingRequest;
+    private EpisodeEndTimer episodeEndTimer;
     private MediaMetadata playbackMetadata;
     private PreloadEntry preload;
     private Result quality;
     private History history;
+    private VodSourceResume sourceResume;
+    private boolean keepSourceHistory;
+    private Vod detail;
     private String detailKey;
     private String detailId;
-    private String searchKeyword;
+    private boolean sourceDetailRejected;
     private int qualityPosition;
-    private boolean selectFirstSource;
     private boolean autoFallback;
     private boolean useParse;
     private boolean builtin;
 
     public VodPlaybackState() {
-        this.failedIds = new HashSet<>();
+        this.failedSources = new HashSet<>();
         this.sources = new ArrayList<>();
         this.flags = new ArrayList<>();
         this.quality = Result.empty();
         this.detailKey = "";
         this.detailId = "";
-        this.searchKeyword = "";
     }
 
     public void reset() {
-        failedIds.clear();
+        failedSources.clear();
         sources.clear();
         flags.clear();
         clearPlayRequest();
+        episodeEndTimer = null;
         playbackMetadata = null;
         clearPreload();
         quality = Result.empty();
         history = null;
+        sourceResume = null;
+        keepSourceHistory = false;
+        detail = null;
         detailKey = "";
         detailId = "";
-        searchKeyword = "";
+        sourceDetailRejected = false;
         qualityPosition = 0;
-        selectFirstSource = false;
         autoFallback = false;
         useParse = false;
         builtin = false;
     }
 
-    void addFailedId(String id) {
-        if (id != null && !id.isEmpty()) failedIds.add(id);
+    void clearFailedSources() {
+        if (sourceResume == null || !sourceResume.isSwitchingSources()) failedSources.clear();
     }
 
-    boolean hasFailedId(String id) {
-        return id != null && failedIds.contains(id);
+    void addFailedSource(String key, String id) {
+        if (!id.isEmpty()) failedSources.add(new SourceId(key, id));
     }
+
+    boolean hasFailedSource(Vod item) {
+        return failedSources.contains(new SourceId(item.getSiteKey(), item.getId()));
+    }
+
+    private record SourceId(String key, String id) {}
 
     List<Vod> getSources() {
         return sources;
@@ -188,6 +200,44 @@ public class VodPlaybackState {
         this.history = history;
     }
 
+    @Nullable
+    Vod getDetail() {
+        return detail;
+    }
+
+    void setDetail(@Nullable Vod detail) {
+        this.detail = detail;
+    }
+
+    String getDetailYear() {
+        return detail == null ? "" : detail.getYear();
+    }
+
+    boolean isDetailMovie() {
+        return detail != null && EpisodeIdentity.isMovieType(detail.getTypeName());
+    }
+
+    @Nullable
+    VodSourceResume getSourceResume() {
+        return sourceResume;
+    }
+
+    void setSourceResume(@Nullable VodSourceResume sourceResume) {
+        this.sourceResume = sourceResume;
+    }
+
+    void keepSourceHistory() {
+        keepSourceHistory = true;
+    }
+
+    boolean shouldMergeHistory() {
+        return !keepSourceHistory;
+    }
+
+    boolean isOpeningDetail() {
+        return detail == null && !keepSourceHistory && getActiveRequest() == null;
+    }
+
     boolean isDetailRequested(String key, String id) {
         return detailKey.equals(key) && detailId.equals(id);
     }
@@ -195,6 +245,14 @@ public class VodPlaybackState {
     void setDetailRequest(String key, String id) {
         detailKey = key == null ? "" : key;
         detailId = id == null ? "" : id;
+    }
+
+    boolean isSourceDetailRejected() {
+        return sourceDetailRejected;
+    }
+
+    void setSourceDetailRejected(boolean rejected) {
+        sourceDetailRejected = rejected;
     }
 
     VodPlayRequest getPendingRequest() {
@@ -225,6 +283,15 @@ public class VodPlaybackState {
     void clearPlayRequest() {
         pendingRequest = null;
         playingRequest = null;
+    }
+
+    @Nullable
+    EpisodeEndTimer getEpisodeEndTimer() {
+        return episodeEndTimer;
+    }
+
+    void setEpisodeEndTimer(@Nullable EpisodeEndTimer timer) {
+        episodeEndTimer = timer;
     }
 
     @Nullable
@@ -261,14 +328,6 @@ public class VodPlaybackState {
         this.playbackMetadata = playbackMetadata;
     }
 
-    boolean isSelectFirstSource() {
-        return selectFirstSource;
-    }
-
-    void setSelectFirstSource(boolean selectFirstSource) {
-        this.selectFirstSource = selectFirstSource;
-    }
-
     boolean isAutoFallback() {
         return autoFallback;
     }
@@ -293,13 +352,7 @@ public class VodPlaybackState {
         this.useParse = useParse;
     }
 
-    String getSearchKeyword() {
-        return searchKeyword;
-    }
-
-    void setSearchKeyword(String searchKeyword) {
-        this.searchKeyword = searchKeyword == null ? "" : searchKeyword;
-    }
+    record EpisodeEndTimer(VodPlayRequest request, History history, String uniqueName) {}
 
     record PreloadEntry(VodPlayRequest request, @Nullable Result result, long startPositionMs) {
 

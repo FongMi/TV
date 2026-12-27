@@ -64,6 +64,13 @@
     <string name="play_scale">Default</string>
     <string name="play_config">Config</string>
     <string name="play_change">Change</string>
+    <string name="episode_names_compact">Short names</string>
+    <string name="episode_names_original">Original names</string>
+    <string name="episode_names_state">Showing %1$s</string>
+    <string name="play_source_select_episode">Select an episode. Previous source: %1$s</string>
+    <string name="play_source_select_episode_manual">Select an episode</string>
+    <string name="play_source_failed">Failed to switch source</string>
+    <string name="play_source_position">%1$s at %2$s</string>
     <string name="play_invert">Invert</string>
     <string name="play_across">Across</string>
     <string name="play_reverse">Reverse</string>

@@ -303,6 +303,18 @@ public class Vod implements Parcelable, Diffable<Vod> {
         if (!title.equals(getName())) setName(title);
     }
 
+    public void updateDetail(Vod item) {
+        if (!item.getName().isEmpty()) vodName = item.vodName;
+        if (!item.getPic().isEmpty()) vodPic = item.vodPic;
+        if (!item.getTypeName().isEmpty()) typeName = item.typeName;
+        if (!item.getRemarks().isEmpty()) vodRemarks = item.vodRemarks;
+        if (!item.getYear().isEmpty()) vodYear = item.vodYear;
+        if (!item.getArea().isEmpty()) vodArea = item.vodArea;
+        if (!item.getDirector().isEmpty()) vodDirector = item.vodDirector;
+        if (!item.getActor().isEmpty()) vodActor = item.vodActor;
+        if (!item.getContent().isEmpty()) vodContent = item.vodContent;
+    }
+
     public Style getStyle(Style style) {
         return getStyle() != null ? getStyle() : style != null ? style : Style.rect();
     }

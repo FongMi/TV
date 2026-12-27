@@ -136,6 +136,7 @@ public class PlayerManager implements ParseCallback {
     private final LiveSubtitleOverlay liveSubtitleOverlay = new LiveSubtitleOverlay();
     @Nullable private LiveBitmapTranslation liveBitmapTranslation;
     private PreloadRequest preloadRequest;
+    @Nullable private Integer suppressedRepeatMode;
     @Nullable private AudioLanguageChoice audioLanguageChoice;
     private PlayerEngine engine;
     private ParseJob parseJob;
@@ -299,6 +300,7 @@ public class PlayerManager implements ParseCallback {
         trackSelectionRestorer.clear();
         initTrack = false;
         this.player = player;
+        if (suppressedRepeatMode != null) player.setRepeatMode(Player.REPEAT_MODE_OFF);
         callback.onPlayerRebuild(player);
     }
 
@@ -1704,11 +1706,27 @@ public class PlayerManager implements ParseCallback {
     }
 
     public boolean isRepeatOne() {
-        return player.getRepeatMode() == Player.REPEAT_MODE_ONE;
+        return (suppressedRepeatMode == null ? player.getRepeatMode() : suppressedRepeatMode) == Player.REPEAT_MODE_ONE;
     }
 
     public void setRepeatOne(boolean repeat) {
-        player.setRepeatMode(repeat ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
+        setRepeatMode(repeat ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
+    }
+
+    public void setRepeatMode(@Player.RepeatMode int repeatMode) {
+        if (suppressedRepeatMode != null) suppressedRepeatMode = repeatMode;
+        else player.setRepeatMode(repeatMode);
+    }
+
+    public void setEpisodeRepeatSuppressed(boolean suppressed) {
+        if (suppressed && suppressedRepeatMode == null) {
+            suppressedRepeatMode = player.getRepeatMode();
+            player.setRepeatMode(Player.REPEAT_MODE_OFF);
+        } else if (!suppressed && suppressedRepeatMode != null) {
+            int repeatMode = suppressedRepeatMode;
+            suppressedRepeatMode = null;
+            player.setRepeatMode(repeatMode);
+        }
     }
 
     public void replay(long positionMs) {

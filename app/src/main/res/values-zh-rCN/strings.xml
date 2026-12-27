@@ -64,6 +64,13 @@
     <string name="play_scale">原始</string>
     <string name="play_config">配置</string>
     <string name="play_change">换源</string>
+    <string name="episode_names_compact">精简名称</string>
+    <string name="episode_names_original">原始名称</string>
+    <string name="episode_names_state">当前显示%1$s</string>
+    <string name="play_source_select_episode">请选择剧集。原来源：%1$s</string>
+    <string name="play_source_select_episode_manual">请手动选集</string>
+    <string name="play_source_failed">换源失败</string>
+    <string name="play_source_position">%1$s，进度 %2$s</string>
     <string name="play_invert">反转</string>
     <string name="play_across">跨类</string>
     <string name="play_reverse">倒序</string>

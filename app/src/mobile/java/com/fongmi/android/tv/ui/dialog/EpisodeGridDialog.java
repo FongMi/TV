@@ -25,6 +25,7 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
     private final List<String> titles;
     private DialogEpisodeGridBinding binding;
     private List<Episode> episodes;
+    private List<String> labels;
     private boolean reverse;
     private int spanCount;
     private int itemCount;
@@ -43,8 +44,10 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
         return this;
     }
 
-    public EpisodeGridDialog episodes(List<Episode> episodes) {
-        this.episodes = episodes;
+    public EpisodeGridDialog episodes(EpisodeAdapter adapter) {
+        episodes = new ArrayList<>(adapter.getItems());
+        labels = new ArrayList<>(episodes.size());
+        for (int i = 0; i < episodes.size(); i++) labels.add(adapter.getLabel(i));
         return this;
     }
 
@@ -74,7 +77,7 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
     }
 
     private void setSpanCount() {
-        int avg = (int) Math.ceil(episodes.stream().mapToInt(e -> e.getName().length()).average().orElse(0));
+        int avg = (int) Math.ceil(labels.stream().mapToInt(String::length).average().orElse(0));
         if (avg >= 12) spanCount = 1;
         else if (avg >= 8) spanCount = 2;
         else if (avg >= 4) spanCount = 3;
@@ -83,8 +86,12 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
     }
 
     private void setTitles() {
-        if (reverse) for (int i = episodes.size(); i > 0; i -= itemCount) titles.add(i + " - " + Math.max(i - itemCount - 1, 1));
-        else for (int i = 0; i < episodes.size(); i += itemCount) titles.add((i + 1) + " - " + Math.min(i + itemCount, episodes.size()));
+        titles.clear();
+        int size = episodes.size();
+        for (int start = 0; start < size; start += itemCount) {
+            int end = Math.min(start + itemCount, size);
+            titles.add(reverse ? (size - start) + " - " + (size - end + 1) : (start + 1) + " - " + end);
+        }
     }
 
     private void setPager() {
@@ -111,7 +118,9 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
         @NonNull
         @Override
         public Fragment createFragment(int position) {
-            return EpisodeFragment.newInstance(spanCount, episodes.subList(position * itemCount, Math.min(position * itemCount + itemCount, episodes.size())));
+            int start = position * itemCount;
+            int end = Math.min(start + itemCount, episodes.size());
+            return EpisodeFragment.newInstance(spanCount, episodes.subList(start, end), labels.subList(start, end));
         }
 
         @Override

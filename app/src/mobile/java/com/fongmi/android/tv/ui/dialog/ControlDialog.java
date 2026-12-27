@@ -25,8 +25,6 @@ import com.fongmi.android.tv.ui.custom.FullscreenControlsView.Action;
 import com.fongmi.android.tv.ui.custom.PlaybackButtonsView;
 import com.fongmi.android.tv.ui.custom.PlaybackControlView;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
-import com.fongmi.android.tv.utils.Timer;
-import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.sidesheet.SideSheetDialog;
 
@@ -40,7 +38,6 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
     private final List<MaterialButton> shortcuts = new ArrayList<>();
     private DialogControlBinding binding;
     private FullscreenControlsView controls;
-    private MaterialButton timer;
 
     public static void show(PlaybackActivity activity) {
         FragmentManager manager = activity.getSupportFragmentManager();
@@ -58,7 +55,7 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
 
     @Override
     protected boolean usesSideSheet() {
-        return Util.isFullscreenLand(requireActivity());
+        return PlaybackDialog.usesSideSheet(requireActivity());
     }
 
     private boolean isSideSheet() {
@@ -73,7 +70,6 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
     @Override
     protected void initView() {
         controls = activity().getFullscreenControls();
-        if (isSideSheet()) binding.controlBar.setVisibility(View.VISIBLE);
         bindOptions();
         controls.setShortcutsListener(this::updateShortcuts);
         updateShortcuts();
@@ -111,7 +107,6 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
         controls = null;
         options.clear();
         shortcuts.clear();
-        timer = null;
         binding = null;
         super.onDestroyView();
     }
@@ -128,18 +123,16 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
     private void bindOptions() {
         addOptions(binding.playbackOptions, Action.PLAYER, Action.DECODER, Action.SCALE, Action.SPEED);
         addOptions(binding.contentOptions, Action.TEXT, Action.AUDIO, Action.VIDEO);
-        if (activity() instanceof VideoActivity video) bindVodOptions(video);
+        if (activity() instanceof VideoActivity) bindVodOptions();
         else bindLiveOptions();
-        addOption(binding.toolOptions, Action.COMMANDS);
+        addOptions(binding.toolOptions, Action.TIMER, Action.COMMANDS);
     }
 
-    private void bindVodOptions(VideoActivity video) {
+    private void bindVodOptions() {
         addOptions(binding.playbackOptions, Action.OPENING, Action.ENDING, Action.REPLAY, Action.REPEAT);
         if (isSideSheet()) addOption(binding.playbackOptions, Action.EPISODES);
-        bindVodSourceOptions(video);
+        bindVodSourceOptions();
         addOptions(binding.contentOptions, Action.DANMAKU, Action.EDITION, Action.CHAPTER, Action.DISC_MENU);
-        timer = addOption(binding.toolOptions, R.string.play_timer, this::onTimer);
-        timer.setCheckable(true);
     }
 
     private void bindLiveOptions() {
@@ -147,9 +140,8 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
         addOptions(binding.toolOptions, Action.CONFIG, Action.INVERT, Action.ACROSS, Action.CHANGE);
     }
 
-    private void bindVodSourceOptions(VideoActivity video) {
-        addOption(binding.sourceOptions, R.string.play_change, () -> dismissAndRun(video::switchSource));
-        addOption(binding.sourceOptions, Action.RESET);
+    private void bindVodSourceOptions() {
+        addOptions(binding.sourceOptions, Action.SWITCH_SOURCE, Action.RESET);
         bindParse();
         binding.parseOptions.bringToFront();
     }
@@ -168,17 +160,10 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
     private void addOption(ViewGroup group, Action action) {
         MaterialButton button = createOption(group);
         View target = controls.getButton(action);
-        button.setCheckable(action.isToggle());
+        button.setCheckable(action.isToggle() || action == Action.TIMER);
         button.setOnClickListener(view -> onOptionClick(action, target));
         button.setOnLongClickListener(view -> target.isLongClickable() && onOptionLongClick(action, target));
         options.add(new Option(action, target, button));
-    }
-
-    private MaterialButton addOption(ViewGroup group, int label, Runnable click) {
-        MaterialButton button = createOption(group);
-        button.setText(label);
-        button.setOnClickListener(view -> click.run());
-        return button;
     }
 
     private MaterialButton createOption(ViewGroup group) {
@@ -212,17 +197,18 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
     private void onOptionClick(Action action, View target) {
         if (target.getVisibility() != View.VISIBLE) return;
         switch (action) {
-            case SCALE -> {
-                if (isSideSheet()) dismissAndRun(() -> performOptionClick(target));
-                else performOptionClick(target);
-            }
+            case SCALE -> performOptionClick(target);
             case OPENING, ENDING -> {
                 VideoActivity video = (VideoActivity) activity();
                 dismissAndRun(() -> video.showSkipAdjustment(action == Action.OPENING));
             }
             case REPEAT, LINE, INVERT, ACROSS, CHANGE -> {
-                performOptionClick(target);
-                updateOptions();
+                if (action == Action.LINE && LivePlaybackListDialog.canShowLines(activity())) {
+                    dismissAndRun(() -> performOptionClick(target));
+                } else {
+                    performOptionClick(target);
+                    updateOptions();
+                }
             }
             case COMMANDS -> dismissAndRun(((PlaybackButtonsView) target)::showManager);
             default -> dismissAndRun(() -> performOptionClick(target));
@@ -246,7 +232,6 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
 
     private void updateOptions() {
         for (Option option : options) updateOption(option);
-        if (timer != null) timer.setChecked(Timer.get().isRunning(activity().getPlaybackControlId()));
         if (activity() instanceof VideoActivity) binding.parseOptions.setVisibility(controls.getButton(Action.PARSE).getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
         updateGroup(binding.playbackTitle, binding.playbackOptions);
         updateGroup(binding.contentTitle, binding.contentOptions);
@@ -259,7 +244,7 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
         Action action = option.action();
         View target = option.target();
         button.setVisibility(target.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
-        if (action.isToggle()) button.setChecked(target.isSelected());
+        if (button.isCheckable()) button.setChecked(target.isSelected());
         button.setText(getOptionText(action, target));
         button.setLongClickable(target.isLongClickable());
     }
@@ -281,11 +266,6 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
         for (int i = 0; i < group.getChildCount(); i++) visible |= group.getChildAt(i).getVisibility() == View.VISIBLE;
         title.setVisibility(visible ? View.VISIBLE : View.GONE);
         group.setVisibility(title.getVisibility());
-    }
-
-    private void onTimer() {
-        PlaybackActivity activity = activity();
-        dismissAndRun(() -> TimerDialog.create().show(activity));
     }
 
     private void dismissAndRun(Runnable action) {

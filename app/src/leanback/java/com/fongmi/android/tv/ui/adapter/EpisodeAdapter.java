@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.media3.common.MediaMetadata;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.bean.Episode;
@@ -21,6 +22,7 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
     private final OnClickListener mListener;
     private final List<Episode> mItems;
     private final int defaultMaxWidth;
+    private final EpisodeLabels labels = new EpisodeLabels();
     private int maxWidth;
     private int nextFocusDown;
     private int nextFocusUp;
@@ -41,7 +43,20 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
             mItems.clear();
             mItems.addAll(items);
         }
+        labels.update(mItems);
         notifyDataSetChanged();
+    }
+
+    public boolean hasCompactNames() {
+        return labels.hasCompactNames();
+    }
+
+    public String getLabel(Episode item) {
+        return labels.get(item);
+    }
+
+    public void bindPlaybackTitle(TextView title, TextView subtitle, MediaMetadata metadata, boolean push) {
+        labels.bindPlaybackTitle(title, subtitle, metadata, mItems, push);
     }
 
     public List<Episode> getItems() {
@@ -144,7 +159,7 @@ public class EpisodeAdapter extends RecyclerView.Adapter<EpisodeAdapter.ViewHold
         applyLayout(holder.binding.text);
         applyFocus(holder.binding.text, position);
         holder.binding.text.setSelected(item.isSelected());
-        holder.binding.text.setText(item.getDesc().concat(item.getName()));
+        holder.binding.text.setText(getLabel(item));
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
     }
 
