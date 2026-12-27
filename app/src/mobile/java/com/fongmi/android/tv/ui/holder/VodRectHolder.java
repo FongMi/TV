@@ -20,10 +20,10 @@ public class VodRectHolder extends BaseVodHolder {
         this.listener = listener;
     }
 
-    public VodRectHolder size(int[] size) {
+    public void setSize(int[] size) {
         binding.image.getLayoutParams().height = size[1];
         binding.getRoot().getLayoutParams().width = size[0];
-        return this;
+        binding.image.requestLayout();
     }
 
     @Override

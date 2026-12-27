@@ -3,8 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:tag="port">
+    android:layout_height="match_parent">
 
     <View
         android:id="@+id/statusBar"
@@ -17,22 +16,35 @@
         android:layout_width="match_parent"
         android:layout_height="220dp"
         android:layout_below="@+id/statusBar"
-        android:background="@color/black"
-        android:clickable="true"
-        android:focusable="true">
+        android:background="@color/black">
 
-        <androidx.media3.ui.PlayerView
-            android:id="@+id/player"
-            style="@style/Player.Vod"
+        <FrameLayout
+            android:id="@+id/playerPane"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            app:surface_type="none" />
+            android:clickable="true"
+            android:focusable="true">
 
-        <include
-            android:id="@+id/widget"
-            layout="@layout/view_widget_vod"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/player"
+                style="@style/Player.Vod"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:surface_type="none" />
+
+            <include
+                android:id="@+id/widget"
+                layout="@layout/view_widget_vod"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <include
+                android:id="@+id/progress"
+                layout="@layout/view_progress"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+        </FrameLayout>
 
         <include
             android:id="@+id/control"
@@ -41,15 +53,19 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
-        <include
-            android:id="@+id/progress"
-            layout="@layout/view_progress"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
     </FrameLayout>
 
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/metadataPanel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_alignTop="@id/video"
+        android:layout_alignBottom="@id/video"
+        android:layout_toEndOf="@id/video"
+        android:visibility="gone" />
+
     <View
+        android:id="@+id/videoShadow"
         android:layout_width="match_parent"
         android:layout_height="4dp"
         android:layout_below="@+id/video"
@@ -73,6 +89,7 @@
                 android:fillViewport="true">
 
                 <androidx.appcompat.widget.LinearLayoutCompat
+                    android:id="@+id/detailColumn"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:clipChildren="false"
@@ -81,78 +98,86 @@
                     android:paddingTop="16dp"
                     android:paddingBottom="8dp">
 
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/name"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginEnd="16dp"
-                        android:ellipsize="end"
-                        android:maxLines="3"
-                        android:textColor="@color/white"
-                        android:textSize="20sp"
-                        tools:text="慶餘年第二季" />
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/remark"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginEnd="16dp"
-                        android:singleLine="true"
-                        android:textColor="@color/white"
-                        android:textSize="14sp"
-                        tools:text="更新到第二季" />
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/site"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginEnd="16dp"
-                        android:singleLine="true"
-                        android:textColor="@color/white"
-                        android:textSize="14sp"
-                        tools:text="站源：泥巴" />
-
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/other"
+                    <androidx.appcompat.widget.LinearLayoutCompat
+                        android:id="@+id/metadata"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginEnd="16dp"
-                        android:singleLine="true"
-                        android:textColor="@color/white"
-                        android:textSize="14sp"
-                        tools:text="年份：2022 地區：台灣 類型：科幻" />
+                        android:orientation="vertical">
 
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/director"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginEnd="16dp"
-                        android:singleLine="true"
-                        android:textColor="@color/white"
-                        android:textSize="14sp"
-                        tools:text="導演：FongMi" />
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/name"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_marginEnd="16dp"
+                            android:ellipsize="end"
+                            android:maxLines="3"
+                            android:textColor="@color/white"
+                            android:textSize="20sp"
+                            tools:text="慶餘年第二季" />
 
-                    <com.google.android.material.textview.MaterialTextView
-                        android:id="@+id/actor"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginTop="8dp"
-                        android:layout_marginEnd="16dp"
-                        android:ellipsize="end"
-                        android:maxLines="1"
-                        android:textColor="@color/white"
-                        android:textSize="14sp"
-                        tools:text="演員：FongMi" />
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/remark"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:singleLine="true"
+                            android:textColor="@color/white"
+                            android:textSize="14sp"
+                            tools:text="更新到第二季" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/site"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:singleLine="true"
+                            android:textColor="@color/white"
+                            android:textSize="14sp"
+                            tools:text="站源：泥巴" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/other"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:singleLine="true"
+                            android:textColor="@color/white"
+                            android:textSize="14sp"
+                            tools:text="年份：2022 地區：台灣 類型：科幻" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/director"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:singleLine="true"
+                            android:textColor="@color/white"
+                            android:textSize="14sp"
+                            tools:text="導演：FongMi" />
+
+                        <com.google.android.material.textview.MaterialTextView
+                            android:id="@+id/actor"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="16dp"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginEnd="16dp"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/white"
+                            android:textSize="14sp"
+                            tools:text="演員：FongMi" />
+
+                    </androidx.appcompat.widget.LinearLayoutCompat>
 
                     <com.google.android.material.textview.MaterialTextView
                         android:layout_width="wrap_content"

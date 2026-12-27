@@ -16,16 +16,23 @@ import com.fongmi.android.tv.ui.holder.VodListHolder;
 import com.fongmi.android.tv.ui.holder.VodOvalHolder;
 import com.fongmi.android.tv.ui.holder.VodRectHolder;
 
+import java.util.Arrays;
+
 public class VodAdapter extends BaseDiffAdapter<Vod, BaseVodHolder> {
 
     private final OnClickListener listener;
     private final Style style;
-    private final int[] size;
+    private int[] size;
 
-    public VodAdapter(OnClickListener listener, Style style, int[] size) {
+    public VodAdapter(OnClickListener listener, Style style) {
         this.listener = listener;
         this.style = style;
+    }
+
+    public void setSize(int[] size) {
+        if (Arrays.equals(this.size, size)) return;
         this.size = size;
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public interface OnClickListener {
@@ -46,6 +53,8 @@ public class VodAdapter extends BaseDiffAdapter<Vod, BaseVodHolder> {
 
     @Override
     public void onBindViewHolder(@NonNull BaseVodHolder holder, int position) {
+        if (holder instanceof VodRectHolder rect) rect.setSize(size);
+        else if (holder instanceof VodOvalHolder oval) oval.setSize(size);
         holder.initView(getItem(position));
     }
 
@@ -59,8 +68,8 @@ public class VodAdapter extends BaseDiffAdapter<Vod, BaseVodHolder> {
     public BaseVodHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         return switch (viewType) {
             case ViewType.LIST -> new VodListHolder(AdapterVodListBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
-            case ViewType.OVAL -> new VodOvalHolder(AdapterVodOvalBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener).size(size);
-            default -> new VodRectHolder(AdapterVodRectBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener).size(size);
+            case ViewType.OVAL -> new VodOvalHolder(AdapterVodOvalBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
+            default -> new VodRectHolder(AdapterVodRectBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
         };
     }
 }

@@ -34,8 +34,9 @@
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler"
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="match_parent"
+            android:layout_weight="1"
             android:layout_marginTop="-8dp"
             android:clipChildren="false"
             android:clipToPadding="false"

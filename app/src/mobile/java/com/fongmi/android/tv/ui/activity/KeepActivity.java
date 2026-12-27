@@ -17,6 +17,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Keep;
+import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.databinding.ActivityKeepBinding;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
@@ -57,9 +58,16 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
 
     private void setRecyclerView() {
         mBinding.recycler.setHasFixedSize(true);
-        mBinding.recycler.setLayoutManager(new GridLayoutManager(this, Product.getColumn(this)));
+        mBinding.recycler.setLayoutManager(new GridLayoutManager(this, 1));
         mBinding.recycler.setAdapter(mAdapter = new KeepAdapter(this));
-        mAdapter.setSize(Product.getSpec(this));
+        mBinding.recycler.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) view.post(this::updateGrid);
+        });
+        updateGrid();
+    }
+
+    private void updateGrid() {
+        Product.updateGrid(mBinding.recycler, Style.rect(), mAdapter::setSize);
     }
 
     private void getKeep() {

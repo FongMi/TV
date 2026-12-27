@@ -28,11 +28,6 @@ public final class PlaybackOrientation {
         return ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
     }
 
-    public static int getExitFullscreenOrientation(boolean portMode) {
-        if (portMode) return ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT;
-        return ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
-    }
-
     public static int getLockOrientation(Context context, boolean lock, boolean rotate) {
         if (lock) return getScreenOrientation(context);
         return getPlayerOrientation(context, rotate);
@@ -46,10 +41,6 @@ public final class PlaybackOrientation {
 
     public static int getPortAutoRotateOrientation() {
         return ActivityInfo.SCREEN_ORIENTATION_FULL_USER;
-    }
-
-    public static int getLandAutoRotateOrientation() {
-        return ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE;
     }
 
     public static int getPortraitVideoSizeOrientation() {

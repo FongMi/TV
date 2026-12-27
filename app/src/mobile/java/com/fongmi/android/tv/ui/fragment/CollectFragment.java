@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.fragment;
 
+import android.content.Context;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.Menu;
@@ -80,7 +81,10 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
         setRecyclerView();
         setViewModel();
         setSites();
-        setWidth();
+        layoutResults(ResUtil.dp2px(requireContext(), getResources().getConfiguration().screenWidthDp));
+        mBinding.getRoot().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) layoutResults(right - left);
+        });
         search();
     }
 
@@ -103,7 +107,6 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
         mBinding.recycler.setHasFixedSize(true);
         mBinding.recycler.addOnScrollListener(mScroller);
         mBinding.recycler.setAdapter(mSearchAdapter = new SearchAdapter(this));
-        ((GridLayoutManager) (mBinding.recycler.getLayoutManager())).setSpanCount(getCount());
     }
 
     private void setViewModel() {
@@ -117,17 +120,22 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
         mSites = VodConfig.get().getSites().stream().filter(Site::isSearchable).toList();
     }
 
-    private void setWidth() {
+    private void layoutResults(int availableWidth) {
+        Context context = mBinding.recycler.getContext();
         int width = 0;
-        int space = ResUtil.dp2px(48);
-        int maxWidth = ResUtil.getScreenWidth() / (getCount() + 1) - ResUtil.dp2px(40);
+        int space = ResUtil.dp2px(context, 48);
+        int maxWidth = Math.min(availableWidth / 4, ResUtil.dp2px(context, 240));
         for (Site site : mSites) width = Math.max(width, ResUtil.getTextWidth(site.getName(), 14));
         int contentWidth = width + space;
-        int minWidth = ResUtil.dp2px(120);
-        int finalWidth = Math.clamp(contentWidth, minWidth, Math.max(minWidth, maxWidth));
+        int minWidth = ResUtil.dp2px(context, 120);
+        int siteWidth = Math.clamp(contentWidth, minWidth, Math.max(minWidth, maxWidth));
         ViewGroup.LayoutParams params = mBinding.collect.getLayoutParams();
-        params.width = finalWidth;
-        mBinding.collect.setLayoutParams(params);
+        if (params.width != siteWidth) {
+            params.width = siteWidth;
+            mBinding.collect.setLayoutParams(params);
+        }
+        int resultsWidth = availableWidth - siteWidth - mBinding.recycler.getPaddingStart() - mBinding.recycler.getPaddingEnd();
+        ((GridLayoutManager) mBinding.recycler.getLayoutManager()).setSpanCount(Math.max(1, resultsWidth / ResUtil.dp2px(context, 256)));
     }
 
     private void search() {
@@ -135,12 +143,6 @@ public class CollectFragment extends BaseFragment implements MenuProvider, Colle
         mCollects.clear();
         mCollects.add(Collect.all());
         mCollectAdapter.setItems(new ArrayList<>(mCollects), () -> mViewModel.searchContent(mSites, getKeyword(), false));
-    }
-
-    private int getCount() {
-        int count = ResUtil.isLand(requireActivity()) ? 2 : 1;
-        if (ResUtil.isPad()) count++;
-        return count;
     }
 
     private void setCollect(Result result) {

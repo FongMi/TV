@@ -10,70 +10,83 @@
         android:id="@+id/video"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/black"
-        android:clickable="true"
-        android:focusable="true">
+        android:background="@color/black">
 
-        <androidx.media3.ui.PlayerView
-            android:id="@+id/player"
-            style="@style/Player.Live"
+        <FrameLayout
+            android:id="@+id/playerPane"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            app:surface_type="none" />
+            android:clickable="true"
+            android:focusable="true">
 
-        <include
-            android:id="@+id/widget"
-            layout="@layout/view_widget_live"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            <androidx.media3.ui.PlayerView
+                android:id="@+id/player"
+                style="@style/Player.Live"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                app:surface_type="none" />
 
-        <include
-            android:id="@+id/control"
-            layout="@layout/view_control_live"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
+            <include
+                android:id="@+id/widget"
+                layout="@layout/view_widget_live"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
 
-        <include
-            android:id="@+id/progress"
-            layout="@layout/view_progress"
+            <include
+                android:id="@+id/progress"
+                layout="@layout/view_progress"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+        </FrameLayout>
+
+        <RelativeLayout
+            android:id="@+id/playbackPanel"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            android:layout_height="match_parent">
+
+            <include
+                android:id="@+id/control"
+                layout="@layout/view_control_live"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/recycler"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:background="@drawable/shape_live_list"
+                android:orientation="horizontal"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/group"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:padding="8dp"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                    tools:itemCount="5"
+                    tools:listitem="@layout/adapter_group" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/channel"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:padding="8dp"
+                    android:translationX="-16dp"
+                    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+                    tools:itemCount="5"
+                    tools:listitem="@layout/adapter_channel" />
+
+            </androidx.appcompat.widget.LinearLayoutCompat>
+
+        </RelativeLayout>
 
     </FrameLayout>
-
-    <androidx.appcompat.widget.LinearLayoutCompat
-        android:id="@+id/recycler"
-        android:layout_width="wrap_content"
-        android:layout_height="match_parent"
-        android:background="@drawable/shape_live_list"
-        android:orientation="horizontal"
-        android:visibility="gone"
-        tools:visibility="visible">
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/group"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:padding="8dp"
-            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            tools:itemCount="5"
-            tools:listitem="@layout/adapter_group" />
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/channel"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:padding="8dp"
-            android:translationX="-16dp"
-            app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            tools:itemCount="5"
-            tools:listitem="@layout/adapter_channel" />
-
-    </androidx.appcompat.widget.LinearLayoutCompat>
 </FrameLayout>
-

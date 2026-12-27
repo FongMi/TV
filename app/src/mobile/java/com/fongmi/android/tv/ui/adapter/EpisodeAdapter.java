@@ -96,10 +96,8 @@ public class EpisodeAdapter extends RecyclerView.Adapter<BaseEpisodeHolder> {
     @NonNull
     @Override
     public BaseEpisodeHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        if (viewType == ViewType.HORI) {
-            return new EpisodeHoriHolder(AdapterEpisodeHoriBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
-        } else {
-            return new EpisodeGridHolder(AdapterEpisodeGridBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
-        }
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        if (viewType == ViewType.HORI) return new EpisodeHoriHolder(AdapterEpisodeHoriBinding.inflate(inflater, parent, false), listener);
+        return new EpisodeGridHolder(AdapterEpisodeGridBinding.inflate(inflater, parent, false), listener);
     }
 }

@@ -1,0 +1,6 @@
+<resources>
+
+    <dimen name="playback_transport_margin">40dp</dimen>
+    <dimen name="playback_transport_book_margin">4dp</dimen>
+
+</resources>

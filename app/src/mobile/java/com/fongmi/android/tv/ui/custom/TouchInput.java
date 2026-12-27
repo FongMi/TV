@@ -6,6 +6,7 @@ import android.media.AudioManager;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.ScaleGestureDetector;
+import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.WindowManager;
 
@@ -194,12 +195,16 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
         return e.getPointerCount() > 1;
     }
 
+    private int getPlaybackWidth() {
+        return videoView.getParent() instanceof View pane ? pane.getWidth() : videoView.getWidth();
+    }
+
     private boolean isEdgeTouch(MotionEvent e) {
         return ResUtil.isEdge(activity, e, ResUtil.dp2px(24));
     }
 
     private boolean isOuterQuarter(MotionEvent e) {
-        int quarter = ResUtil.getScreenWidth(activity) / 4;
+        int quarter = getPlaybackWidth() / 4;
         return e.getX() <= quarter || e.getX() >= quarter * 3;
     }
 
@@ -286,7 +291,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> implements 
         if ((float) Math.sqrt(distanceX * distanceX + distanceY * distanceY) < ResUtil.dp2px(20)) return ScrollAction.PENDING;
         if (distanceX >= distanceY) return ScrollAction.SEEK;
         if (!isOuterQuarter(event)) return ScrollAction.NONE;
-        return event.getX() > ResUtil.getScreenWidth(activity) / 2 ? ScrollAction.VOLUME : ScrollAction.BRIGHTNESS;
+        return event.getX() > getPlaybackWidth() / 2 ? ScrollAction.VOLUME : ScrollAction.BRIGHTNESS;
     }
 
     private void animateVerticalFling(MotionEvent e1, MotionEvent e2) {

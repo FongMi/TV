@@ -262,8 +262,7 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
     }
 
     private void setWallDefault(View view) {
-        Setting.putWall(Setting.getWall() == 4 ? 1 : Setting.getWall() + 1);
-        Setting.putWallType(0);
+        Setting.nextWall();
         ConfigEvent.wall();
     }
 
