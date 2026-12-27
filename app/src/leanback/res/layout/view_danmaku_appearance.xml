@@ -393,9 +393,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingHorizontal="24dp"
-        app:chipSpacingVertical="0dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
+        app:chipSpacingVertical="0dp">
 
         <com.google.android.material.chip.Chip
             android:id="@+id/colorDefault"
@@ -417,6 +415,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/danmaku_color_gradient" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/colorBoxed"
+            style="@style/Widget.Material3.Chip.Filter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/danmaku_color_boxed" />
 
     </com.google.android.material.chip.ChipGroup>
 

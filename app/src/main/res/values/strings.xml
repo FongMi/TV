@@ -234,6 +234,7 @@
     <string name="danmaku_color_default">Default</string>
     <string name="danmaku_color_colorful">Colorful</string>
     <string name="danmaku_color_gradient">Gradient</string>
+    <string name="danmaku_color_boxed">Color boxes</string>
     <string name="danmaku_color_override_hint">Original colors will be ignored</string>
     <string name="danmaku_auto">Auto</string>
     <string name="danmaku_duration">Scroll duration</string>

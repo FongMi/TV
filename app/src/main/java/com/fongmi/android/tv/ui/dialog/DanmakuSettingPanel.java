@@ -17,12 +17,12 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.slider.Slider;
 
+import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
-import java.util.function.IntUnaryOperator;
 import java.util.function.LongConsumer;
 
 final class DanmakuSettingPanel {
@@ -71,10 +71,8 @@ final class DanmakuSettingPanel {
         setupFloat(appearance.projectionOffsetXSlider, appearance.projectionOffsetXValue, DanmakuSetting.getProjectionOffsetX(), "%.2f", DanmakuSetting::putProjectionOffsetX);
         setupFloat(appearance.projectionOffsetYSlider, appearance.projectionOffsetYValue, DanmakuSetting.getProjectionOffsetY(), "%.2f", DanmakuSetting::putProjectionOffsetY);
         setupFloat(appearance.projectionAlphaSlider, appearance.projectionAlphaValue, DanmakuSetting.getProjectionTransparency(), "%.2f", DanmakuSetting::putProjectionTransparency);
-        setupChip(appearance.styleChipGroup, DanmakuSetting.getStyleMode(), this::styleChipForMode, this::styleModeForChip, this::onStyleModeChanged);
-        setupChip(appearance.colorChipGroup, DanmakuSetting.getColorMode(), this::colorChipForMode, this::colorModeForChip, this::onColorModeChanged);
-        updateStyleSubSettings(DanmakuSetting.getStyleMode());
-        updateColorOverrideHint(DanmakuSetting.getColorMode());
+        bindStyleMode();
+        bindColorMode();
     }
 
     private void bindTiming() {
@@ -189,18 +187,21 @@ final class DanmakuSettingPanel {
         for (View view : views) view.setVisibility(visibility);
     }
 
-    private void updateColorOverrideHint(int mode) {
-        binding.appearance.colorOverrideHint.setVisibility(mode != DanmakuConfig.COLOR_MODE_DEFAULT ? View.VISIBLE : View.GONE);
-    }
-
-    private void onStyleModeChanged(int mode) {
-        DanmakuSetting.putStyleMode(mode);
+    private void bindStyleMode() {
+        int mode = DanmakuSetting.getStyleMode();
+        ChipGroup group = binding.appearance.styleChipGroup;
+        group.setOnCheckedStateChangeListener(null);
+        group.check(styleChipForMode(mode));
+        group.setOnCheckedStateChangeListener(this::onStyleModeChecked);
         updateStyleSubSettings(mode);
     }
 
-    private void onColorModeChanged(int mode) {
-        DanmakuSetting.putColorMode(mode);
-        updateColorOverrideHint(mode);
+    private void onStyleModeChecked(ChipGroup group, List<Integer> checkedIds) {
+        if (checkedIds.isEmpty()) return;
+        int mode = styleModeForChip(checkedIds.get(0));
+        DanmakuSetting.putStyleMode(mode);
+        updateStyleSubSettings(mode);
+        applyConfig();
     }
 
     private void updateDependentControls() {
@@ -235,18 +236,35 @@ final class DanmakuSettingPanel {
         return DanmakuConfig.STYLE_STROKE;
     }
 
-    private int colorChipForMode(int mode) {
+    private void bindColorMode() {
         var appearance = binding.appearance;
-        if (mode == DanmakuConfig.COLOR_MODE_COLORFUL) return appearance.colorColorful.getId();
-        if (mode == DanmakuConfig.COLOR_MODE_GRADIENT) return appearance.colorGradient.getId();
-        return appearance.colorDefault.getId();
+        updateColorChips(DanmakuSetting.getColorMode());
+        appearance.colorDefault.setOnClickListener(this::onColorClick);
+        appearance.colorColorful.setOnClickListener(this::onColorClick);
+        appearance.colorGradient.setOnClickListener(this::onColorClick);
+        appearance.colorBoxed.setOnClickListener(this::onColorClick);
     }
 
-    private int colorModeForChip(int chipId) {
+    private void updateColorChips(int mask) {
         var appearance = binding.appearance;
-        if (chipId == appearance.colorColorful.getId()) return DanmakuConfig.COLOR_MODE_COLORFUL;
-        if (chipId == appearance.colorGradient.getId()) return DanmakuConfig.COLOR_MODE_GRADIENT;
-        return DanmakuConfig.COLOR_MODE_DEFAULT;
+        appearance.colorDefault.setChecked(mask == 0);
+        appearance.colorColorful.setChecked((mask & DanmakuConfig.COLOR_MODE_COLORFUL) != 0);
+        appearance.colorGradient.setChecked((mask & DanmakuConfig.COLOR_MODE_GRADIENT) != 0);
+        appearance.colorBoxed.setChecked((mask & DanmakuConfig.COLOR_MODE_BOXED) != 0);
+        appearance.colorOverrideHint.setVisibility(mask == 0 ? View.GONE : View.VISIBLE);
+    }
+
+    private void onColorClick(View view) {
+        var appearance = binding.appearance;
+        int mask = DanmakuConfig.COLOR_MODE_DEFAULT;
+        if (view != appearance.colorDefault) {
+            if (appearance.colorColorful.isChecked()) mask |= DanmakuConfig.COLOR_MODE_COLORFUL;
+            if (appearance.colorGradient.isChecked()) mask |= DanmakuConfig.COLOR_MODE_GRADIENT;
+            if (appearance.colorBoxed.isChecked()) mask |= DanmakuConfig.COLOR_MODE_BOXED;
+        }
+        updateColorChips(mask);
+        DanmakuSetting.putColorMode(mask);
+        applyConfig();
     }
 
     private void setupFloat(Slider slider, TextView label, float value, String format, Consumer<Float> setter) {
@@ -288,16 +306,6 @@ final class DanmakuSettingPanel {
 
     private void setupSwitch(CompoundButton button, boolean value, Consumer<Boolean> setter) {
         setupSwitch(button, value, setter, null);
-    }
-
-    private void setupChip(ChipGroup group, int initialMode, IntUnaryOperator chipForMode, IntUnaryOperator modeForChip, IntConsumer onChange) {
-        group.setOnCheckedStateChangeListener(null);
-        group.check(chipForMode.applyAsInt(initialMode));
-        group.setOnCheckedStateChangeListener((source, checkedIds) -> {
-            if (checkedIds.isEmpty()) return;
-            onChange.accept(modeForChip.applyAsInt(checkedIds.get(0)));
-            applyConfig();
-        });
     }
 
     private String linesText(int value) {

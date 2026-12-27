@@ -234,6 +234,7 @@
     <string name="danmaku_color_default">原色</string>
     <string name="danmaku_color_colorful">彩色</string>
     <string name="danmaku_color_gradient">渐变</string>
+    <string name="danmaku_color_boxed">彩框</string>
     <string name="danmaku_color_override_hint">弹幕原始颜色将被忽略</string>
     <string name="danmaku_auto">自动</string>
     <string name="danmaku_duration">滚动时间</string>

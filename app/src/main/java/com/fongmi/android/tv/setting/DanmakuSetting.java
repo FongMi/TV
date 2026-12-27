@@ -127,11 +127,11 @@ public class DanmakuSetting {
     }
 
     public static int getColorMode() {
-        return Prefers.getInt("danmaku_color_mode", DanmakuConfig.COLOR_MODE_DEFAULT);
+        return Prefers.getInt("danmaku_color_flags", DanmakuConfig.COLOR_MODE_DEFAULT);
     }
 
     public static void putColorMode(int value) {
-        Prefers.put("danmaku_color_mode", value);
+        Prefers.put("danmaku_color_flags", value);
     }
 
     public static float getShadowTransparency() {
@@ -239,7 +239,7 @@ public class DanmakuSetting {
     }
 
     public static float getScrollGapRatio() {
-        return Math.clamp(Prefers.getFloat("danmaku_scroll_gap_ratio", 0f), MIN_SCROLL_GAP_RATIO, MAX_SCROLL_GAP_RATIO);
+        return Math.clamp(Prefers.getFloat("danmaku_scroll_gap_ratio", DanmakuConfig.DEFAULT.scrollGapRatio), MIN_SCROLL_GAP_RATIO, MAX_SCROLL_GAP_RATIO);
     }
 
     public static void putScrollGapRatio(float value) {
