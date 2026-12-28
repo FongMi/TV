@@ -1,131 +1,127 @@
 <?xml version="1.0" encoding="utf-8"?>
 <HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
+    style="@style/PlaybackControlScroll"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:fillViewport="true"
     android:paddingStart="8dp"
-    android:paddingEnd="8dp"
-    android:scrollbars="none">
+    android:paddingEnd="8dp">
 
     <com.fongmi.android.tv.ui.custom.FullscreenControlsView
         android:id="@+id/shortcuts"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        style="@style/PlaybackControlStrip">
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/episodes"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/detail_episode" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/parse"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/parse"
             android:visibility="gone"
             tools:visibility="visible" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/player"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_exo" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/decoder"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/decoder_action" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@id/switch_source"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_change" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/reset"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_reset" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/replay"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_replay" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/repeat"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_repeat" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/speed"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:fontFeatureSettings="tnum"
             android:text="@string/play_speed" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/scale"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/control_scale" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/text"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:tag="3"
             android:text="@string/play_track_text" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/audio"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:tag="1"
             android:text="@string/play_track_audio" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/video"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:tag="2"
             android:text="@string/play_track_video" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/danmaku"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/danmaku"
             android:visibility="gone"
             tools:visibility="visible" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/edition"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_edition"
             android:visibility="gone"
             tools:visibility="visible" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/chapter"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_chapter"
             android:visibility="gone"
             tools:visibility="visible" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/disc_menu"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_disc_menu"
             android:visibility="gone"
             tools:visibility="visible" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/opening"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_op" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/ending"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_ed" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@id/sleep_timer"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_timer" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackButtonsView

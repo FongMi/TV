@@ -1,20 +1,25 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.fragment.app.FragmentManager;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogRestoreBinding;
 import com.fongmi.android.tv.ui.adapter.RestoreAdapter;
+import com.fongmi.android.tv.ui.custom.DialogRowLayoutManager;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
 
-public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnClickListener {
+public class RestoreDialog extends BaseSideSheetDialog implements RestoreAdapter.OnClickListener {
 
     private DialogRestoreBinding binding;
     private RestoreAdapter adapter;
@@ -25,22 +30,17 @@ public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnC
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogRestoreBinding.inflate(getLayoutInflater());
-    }
-
-    @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setView(getBinding().getRoot());
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogRestoreBinding.inflate(inflater, container, false);
     }
 
     @Override
     protected void initView() {
         adapter = new RestoreAdapter(this);
+        binding.recycler.setLayoutManager(new DialogRowLayoutManager(requireContext(), binding.chooseFile));
         binding.recycler.setAdapter(adapter);
-        binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
         updateList();
     }
 
@@ -56,8 +56,11 @@ public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnC
 
     @Override
     public void onDeleteClick(File item) {
-        adapter.remove(item);
+        int position = adapter.remove(item);
+        if (position == RecyclerView.NO_POSITION) return;
         updateList();
+        int count = adapter.getItemCount();
+        if (count > 0) PlaybackDialogFocus.selectRow(binding.recycler, Math.min(position, count - 1), R.id.delete);
     }
 
     private void updateList() {
@@ -69,18 +72,12 @@ public class RestoreDialog extends BaseAlertDialog implements RestoreAdapter.OnC
     @Override
     public void onStart() {
         super.onStart();
-        setWidth(0.4f);
         OneShotPreDrawListener.add(binding.getRoot(), this::focusFirstBackup);
     }
 
     private void focusFirstBackup() {
         var holder = binding.recycler.findViewHolderForAdapterPosition(0);
-        if (holder == null) {
-            binding.chooseFile.requestFocusFromTouch();
-        } else {
-            View item = holder.itemView.findViewById(R.id.text);
-            item.setNextFocusUpId(R.id.chooseFile);
-            item.requestFocusFromTouch();
-        }
+        if (holder == null) binding.chooseFile.requestFocusFromTouch();
+        else holder.itemView.findViewById(R.id.text).requestFocusFromTouch();
     }
 }

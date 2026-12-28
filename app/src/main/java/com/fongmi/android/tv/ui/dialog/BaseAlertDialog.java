@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Dialog;
-import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
@@ -12,15 +11,13 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.DialogFragment;
 import androidx.viewbinding.ViewBinding;
 
-import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.R;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 public abstract class BaseAlertDialog extends DialogFragment {
 
     private final DialogHostLayout hostLayout = new DialogHostLayout(this::applyDialogWidth);
-    private Integer defaultWidth;
     private float widthFactor;
-    private boolean landscapeOnly;
 
     protected abstract ViewBinding getBinding();
 
@@ -39,6 +36,10 @@ public abstract class BaseAlertDialog extends DialogFragment {
         return new MaterialAlertDialogBuilder(requireActivity());
     }
 
+    protected MaterialAlertDialogBuilder saveBuilder() {
+        return new MaterialAlertDialogBuilder(requireActivity(), R.style.ThemeOverlay_DialogSave);
+    }
+
     protected void initView() {
     }
 
@@ -46,17 +47,8 @@ public abstract class BaseAlertDialog extends DialogFragment {
     }
 
     protected void setWidth(float factor) {
-        watchWidth(factor, false);
-    }
-
-    protected void setLandscapeWidth(float factor) {
-        watchWidth(factor, true);
-    }
-
-    private void watchWidth(float factor, boolean landscapeOnly) {
         if (getDialog() == null) return;
         widthFactor = factor;
-        this.landscapeOnly = landscapeOnly;
         hostLayout.start(requireActivity());
     }
 
@@ -66,26 +58,19 @@ public abstract class BaseAlertDialog extends DialogFragment {
         Window window = dialog.getWindow();
         if (window == null) return;
         WindowManager.LayoutParams params = window.getAttributes();
-        if (defaultWidth == null) defaultWidth = params.width;
-        int width = landscapeOnly && !ResUtil.isLand(host.getContext()) ? defaultWidth : (int) (host.getWidth() * widthFactor);
+        int width = (int) (host.getWidth() * widthFactor);
         if (params.width != width) window.setLayout(width, params.height);
     }
 
     @Override
-    public void onConfigurationChanged(@NonNull Configuration newConfig) {
-        super.onConfigurationChanged(newConfig);
-        if (landscapeOnly) hostLayout.update();
+    public void onStart() {
+        super.onStart();
+        DialogButtonFocus.bind(getDialog());
     }
 
     @Override
     public void onStop() {
         hostLayout.stop();
         super.onStop();
-    }
-
-    @Override
-    public void onDestroyView() {
-        super.onDestroyView();
-        defaultWidth = null;
     }
 }

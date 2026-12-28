@@ -15,7 +15,6 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogDecoderModeBinding;
 import com.fongmi.android.tv.databinding.ViewDecoderModeRowBinding;
 import com.fongmi.android.tv.player.PlayerManager;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.button.MaterialButton;
 
@@ -164,7 +163,7 @@ final class DecoderSettingPanel implements Player.Listener {
         ViewDecoderModeRowBinding row = ViewDecoderModeRowBinding.inflate(LayoutInflater.from(binding.getRoot().getContext()), binding.decoderNames, false);
         View item = row.getRoot();
         LinearLayoutCompat.LayoutParams params = (LinearLayoutCompat.LayoutParams) item.getLayoutParams();
-        if (binding.decoderNames.getChildCount() > 0) params.topMargin = ResUtil.dp2px(item.getContext(), 16);
+        if (binding.decoderNames.getChildCount() > 0) params.topMargin = item.getResources().getDimensionPixelSize(R.dimen.dialog_list_spacing);
         row.title.setText(name);
         row.summary.setVisibility(View.GONE);
         item.setTag(name);

@@ -7,7 +7,7 @@
         android:topLeftRadius="8dp"
         android:topRightRadius="8dp" />
 
-    <solid android:color="@color/bg_year" />
+    <solid android:color="@color/vod_year_background" />
 
     <padding
         android:bottom="4dp"

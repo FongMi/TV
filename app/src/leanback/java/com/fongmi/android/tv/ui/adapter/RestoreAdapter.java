@@ -31,11 +31,12 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
         void onDeleteClick(File item);
     }
 
-    public void remove(File item) {
+    public int remove(File item) {
         int position = mItems.indexOf(item);
-        if (position == -1 || !BackupManager.delete(item)) return;
+        if (position == RecyclerView.NO_POSITION || !BackupManager.delete(item)) return RecyclerView.NO_POSITION;
         mItems.remove(position);
         notifyItemRemoved(position);
+        return position;
     }
 
     @Override
@@ -55,7 +56,8 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
         var text = holder.binding.text;
         var context = text.getContext();
         text.setText(BackupManager.isManual(item) ? context.getString(R.string.backup_manual_dated, context.getString(R.string.backup_manual), BackupManager.getTimestamp(item)) : item.getName());
-        holder.binding.text.setOnClickListener(v -> listener.onItemClick(item));
+        holder.binding.delete.setContentDescription(context.getString(R.string.dialog_action_delete_backup, text.getText()));
+        text.setOnClickListener(v -> listener.onItemClick(item));
         holder.binding.delete.setOnClickListener(v -> listener.onDeleteClick(item));
     }
 

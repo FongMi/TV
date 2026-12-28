@@ -43,11 +43,12 @@ final class PlaybackDialog {
     }
 
     static int getActionSpacing(View view) {
-        return ResUtil.dp2px(view.getContext(), view.getResources().getInteger(R.integer.playback_action_spacing));
+        return view.getResources().getDimensionPixelSize(R.dimen.dialog_action_item_spacing);
     }
 
     static void markActionSelected(View row) {
         row.setSelected(true);
+        if (Util.isLeanback()) return;
         TextView text = row instanceof TextView button ? button : row.findViewById(R.id.text);
         text.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, R.drawable.ic_action_check, 0);
         text.setCompoundDrawableTintList(ColorStateList.valueOf(MaterialColors.getColor(text, androidx.appcompat.R.attr.colorPrimary)));
@@ -80,6 +81,10 @@ final class PlaybackDialog {
 
     static boolean usesSideSheet(FragmentActivity activity) {
         return activity instanceof PlaybackActivity playback && playback.isPlaybackFullscreen() && ResUtil.isLand(activity) && !activity.isInPictureInPictureMode();
+    }
+
+    static boolean usesSubtitleSideSheet(FragmentActivity activity) {
+        return usesSideSheet(activity) || Util.isLeanback() && ResUtil.isLand(activity) && !activity.isInPictureInPictureMode();
     }
 
     static void dismissInvalidSideSheet(DialogFragment fragment) {

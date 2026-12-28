@@ -1,0 +1,53 @@
+<resources>
+
+    <style name="Theme.Base" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/white</item>
+        <item name="colorDialogAccent">@color/dialog_accent</item>
+        <item name="colorOnDialogAccent">@color/dialog_on_accent</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.DialogActions</item>
+        <item name="materialSwitchStyle">@style/Widget.Tv.MaterialSwitch</item>
+        <item name="sliderStyle">@style/Widget.Tv.Slider</item>
+        <item name="android:dropDownListViewStyle">@style/Widget.Tv.DropDown</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowTranslucentStatus">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowAnimationStyle">@style/WindowAnimationNone</item>
+    </style>
+
+    <style name="Theme.Splash" parent="Theme.SplashScreen">
+        <item name="postSplashScreenTheme">@style/Theme.App</item>
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+
+    <style name="Theme.App" parent="Theme.Base" />
+
+    <style name="Theme.Crash" parent="Theme.Base">
+        <item name="android:windowBackground">@color/grey_800</item>
+        <item name="android:windowDisablePreview">true</item>
+    </style>
+
+    <style name="ThemeOverlay.DialogTextInput" parent="ThemeOverlay.Material3.TextInputEditText.OutlinedBox">
+        <item name="actionBarItemBackground">@drawable/ripple_dialog_input_icon</item>
+    </style>
+
+    <style name="ThemeOverlay.TranslationServiceModel" parent="ThemeOverlay.Material3.AutoCompleteTextView.OutlinedBox">
+        <item name="actionBarItemBackground">@drawable/ripple_dialog_input_icon</item>
+        <item name="colorSurface">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
+    <style name="ThemeOverlay.DialogActions" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorSecondaryContainer">@color/dialog_selection</item>
+        <item name="colorOnSecondaryContainer">?attr/colorDialogAccent</item>
+        <item name="materialButtonOutlinedStyle">@style/DialogOutlineControl</item>
+        <item name="checkboxStyle">@style/DialogCheckBox</item>
+        <item name="android:listChoiceBackgroundIndicator">@drawable/shape_dialog_row_focus</item>
+        <item name="listChoiceBackgroundIndicator">@drawable/shape_dialog_row_focus</item>
+        <item name="buttonBarPositiveButtonStyle">@style/AlertDialogPrimaryButton</item>
+        <item name="buttonBarNegativeButtonStyle">@style/DialogSecondaryButton</item>
+        <item name="buttonBarNeutralButtonStyle">@style/DialogAuxiliaryButton</item>
+    </style>
+
+    <style name="ThemeOverlay.DialogSave" parent="ThemeOverlay.DialogActions" />
+
+</resources>

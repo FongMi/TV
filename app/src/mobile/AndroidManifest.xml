@@ -193,6 +193,11 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout" />
 
         <activity
+            android:name=".ui.activity.SubtitleServicesActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:exported="false" />
+
+        <activity
             android:name=".ui.activity.HistoryActivity"
             android:configChanges="screenSize|smallestScreenSize|screenLayout" />
 

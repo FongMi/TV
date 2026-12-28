@@ -215,17 +215,24 @@ public class Remote implements Process {
         }
     }
 
-    private Window.Callback dialogTarget(FragmentManager manager) {
+    Window.Callback dialogTarget(FragmentManager manager) {
         for (Fragment fragment : manager.getFragments()) {
             if (!fragment.isAdded()) continue;
             if (fragment instanceof DialogFragment owner) {
-                Dialog dialog = owner.getDialog();
-                if (dialog != null && dialog.getWindow() != null && dialog.getWindow().getDecorView().hasWindowFocus()) return dialog;
+                Window.Callback target = focusedDialogTarget(owner.getDialog());
+                if (target != null) return target;
             }
             Window.Callback target = dialogTarget(fragment.getChildFragmentManager());
             if (target != null) return target;
         }
         return null;
+    }
+
+    private Window.Callback focusedDialogTarget(Dialog dialog) {
+        Window window = dialog == null ? null : dialog.getWindow();
+        if (window == null || !window.getDecorView().hasWindowFocus()) return null;
+        Window.Callback callback = window.getCallback();
+        return Util.isLeanback() && callback != null ? callback : dialog;
     }
 
     private JsonObject buildLogInfo(PlaybackService service, JsonObject playback) {

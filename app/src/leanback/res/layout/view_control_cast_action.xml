@@ -1,75 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
 <HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:fillViewport="true"
-    android:scrollbars="none">
+    style="@style/PlaybackControlScroll">
 
     <com.fongmi.android.tv.ui.custom.FullscreenControlsView
         android:id="@+id/shortcuts"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/PlaybackControlStrip"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
         app:controlLayout="cast">
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/edit_controls"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
+            style="@style/PlaybackControl.Spaced"
             android:nextFocusDown="@id/edit_controls"
             android:text="@string/control_customize"
             android:visibility="gone" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/player"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
+            style="@style/PlaybackControl.Spaced"
             android:text="@string/play_exo" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/decoder"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
+            style="@style/PlaybackControl.Spaced"
             android:text="@string/decoder_action" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/reset"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
+            style="@style/PlaybackControl.Spaced"
             android:text="@string/play_reset" />
 
         <com.fongmi.android.tv.ui.custom.CustomUpDownView
             android:id="@+id/speed"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
+            style="@style/PlaybackControl.Spaced"
             android:fontFeatureSettings="tnum"
             android:text="@string/play_speed" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/scale"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
+            style="@style/PlaybackControl.Spaced"
             android:text="@string/play_scale" />
 
         <com.fongmi.android.tv.ui.custom.CustomUpDownView
             android:id="@+id/text"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
+            style="@style/PlaybackControl.Spaced"
             android:tag="3"
             android:text="@string/play_track_text" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/audio"
-            style="@style/Control"
-            android:layout_marginEnd="8dp"
+            style="@style/PlaybackControl.Spaced"
             android:tag="1"
             android:text="@string/play_track_audio" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/video"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:tag="2"
             android:text="@string/play_track_video" />
 

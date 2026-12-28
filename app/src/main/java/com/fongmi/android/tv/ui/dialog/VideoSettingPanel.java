@@ -27,6 +27,7 @@ import com.fongmi.android.tv.setting.VideoSetting;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.SliderUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.Task;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
@@ -266,12 +267,13 @@ final class VideoSettingPanel implements Player.Listener {
     }
 
     private void bindVideoOutput() {
-        updateVideoOutput();
         binding.mpvOutput.mpvVulkan.setOnClickListener(this::onVulkanClicked);
-        if (!(eventSource instanceof MpvPlayer mpv)) return;
-        binding.mpvOutput.mpvGpuNext.setOnClickListener(this::onMpvGpuNextClicked);
-        binding.mpvOutput.mpvDirectVideoOutput.setOnClickListener(this::onMpvDirectVideoOutputClicked);
-        mpv.addMotionInterpolationListener(mpvMotionListener);
+        if (eventSource instanceof MpvPlayer mpv) {
+            binding.mpvOutput.mpvGpuNext.setOnClickListener(this::onMpvGpuNextClicked);
+            binding.mpvOutput.mpvDirectVideoOutput.setOnClickListener(this::onMpvDirectVideoOutputClicked);
+            mpv.addMotionInterpolationListener(mpvMotionListener);
+        }
+        updateVideoOutput();
     }
 
     private void updateMpvControls() {
@@ -308,9 +310,9 @@ final class VideoSettingPanel implements Player.Listener {
         binding.anime4k.anime4kGroup.check(checkedId);
         boolean canChange = anime4kChange == null && !resettingAdvanced;
         binding.anime4k.anime4kOff.setClickable(canChange);
-        binding.anime4k.anime4kFast.setEnabled(!direct);
+        DialogActions.setActionEnabled(binding.anime4k.anime4kFast, !direct);
         binding.anime4k.anime4kFast.setClickable(canChange && !direct);
-        binding.anime4k.anime4kHq.setEnabled(!direct);
+        DialogActions.setActionEnabled(binding.anime4k.anime4kHq, !direct);
         binding.anime4k.anime4kHq.setClickable(canChange && !direct);
     }
 
@@ -361,13 +363,15 @@ final class VideoSettingPanel implements Player.Listener {
 
     private void updateVulkanOutput() {
         boolean visible = MpvUtil.isVulkanSupported();
-        boolean enabled = !resettingAdvanced && !player.isReleased();
+        boolean available = !player.isReleased();
+        boolean enabled = available && !resettingAdvanced;
         binding.mpvOutput.getRoot().setVisibility(visible ? View.VISIBLE : View.GONE);
         binding.mpvOutput.mpvGpuNextRow.setVisibility(View.GONE);
         binding.mpvOutput.mpvDirectVideoOutputRow.setVisibility(View.GONE);
         binding.mpvOutput.mpvVulkanRow.setVisibility(visible ? View.VISIBLE : View.GONE);
         binding.mpvOutput.mpvVulkan.setChecked(OutputSetting.isMpvVulkan());
-        binding.mpvOutput.mpvVulkan.setEnabled(enabled);
+        binding.mpvOutput.mpvVulkan.setEnabled(available && (!resettingAdvanced || Util.isLeanback()));
+        DialogActions.setActionFocusable(binding.mpvOutput.mpvVulkan, visible && available);
         binding.mpvOutput.mpvVulkan.setClickable(enabled);
     }
 
@@ -392,7 +396,8 @@ final class VideoSettingPanel implements Player.Listener {
 
     private void updateMpvOutputSwitch(CompoundButton button, boolean checked, boolean pending, boolean canChange) {
         button.setChecked(checked);
-        if (canChange || pending) button.setEnabled(!pending);
+        if (canChange || pending) button.setEnabled(!pending || Util.isLeanback());
+        DialogActions.setActionFocusable(button, canChange || pending);
         button.setClickable(canChange && !pending && !resettingAdvanced);
     }
 

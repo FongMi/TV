@@ -1,31 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.appcompat.widget.LinearLayoutCompat
-    android:tag="bottom_sheet_header" xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="@dimen/playback_dialog_inset"
-    android:paddingEnd="@dimen/service_dialog_title_spacing">
+<com.google.android.flexbox.FlexboxLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/PlaybackDialogHeader.Actions"
+    android:paddingTop="0dp"
+    android:paddingBottom="0dp">
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/title"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:text="@string/webdav_options"
-        android:textAppearance="?attr/textAppearanceHeadlineSmall"
-        android:textColor="?attr/colorOnSurface" />
+        style="@style/PlaybackDialogTitle.Flex"
+        android:text="@string/setting_webdav" />
 
-    <androidx.appcompat.widget.AppCompatImageButton
-        android:id="@+id/connection"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:contentDescription="@string/webdav_connection"
-        android:nextFocusDown="@id/config"
-        app:srcCompat="@drawable/ic_action_setting"
-        app:tint="?attr/colorOnSurface" />
+    <com.fongmi.android.tv.ui.custom.DialogHeaderRow
+        android:id="@+id/actions"
+        style="@style/PlaybackDialogActionGroup">
 
-</androidx.appcompat.widget.LinearLayoutCompat>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/connection"
+            style="@style/PlaybackDialogAction.Compact"
+            android:nextFocusDown="@id/config"
+            android:text="@string/webdav_connection" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reset"
+            style="@style/PlaybackDialogAction.Compact"
+            android:layout_marginStart="@dimen/dialog_button_spacing"
+            android:nextFocusDown="@id/config"
+            android:text="@string/webdav_reset" />
+
+    </com.fongmi.android.tv.ui.custom.DialogHeaderRow>
+
+</com.google.android.flexbox.FlexboxLayout>

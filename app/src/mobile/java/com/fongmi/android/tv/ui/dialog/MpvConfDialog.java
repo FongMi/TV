@@ -37,7 +37,7 @@ public class MpvConfDialog extends BaseAlertDialog {
 
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setTitle(R.string.player_mpv_conf).setView(getBinding().getRoot()).setNeutralButton(R.string.dialog_import, null).setPositiveButton(R.string.dialog_positive, null).setNegativeButton(R.string.dialog_negative, null);
+        return ServiceDialogActions.attach(builder().setTitle(R.string.player_mpv_conf), getBinding().getRoot(), R.string.dialog_import, R.string.dialog_positive);
     }
 
     @Override
@@ -74,10 +74,8 @@ public class MpvConfDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
-        AlertDialog dialog = (AlertDialog) getDialog();
-        if (dialog != null) {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(this::onChoose);
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(this::onPositive);
-        }
+        AlertDialog dialog = (AlertDialog) requireDialog();
+        ServiceDialogActions.find(dialog, android.R.id.button3).setOnClickListener(this::onChoose);
+        ServiceDialogActions.bind(dialog, this::onPositive);
     }
 }

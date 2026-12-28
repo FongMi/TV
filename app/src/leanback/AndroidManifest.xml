@@ -249,11 +249,21 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:screenOrientation="sensorLandscape" />
 
-        <activity android:name=".ui.activity.TranslationServicesActivity" />
+        <activity
+            android:name=".ui.activity.TranslationServicesActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:screenOrientation="sensorLandscape" />
 
-        <activity android:name=".ui.activity.BackupActivity" android:exported="false" />
+        <activity
+            android:name=".ui.activity.BackupActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
 
-        <activity android:name=".ui.activity.SubtitleServicesActivity" />
+        <activity
+            android:name=".ui.activity.SubtitleServicesActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:screenOrientation="sensorLandscape" />
 
         <activity
             android:name=".ui.activity.SettingOutputActivity"

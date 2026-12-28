@@ -81,6 +81,16 @@ public class CastDialog extends DeviceDialog {
     }
 
     @Override
+    protected boolean canAdaptSheet() {
+        return false;
+    }
+
+    @Override
+    protected boolean followsPlaybackTheme() {
+        return true;
+    }
+
+    @Override
     protected boolean usesSideSheet() {
         return PlaybackDialog.usesSideSheet(requireActivity());
     }

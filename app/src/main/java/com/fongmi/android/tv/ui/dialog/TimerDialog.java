@@ -26,7 +26,7 @@ import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import java.util.function.LongConsumer;
 
-public final class TimerDialog extends BaseBottomSheetDialog {
+public final class TimerDialog extends PlaybackSheetDialog {
 
     private static final String TAG = "playback_timer";
     private final StringBuilder builder;
@@ -53,7 +53,7 @@ public final class TimerDialog extends BaseBottomSheetDialog {
 
     @Override
     protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
-        if (Util.isLeanback() && requireDialog() instanceof SideSheetDialog) return binding = DialogTimerBinding.bind(inflater.inflate(R.layout.dialog_timer_side, container, false));
+        if (requireDialog() instanceof SideSheetDialog) return binding = DialogTimerBinding.bind(inflater.inflate(R.layout.dialog_timer_side, container, false));
         return binding = DialogTimerBinding.inflate(inflater, container, false);
     }
 
@@ -102,18 +102,18 @@ public final class TimerDialog extends BaseBottomSheetDialog {
         boolean episodeEnd = video != null && video.isEpisodeEndTimerArmed();
         onTick(running ? timer.getTick() : 0);
         binding.list.setVisibility(timer != null && !running && !episodeEnd ? View.VISIBLE : View.GONE);
-        binding.timer.setVisibility(running || episodeEnd ? View.VISIBLE : View.GONE);
-        binding.tick.setVisibility(running ? View.VISIBLE : View.GONE);
-        binding.delay.setVisibility(running ? View.VISIBLE : View.GONE);
-        binding.episodeEndStatus.setVisibility(episodeEnd ? View.VISIBLE : View.GONE);
+        binding.timer.getRoot().setVisibility(running || episodeEnd ? View.VISIBLE : View.GONE);
+        binding.timer.tick.setVisibility(running ? View.VISIBLE : View.GONE);
+        binding.timer.delay.setVisibility(running ? View.VISIBLE : View.GONE);
+        binding.timer.episodeEndStatus.setVisibility(episodeEnd ? View.VISIBLE : View.GONE);
         binding.episodeEnd.setVisibility(video != null && video.canArmEpisodeEndTimer() ? View.VISIBLE : View.GONE);
         if (Util.isLeanback() && binding.getRoot().hasWindowFocus() && !binding.getRoot().hasFocus()) focusTimerAction();
     }
 
     private void focusTimerAction() {
-        View target = binding.reset;
+        View target = binding.timer.reset;
         if (binding.list.getVisibility() == View.VISIBLE) target = binding.time1;
-        else if (binding.delay.getVisibility() == View.VISIBLE) target = binding.delay;
+        else if (binding.timer.delay.getVisibility() == View.VISIBLE) target = binding.timer.delay;
         PlaybackDialogFocus.request(binding.getRoot(), target);
     }
 
@@ -121,8 +121,8 @@ public final class TimerDialog extends BaseBottomSheetDialog {
     protected void initEvent() {
         if (Util.isLeanback()) binding.list.setFocusable(false);
         activity().getPlaybackPlayerState().observe(getViewLifecycleOwner(), player -> bindTimer());
-        binding.delay.setOnClickListener(this::onDelay);
-        binding.reset.setOnClickListener(this::onReset);
+        binding.timer.delay.setOnClickListener(this::onDelay);
+        binding.timer.reset.setOnClickListener(this::onReset);
         bindPreset(binding.time1, R.string.timer_5, 5);
         bindPreset(binding.time2, R.string.timer_15, 15);
         bindPreset(binding.time3, R.string.timer_30, 30);
@@ -172,7 +172,7 @@ public final class TimerDialog extends BaseBottomSheetDialog {
     }
 
     private void onTick(long tick) {
-        binding.tick.setText(Util.format(builder, formatter, tick));
+        binding.timer.tick.setText(Util.format(builder, formatter, tick));
     }
 
     @Override

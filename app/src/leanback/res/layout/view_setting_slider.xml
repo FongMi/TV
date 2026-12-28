@@ -2,25 +2,17 @@
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/row"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogColumn">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        style="@style/DialogRow"
         android:paddingHorizontal="24dp"
         android:paddingTop="8dp"
         android:paddingBottom="4dp">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textAppearance="?attr/textAppearanceBodyLarge" />
+            style="@style/PlaybackSettingLabel" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/value"
@@ -34,10 +26,8 @@
 
     <com.google.android.material.slider.Slider
         android:id="@+id/slider"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/PlaybackSettingSlider"
         android:layout_marginHorizontal="12dp"
-        android:focusable="true"
-        app:tickVisible="false" />
+        app:labelBehavior="gone" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

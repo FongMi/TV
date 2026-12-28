@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
@@ -54,11 +55,15 @@ public class ConfigAdapter extends RecyclerView.Adapter<ConfigAdapter.ViewHolder
 
     public int remove(Config item) {
         int position = mItems.indexOf(item);
-        if (position == -1) return -1;
+        if (position == RecyclerView.NO_POSITION) return RecyclerView.NO_POSITION;
         item.delete();
         mItems.remove(position);
         notifyItemRemoved(position);
-        return getItemCount();
+        return position;
+    }
+
+    public String getLabel(int position) {
+        return mItems.get(position).getDesc();
     }
 
     @Override
@@ -75,8 +80,10 @@ public class ConfigAdapter extends RecyclerView.Adapter<ConfigAdapter.ViewHolder
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Config item = mItems.get(position);
-        holder.binding.text.setText(item.getDesc());
-        holder.binding.text.setOnClickListener(v -> listener.onTextClick(item));
+        var text = holder.binding.text;
+        text.setText(getLabel(position));
+        holder.binding.delete.setContentDescription(text.getContext().getString(R.string.dialog_action_delete_config, text.getText()));
+        text.setOnClickListener(v -> listener.onTextClick(item));
         holder.binding.delete.setVisibility(readOnly ? View.GONE : View.VISIBLE);
         holder.binding.delete.setOnClickListener(v -> listener.onDeleteClick(item));
     }

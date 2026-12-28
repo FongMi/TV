@@ -212,13 +212,7 @@ public final class BackupTransfer {
             answer.complete(false);
             return;
         }
-        int message = switch (selection.mode()) {
-            case UPLOAD -> R.string.device_backup_receive_request;
-            case MERGE_UPLOAD -> R.string.device_backup_receive_merge;
-            case BOTH -> R.string.device_backup_receive_both;
-            default -> R.string.device_backup_send_request;
-        };
-        AlertDialog dialog = BackupConfirmationDialog.create(activity, R.string.device_backup_title, activity.getString(message, sender), R.string.device_backup_allow,
+        AlertDialog dialog = BackupConfirmationDialog.request(activity, selection.mode(), sender,
                 () -> answer.complete(activity == App.activity() && !activity.isFinishing() && !activity.isDestroyed()));
         dialog.setOnDismissListener(view -> answer.complete(false));
         try {

@@ -1,10 +1,13 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.os.Bundle;
+import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
-import androidx.recyclerview.widget.GridLayoutManager;
-import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -12,115 +15,60 @@ import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.databinding.DialogSiteBinding;
 import com.fongmi.android.tv.impl.SiteListener;
-import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.adapter.SiteAdapter;
+import com.fongmi.android.tv.ui.custom.DialogRowLayoutManager;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickListener {
+public class SiteDialog extends BaseSideSheetDialog implements SiteAdapter.OnClickListener {
 
-    private static final int GRID_COUNT = 10;
-
-    private RecyclerView.ItemDecoration decoration;
     private DialogSiteBinding binding;
-    private SiteListener listener;
     private SiteAdapter adapter;
-    private boolean action;
-    private int type;
 
     public static SiteDialog create() {
-        return new SiteDialog();
+        SiteDialog dialog = new SiteDialog();
+        dialog.setArguments(new Bundle());
+        return dialog;
     }
 
     public SiteDialog search() {
-        type = 1;
+        requireArguments().putBoolean("search", true);
         return this;
     }
 
     public SiteDialog action() {
-        action = true;
-        return this;
+        requireArguments().putBoolean("change", true);
+        return search();
     }
 
     public void show(FragmentActivity activity) {
         show(activity.getSupportFragmentManager(), null);
-        if (activity instanceof SiteListener) listener = (SiteListener) activity;
-    }
-
-    private boolean list() {
-        return Setting.getSiteMode() == 0 || adapter.getItemCount() < GRID_COUNT;
-    }
-
-    private int getCount() {
-        return list() ? 1 : Math.clamp((int) Math.ceil((double) adapter.getItemCount() / GRID_COUNT), 2, 3);
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogSiteBinding.inflate(getLayoutInflater());
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogSiteBinding.inflate(inflater, container, false);
     }
 
     @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setView(getBinding().getRoot());
+    protected int getWidth(View host) {
+        if (requireArguments().getBoolean("search")) return super.getWidth(host);
+        return ListSheetWidth.get(host, binding.recycler, index -> adapter.getItems().get(index).getName());
     }
 
     @Override
     protected void initView() {
-        adapter = new SiteAdapter(this);
-        if (action) binding.action.setVisibility(View.VISIBLE);
-        setType(type);
-        setRecyclerView();
-        setMode();
-    }
-
-    @Override
-    protected void initEvent() {
-        binding.mode.setOnClickListener(this::onMode);
-        binding.select.setOnClickListener(v -> adapter.selectAll());
-        binding.cancel.setOnClickListener(v -> adapter.cancelAll());
-        binding.search.setOnClickListener(v -> setType(v.isSelected() ? 0 : 1));
-        binding.change.setOnClickListener(v -> setType(v.isSelected() ? 0 : 2));
-    }
-
-    private void setRecyclerView() {
+        Bundle arguments = requireArguments();
+        adapter = new SiteAdapter(this, arguments.getBoolean("search"), arguments.getBoolean("change"));
+        binding.recycler.setLayoutManager(new DialogRowLayoutManager(requireContext()));
         binding.recycler.setAdapter(adapter);
         binding.recycler.setItemAnimator(null);
-        if (decoration != null) binding.recycler.removeItemDecoration(decoration);
-        binding.recycler.addItemDecoration(decoration = new SpaceItemDecoration(getCount(), 16));
-        binding.recycler.setLayoutManager(new GridLayoutManager(requireContext(), getCount()));
-        if (!binding.mode.hasFocus()) binding.recycler.post(() -> binding.recycler.scrollToPosition(VodConfig.getHomeIndex()));
-    }
-
-    private void setType(int type) {
-        binding.search.setSelected(type == 1);
-        binding.change.setSelected(type == 2);
-        binding.select.setClickable(type > 0);
-        binding.cancel.setClickable(type > 0);
-        adapter.setType(this.type = type);
-    }
-
-    private void setMode() {
-        if (adapter.getItemCount() < GRID_COUNT) Setting.putSiteMode(0);
-        binding.mode.setEnabled(adapter.getItemCount() >= GRID_COUNT);
-        binding.mode.setImageResource(list() ? R.drawable.ic_site_grid : R.drawable.ic_site_list);
-        binding.mode.setContentDescription(getString(list() ? R.string.dialog_action_grid : R.string.dialog_action_list));
-    }
-
-    private void setWidth() {
-        setWidth(0.4f + (getCount() - 1) * 0.2f);
-    }
-
-    private void onMode(View view) {
-        Setting.putSiteMode(Math.abs(Setting.getSiteMode() - 1));
-        setRecyclerView();
-        setMode();
-        setWidth();
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
+        PlaybackDialogFocus.selectRow(binding.recycler, Math.max(0, adapter.getItems().indexOf(VodConfig.get().getHome())));
     }
 
     @Override
     public void onItemClick(Site item) {
-        if (listener != null) listener.setSite(item);
+        if (requireActivity() instanceof SiteListener listener) listener.setSite(item);
         dismiss();
     }
 
@@ -128,6 +76,5 @@ public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickLi
     public void onStart() {
         super.onStart();
         if (adapter.getItemCount() == 0) dismiss();
-        else setWidth();
     }
 }

@@ -16,12 +16,13 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogFullscreenControlsBinding;
 import com.fongmi.android.tv.ui.adapter.FullscreenControlAdapter;
+import com.fongmi.android.tv.ui.custom.DialogRowLayoutManager;
 import com.fongmi.android.tv.ui.custom.FullscreenControlsView;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 
-public final class FullscreenControlDialog extends BaseBottomSheetDialog {
+public final class FullscreenControlDialog extends PlaybackSheetDialog {
 
     private static final String TAG = "fullscreen_controls";
     private static final String CONTROLS = "controls";
@@ -53,9 +54,13 @@ public final class FullscreenControlDialog extends BaseBottomSheetDialog {
     }
 
     @Override
+    protected boolean allowsSheetDragging() {
+        return false;
+    }
+
+    @Override
     protected int getSideSheetWidth(View host) {
-        int width = super.getSideSheetWidth(host);
-        return Util.isMobile() ? Math.min(width, ResUtil.dp2px(host.getContext(), 360)) : width;
+        return Math.min(super.getSideSheetWidth(host), ResUtil.dp2px(host.getContext(), 360));
     }
 
     @Override
@@ -70,12 +75,14 @@ public final class FullscreenControlDialog extends BaseBottomSheetDialog {
             dismiss();
             return;
         }
+        if (Util.isLeanback()) binding.editor.shortcuts.setLayoutManager(new DialogRowLayoutManager(requireContext(), binding.restore));
         editor = new FullscreenControlAdapter(binding.editor, controls);
         if (Util.isLeanback()) bindRemoteSorting();
         binding.restore.setOnClickListener(this::onRestore);
     }
 
     private void bindRemoteSorting() {
+        binding.editor.shortcuts.setItemAnimator(null);
         editor.setSortListener(this::setBackCallbackEnabled);
         requireDialog().setOnKeyListener((dialog, key, event) -> onSortKey(event));
     }

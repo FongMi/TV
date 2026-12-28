@@ -28,6 +28,7 @@ import com.fongmi.android.tv.setting.AudioSetting;
 import com.fongmi.android.tv.setting.OutputSetting;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.SliderUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.slider.LabelFormatter;
@@ -99,6 +100,7 @@ final class AudioSettingPanel implements Player.Listener {
         bindSliders();
         bindChannelMode();
         bindLoudness();
+        DialogActions.setActionFocusable(binding.audioPassThrough, true);
         bindAudioPassThrough();
         SettingPanelViews.bindCompare(binding.compare, this::previewOriginal);
         bindReset();
@@ -140,8 +142,13 @@ final class AudioSettingPanel implements Player.Listener {
         binding.audioPassThrough.setOnCheckedChangeListener(null);
         binding.audioPassThrough.setChecked(change == null ? OutputSetting.isAudioPassThrough() : change.enabled);
         binding.audioPassThrough.setOnCheckedChangeListener(this::onAudioPassThroughChanged);
-        binding.audioPassThrough.setEnabled(change == null);
+        setAudioPassThroughPending(change != null);
         if (change != null) observeAudioPassThrough(change.result, App::post);
+    }
+
+    private void setAudioPassThroughPending(boolean pending) {
+        binding.audioPassThrough.setEnabled(!pending || Util.isLeanback());
+        binding.audioPassThrough.setClickable(!pending);
     }
 
     private boolean isAudioPassThroughChanging() {
@@ -149,7 +156,11 @@ final class AudioSettingPanel implements Player.Listener {
     }
 
     private void onAudioPassThroughChanged(CompoundButton button, boolean enabled) {
-        button.setEnabled(false);
+        if (!button.isClickable()) {
+            button.setChecked(!enabled);
+            return;
+        }
+        setAudioPassThroughPending(true);
         ListenableFuture<Void> change = player.setAudioPassThrough(eventSource, enabled);
         previewOriginal(false);
         observeAudioPassThrough(change, MoreExecutors.directExecutor());

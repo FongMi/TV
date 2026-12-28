@@ -18,6 +18,8 @@ import com.fongmi.android.tv.setting.AudioTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
+import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.Util;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -189,7 +191,13 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        return new ViewHolder(ItemTranslationServiceBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+        ItemTranslationServiceBinding binding = ItemTranslationServiceBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+        if (Util.isLeanback() && parent.getId() == R.id.services) {
+            View row = binding.getRoot();
+            int inset = ResUtil.dp2px(parent.getContext(), 16);
+            row.setPaddingRelative(inset, row.getPaddingTop(), inset, row.getPaddingBottom());
+        }
+        return new ViewHolder(binding);
     }
 
     @Override

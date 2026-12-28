@@ -10,6 +10,7 @@ import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.databinding.DialogReceiveBinding;
@@ -52,6 +53,7 @@ public class ReceiveDialog extends BaseBottomSheetDialog {
     protected void initView() {
         History item = event.history();
         binding.name.setText(item.getVodName());
+        setLoading(false);
         binding.from.setText(event.device().getName());
         ImgUtil.load(item.getVodName(), item.getVodPic(), binding.image);
     }
@@ -61,16 +63,11 @@ public class ReceiveDialog extends BaseBottomSheetDialog {
         binding.frame.setOnClickListener(v -> onReceiveCast());
     }
 
-    private void showProgress() {
-        binding.frame.setEnabled(false);
-        binding.play.setVisibility(View.GONE);
-        binding.progress.getRoot().setVisibility(View.VISIBLE);
-    }
-
-    private void hideProgress() {
-        binding.frame.setEnabled(true);
-        binding.play.setVisibility(View.VISIBLE);
-        binding.progress.getRoot().setVisibility(View.GONE);
+    private void setLoading(boolean loading) {
+        binding.frame.setEnabled(!loading);
+        binding.frame.setContentDescription(loading ? null : getText(R.string.play));
+        binding.play.setVisibility(loading ? View.GONE : View.VISIBLE);
+        binding.progress.getRoot().setVisibility(loading ? View.VISIBLE : View.GONE);
     }
 
     private void onReceiveCast() {
@@ -78,7 +75,7 @@ public class ReceiveDialog extends BaseBottomSheetDialog {
             VideoActivity.cast(requireActivity(), event.history());
             dismiss();
         } else {
-            showProgress();
+            setLoading(true);
             VodConfig.load(event.config(), getCallback());
         }
     }
@@ -87,14 +84,16 @@ public class ReceiveDialog extends BaseBottomSheetDialog {
         return new Callback() {
             @Override
             public void success() {
+                if (getView() == null) return;
+                setLoading(false);
                 onReceiveCast();
-                hideProgress();
             }
 
             @Override
             public void error(String msg) {
+                if (getView() == null) return;
                 Notify.show(msg);
-                hideProgress();
+                setLoading(false);
             }
         };
     }

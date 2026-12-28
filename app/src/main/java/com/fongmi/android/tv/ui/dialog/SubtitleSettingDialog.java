@@ -23,7 +23,7 @@ public final class SubtitleSettingDialog {
         PlaybackDialog.showSetting(activity, "subtitle_setting", BottomSheet::new, SideSheet::new);
     }
 
-    public static final class BottomSheet extends BaseBottomSheetDialog {
+    public static final class BottomSheet extends PlaybackSheetDialog {
 
         private final ExternalFontSelector fontSelector = ExternalFontSelector.forSubtitles(this, this::onFontSelected);
         private DialogSubtitleSettingBinding binding;
@@ -46,6 +46,7 @@ public final class SubtitleSettingDialog {
         }
 
         private void bindPlayer(PlayerManager player) {
+            PlaybackChoiceDialog.dismiss(this);
             if (panel != null) panel.release();
             fontSelector.release();
             panel = null;
@@ -77,6 +78,11 @@ public final class SubtitleSettingDialog {
 
     public static final class SideSheet extends BaseSideSheetDialog {
 
+        @Override
+        protected boolean followsPlaybackTheme() {
+            return true;
+        }
+
         private final ExternalFontSelector fontSelector = ExternalFontSelector.forSubtitles(this, this::onFontSelected);
         private DialogSubtitleSettingBinding binding;
         private SubtitleSettingPanel panel;
@@ -93,6 +99,7 @@ public final class SubtitleSettingDialog {
         }
 
         private void bindPlayer(PlayerManager player) {
+            PlaybackChoiceDialog.dismiss(this);
             if (panel != null) panel.release();
             fontSelector.release();
             panel = null;

@@ -1,32 +1,44 @@
 <resources>
 
-    <style name="ThemeOverlay.DialogActions" parent="ThemeOverlay.Material3.MaterialAlertDialog">
-        <item name="buttonBarPositiveButtonStyle">@style/DialogPrimaryButton</item>
-        <item name="buttonBarNegativeButtonStyle">@style/DialogSecondaryButton</item>
-        <item name="buttonBarNeutralButtonStyle">@style/DialogAuxiliaryButton</item>
-    </style>
-
-    <style name="ThemeOverlay.DialogDestructive" parent="ThemeOverlay.DialogActions">
-        <item name="buttonBarPositiveButtonStyle">@style/DialogDangerButton</item>
-    </style>
-
-    <style name="DialogPrimaryButton" parent="DialogSecondaryButton" />
-
-    <style name="DialogSaveButton" parent="DialogPrimaryButton" />
-
-    <style name="DialogAuxiliaryButton" parent="Widget.Material3.Button.TextButton">
+    <style name="DialogTextButton" parent="Widget.Material3.Button.TextButton">
         <item name="android:layout_height">match_parent</item>
         <item name="android:minWidth">64dp</item>
         <item name="android:minHeight">48dp</item>
     </style>
 
-    <style name="DialogSecondaryButton" parent="DialogAuxiliaryButton" />
+    <style name="DialogPrimaryButton" parent="DialogTextButton" />
 
-    <style name="DialogDangerButton" parent="DialogSecondaryButton">
-        <item name="android:textColor">@color/selector_dialog_error_outline</item>
+    <style name="DialogSecondaryButton" parent="DialogTextButton" />
+
+    <style name="DialogAuxiliaryButton" parent="DialogTextButton" />
+
+    <style name="DialogSaveButton" parent="DialogTextButton" />
+
+    <style name="DialogActionRow" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:focusable">true</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="cornerRadius">12dp</item>
+    </style>
+
+    <style name="WebDavConfirmationCancelButton" parent="PlaybackDialogTab" />
+
+    <style name="DialogDangerButton" parent="PlaybackDialogAction">
+        <item name="android:textColor">?attr/colorOnErrorContainer</item>
+        <item name="backgroundTint">?attr/colorErrorContainer</item>
     </style>
 
     <style name="DialogTitle">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
         <item name="android:tag">bottom_sheet_header</item>
         <item name="android:textAppearance">?attr/textAppearanceHeadlineSmall</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
@@ -37,8 +49,12 @@
     </style>
 
     <style name="DialogHeaderWithActions">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
         <item name="android:tag">bottom_sheet_header</item>
-        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingLeft">@dimen/playback_dialog_inset</item>
+        <item name="android:paddingRight">@dimen/playback_dialog_inset</item>
+        <item name="android:paddingTop">@dimen/dialog_action_header_top_inset</item>
         <item name="android:paddingBottom">8dp</item>
     </style>
 
@@ -68,6 +84,21 @@
 
     <style name="DialogSourceActionButton" parent="DialogIconButton">
         <item name="android:layout_marginStart">12dp</item>
+    </style>
+
+    <style name="DialogHeaderWithActions.Flex" parent="DialogHeaderWithActions">
+        <item name="alignItems">center</item>
+        <item name="flexWrap">wrap</item>
+        <item name="justifyContent">flex_end</item>
+    </style>
+
+    <style name="DialogHeaderActionGroup">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="alignItems">center</item>
+        <item name="flexWrap">wrap</item>
+        <item name="justifyContent">flex_end</item>
+        <item name="layout_flexShrink">0</item>
     </style>
 
 </resources>

@@ -1,0 +1,20 @@
+<resources>
+
+    <style name="ThemeOverlay.TranslationServiceModel" parent="ThemeOverlay.Material3.AutoCompleteTextView.OutlinedBox">
+        <item name="colorSurface">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
+    <style name="ThemeOverlay.DialogSave" parent="ThemeOverlay.DialogActions">
+        <item name="buttonBarPositiveButtonStyle">@style/DialogSaveButton</item>
+    </style>
+
+    <style name="ThemeOverlay.EpgSideSheetDialog" parent="ThemeOverlay.Material3.SideSheetDialog">
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="sideSheetModalStyle">@style/Widget.EpgSideSheet.Modal</item>
+    </style>
+
+    <style name="ThemeOverlay.FullscreenBottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/Widget.FullscreenBottomSheet.Modal</item>
+    </style>
+
+</resources>

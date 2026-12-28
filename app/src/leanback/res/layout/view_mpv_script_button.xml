@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.fongmi.android.tv.ui.custom.PlaybackControlView xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/Control.Script"
+    style="@style/PlaybackControl.Spaced"
     android:ellipsize="end"
     android:maxWidth="180dp"
-    android:singleLine="true"
-    android:focusable="true" />
+    android:singleLine="true" />

@@ -67,6 +67,7 @@ public final class SubtitleSearchDialog extends BaseListSheetDialog implements S
     private DialogSubtitleSearchBinding binding;
     private PlayerManager player;
     private boolean keywordInitialized;
+    private boolean restoreProgress;
     private String keyword;
     private String episode;
     private SubtitleQuery query;
@@ -134,9 +135,14 @@ public final class SubtitleSearchDialog extends BaseListSheetDialog implements S
         binding.recycler.setAdapter(adapter);
         binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
         binding.recycler.addOnScrollListener(scroller);
         resolveSearchSources();
+        if (isRebuildingSheet()) {
+            bindSearchStatus();
+            if (restoreProgress) showProgress();
+            else showResults(adapter.getItemCount() == 0);
+        }
         PlaybackDialog.observe(this, this::bindPlayer);
     }
 
@@ -161,7 +167,6 @@ public final class SubtitleSearchDialog extends BaseListSheetDialog implements S
         ViewPlaybackSearchBinding searchBar = binding.searchBar;
         searchBar.searchButton.setOnClickListener(view -> search());
         searchBar.searchSource.setOnClickListener(this::onSource);
-        getChildFragmentManager().setFragmentResultListener(SubtitleServicesDialog.RESULT, getViewLifecycleOwner(), (key, result) -> onServicesChanged());
         getChildFragmentManager().setFragmentResultListener(SubtitleSourcesDialog.RESULT, getViewLifecycleOwner(), (key, result) -> onSourceSelected(result));
         requireDialog().setOnKeyListener(this::onDialogKey);
         searchBar.keyword.setOnEditorActionListener((textView, actionId, event) -> onSearchAction(actionId));
@@ -213,11 +218,6 @@ public final class SubtitleSearchDialog extends BaseListSheetDialog implements S
         binding.searchBar.episode.setSelection(binding.searchBar.episode.length());
     }
 
-    private void openServices() {
-        Util.hideKeyboard(binding.searchBar.keyword);
-        SubtitleServicesDialog.show(getChildFragmentManager());
-    }
-
     private void onSource(View view) {
         Util.hideKeyboard(binding.searchBar.keyword);
         SubtitleSourcesDialog.show(getChildFragmentManager(), selectedSource);
@@ -245,18 +245,9 @@ public final class SubtitleSearchDialog extends BaseListSheetDialog implements S
         int visibility = show ? VISIBLE : GONE;
         if (!show && searchBar.episode.hasFocus()) searchBar.searchButton.requestFocus();
         searchBar.episode.setVisibility(visibility);
-        if (Util.isLeanback()) searchBar.keyword.setActivated(!show);
-        else searchBar.getRoot().findViewById(R.id.episodeDivider).setVisibility(visibility);
+        if (Util.isMobile()) searchBar.getRoot().findViewById(R.id.episodeDivider).setVisibility(visibility);
         searchBar.keyword.setNextFocusRightId(show ? R.id.episode : R.id.searchButton);
         searchBar.searchButton.setNextFocusLeftId(show ? R.id.episode : R.id.keyword);
-    }
-
-    private void onServicesChanged() {
-        if (!checkSearchPlayback()) return;
-        List<Option> ready = resolveSearchSources();
-        if (ready.equals(sources)) return;
-        if (ready.isEmpty() || getKeyword().isEmpty()) clearSearch();
-        else search(ready);
     }
 
     private void showProgress() {
@@ -274,8 +265,12 @@ public final class SubtitleSearchDialog extends BaseListSheetDialog implements S
     private void search() {
         List<Option> ready = resolveSearchSources();
         if (!checkSearchPlayback() || getKeyword().isEmpty()) return;
-        if (ready.isEmpty()) openServices();
-        else search(ready);
+        if (ready.isEmpty()) {
+            Util.hideKeyboard(binding.searchBar.keyword);
+            Notify.show(R.string.subtitle_service_no_ready);
+        } else {
+            search(ready);
+        }
     }
 
     private List<Option> resolveSearchSources() {
@@ -515,7 +510,8 @@ public final class SubtitleSearchDialog extends BaseListSheetDialog implements S
     public void onDestroyView() {
         binding.recycler.removeOnScrollListener(scroller);
         binding.recycler.setAdapter(null);
-        resetSearch();
+        if (isRebuildingSheet()) restoreProgress = binding.progress.getVisibility() == VISIBLE;
+        else resetSearch();
         binding = null;
         player = null;
         super.onDestroyView();

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.fongmi.android.tv.ui.custom.SliderFocusDrawable xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    app:focusRingsEnabled="true"
+    app:focusRingsInnerStrokeColor="@android:color/transparent"
+    app:focusRingsOuterStrokeColor="@color/white"
+    app:focusRingsOuterStrokeWidth="@dimen/dialog_focus_stroke"
+    app:focusRingsRadius="6dp">
+
+    <ripple android:color="@android:color/transparent" />
+
+</com.fongmi.android.tv.ui.custom.SliderFocusDrawable>

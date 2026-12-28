@@ -47,7 +47,7 @@ public final class BackupSync {
     public static final int SETTINGS = 8;
 
     private static final Map<String, Class<?>> SETTINGS_TYPES = Map.ofEntries(
-            Map.entry("theme_color", Integer.class), Map.entry("size", Integer.class), Map.entry("site_mode", Integer.class),
+            Map.entry("theme_color", Integer.class), Map.entry("size", Integer.class),
             Map.entry("scale", Integer.class), Map.entry("subtitle_style", Integer.class), Map.entry("subtitle_scale", Float.class),
             Map.entry("subtitle_position", Float.class), Map.entry("subtitle_foreground_color", Integer.class),
             Map.entry("subtitle_background_color", Integer.class), Map.entry("subtitle_edge_type", Integer.class),

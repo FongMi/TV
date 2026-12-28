@@ -1,24 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:overScrollMode="never">
+    style="@style/DialogScrollView">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
+        style="@style/DialogColumn"
         android:padding="@dimen/playback_dialog_inset">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
             style="@style/DialogTitle"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginBottom="16dp" />
 
-        <com.google.android.material.button.MaterialButtonToggleGroup
+        <com.fongmi.android.tv.ui.custom.PlaybackSettingTabs
             android:id="@+id/direction"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -29,29 +24,20 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/upload"
-                style="@style/PlaybackDialogTab"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
+                style="@style/PlaybackSettingTab"
                 android:text="@string/device_backup_upload" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/download"
-                style="@style/PlaybackDialogTab"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
+                style="@style/PlaybackSettingTab"
                 android:text="@string/device_backup_download" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/both"
-                style="@style/PlaybackDialogTab"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
+                style="@style/PlaybackSettingTab"
                 android:text="@string/device_backup_both" />
 
-        </com.google.android.material.button.MaterialButtonToggleGroup>
+        </com.fongmi.android.tv.ui.custom.PlaybackSettingTabs>
 
         <com.google.android.material.checkbox.MaterialCheckBox
             android:id="@+id/merge"
@@ -66,11 +52,8 @@
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/statusLayout"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/DialogRow"
             android:layout_marginTop="16dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
             android:visibility="gone">
 
             <com.google.android.material.progressindicator.CircularProgressIndicator

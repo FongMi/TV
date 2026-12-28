@@ -11,18 +11,6 @@
         <item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
     </style>
 
-    <style name="PlaybackTimerExtend" parent="Widget.Material3.Button" />
-
-    <style name="PlaybackTimerSideAction" parent="Widget.Material3.Button.TextButton">
-        <item name="android:layout_width">match_parent</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:minHeight">48dp</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="strokeColor">@color/selector_playback_timer_focus</item>
-        <item name="strokeWidth">2dp</item>
-    </style>
-
     <string name="timer_5">5 min</string>
     <string name="timer_15">15 min</string>
     <string name="timer_30">30 min</string>

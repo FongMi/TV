@@ -581,6 +581,8 @@
     <string name="dialog_action_search_danmaku">Search danmaku</string>
     <string name="dialog_action_load_danmaku">Load danmaku</string>
     <string name="dialog_action_search_settings">Search settings</string>
+    <string name="dialog_action_live_password">Password protection</string>
+    <string name="dialog_action_live_boot">Start on boot</string>
 
     <string name="mpv_script_buttons">Scripts</string>
     <string name="exo_command_buttons">Commands</string>

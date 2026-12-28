@@ -1,77 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    style="@style/PlaybackDialogLayout">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="24dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="8dp">
+    <com.fongmi.android.tv.ui.custom.DialogHeaderRow
+        style="@style/PlaybackDialogHeader.Row.Actions">
 
         <com.google.android.material.textview.MaterialTextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/speed_setting"
-            android:textAppearance="?attr/textAppearanceHeadlineSmall"
-            android:textColor="?attr/colorOnSurface" />
+            style="@style/PlaybackDialogTitle.Weighted"
+            android:text="@string/speed_setting" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/reset"
             style="@style/PlaybackDialogAction"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:nextFocusDown="@id/speedSlider"
-            android:text="@string/speed_setting_reset"
-            android:textColor="?attr/colorPrimary" />
+            android:text="@string/speed_setting_reset" />
 
-    </androidx.appcompat.widget.LinearLayoutCompat>
+    </com.fongmi.android.tv.ui.custom.DialogHeaderRow>
 
-    <androidx.core.widget.NestedScrollView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:overScrollMode="never">
+    <androidx.core.widget.NestedScrollView style="@style/SettingsScrollView">
 
         <androidx.appcompat.widget.LinearLayoutCompat
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingBottom="24dp">
-
-            <include
-                android:id="@+id/speedHeading"
-                layout="@layout/view_playback_speed_heading" />
-
-            <com.google.android.material.slider.Slider
-                android:id="@+id/speedSlider"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_marginEnd="12dp"
-                android:contentDescription="@string/speed_setting_current"
-                android:focusable="true"
-                app:tickVisible="false" />
-
-            <include
-                android:id="@+id/longPressSpeed"
-                layout="@layout/view_setting_slider" />
+            style="@style/PlaybackDialogBody.Column">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingHorizontal="24dp"
-                android:paddingTop="8dp"
-                android:paddingBottom="4dp"
-                android:text="@string/speed_setting_quick"
-                android:textAppearance="?attr/textAppearanceBodyLarge" />
+                style="@style/PlaybackSectionTitle"
+                android:text="@string/speed_setting_quick" />
 
             <GridLayout
                 android:id="@+id/presetGroup"
@@ -82,118 +35,70 @@
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/preset01"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_columnWeight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:checkable="false"
-                    android:fontFeatureSettings="tnum"
-                    android:text="@string/speed_value_05"
-                    android:textAlignment="center" />
+                    style="@style/PlaybackSpeedPreset"
+                    android:text="@string/speed_value_05" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/preset02"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_columnWeight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:checkable="false"
-                    android:fontFeatureSettings="tnum"
-                    android:text="@string/speed_value_08"
-                    android:textAlignment="center" />
+                    style="@style/PlaybackSpeedPreset"
+                    android:text="@string/speed_value_08" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/preset03"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_columnWeight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:checkable="false"
-                    android:fontFeatureSettings="tnum"
-                    android:text="@string/speed_value_10"
-                    android:textAlignment="center" />
+                    style="@style/PlaybackSpeedPreset"
+                    android:text="@string/speed_value_10" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/preset04"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_columnWeight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:checkable="false"
-                    android:fontFeatureSettings="tnum"
-                    android:text="@string/speed_value_12"
-                    android:textAlignment="center" />
+                    style="@style/PlaybackSpeedPreset"
+                    android:text="@string/speed_value_12" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/preset05"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_columnWeight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:checkable="false"
-                    android:fontFeatureSettings="tnum"
-                    android:text="@string/speed_value_15"
-                    android:textAlignment="center" />
+                    style="@style/PlaybackSpeedPreset"
+                    android:text="@string/speed_value_15" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/preset06"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_columnWeight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:checkable="false"
-                    android:fontFeatureSettings="tnum"
-                    android:text="@string/speed_value_20"
-                    android:textAlignment="center" />
+                    style="@style/PlaybackSpeedPreset"
+                    android:text="@string/speed_value_20" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/preset07"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_columnWeight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:checkable="false"
-                    android:fontFeatureSettings="tnum"
-                    android:text="@string/speed_value_30"
-                    android:textAlignment="center" />
+                    style="@style/PlaybackSpeedPreset"
+                    android:text="@string/speed_value_30" />
 
                 <com.google.android.material.chip.Chip
                     android:id="@+id/preset08"
-                    style="@style/Widget.Material3.Chip.Filter"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_columnWeight="1"
-                    android:layout_marginHorizontal="4dp"
-                    android:checkable="false"
-                    android:fontFeatureSettings="tnum"
-                    android:text="@string/speed_value_50"
-                    android:textAlignment="center" />
+                    style="@style/PlaybackSpeedPreset"
+                    android:text="@string/speed_value_50" />
 
             </GridLayout>
 
+            <include
+                android:id="@+id/speedHeading"
+                layout="@layout/view_playback_speed_heading" />
+
+            <com.google.android.material.slider.Slider
+                android:id="@+id/speedSlider"
+                style="@style/PlaybackSettingSlider"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
+                android:contentDescription="@string/speed_setting_current"
+                app:labelBehavior="gone" />
+
+            <include
+                android:id="@+id/longPressSpeed"
+                layout="@layout/view_setting_slider" />
+
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/skipSilenceRow"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="24dp"
-                android:paddingVertical="12dp">
+                style="@style/PlaybackSwitchRow">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    style="@style/PlaybackSettingLabel"
                     android:labelFor="@id/skipSilenceSwitch"
-                    android:text="@string/speed_setting_skip_silence"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+                    android:text="@string/speed_setting_skip_silence" />
 
                 <FrameLayout style="@style/PlaybackDialogSwitchContainer">
 

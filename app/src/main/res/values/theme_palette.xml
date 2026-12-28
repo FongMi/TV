@@ -1,0 +1,110 @@
+<resources>
+
+    <string name="theme_color_default">Default</string>
+    <string name="theme_color_wallpaper">Wallpaper</string>
+    <string name="theme_color_yellow">Warm yellow</string>
+    <string name="theme_color_purple">Muted purple</string>
+    <string name="theme_color_indigo">Indigo</string>
+    <string name="theme_color_blue">Cool blue</string>
+    <string name="theme_color_cyan">Cyan</string>
+    <string name="theme_color_teal">Teal</string>
+    <string name="theme_color_green">Deep green</string>
+    <string name="theme_color_lime">Lime green</string>
+    <string name="theme_color_orange">Warm orange</string>
+    <string name="theme_color_red">Coral red</string>
+    <string name="theme_color_pink">Rose pink</string>
+    <string name="theme_color_violet">Violet</string>
+    <string name="theme_color_brown">Chestnut brown</string>
+
+    <style name="ThemeOverlay.TvAccent.Yellow" parent="">
+        <item name="colorDialogAccent">#FFCB8A</item>
+        <item name="colorOnDialogAccent">#462B00</item>
+        <item name="colorSecondaryContainer">#604112</item>
+        <item name="colorOnSecondaryContainer">#DAAD75</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Purple" parent="">
+        <item name="colorDialogAccent">#CFBCFF</item>
+        <item name="colorOnDialogAccent">#381E72</item>
+        <item name="colorSecondaryContainer">#4D4465</item>
+        <item name="colorOnSecondaryContainer">#BFB2DA</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Indigo" parent="">
+        <item name="colorDialogAccent">#BBC3FF</item>
+        <item name="colorOnDialogAccent">#0E2288</item>
+        <item name="colorSecondaryContainer">#3F446A</item>
+        <item name="colorOnSecondaryContainer">#ADB2DF</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Blue" parent="">
+        <item name="colorDialogAccent">#A2C9FF</item>
+        <item name="colorOnDialogAccent">#00315B</item>
+        <item name="colorSecondaryContainer">#2B486B</item>
+        <item name="colorOnSecondaryContainer">#9BB7E0</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Cyan" parent="">
+        <item name="colorDialogAccent">#55D7ED</item>
+        <item name="colorOnDialogAccent">#00363E</item>
+        <item name="colorSecondaryContainer">#214D55</item>
+        <item name="colorOnSecondaryContainer">#91BCC5</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Teal" parent="">
+        <item name="colorDialogAccent">#70D8C8</item>
+        <item name="colorOnDialogAccent">#003731</item>
+        <item name="colorSecondaryContainer">#2B4F49</item>
+        <item name="colorOnSecondaryContainer">#9AC0B8</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Green" parent="">
+        <item name="colorDialogAccent">#7DDC7A</item>
+        <item name="colorOnDialogAccent">#00390A</item>
+        <item name="colorSecondaryContainer">#2F512D</item>
+        <item name="colorOnSecondaryContainer">#9CC395</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Lime" parent="">
+        <item name="colorDialogAccent">#9DD761</item>
+        <item name="colorOnDialogAccent">#1D3700</item>
+        <item name="colorSecondaryContainer">#384D22</item>
+        <item name="colorOnSecondaryContainer">#A4BD87</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Orange" parent="">
+        <item name="colorDialogAccent">#FFB77B</item>
+        <item name="colorOnDialogAccent">#4C2700</item>
+        <item name="colorSecondaryContainer">#6B3E12</item>
+        <item name="colorOnSecondaryContainer">#EBAB76</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Red" parent="">
+        <item name="colorDialogAccent">#FFB4AC</item>
+        <item name="colorOnDialogAccent">#690006</item>
+        <item name="colorSecondaryContainer">#822622</item>
+        <item name="colorOnSecondaryContainer">#FF998F</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Pink" parent="">
+        <item name="colorDialogAccent">#FFB2BF</item>
+        <item name="colorOnDialogAccent">#660028</item>
+        <item name="colorSecondaryContainer">#84203E</item>
+        <item name="colorOnSecondaryContainer">#FF96AC</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Violet" parent="">
+        <item name="colorDialogAccent">#F3AEFF</item>
+        <item name="colorOnDialogAccent">#55006A</item>
+        <item name="colorSecondaryContainer">#65376F</item>
+        <item name="colorOnSecondaryContainer">#DDA5E5</item>
+    </style>
+
+    <style name="ThemeOverlay.TvAccent.Brown" parent="">
+        <item name="colorDialogAccent">#E9BDAE</item>
+        <item name="colorOnDialogAccent">#452920</item>
+        <item name="colorSecondaryContainer">#54433E</item>
+        <item name="colorOnSecondaryContainer">#C7B0A9</item>
+    </style>
+
+</resources>

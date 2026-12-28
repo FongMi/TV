@@ -54,6 +54,7 @@ import com.fongmi.android.tv.bean.Sub;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityVideoBinding;
 import com.fongmi.android.tv.databinding.AdapterEpisodeBinding;
+import com.fongmi.android.tv.databinding.ViewControlVodActionBinding;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.CustomTarget;
@@ -87,6 +88,7 @@ import com.fongmi.android.tv.ui.dialog.ContentDialog;
 import com.fongmi.android.tv.ui.dialog.DanmakuDialog;
 import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
 import com.fongmi.android.tv.ui.dialog.EditionDialog;
+import com.fongmi.android.tv.ui.dialog.EpisodeListDialog;
 import com.fongmi.android.tv.ui.dialog.ParseDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.SpeedSettingDialog;
@@ -118,9 +120,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 
-public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, VodInput.Listener, ParseDialog.Listener, ArrayAdapter.OnClickListener, FlagAdapter.OnClickListener, EpisodeAdapter.OnClickListener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, Clock.Callback {
+public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, VodInput.Listener, ParseDialog.Listener, ArrayAdapter.OnClickListener, FlagAdapter.OnClickListener, EpisodeListDialog.Listener, QualityAdapter.OnClickListener, QuickAdapter.OnClickListener, Clock.Callback {
 
-    private static final int EPISODE_GRID_COLUMNS = 2;
     private static final int EPISODE_GRID_MAX_ROWS = 4;
     private static final int EPISODE_LIST_CACHE_LIMIT = 16;
     private static final int EPISODE_RANGE_SIZE = 20;
@@ -395,6 +396,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mBinding.control.action.opening.setDownListener(this::onOpeningSub);
         mBinding.control.action.next.setOnClickListener(view -> checkNext());
         mBinding.control.action.prev.setOnClickListener(view -> checkPrev());
+        mBinding.control.action.episodes.setOnClickListener(view -> onEpisodes());
         mBinding.control.action.scale.setOnClickListener(view -> onScale());
         mBinding.control.action.speed.setOnClickListener(view -> onSpeed());
         mBinding.control.action.speed.setUpListener(this::onSpeedAdd);
@@ -440,28 +442,14 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void setRecyclerView() {
-        mBinding.flag.setHorizontalSpacing(ResUtil.dp2px(8));
-        mBinding.flag.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.flag.setAdapter(mFlagAdapter = new FlagAdapter(this));
-        mBinding.episode.setHorizontalSpacing(ResUtil.dp2px(8));
-        mBinding.episode.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.episode.setAdapter(mEpisodeAdapter = new EpisodeAdapter(this));
-        mBinding.episodeGrid.setNumColumns(EPISODE_GRID_COLUMNS);
-        mBinding.episodeGrid.setColumnWidth(0);
         mBinding.episodeGrid.setWindowAlignmentOffsetPercent(15f);
         mBinding.episode.setOnUnhandledKeyListener(event -> onEpisodeKey(mBinding.episode, event));
         mBinding.episodeGrid.setOnUnhandledKeyListener(event -> onEpisodeKey(mBinding.episodeGrid, event));
-        mBinding.quality.setHorizontalSpacing(ResUtil.dp2px(8));
-        mBinding.quality.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.quality.setAdapter(mQualityAdapter = new QualityAdapter(this));
-        mBinding.array.setHorizontalSpacing(ResUtil.dp2px(8));
-        mBinding.array.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.array.setAdapter(mArrayAdapter = new ArrayAdapter(this));
-        mBinding.part.setHorizontalSpacing(ResUtil.dp2px(8));
-        mBinding.part.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.part.setAdapter(mPartAdapter = new PartAdapter(item -> mVod.search(item)));
-        mBinding.quick.setHorizontalSpacing(ResUtil.dp2px(8));
-        mBinding.quick.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
         mBinding.quick.setAdapter(mQuickAdapter = new QuickAdapter(this));
     }
 
@@ -1009,6 +997,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         BaseGridView previous = getEpisodeView();
         mEpisodeAdapter.addAll(items);
         updatePlaybackTitle();
+        setEpisodeControlsVisible(items.size() > 1);
         setArrayAdapter(items.size());
         mEpisodeMetrics = getEpisodeListMetrics(items);
         BaseGridView active = updateEpisodeLayout(items.size());
@@ -1017,6 +1006,16 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
             if (position >= 0) active.setSelectedPosition(position);
         }
         updateFocus();
+    }
+
+    private void setEpisodeControlsVisible(boolean visible) {
+        ViewControlVodActionBinding action = mBinding.control.action;
+        boolean moveFocus = !visible && (action.episodes.hasFocus() || action.next.hasFocus() || action.prev.hasFocus());
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        action.episodes.setVisibility(visibility);
+        action.next.setVisibility(visibility);
+        action.prev.setVisibility(visibility);
+        if (moveFocus) action.shortcuts.getFocusTarget(null).requestFocus();
     }
 
     @Override
@@ -1079,8 +1078,9 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         mEpisodeAvailableWidth = getEpisodeAvailableWidth();
         boolean useGrid = count >= 2 && mEpisodeMetrics.averageWidth > mEpisodeAvailableWidth / 4;
         if (useGrid) {
-            resizeEpisodeGrid(count);
-            mEpisodeAdapter.setLayout(EPISODE_GRID_COLUMNS, mEpisodeMetrics.rowHeight, mEpisodeAvailableWidth);
+            int columns = getResources().getInteger(R.integer.episode_grid_columns);
+            resizeEpisodeGrid(count, columns);
+            mEpisodeAdapter.setLayout(columns, mEpisodeMetrics.rowHeight, mEpisodeAvailableWidth);
         } else {
             mEpisodeAdapter.setLayout(1, ViewGroup.LayoutParams.WRAP_CONTENT, mEpisodeAvailableWidth);
         }
@@ -1095,12 +1095,10 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         return active;
     }
 
-    private void resizeEpisodeGrid(int count) {
+    private void resizeEpisodeGrid(int count, int columns) {
         if (mEpisodeMetrics.rowHeight <= 0) mEpisodeMetrics.rowHeight = measureEpisodeRowHeight(mEpisodeMetrics.titles);
-        int spacing = ResUtil.dp2px(this, 16);
-        mBinding.episodeGrid.setHorizontalSpacing(ResUtil.dp2px(this, 8));
-        mBinding.episodeGrid.setVerticalSpacing(spacing);
-        int rows = (count + EPISODE_GRID_COLUMNS - 1) / EPISODE_GRID_COLUMNS;
+        int spacing = mBinding.episodeGrid.getVerticalSpacing();
+        int rows = (count + columns - 1) / columns;
         int visibleRows = Math.min(rows, EPISODE_GRID_MAX_ROWS);
         int height = visibleRows * mEpisodeMetrics.rowHeight + (visibleRows - 1) * spacing;
         ViewGroup.LayoutParams params = mBinding.episodeGrid.getLayoutParams();
@@ -1530,7 +1528,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
     }
 
     private void onPlayer() {
-        PlayerEngineDialog.show(this);
+        PlayerEngineDialog.show(this, isFullscreen());
         hideControl();
     }
 
@@ -1539,13 +1537,27 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         hideControl();
     }
 
+    private void onEpisodes() {
+        if (mEpisodeAdapter.getItemCount() > 1 && EpisodeListDialog.show(this)) hideControl();
+    }
+
+    @Override
+    public List<Episode> getPlaybackEpisodes() {
+        return mEpisodeAdapter == null ? List.of() : List.copyOf(mEpisodeAdapter.getItems());
+    }
+
+    @Override
+    public void onEpisodeListCancelled() {
+        if (!isFinishing() && isFullscreen()) showControl(mBinding.control.action.episodes);
+    }
+
     private void onTrack(View view) {
         TrackDialog.create().type(Integer.parseInt(view.getTag().toString())).show(this);
         hideControl();
     }
 
     private void onEdition() {
-        EditionDialog.create().player(player()).show(this);
+        EditionDialog.create().show(this);
         hideControl();
     }
 

@@ -1,18 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content">
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/DialogRow"
+    android:baselineAligned="false"
+    android:padding="@dimen/playback_dialog_inset">
 
-    <com.google.android.material.textfield.TextInputEditText
-        android:id="@+id/pass"
-        android:layout_width="match_parent"
+    <com.google.android.material.textfield.TextInputLayout
+        style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_margin="24dp"
-        android:background="@null"
-        android:hint="@string/live_pass"
-        android:imeOptions="actionDone"
-        android:inputType="textPassword"
-        android:maxLength="20"
-        android:singleLine="true" />
+        android:layout_weight="1"
+        android:hint="@string/live_pass">
 
-</FrameLayout>
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/pass"
+            style="@style/DialogSingleLineInput"
+            android:inputType="textPassword" />
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@android:id/button1"
+        style="@style/PlaybackDialogAction"
+        android:layout_marginStart="12dp"
+        android:layout_marginTop="3dp"
+        android:minWidth="64dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:text="@string/dialog_positive" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

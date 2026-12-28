@@ -11,9 +11,16 @@ import androidx.appcompat.widget.LinearLayoutCompat;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogServiceBinding;
+import com.fongmi.android.tv.databinding.DialogTranslationServiceBinding;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 final class ServiceDialogActions {
+
+    static MaterialAlertDialogBuilder attachTranslation(MaterialAlertDialogBuilder builder, View content) {
+        DialogTranslationServiceBinding binding = DialogTranslationServiceBinding.inflate(LayoutInflater.from(builder.getContext()));
+        binding.getRoot().addView(content, 0, new LinearLayoutCompat.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        return builder.setView(binding.getRoot());
+    }
 
     static MaterialAlertDialogBuilder attach(MaterialAlertDialogBuilder builder, View content, @StringRes int extra) {
         return attach(builder, content, extra, R.string.translation_save);
@@ -23,11 +30,24 @@ final class ServiceDialogActions {
         return builder.setView(content(LayoutInflater.from(builder.getContext()), content, extra, positive).getRoot());
     }
 
+    static MaterialAlertDialogBuilder attach(MaterialAlertDialogBuilder builder, View content, CharSequence extra, CharSequence negative, CharSequence positive) {
+        DialogServiceBinding binding = DialogServiceBinding.inflate(LayoutInflater.from(builder.getContext()));
+        binding.button1.setText(positive);
+        binding.button2.setText(negative);
+        binding.button3.setText(extra);
+        addContent(binding, content);
+        return builder.setView(binding.getRoot());
+    }
+
     static DialogServiceBinding content(LayoutInflater inflater, View content, @StringRes int extra, @StringRes int positive) {
         DialogServiceBinding binding = createBinding(inflater, extra);
         binding.button1.setText(positive);
-        binding.getRoot().addView(content, 0, new LinearLayoutCompat.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        addContent(binding, content);
         return binding;
+    }
+
+    private static void addContent(DialogServiceBinding binding, View content) {
+        binding.getRoot().addView(content, 0, new LinearLayoutCompat.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
     }
 
     static MaterialAlertDialogBuilder attachConfirmation(MaterialAlertDialogBuilder builder, @StringRes int positive) {

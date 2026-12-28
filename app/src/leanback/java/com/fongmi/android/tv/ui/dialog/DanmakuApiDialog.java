@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import android.text.TextUtils;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 
@@ -43,19 +42,17 @@ public class DanmakuApiDialog extends BaseAlertDialog {
 
     @Override
     protected void initView() {
-        String text;
         binding.text.setHint(R.string.danmaku_api);
-        binding.text.setText(text = DanmakuSetting.getEffectiveApiUrl());
-        binding.text.setSelection(TextUtils.isEmpty(text) ? 0 : text.length());
+        binding.text.setText(DanmakuSetting.getEffectiveApiUrl());
     }
 
     @Override
     protected void initEvent() {
-        binding.phone.setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
-        binding.positive.setOnClickListener(this::onPositive);
-        binding.negative.setOnClickListener(this::onNegative);
+        binding.button3.setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
+        binding.button1.setOnClickListener(this::onPositive);
+        binding.button2.setOnClickListener(this::onNegative);
         binding.text.setOnEditorActionListener((textView, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE) binding.positive.performClick();
+            if (actionId == EditorInfo.IME_ACTION_DONE) binding.button1.performClick();
             return true;
         });
     }
@@ -79,7 +76,7 @@ public class DanmakuApiDialog extends BaseAlertDialog {
     public void onServerEvent(ServerEvent event) {
         if (event.type() != ServerEvent.Type.SETTING) return;
         binding.text.setText(event.text());
-        binding.positive.performClick();
+        binding.button1.performClick();
     }
 
     @Override

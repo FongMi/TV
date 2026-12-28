@@ -12,4 +12,6 @@
             <enum name="cast" value="2" />
         </attr>
     </declare-styleable>
+    <attr name="colorDialogAccent" format="color" />
+    <attr name="colorOnDialogAccent" format="color" />
 </resources>

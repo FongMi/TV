@@ -22,7 +22,7 @@ public final class DanmakuSettingDialog {
         PlaybackDialog.showSetting(activity, "danmaku_setting", BottomSheet::new, SideSheet::new);
     }
 
-    public static final class BottomSheet extends BaseBottomSheetDialog {
+    public static final class BottomSheet extends PlaybackSheetDialog {
 
         private final ExternalFontSelector fontSelector = new ExternalFontSelector(this, this::onFontSelected);
         private DialogDanmakuSettingBinding binding;
@@ -45,6 +45,7 @@ public final class DanmakuSettingDialog {
         }
 
         private void bindPlayer(PlayerManager player) {
+            PlaybackChoiceDialog.dismiss(this);
             if (panel != null) panel.release();
             fontSelector.release();
             panel = null;
@@ -69,6 +70,11 @@ public final class DanmakuSettingDialog {
 
     public static final class SideSheet extends BaseSideSheetDialog {
 
+        @Override
+        protected boolean followsPlaybackTheme() {
+            return true;
+        }
+
         private final ExternalFontSelector fontSelector = new ExternalFontSelector(this, this::onFontSelected);
         private DialogDanmakuSettingBinding binding;
         private DanmakuSettingPanel panel;
@@ -85,6 +91,7 @@ public final class DanmakuSettingDialog {
         }
 
         private void bindPlayer(PlayerManager player) {
+            PlaybackChoiceDialog.dismiss(this);
             if (panel != null) panel.release();
             fontSelector.release();
             panel = null;

@@ -5,6 +5,7 @@ import android.graphics.Rect;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -76,11 +77,22 @@ final class MobileBottomSheetDialog extends BottomSheetDialog {
         if (sheet == null || !getBehavior().isHideable()) return false;
         sheet.getLocationOnScreen(location);
         if (x < location[0] || x >= location[0] + sheet.getWidth() || y < location[1] || y >= location[1] + sheet.getHeight()) return false;
-        View header = content.findViewWithTag(HEADER_TAG);
-        if (header == null || header.getVisibility() == View.GONE) return y < location[1] + topDragHeight && !content.canScrollVertically(-1);
+        View header = findHeader(content);
+        if (header == null) return y < location[1] + topDragHeight && !content.canScrollVertically(-1);
         if (!header.getLocalVisibleRect(visibleHeader)) return false;
         header.getLocationOnScreen(location);
         return y < location[1] + visibleHeader.bottom;
+    }
+
+    private View findHeader(View view) {
+        if (view.getVisibility() != View.VISIBLE) return null;
+        if (HEADER_TAG.equals(view.getTag())) return view;
+        if (!(view instanceof ViewGroup group)) return null;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View header = findHeader(group.getChildAt(i));
+            if (header != null) return header;
+        }
+        return null;
     }
 
     private void startDrag(MotionEvent event) {

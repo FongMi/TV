@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/serviceItem"
+    style="@style/TranslationServiceItem"
+    android:layout_marginBottom="@dimen/settings_list_spacing"
+    android:minHeight="48dp">
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/serviceName"
+        style="@style/TranslationServiceText"
+        android:layout_width="0dp"
+        android:layout_weight="1"
+        android:textColor="@color/selector_highlight_text" />
+
+    <FrameLayout
+        android:layout_width="24dp"
+        android:layout_height="24dp"
+        android:layout_marginStart="12dp">
+
+        <androidx.appcompat.widget.AppCompatImageView
+            android:id="@+id/serviceStatus"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:importantForAccessibility="no"
+            app:tint="@color/selector_highlight_text" />
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/serviceProgress"
+            style="@style/SettingsRowProgress"
+            android:importantForAccessibility="no" />
+
+    </FrameLayout>
+
+</androidx.appcompat.widget.LinearLayoutCompat>

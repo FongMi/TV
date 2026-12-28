@@ -7,16 +7,19 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogWebdavMobileBinding;
 import com.fongmi.android.tv.databinding.DialogWebdavOptionsBinding;
+import com.fongmi.android.tv.databinding.ViewWebdavConfirmationBinding;
 import com.fongmi.android.tv.databinding.ViewWebdavConnectionBinding;
 import com.fongmi.android.tv.databinding.ViewWebdavSyncActionsBinding;
 import com.fongmi.android.tv.utils.Util;
+import com.google.android.material.sidesheet.SideSheetDialog;
 
-public final class WebDavOptionsDialog extends BaseBottomSheetDialog {
+public final class WebDavOptionsDialog extends SettingsSheet {
 
     private static final String TAG = "webdav-options";
     private static final String PAGE = "page";
@@ -33,6 +36,11 @@ public final class WebDavOptionsDialog extends BaseBottomSheetDialog {
     }
 
     @Override
+    protected boolean canAdaptSheet() {
+        return connectionForm == null && form != null && !form.isBusy() && super.canAdaptSheet();
+    }
+
+    @Override
     protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
         return binding = DialogWebdavMobileBinding.inflate(inflater, container, false);
     }
@@ -40,9 +48,8 @@ public final class WebDavOptionsDialog extends BaseBottomSheetDialog {
     @Override
     protected void initView() {
         DialogWebdavOptionsBinding page = binding.optionsPage;
-        page.header.title.setTextSize(16);
-        form = new WebDavOptionsForm(this, page.options);
-        form.bind(page.save, page.syncNow, page.header.connection, this::openConnection);
+        form = new WebDavOptionsForm(this, page.options, this::openConfirmation);
+        form.bind(page.save, page.syncNow, page.header, this::openConnection);
         page.save.setOnClickListener(view -> form.save());
         page.syncNow.setOnClickListener(view -> openSyncActions());
     }
@@ -58,7 +65,8 @@ public final class WebDavOptionsDialog extends BaseBottomSheetDialog {
     @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        if (secondaryPage != null) outState.putInt(PAGE, connectionForm != null ? CONNECTION : SYNC_ACTIONS);
+        if (connectionForm != null) outState.putInt(PAGE, CONNECTION);
+        else if (secondaryPage != null && form.shouldRestoreSyncActions()) outState.putInt(PAGE, SYNC_ACTIONS);
     }
 
     private void openConnection() {
@@ -66,13 +74,23 @@ public final class WebDavOptionsDialog extends BaseBottomSheetDialog {
         connectionForm = new WebDavConnectionForm(this, connection.fields, connection.button1, connection.button2, this::showOptions);
         connection.button1.setOnClickListener(view -> connectionForm.save());
         connection.button2.setOnClickListener(view -> showOptions());
-        showPage(connection.getRoot());
+        showPage(wrapConnection(connection.getRoot()));
+    }
+
+    private View wrapConnection(View content) {
+        if (!(requireDialog() instanceof SideSheetDialog)) return content;
+        NestedScrollView scroll = new NestedScrollView(content.getContext());
+        scroll.setLayoutParams(content.getLayoutParams());
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.addView(content);
+        return scroll;
     }
 
     private void openSyncActions() {
         ViewWebdavSyncActionsBinding actions = ViewWebdavSyncActionsBinding.inflate(getLayoutInflater(), binding.getRoot(), false);
         actions.upload.setOnClickListener(view -> sync(true));
         actions.download.setOnClickListener(view -> sync(false));
+        actions.delete.setOnClickListener(view -> form.confirmDelete());
         showPage(actions.getRoot());
     }
 
@@ -81,7 +99,20 @@ public final class WebDavOptionsDialog extends BaseBottomSheetDialog {
         form.sync(upload);
     }
 
+    private void openConfirmation(WebDavOptionsForm.Confirmation confirmation) {
+        ViewWebdavConfirmationBinding page = ViewWebdavConfirmationBinding.inflate(getLayoutInflater(), binding.getRoot(), false);
+        confirmation.bind(page, () -> finishConfirmation(true), () -> finishConfirmation(false));
+        showPage(page.getRoot());
+    }
+
+    private void finishConfirmation(boolean accepted) {
+        var target = form.finishConfirmation(accepted);
+        if (target == WebDavOptionsForm.Target.DELETE) openSyncActions();
+        else if (target != null) showOptions();
+    }
+
     private void showPage(View page) {
+        if (secondaryPage != null) binding.getRoot().removeView(secondaryPage);
         binding.optionsPage.getRoot().setVisibility(View.GONE);
         binding.getRoot().addView(secondaryPage = page);
         setBackCallbackEnabled(true);
@@ -98,11 +129,14 @@ public final class WebDavOptionsDialog extends BaseBottomSheetDialog {
         secondaryPage = null;
         binding.optionsPage.getRoot().setVisibility(View.VISIBLE);
         setBackCallbackEnabled(false);
+        updatePresentation();
     }
 
     @Override
     protected void onBackInvoked() {
-        if (secondaryPage != null) showOptions();
+        if (secondaryPage == null) return;
+        if (form.isConfirming()) finishConfirmation(false);
+        else showOptions();
     }
 
     @Override

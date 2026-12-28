@@ -8,7 +8,6 @@ import android.view.View;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
-import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.Fragment;
 
 import com.fongmi.android.tv.App;
@@ -22,7 +21,6 @@ import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Task;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.io.File;
 import java.io.IOException;
@@ -39,7 +37,6 @@ final class ExternalFontSelector {
     private final boolean subtitles;
 
     @Nullable private ChipGroup group;
-    @Nullable private AlertDialog faceDialog;
     @Nullable private ExternalFont.Item selected;
     @Nullable private List<ExternalFont.Entry> entries;
     private boolean progressVisible;
@@ -73,7 +70,6 @@ final class ExternalFontSelector {
         loading = false;
         group = null;
         entries = null;
-        dismissFaceDialog();
         dismissProgress();
     }
 
@@ -150,8 +146,8 @@ final class ExternalFontSelector {
         Chip chip = createChip(group);
         chip.setText(subtitles ? R.string.playback_font_choose : R.string.playback_font_import);
         chip.setCheckable(false);
-        chip.setEnabled(!loading);
         chip.setOnClickListener(this::onImport);
+        DialogActions.setActionEnabled(chip, !loading);
         group.addView(chip);
     }
 
@@ -221,17 +217,7 @@ final class ExternalFontSelector {
 
     private void showFaceDialog(ChipGroup group, List<ExternalFont.Entry> faces) {
         CharSequence[] names = faces.stream().map(entry -> entry.item().displayName()).toArray(CharSequence[]::new);
-        faceDialog = new MaterialAlertDialogBuilder(group.getContext()).setTitle(faces.get(0).item().fileName()).setItems(names, (dialog, which) -> selectNewFont(faces.get(which).item())).create();
-        faceDialog.setOnDismissListener(dialog -> {
-            if (faceDialog == dialog) faceDialog = null;
-        });
-        faceDialog.show();
-    }
-
-    private void dismissFaceDialog() {
-        AlertDialog dialog = faceDialog;
-        faceDialog = null;
-        if (dialog != null) dialog.dismiss();
+        PlaybackChoiceDialog.show(group, faces.get(0).item().fileName(), names, which -> selectNewFont(faces.get(which).item()));
     }
 
     private void importFontFile(Uri uri, int generation) {

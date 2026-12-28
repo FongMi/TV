@@ -1,6 +1,8 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Dialog;
+import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
@@ -13,7 +15,6 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatDialogFragment;
-import androidx.fragment.app.Fragment;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.utils.ResUtil;
@@ -24,6 +25,7 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
 
     static final int MAX_WIDTH_DP = 420;
 
+    private final PlaybackSheetAppearance appearance = new PlaybackSheetAppearance(this, () -> false, () -> true);
     private final DialogHostLayout hostLayout = new DialogHostLayout(this::applySheetWidth);
 
     protected abstract ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container);
@@ -39,15 +41,45 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(Bundle savedInstanceState) {
-        return createDialog(this);
+        return createSideSheet(0);
     }
 
-    static SideSheetDialog createDialog(Fragment fragment) {
-        return createDialog(fragment, 0);
+    protected final SideSheetDialog createSideSheet(int theme) {
+        return createDialog(appearance.context(requireContext(), followsPlaybackTheme()), Util.isFullscreen(getActivity()), theme);
     }
 
-    static SideSheetDialog createDialog(Fragment fragment, int theme) {
-        SideSheetDialog dialog = new SideSheetDialog(fragment.requireContext(), theme) {
+    final void refreshSheetAppearance() {
+        appearance.schedule();
+    }
+
+    protected final boolean isRebuildingSheet() {
+        return appearance.isRebuilding();
+    }
+
+    protected boolean followsPlaybackTheme() {
+        return false;
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        appearance.schedule();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        appearance.schedule();
+    }
+
+    @Override
+    public void onDestroyView() {
+        appearance.cancel();
+        super.onDestroyView();
+    }
+
+    static SideSheetDialog createDialog(Context context, boolean fullscreen, int theme) {
+        SideSheetDialog dialog = new SideSheetDialog(context, theme) {
             @Override
             public boolean onKeyDown(int keyCode, @NonNull KeyEvent event) {
                 if (!isEscapeKey(keyCode, event)) return super.onKeyDown(keyCode, event);
@@ -66,7 +98,7 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
         Window window = dialog.getWindow();
         if (window == null) return dialog;
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        if (Util.isFullscreen(fragment.getActivity())) {
+        if (fullscreen) {
             dialog.setFitsSystemWindows(false);
             Util.hideSystemUI(window);
         }
@@ -99,6 +131,7 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     @Override
     public void onStart() {
         super.onStart();
+        DialogButtonFocus.bind(requireDialog());
         hostLayout.start(requireActivity());
     }
 

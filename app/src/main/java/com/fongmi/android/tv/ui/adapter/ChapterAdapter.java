@@ -57,10 +57,11 @@ public class ChapterAdapter extends RecyclerView.Adapter<ChapterAdapter.ViewHold
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         MediaChapter item = mItems.get(position);
         holder.binding.text.setSelected(item.selected);
-        holder.binding.text.setText(getText(item));
+        holder.binding.text.setText(getLabel(position));
     }
 
-    private String getText(MediaChapter item) {
+    public String getLabel(int position) {
+        MediaChapter item = mItems.get(position);
         if (item.timeUs == C.TIME_UNSET) return item.label;
         return item.label + " [" + Util.timeMs(item.timeUs / 1000) + "]";
     }

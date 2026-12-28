@@ -2,7 +2,6 @@ package com.fongmi.android.tv.ui.dialog;
 
 import android.view.View;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.Player;
 import androidx.media3.common.text.SubtitleOffsets;
@@ -14,7 +13,6 @@ import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.SliderUtil;
 import com.fongmi.android.tv.utils.SubtitleOffsetUtil;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.Locale;
 import java.util.Objects;
@@ -25,7 +23,6 @@ final class SubtitleOffsetPanel {
 
     private final ViewSubtitleOffsetBinding binding;
     private final PlayerManager player;
-    private AlertDialog resetDialog;
 
     SubtitleOffsetPanel(ViewSubtitleOffsetBinding binding, PlayerManager player) {
         this.binding = binding;
@@ -95,7 +92,6 @@ final class SubtitleOffsetPanel {
             resetTrackOffsets(true, false);
             return;
         }
-        if (resetDialog != null) return;
         Player source = player.getPlayer();
         MediaItem media = player.getCurrentMediaItem();
         var selection = player.getSubtitleSelectionState();
@@ -104,12 +100,10 @@ final class SubtitleOffsetPanel {
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_secondary),
                 binding.getRoot().getContext().getString(R.string.subtitle_offset_both)
         };
-        resetDialog = new MaterialAlertDialogBuilder(binding.getRoot().getContext()).setTitle(R.string.subtitle_offset_reset).setItems(choices, (dialog, which) -> {
+        PlaybackChoiceDialog.show(binding.getRoot(), binding.getRoot().getContext().getText(R.string.subtitle_offset_reset), choices, which -> {
             if (supportsTrackOffsets() && source == player.getPlayer() && Objects.equals(media, player.getCurrentMediaItem()) && selection.equals(player.getSubtitleSelectionState())) resetTrackOffsets(which != 1, which != 0);
             else bind();
-        }).setNegativeButton(R.string.dialog_negative, null).create();
-        resetDialog.setOnDismissListener(dialog -> resetDialog = null);
-        resetDialog.show();
+        });
     }
 
     void resetAll() {
@@ -121,10 +115,6 @@ final class SubtitleOffsetPanel {
         SubtitleOffsets previous = player.getSubtitleOffsets();
         player.setSubtitleOffsets(new SubtitleOffsets(primary ? 0 : previous.primaryMs, secondary ? 0 : previous.secondaryMs));
         updateValues();
-    }
-
-    void release() {
-        if (resetDialog != null) resetDialog.dismiss();
     }
 
     private boolean hasSecondary() {

@@ -97,6 +97,7 @@ public final class TranslationServiceForm {
         binding.translationCredentials.setVisibility(hasCredentials ? View.VISIBLE : View.GONE);
         binding.translationKeyInput.setVisibility(hasKey ? View.VISIBLE : View.GONE);
         binding.translationModel.setVisibility(hasModel ? View.VISIBLE : View.GONE);
+        if (hasModel && Util.isMobile()) binding.translationModelValue.ellipsizeMiddle();
         if (!hasCredentials && hasModel) bindModelFirstFieldSpacing();
         if (service == Service.CLOUDFLARE) {
             binding.translationKeyInput.setHint(context.getString(R.string.translation_cloudflare_token));
@@ -118,7 +119,7 @@ public final class TranslationServiceForm {
         if (modelOptions.equals(options)) return;
         binding.translationModelValue.dismissDropDown();
         modelOptions = options;
-        binding.translationModelValue.setSimpleItems(options.stream().map(ModelOption::label).toArray(String[]::new));
+        binding.translationModelValue.setOptions(options.stream().map(ModelOption::label).toArray(String[]::new));
     }
 
     private List<ModelOption> getModelOptions(Config config) {
@@ -282,8 +283,9 @@ public final class TranslationServiceForm {
         if (!service.hasModel()) return;
         Config config = SubtitleTranslationSetting.resolve(readConfig());
         bindModelOptions(config);
-        String label = selectedModel == null ? context.getString(R.string.translation_custom_model) : config.getModel();
-        binding.translationModelValue.setText(label, false);
+        String model = selectedModel == null ? null : config.getModel();
+        String label = model == null ? context.getString(R.string.translation_custom_model) : model;
+        binding.translationModelValue.setChoice(modelOptions.indexOf(new ModelOption(model, label)), label);
     }
 
     public void refreshModels() {

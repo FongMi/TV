@@ -36,7 +36,7 @@ final class SpeedSettingPanel {
         for (int i = 0; i < presetViews.length; i++) bindPreset(presetViews[i], i);
         binding.reset.setOnClickListener(this::onReset);
         syncControls();
-        PlaybackDialogFocus.request(binding.getRoot(), binding.speedSlider);
+        if (Util.isLeanback()) PlaybackDialogFocus.request(binding.getRoot(), nearestPreset());
     }
 
     private void bindSpeed() {
@@ -90,7 +90,6 @@ final class SpeedSettingPanel {
         SliderUtil.setValue(binding.speedSlider, speed);
         binding.speedHeading.speedValue.setText(SpeedSetting.format(speed));
         updatePresetSelection();
-        updateLongPressSpeedNextFocus();
     }
 
     private void syncLongPressSpeedSlider() {
@@ -114,11 +113,10 @@ final class SpeedSettingPanel {
         return SpeedSetting.clamp(player.getSpeed());
     }
 
-    private void updateLongPressSpeedNextFocus() {
-        if (!Util.isLeanback()) return;
+    private TextView nearestPreset() {
         int nearest = 0;
         for (int i = 1; i < presets.length; i++) if (Math.abs(presets[i] - speed) < Math.abs(presets[nearest] - speed)) nearest = i;
-        binding.longPressSpeed.slider.setNextFocusDownId(presetViews[nearest].getId());
+        return presetViews[nearest];
     }
 
     private void updateSkipSilenceSwitch() {
@@ -136,5 +134,4 @@ final class SpeedSettingPanel {
         player.setSkipSilenceEnabled(enabled);
         updateSkipSilenceSwitch();
     }
-
 }

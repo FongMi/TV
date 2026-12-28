@@ -13,7 +13,7 @@
         android:background="@color/transparent"
         android:visibility="gone"
         app:elevation="0dp"
-        app:itemIconTint="@color/selector_nav"
+        app:itemIconTint="@color/selector_navigation_icon"
         app:labelVisibilityMode="unlabeled"
         app:menu="@menu/menu_nav"
         app:menuGravity="center" />
@@ -31,7 +31,7 @@
         android:layout_alignParentBottom="true"
         android:background="@color/transparent"
         app:elevation="0dp"
-        app:itemIconTint="@color/selector_nav"
+        app:itemIconTint="@color/selector_navigation_icon"
         app:labelVisibilityMode="unlabeled"
         app:menu="@menu/menu_nav" />
 

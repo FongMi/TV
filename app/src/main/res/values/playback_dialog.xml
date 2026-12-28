@@ -1,0 +1,276 @@
+<resources>
+
+    <style name="PlaybackDialogLayout">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="PlaybackDialogTab.Weighted" parent="PlaybackDialogTab">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+    </style>
+
+    <style name="PlaybackSettingTab" parent="PlaybackDialogTab">
+        <item name="android:minWidth">48dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+    </style>
+
+    <style name="PlaybackSkipAdjustAction" parent="BasePlaybackSkipAdjustAction" />
+
+    <style name="BasePlaybackSkipAdjustAction" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="shapeAppearance">?attr/shapeAppearanceCornerSmall</item>
+    </style>
+
+    <style name="PlaybackSkipSecondaryButton" parent="DialogSecondaryButton" />
+
+    <style name="PlaybackSkipSaveButton" parent="DialogSaveButton" />
+
+    <style name="PlaybackTimerExtendButton" parent="PlaybackDialogAction" />
+
+    <style name="PlaybackUnsupported">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">@dimen/playback_dialog_inset</item>
+        <item name="android:layout_marginTop">@dimen/playback_dialog_spacing</item>
+        <item name="android:layout_marginEnd">@dimen/playback_dialog_inset</item>
+        <item name="android:layout_marginBottom">@dimen/playback_dialog_tab_content_spacing</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorError</item>
+        <item name="android:visibility">gone</item>
+    </style>
+
+    <style name="PlaybackChoiceScroll">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:fillViewport">false</item>
+        <item name="android:focusable">false</item>
+        <item name="android:scrollbars">none</item>
+    </style>
+
+    <style name="PlaybackChoiceGroup">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingLeft">24dp</item>
+        <item name="android:paddingRight">24dp</item>
+        <item name="chipSpacingVertical">0dp</item>
+        <item name="selectionRequired">true</item>
+        <item name="singleLine">true</item>
+        <item name="singleSelection">true</item>
+    </style>
+
+    <style name="PlaybackDialogSwitchRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginLeft">@dimen/playback_dialog_inset</item>
+        <item name="android:layout_marginRight">@dimen/playback_dialog_inset</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <style name="PlaybackDialogSwitchLabel">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_gravity">center_vertical</item>
+        <item name="android:importantForAccessibility">no</item>
+        <item name="android:paddingEnd">64dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <style name="PlaybackSwitchRow" parent="DialogRow">
+        <item name="android:paddingLeft">24dp</item>
+        <item name="android:paddingTop">12dp</item>
+        <item name="android:paddingRight">24dp</item>
+        <item name="android:paddingBottom">12dp</item>
+    </style>
+
+    <style name="PlaybackSettingLabel">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <style name="PlaybackSettingSlider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:focusable">true</item>
+        <item name="tickVisible">false</item>
+    </style>
+
+    <style name="DanmakuSliderRow" parent="DialogRow">
+        <item name="android:paddingLeft">24dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingRight">24dp</item>
+        <item name="android:paddingBottom">4dp</item>
+    </style>
+
+    <style name="DanmakuSliderValue">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
+    </style>
+
+    <style name="PlaybackDialogHeader.Row" parent="PlaybackDialogHeader">
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+
+    <style name="PlaybackDialogHeader.Actions" parent="PlaybackDialogHeader">
+        <item name="android:paddingTop">@dimen/dialog_action_header_top_inset</item>
+        <item name="alignItems">center</item>
+        <item name="flexWrap">wrap</item>
+        <item name="justifyContent">flex_end</item>
+    </style>
+
+    <style name="PlaybackDialogHeader.Row.Actions" parent="PlaybackDialogHeader.Row">
+        <item name="android:paddingTop">@dimen/dialog_action_header_top_inset</item>
+    </style>
+
+    <style name="PlaybackDialogTitle.Flex" parent="PlaybackDialogTitle">
+        <item name="android:layout_marginEnd">@dimen/playback_dialog_spacing</item>
+        <item name="layout_flexGrow">1</item>
+        <item name="layout_flexShrink">0</item>
+    </style>
+
+    <style name="PlaybackDialogActionGroup" parent="PlaybackControlStrip">
+        <item name="android:gravity">center_vertical</item>
+        <item name="layout_flexShrink">0</item>
+    </style>
+
+    <style name="PlaybackDialogAction.Compact" parent="PlaybackDialogAction">
+        <item name="android:paddingStart">@dimen/playback_dialog_spacing</item>
+        <item name="android:paddingEnd">@dimen/playback_dialog_spacing</item>
+    </style>
+
+    <style name="PlaybackDialogTitle.Weighted" parent="PlaybackDialogTitle">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+    </style>
+
+    <style name="PlaybackDialogBody.Column" parent="PlaybackDialogBody">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+
+    <style name="DanmakuSlider" parent="PlaybackSettingSlider">
+        <item name="android:layout_marginLeft">12dp</item>
+        <item name="android:layout_marginRight">12dp</item>
+    </style>
+
+    <style name="PlaybackDialogSwitchContainer.End" parent="PlaybackDialogSwitchContainer">
+        <item name="android:layout_gravity">end|center_vertical</item>
+    </style>
+
+    <style name="PlaybackChipGroup.Required" parent="PlaybackChipGroup">
+        <item name="selectionRequired">true</item>
+    </style>
+
+    <style name="PlaybackDialogBody.Scroll" parent="PlaybackDialogBody">
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:clipToPadding">false</item>
+        <item name="android:overScrollMode">never</item>
+        <item name="android:paddingTop">@dimen/playback_dialog_spacing</item>
+        <item name="android:paddingLeft">@dimen/playback_dialog_inset</item>
+        <item name="android:paddingRight">@dimen/playback_dialog_inset</item>
+    </style>
+
+    <style name="PlaybackDialogTitle.FullWidth" parent="PlaybackDialogTitle">
+        <item name="android:layout_width">match_parent</item>
+    </style>
+
+    <style name="DialogCredentialInput">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:saveEnabled">false</item>
+        <item name="android:singleLine">true</item>
+    </style>
+
+    <style name="PlaybackDialogTextInput.Spaced" parent="PlaybackDialogTextInput">
+        <item name="android:layout_marginTop">@dimen/playback_dialog_spacing</item>
+    </style>
+
+    <style name="PlaybackOptionHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">4dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <style name="PlaybackChoiceTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <style name="PlaybackOutputChoices">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="chipSpacingVertical">0dp</item>
+        <item name="singleSelection">true</item>
+        <item name="selectionRequired">true</item>
+    </style>
+
+    <style name="PlaybackDialogPageHost">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">1</item>
+    </style>
+
+    <style name="AudioEffectSummary">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodySmall</item>
+        <item name="android:alpha">0.7</item>
+    </style>
+
+    <style name="PlaybackSkipSecondaryButton.Weighted" parent="PlaybackSkipSecondaryButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_marginEnd">@dimen/playback_dialog_spacing</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+    </style>
+
+    <style name="PlaybackSearchInput">
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:imeOptions">actionSearch</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="PlaybackDialogEmptyText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:gravity">center</item>
+        <item name="android:padding">@dimen/playback_dialog_inset</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="MpvScriptStatus">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyMedium</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+        <item name="android:textIsSelectable">true</item>
+    </style>
+
+    <style name="PlaybackDialogChoiceContent" parent="DialogColumn">
+        <item name="android:paddingTop">@dimen/playback_dialog_spacing</item>
+        <item name="android:paddingLeft">@dimen/playback_dialog_inset</item>
+        <item name="android:paddingRight">@dimen/playback_dialog_inset</item>
+    </style>
+
+</resources>

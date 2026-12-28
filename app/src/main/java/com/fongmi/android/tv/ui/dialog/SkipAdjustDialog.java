@@ -29,11 +29,10 @@ import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.sidesheet.SideSheetDialog;
 
 import java.util.function.LongConsumer;
 
-public final class SkipAdjustDialog extends BaseBottomSheetDialog {
+public final class SkipAdjustDialog extends PlaybackSheetDialog {
 
     private static final String TAG = "vod_skip_adjust";
     private static final int COMPACT_WIDTH_DP = 368;
@@ -218,27 +217,22 @@ public final class SkipAdjustDialog extends BaseBottomSheetDialog {
     public void onConfigurationChanged(@NonNull Configuration config) {
         super.onConfigurationChanged(config);
         sheetLayout.update();
-        if (binding != null) binding.getRoot().post(this::adaptSheet);
     }
 
-    private void adaptSheet() {
-        if (!isAdded() || binding == null || editor == null || (requireDialog() instanceof SideSheetDialog) == usesSideSheet()) return;
-        FragmentManager manager = getParentFragmentManager();
-        if (manager.isStateSaved()) return;
-        SkipAdjustDialog dialog = create(controller, takeEditor(), save);
-        dismissNow();
-        dialog.showNow(manager, TAG);
+    @Override
+    protected boolean updatesSheetPresentation() {
+        return true;
     }
 
     @Override
     public void onDismiss(@NonNull DialogInterface dialog) {
-        finish(null);
+        if (!isRebuildingSheet()) finish(null);
         super.onDismiss(dialog);
     }
 
     @Override
     public void onDestroyView() {
-        finish(null);
+        if (!isRebuildingSheet()) finish(null);
         if (binding != null) binding.getRoot().removeCallbacks(previewClock);
         binding = null;
         super.onDestroyView();

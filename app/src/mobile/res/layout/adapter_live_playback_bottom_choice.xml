@@ -7,7 +7,7 @@
     android:layout_height="wrap_content"
     android:ellipsize="end"
     android:singleLine="true"
-    android:textColor="@color/selector_control"
+    android:textColor="@color/selector_control_text"
     android:textSize="14sp"
-    app:backgroundTint="@color/selector_button"
-    app:strokeColor="@color/selector_stroke" />
+    app:backgroundTint="@color/selector_button_background"
+    app:strokeColor="@color/selector_button_stroke" />

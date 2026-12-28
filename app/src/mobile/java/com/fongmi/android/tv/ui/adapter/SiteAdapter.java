@@ -80,8 +80,10 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
         holder.binding.text.setEnabled(on);
         holder.binding.text.setFocusable(on);
         holder.binding.text.setSelected(on && item.isSelected());
-        holder.binding.search.setImageResource(getSearchIcon(item));
-        holder.binding.change.setImageResource(getChangeIcon(item));
+        holder.binding.search.setIconResource(getSearchIcon(item));
+        holder.binding.change.setIconResource(getChangeIcon(item));
+        holder.binding.search.setChecked(item.isSearchable());
+        holder.binding.change.setChecked(item.isChangeable());
         holder.binding.search.setContentDescription(getActionDescription(R.string.dialog_action_site_search, item.isSearchable()));
         holder.binding.change.setContentDescription(getActionDescription(R.string.dialog_action_site_change, item.isChangeable()));
         holder.binding.search.setVisibility(search ? View.VISIBLE : View.GONE);
@@ -94,7 +96,7 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
     }
 
     private int getSearchIcon(Site item) {
-        return item.isSearchable() ? R.drawable.ic_site_search : R.drawable.ic_site_block;
+        return item.isSearchable() ? R.drawable.ic_action_search : R.drawable.ic_action_block;
     }
 
     private static String getActionDescription(@StringRes int action, boolean enabled) {
@@ -102,7 +104,7 @@ public class SiteAdapter extends RecyclerView.Adapter<SiteAdapter.ViewHolder> {
     }
 
     private int getChangeIcon(Site item) {
-        return item.isChangeable() ? R.drawable.ic_site_change : R.drawable.ic_site_block;
+        return item.isChangeable() ? R.drawable.ic_site_change : R.drawable.ic_action_block;
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {

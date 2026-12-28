@@ -21,7 +21,7 @@ public final class AudioSettingDialog {
         PlaybackDialog.showSetting(activity, "audio_setting", BottomSheet::new, SideSheet::new);
     }
 
-    public static final class BottomSheet extends BaseBottomSheetDialog {
+    public static final class BottomSheet extends PlaybackSheetDialog {
 
         private DialogAudioSettingBinding binding;
         private AudioSettingPanel panel;
@@ -60,6 +60,11 @@ public final class AudioSettingDialog {
     }
 
     public static final class SideSheet extends BaseSideSheetDialog {
+
+        @Override
+        protected boolean followsPlaybackTheme() {
+            return true;
+        }
 
         private DialogAudioSettingBinding binding;
         private AudioSettingPanel panel;

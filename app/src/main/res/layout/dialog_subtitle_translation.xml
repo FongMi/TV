@@ -1,31 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogColumn">
 
-    <FrameLayout
-        style="@style/PlaybackDialogHeader"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+    <FrameLayout style="@style/PlaybackDialogHeader">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            style="@style/PlaybackDialogTitle"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            style="@style/PlaybackDialogTitle.FullWidth" />
 
     </FrameLayout>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/description"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogStatusText"
         android:layout_marginVertical="@dimen/playback_dialog_spacing"
         android:paddingHorizontal="@dimen/playback_dialog_inset"
-        android:accessibilityLiveRegion="polite"
         android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurfaceVariant"
         android:visibility="gone" />
 
     <FrameLayout
@@ -37,16 +27,11 @@
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scroll"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:overScrollMode="never">
+        style="@style/DialogScrollView">
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/options"
-            style="@style/PlaybackDialogBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
+            style="@style/PlaybackDialogBody.Column"
             android:paddingHorizontal="@dimen/playback_dialog_inset"
             android:paddingTop="@dimen/playback_dialog_spacing" />
 

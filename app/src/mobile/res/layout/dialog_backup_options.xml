@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
+    style="@style/DialogColumn"
     android:padding="@dimen/playback_dialog_inset">
 
     <com.google.android.material.textview.MaterialTextView
         style="@style/DialogTitle"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
         android:layout_marginBottom="16dp"
         android:text="@string/setting_backup" />
 
@@ -20,18 +17,12 @@
         android:minHeight="48dp">
 
         <com.google.android.material.textview.MaterialTextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:importantForAccessibility="no"
-            android:paddingEnd="64dp"
+            style="@style/PlaybackDialogSwitchLabel"
             android:text="@string/backup_include_config_folder"
-            android:textAppearance="?attr/textAppearanceBodyLarge"
             android:textColor="?attr/colorOnSurface" />
 
         <FrameLayout
-            style="@style/PlaybackDialogSwitchContainer"
-            android:layout_gravity="end|center_vertical">
+            style="@style/PlaybackDialogSwitchContainer.End">
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/folder"

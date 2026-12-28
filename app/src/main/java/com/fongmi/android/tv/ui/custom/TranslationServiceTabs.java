@@ -6,7 +6,6 @@ import android.view.ViewGroup;
 
 import androidx.annotation.IdRes;
 import androidx.annotation.NonNull;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager.widget.PagerAdapter;
 
@@ -43,7 +42,6 @@ public final class TranslationServiceTabs {
     private RecyclerView newList(@IdRes int id, TranslationServiceAdapter<?> adapter) {
         RecyclerView list = (RecyclerView) LayoutInflater.from(binding.pager.getContext()).inflate(R.layout.view_translation_service_list, binding.pager, false);
         list.setId(id);
-        list.setLayoutManager(new LinearLayoutManager(list.getContext()));
         list.setAdapter(adapter);
         return list;
     }

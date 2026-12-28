@@ -52,7 +52,6 @@ final class WebDavConnectionForm {
         binding.url.setText(setting.url());
         binding.username.setText(setting.username());
         binding.password.setText(setting.password());
-        binding.password.setNextFocusDownId(save.getId());
         setCredentialsVisible(!setting.username().isEmpty() || !setting.password().isEmpty());
         if (WebDavSync.credentialsRequired()) showCredentialsRequired();
         binding.url.addTextChangedListener(new CustomTextListener() {
@@ -84,8 +83,19 @@ final class WebDavConnectionForm {
     private void setCredentialsVisible(boolean visible) {
         binding.credentials.setVisibility(visible ? View.VISIBLE : View.GONE);
         binding.url.setImeOptions(visible ? EditorInfo.IME_ACTION_NEXT : EditorInfo.IME_ACTION_DONE);
-        binding.url.setNextFocusDownId(visible ? R.id.username : save.getId());
         binding.url.setNextFocusForwardId(visible ? R.id.username : View.NO_ID);
+        bindInputFocus();
+    }
+
+    private View inputAction() {
+        return remoteInput == null ? save : remoteInput;
+    }
+
+    private void bindInputFocus() {
+        boolean visible = hasCredentials();
+        int action = inputAction().getId();
+        binding.url.setNextFocusDownId(visible ? R.id.username : action);
+        binding.password.setNextFocusDownId(action);
         save.setNextFocusUpId(visible ? R.id.password : R.id.url);
         cancel.setNextFocusUpId(save.getNextFocusUpId());
         if (remoteInput != null) remoteInput.setNextFocusUpId(save.getNextFocusUpId());
@@ -93,8 +103,8 @@ final class WebDavConnectionForm {
 
     void bindRemoteInput(View button) {
         remoteInput = button;
-        remoteInput.setNextFocusUpId(save.getNextFocusUpId());
-        remoteInput.setEnabled(!busy);
+        bindInputFocus();
+        DialogActions.setActionEnabled(remoteInput, !busy);
     }
 
     private boolean hasCredentials() {
@@ -133,7 +143,8 @@ final class WebDavConnectionForm {
         if (binding.passwordInput.hasFocus()) focused = binding.password;
         if (!isInput(focused)) return false;
         int id = key == KeyEvent.KEYCODE_DPAD_UP ? focused.getNextFocusUpId() : focused.getNextFocusDownId();
-        View target = id == save.getId() ? save : binding.getRoot().findViewById(id);
+        View action = inputAction();
+        View target = id == action.getId() ? action : binding.getRoot().findViewById(id);
         return target != null && target.requestFocus();
     }
 
@@ -239,9 +250,9 @@ final class WebDavConnectionForm {
         binding.url.setEnabled(!busy);
         binding.username.setEnabled(!busy);
         binding.passwordInput.setEnabled(!busy);
-        save.setEnabled(!busy);
-        cancel.setEnabled(!busy);
-        if (remoteInput != null) remoteInput.setEnabled(!busy);
+        DialogActions.setActionEnabled(save, !busy);
+        DialogActions.setActionEnabled(cancel, !busy);
+        if (remoteInput != null) DialogActions.setActionEnabled(remoteInput, !busy);
     }
 
     boolean isBusy() {

@@ -247,6 +247,7 @@ public final class FullscreenControlAdapter extends RecyclerView.Adapter<Fullscr
             holder.binding.toggle.setContentDescription(holder.binding.label.getText());
             holder.binding.toggle.setFocusable(true);
             holder.binding.toggle.setSaveEnabled(false);
+            if (remote) holder.binding.toggle.setOnKeyListener((view, key, event) -> key == KeyEvent.KEYCODE_DPAD_UP && event.hasNoModifiers() && event.getRepeatCount() > 0);
             return holder;
         }
 

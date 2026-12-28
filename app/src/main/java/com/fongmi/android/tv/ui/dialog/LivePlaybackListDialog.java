@@ -2,7 +2,6 @@ package com.fongmi.android.tv.ui.dialog;
 
 import android.content.res.Configuration;
 import android.os.Bundle;
-import android.text.Layout;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -28,7 +27,6 @@ import com.fongmi.android.tv.impl.ConfigListener;
 import com.fongmi.android.tv.impl.LiveListener;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.Util;
-import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.sidesheet.SideSheetDialog;
 
 import java.util.ArrayList;
@@ -43,7 +41,7 @@ public final class LivePlaybackListDialog extends BaseListSheetDialog {
     private enum Kind { SITE, CONFIG, LINE }
 
     private RecyclerView recycler;
-    private int contentWidth;
+    private ChoiceAdapter adapter;
 
     public static boolean canShowSideSheet(FragmentActivity activity) {
         return PlaybackDialog.usesSideSheet(activity);
@@ -103,18 +101,20 @@ public final class LivePlaybackListDialog extends BaseListSheetDialog {
 
     @Override
     protected int getSideSheetWidth(View host) {
-        return Math.min(contentWidth, host.getWidth() / 3);
+        return ListSheetWidth.get(host, recycler, index -> adapter.choices.get(index).label());
+    }
+
+    @Override
+    protected boolean allowsSheetDragging() {
+        return false;
     }
 
     @Override
     protected void initView() {
         Kind kind = Kind.valueOf(requireArguments().getString(KIND));
-        if (requireDialog() instanceof BottomSheetDialog bottomSheet) {
-            if (kind != Kind.LINE || !isPortrait(requireActivity()) || requireArguments().getInt(BOTTOM_ROW) == 0) {
-                dismissAllowingStateLoss();
-                return;
-            }
-            bottomSheet.getBehavior().setDraggable(false);
+        if (!isSideSheet() && (kind != Kind.LINE || !isPortrait(requireActivity()) || requireArguments().getInt(BOTTOM_ROW) == 0)) {
+            dismissAllowingStateLoss();
+            return;
         }
         switch (kind) {
             case SITE -> bindSites();
@@ -159,13 +159,9 @@ public final class LivePlaybackListDialog extends BaseListSheetDialog {
             return;
         }
         recycler.setItemAnimator(null);
-        if (isSideSheet()) {
-            contentWidth = measureContent(choices);
-            if (Util.isLeanback()) recycler.addItemDecoration(new SpaceItemDecoration(1, 8));
-        } else {
-            recycler.addItemDecoration(new SpaceItemDecoration(1, 12));
-        }
-        recycler.setAdapter(new ChoiceAdapter(choices, selected));
+        if (!isSideSheet()) recycler.addItemDecoration(new SpaceItemDecoration(recycler, R.dimen.dialog_source_list_spacing));
+        adapter = new ChoiceAdapter(choices, selected);
+        recycler.setAdapter(adapter);
         selectRow(selected >= 0 && selected < choices.size() ? selected : 0);
     }
 
@@ -176,15 +172,6 @@ public final class LivePlaybackListDialog extends BaseListSheetDialog {
             RecyclerView.ViewHolder holder = list.findViewHolderForAdapterPosition(position);
             if (holder != null) holder.itemView.requestFocus();
         });
-    }
-
-    private int measureContent(List<Choice> choices) {
-        TextView row = inflateRow(recycler);
-        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) row.getLayoutParams();
-        int insets = recycler.getPaddingStart() + recycler.getPaddingEnd() + row.getCompoundPaddingStart() + row.getCompoundPaddingEnd() + params.getMarginStart() + params.getMarginEnd();
-        int width = getResources().getDimensionPixelSize(R.dimen.live_playback_list_min_width);
-        for (Choice choice : choices) width = Math.max(width, (int) Math.ceil(Layout.getDesiredWidth(choice.label(), row.getPaint())) + insets);
-        return width;
     }
 
     private TextView inflateRow(ViewGroup parent) {
@@ -207,6 +194,7 @@ public final class LivePlaybackListDialog extends BaseListSheetDialog {
     @Override
     public void onDestroyView() {
         recycler = null;
+        adapter = null;
         super.onDestroyView();
     }
 
@@ -230,11 +218,7 @@ public final class LivePlaybackListDialog extends BaseListSheetDialog {
         @NonNull
         @Override
         public ChoiceHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-            TextView row = inflateRow(parent);
-            row.getLayoutParams().width = ViewGroup.LayoutParams.MATCH_PARENT;
-            row.setNextFocusUpId(View.NO_ID);
-            row.setNextFocusDownId(View.NO_ID);
-            return new ChoiceHolder(row);
+            return new ChoiceHolder(inflateRow(parent));
         }
 
         @Override

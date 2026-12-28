@@ -18,7 +18,7 @@
 
     <item
         android:id="@+id/history"
-        android:icon="@drawable/ic_action_history"
+        android:icon="@drawable/ic_setting_history"
         android:title="@string/app_history"
         app:iconTint="@color/white"
         app:showAsAction="always" />

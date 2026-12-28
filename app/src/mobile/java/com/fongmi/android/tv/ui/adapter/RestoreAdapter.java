@@ -54,7 +54,9 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
         File item = mItems.get(position);
         holder.binding.name.setText(BackupManager.isManual(item) ? holder.itemView.getContext().getString(R.string.backup_manual) : item.getName());
         holder.binding.time.setText(BackupManager.getTimestamp(item));
-        holder.binding.delete.setOnClickListener(v -> listener.onDeleteClick(item));
+        holder.binding.delete.setOnClickListener(v -> {
+            if (holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION) listener.onDeleteClick(item);
+        });
         holder.binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
     }
 

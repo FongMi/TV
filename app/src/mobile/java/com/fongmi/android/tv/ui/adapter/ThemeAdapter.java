@@ -1,27 +1,33 @@
 package com.fongmi.android.tv.ui.adapter;
 
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.core.graphics.ColorUtils;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.databinding.AdapterThemeBinding;
 import com.fongmi.android.tv.setting.Setting;
+import com.fongmi.android.tv.setting.ThemePalette;
 import com.github.bassaer.library.MDColor;
+import com.google.android.material.color.MaterialColors;
 
 public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> {
 
-    private final OnClickListener listener;
-    private final int selected;
-    private final int[] mItems;
+    private static final double MIN_ICON_CONTRAST = 3.0;
 
-    public ThemeAdapter(OnClickListener listener, int[] items, int selected) {
+    private final OnClickListener listener;
+    private final ThemePalette[] colors = ThemePalette.values();
+    private int selected;
+
+    public ThemeAdapter(OnClickListener listener, int selected) {
         this.listener = listener;
         this.selected = selected;
-        this.mItems = items;
     }
 
     public interface OnClickListener {
@@ -29,9 +35,15 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         void onItemClick(int color);
     }
 
+    public void setSelected(int color) {
+        int previous = selected;
+        selected = color;
+        for (int i = 0; i < colors.length; i++) if (colors[i].getSeed() == previous || colors[i].getSeed() == color) notifyItemChanged(i);
+    }
+
     @Override
     public int getItemCount() {
-        return mItems.length;
+        return colors.length;
     }
 
     @NonNull
@@ -42,19 +54,34 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
-        int color = mItems[position];
-        holder.binding.circle.setBackground(getCircle(color));
-        holder.binding.getRoot().setOnClickListener(v -> listener.onItemClick(color));
-        holder.binding.check.setVisibility(selected == color ? View.VISIBLE : View.INVISIBLE);
-        holder.binding.close.setVisibility(selected != color && color == -1 ? View.VISIBLE : View.GONE);
+        ThemePalette option = colors[position];
+        int color = option.getSeed();
+        bindSwatch(holder.binding, color);
+        View row = holder.binding.getRoot();
+        row.setContentDescription(row.getResources().getText(option.getLabel()));
+        row.setSelected(selected == color);
+        row.setOnClickListener(v -> listener.onItemClick(color));
+    }
+
+    private void bindSwatch(AdapterThemeBinding binding, int color) {
+        int swatch = getSwatchColor(binding.circle, color);
+        binding.circle.setBackground(getCircle(swatch));
+        int tint = ColorUtils.calculateContrast(Color.WHITE, swatch) < MIN_ICON_CONTRAST ? Color.BLACK : Color.WHITE;
+        binding.check.setImageTintList(ColorStateList.valueOf(tint));
+        binding.check.setVisibility(selected == color ? View.VISIBLE : View.INVISIBLE);
+    }
+
+    private int getSwatchColor(View view, int color) {
+        if (color == -1) return MDColor.GREY_500;
+        if (color != 0) return color;
+        int wallColor = Setting.getWallColor();
+        return wallColor != 0 ? wallColor : MaterialColors.getColor(view, com.google.android.material.R.attr.colorSurfaceContainerHigh);
     }
 
     private GradientDrawable getCircle(int color) {
         GradientDrawable circle = new GradientDrawable();
         circle.setShape(GradientDrawable.OVAL);
-        if (color == 0) circle.setColor(Setting.getWallColor());
-        else if (color == -1) circle.setColor(MDColor.GREY_500);
-        else circle.setColor(color);
+        circle.setColor(color);
         return circle;
     }
 

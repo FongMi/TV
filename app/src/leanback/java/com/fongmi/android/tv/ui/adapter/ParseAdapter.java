@@ -27,6 +27,10 @@ public class ParseAdapter extends RecyclerView.Adapter<ParseAdapter.ViewHolder> 
         return 0;
     }
 
+    public String getLabel(int position) {
+        return mItems.get(position).getName();
+    }
+
     @Override
     public int getItemCount() {
         return mItems.size();
@@ -41,7 +45,7 @@ public class ParseAdapter extends RecyclerView.Adapter<ParseAdapter.ViewHolder> 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Parse item = mItems.get(position);
-        holder.binding.text.setText(item.getName());
+        holder.binding.text.setText(getLabel(position));
         holder.binding.text.setSelected(item.isSelected());
         holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
     }

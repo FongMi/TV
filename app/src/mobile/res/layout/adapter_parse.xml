@@ -3,7 +3,5 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/text"
     style="@style/PlaybackOptionButton"
-    android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
     android:gravity="center"
     tools:text="Parse" />

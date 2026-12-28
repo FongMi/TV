@@ -21,7 +21,7 @@ public final class DecoderSettingDialog {
         PlaybackDialog.showSetting(activity, "decoder_setting", BottomSheet::new, SideSheet::new);
     }
 
-    public static final class BottomSheet extends BaseBottomSheetDialog {
+    public static final class BottomSheet extends PlaybackSheetDialog {
 
         private DialogDecoderModeBinding binding;
         private DecoderSettingPanel panel;
@@ -59,6 +59,11 @@ public final class DecoderSettingDialog {
     }
 
     public static final class SideSheet extends BaseSideSheetDialog {
+
+        @Override
+        protected boolean followsPlaybackTheme() {
+            return true;
+        }
 
         private DialogDecoderModeBinding binding;
         private DecoderSettingPanel panel;

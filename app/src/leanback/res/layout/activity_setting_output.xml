@@ -1,283 +1,146 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true"
+    style="@style/SettingsPageScrollView"
     tools:ignore="NestedWeights">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:animateLayoutChanges="true"
-        android:orientation="vertical"
-        android:padding="24dp">
+    <androidx.appcompat.widget.LinearLayoutCompat style="@style/SettingsContent">
 
         <com.google.android.material.textview.MaterialTextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:text="@string/player_output_setting"
-            android:textColor="@color/white"
-            android:textSize="20sp" />
+            style="@style/SettingsPageTitle"
+            android:text="@string/player_output_setting" />
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/render"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_render"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_render" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/renderText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Surface" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/dolbyVisionOutput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_dolby_vision_output"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_dolby_vision_output" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/dolbyVisionOutputText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Auto" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/audioPassThrough"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_audio_pass_through"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_audio_pass_through" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/audioPassThroughText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Off" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/mpvDirectVideoOutput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_mpv_direct_video_output"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_mpv_direct_video_output" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/mpvDirectVideoOutputText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Off" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/tunnel"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_tunnel"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_tunnel" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/tunnelText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Off" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/motion"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_motion"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_motion" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/motionText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Off" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/mpvGpuNext"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_mpv_gpu_next"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_mpv_gpu_next" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/mpvGpuNextText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Off" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/mpvVulkan"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_mpv_vulkan"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_mpv_vulkan" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/mpvVulkanText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Off" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/aac"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginBottom">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/player_aac_track"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/player_aac_track" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/aacText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="Off" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>

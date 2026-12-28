@@ -2,6 +2,7 @@ package com.fongmi.android.tv.ui.custom;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.Parcelable;
 import android.util.AttributeSet;
 import android.view.FocusFinder;
 import android.view.LayoutInflater;
@@ -80,6 +81,18 @@ public class EpgGuideView extends FrameLayout {
     public void open(Channel channel, List<EpgData> items, ZoneId zoneId, @Nullable EpgData selected) {
         setGuide(channel, items, zoneId, selected);
         OneShotPreDrawListener.add(this, () -> getDateTab(date).requestFocus());
+    }
+
+    public DisplayState saveDisplayState() {
+        return new DisplayState(date, binding.epgPrograms.getLayoutManager().onSaveInstanceState(), binding.epgDateRail.getScrollY());
+    }
+
+    public void restoreDisplayState(DisplayState state, Channel channel, List<EpgData> items, ZoneId zoneId, @Nullable EpgData selected) {
+        date = state.date();
+        setGuide(channel, items, zoneId, selected);
+        if (!date.equals(state.date())) return;
+        binding.epgPrograms.getLayoutManager().onRestoreInstanceState(state.programs());
+        OneShotPreDrawListener.add(this, () -> binding.epgDateRail.scrollTo(0, state.dateScroll()));
     }
 
     public void setGuide(Channel channel, List<EpgData> items, ZoneId zoneId, @Nullable EpgData selected) {
@@ -195,5 +208,8 @@ public class EpgGuideView extends FrameLayout {
         if (direction != FOCUS_UP && direction != FOCUS_DOWN) return focused;
         View next = FocusFinder.getInstance().findNextFocus(binding.epgDates, focused, direction);
         return next == null ? focused : next;
+    }
+
+    public record DisplayState(LocalDate date, Parcelable programs, int dateScroll) {
     }
 }

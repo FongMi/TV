@@ -33,11 +33,7 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:duplicateParentState="true"
-            android:ellipsize="marquee"
-            android:singleLine="true"
+            style="@style/LiveListTitle"
             android:textColor="@color/epg_text"
             android:textSize="@dimen/epg_item_text_size"
             tools:text="經濟半小時" />

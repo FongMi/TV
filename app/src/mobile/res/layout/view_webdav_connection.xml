@@ -1,15 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingTop="@dimen/playback_dialog_inset"
-    android:paddingBottom="@dimen/playback_dialog_inset">
+    style="@style/PlaybackDialogBody.Column"
+    android:paddingTop="@dimen/playback_dialog_inset">
 
     <com.google.android.material.textview.MaterialTextView
         style="@style/DialogTitle"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
         android:layout_marginHorizontal="@dimen/playback_dialog_inset"
         android:text="@string/webdav_connection" />
 
@@ -29,7 +25,7 @@
             style="@style/PlaybackDialogTab"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="@dimen/playback_dialog_spacing"
+            android:layout_marginEnd="@dimen/dialog_button_spacing"
             android:layout_weight="1"
             android:text="@string/dialog_negative" />
 

@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.recyclerview.widget.RecyclerView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:clipToPadding="false"
     android:paddingStart="@dimen/settings_list_inset"
     android:paddingEnd="@dimen/settings_list_inset"
-    android:paddingBottom="16dp" />
+    android:paddingBottom="@dimen/settings_list_spacing"
+    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />

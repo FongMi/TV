@@ -2,48 +2,44 @@
 <HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    style="@style/PlaybackControlScroll"
     android:layout_width="wrap_content"
-    android:layout_height="wrap_content"
-    android:fillViewport="true"
     android:paddingStart="8dp"
-    android:paddingEnd="8dp"
-    android:scrollbars="none">
+    android:paddingEnd="8dp">
 
     <com.fongmi.android.tv.ui.custom.FullscreenControlsView
         android:id="@+id/shortcuts"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
+        style="@style/PlaybackControlStrip"
         app:controlLayout="live">
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/config"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_config" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/home"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             tools:text="首頁" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/line"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             tools:text="來源 1" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/player"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/player_engine" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/decoder"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/decoder_action" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/speed"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:fontFeatureSettings="tnum"
             android:text="@string/play_speed"
             android:visibility="gone"
@@ -51,12 +47,12 @@
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/scale"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/control_scale" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/text"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:tag="3"
             android:text="@string/play_track_text"
             android:visibility="gone"
@@ -64,34 +60,34 @@
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/audio"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:tag="1"
             android:text="@string/play_track_audio" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/video"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:tag="2"
             android:text="@string/play_track_video" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/invert"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_invert" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/across"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_across" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@+id/change"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_change" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackControlView
             android:id="@id/sleep_timer"
-            style="@style/Control"
+            style="@style/PlaybackControl"
             android:text="@string/play_timer" />
 
         <com.fongmi.android.tv.ui.custom.PlaybackButtonsView

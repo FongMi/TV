@@ -40,7 +40,7 @@ public class PreloadDialog extends BaseAlertDialog {
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
         type = requireArguments().getInt("type");
-        return builder().setTitle(getTitle()).setView(getBinding().getRoot()).setPositiveButton(R.string.dialog_positive, this::onPositive).setNegativeButton(R.string.dialog_negative, this::onNegative);
+        return saveBuilder().setTitle(getTitle()).setView(getBinding().getRoot()).setPositiveButton(R.string.dialog_positive, this::onPositive).setNegativeButton(R.string.dialog_negative, this::onNegative);
     }
 
     @Override

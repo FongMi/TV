@@ -29,7 +29,7 @@ import com.github.catvod.utils.Task;
 
 import java.io.IOException;
 
-public class DeviceBackupDialog extends BaseBottomSheetDialog {
+public class DeviceBackupDialog extends SettingsSheet {
 
     private static final String TAG = DeviceBackupDialog.class.getSimpleName();
     private static final String DEVICE = "device";
@@ -41,6 +41,7 @@ public class DeviceBackupDialog extends BaseBottomSheetDialog {
     private AlertDialog confirmation;
     private String historySource;
     private boolean pending;
+    private boolean requestingNetwork;
 
     public static void show(DeviceDialog parent, Device device) {
         if (!device.canRename()) {
@@ -54,6 +55,11 @@ public class DeviceBackupDialog extends BaseBottomSheetDialog {
         DeviceBackupDialog dialog = new DeviceBackupDialog();
         dialog.setArguments(args);
         dialog.showNow(manager, TAG);
+    }
+
+    @Override
+    protected boolean canAdaptSheet() {
+        return !pending && !requestingNetwork && confirmation == null && super.canAdaptSheet();
     }
 
     @Override
@@ -161,13 +167,18 @@ public class DeviceBackupDialog extends BaseBottomSheetDialog {
         int positive = selection.mode().merges() ? R.string.device_backup_merge : R.string.device_backup_overwrite;
         confirmation = BackupConfirmationDialog.create(requireContext(), R.string.device_backup_title, getString(message, device.getDisplayName()),
                 positive, () -> requestNetwork(selection, plan));
-        confirmation.setOnDismissListener(dialog -> confirmation = null);
+        confirmation.setOnDismissListener(dialog -> {
+            confirmation = null;
+            updatePresentation();
+        });
         confirmation.show();
     }
 
     private void requestNetwork(DeviceBackupSelection selection, ConfigFolderBackup plan) {
         View view = getView();
+        requestingNetwork = true;
         PermissionUtil.requestLocalNetwork(this, granted -> {
+            requestingNetwork = false;
             if (getView() != view || view == null || pending) return;
             if (granted) start(selection, plan);
             else showStatus(getString(R.string.device_network_denied));

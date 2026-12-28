@@ -4,8 +4,8 @@
     android:id="@+id/text"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:layout_marginHorizontal="4dp"
+    android:layout_marginHorizontal="@dimen/vod_filter_item_margin"
     android:background="@drawable/shape_accent"
-    android:textColor="@color/selector_control"
+    android:textColor="@color/selector_control_text"
     android:textSize="14sp"
     tools:text="全部" />

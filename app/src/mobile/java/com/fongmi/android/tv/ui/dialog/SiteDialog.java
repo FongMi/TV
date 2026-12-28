@@ -2,11 +2,13 @@ package com.fongmi.android.tv.ui.dialog;
 
 import android.os.Bundle;
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -20,7 +22,9 @@ import com.fongmi.android.tv.utils.Notify;
 
 import java.util.List;
 
-public class SiteDialog extends BaseBottomSheetDialog implements SiteAdapter.OnClickListener {
+public class SiteDialog extends SettingsSheet implements SiteAdapter.OnClickListener {
+
+    private static final String TAG = "sites";
 
     private DialogSiteBinding binding;
     private SiteAdapter adapter;
@@ -42,7 +46,15 @@ public class SiteDialog extends BaseBottomSheetDialog implements SiteAdapter.OnC
     }
 
     public void show(Fragment fragment) {
-        show(fragment.getChildFragmentManager(), null);
+        FragmentManager manager = fragment.getChildFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null) showNow(manager, TAG);
+    }
+
+    @Override
+    protected int getSideSheetWidth(View host) {
+        Bundle arguments = getArguments();
+        if (arguments == null || !arguments.getBoolean("search") && !arguments.getBoolean("change")) return ListSheetWidth.get(host, binding.recycler, index -> adapter.getItems().get(index).getName());
+        return ListSheetWidth.getRowWidth(binding.recycler, adapter, super.getSideSheetWidth(host));
     }
 
     @Override
@@ -67,8 +79,8 @@ public class SiteDialog extends BaseBottomSheetDialog implements SiteAdapter.OnC
         binding.recycler.setAdapter(adapter);
         if (arguments != null) adapter.search(arguments.getBoolean("search")).change(arguments.getBoolean("change"));
         binding.recycler.setItemAnimator(null);
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 12));
-        binding.recycler.post(() -> binding.recycler.scrollToPosition(VodConfig.getHomeIndex()));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_source_list_spacing));
+        binding.recycler.scrollToPosition(VodConfig.getHomeIndex());
     }
 
     @Override

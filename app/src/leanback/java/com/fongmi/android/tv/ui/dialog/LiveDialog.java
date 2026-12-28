@@ -1,55 +1,46 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.view.LayoutInflater;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.databinding.DialogLiveBinding;
 import com.fongmi.android.tv.impl.LiveListener;
 import com.fongmi.android.tv.ui.adapter.LiveAdapter;
+import com.fongmi.android.tv.ui.custom.DialogRowLayoutManager;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
 
-public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickListener {
+public class LiveDialog extends BaseSideSheetDialog implements LiveAdapter.OnClickListener {
 
     private DialogLiveBinding binding;
     private LiveAdapter adapter;
-    private boolean action;
 
-    public static LiveDialog create() {
-        return new LiveDialog();
-    }
-
-    public LiveDialog action() {
-        action = true;
-        return this;
-    }
-
-    public void show(FragmentActivity activity) {
-        show(activity.getSupportFragmentManager(), null);
+    public static void show(FragmentActivity activity) {
+        new LiveDialog().show(activity.getSupportFragmentManager(), null);
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogLiveBinding.inflate(getLayoutInflater());
-    }
-
-    @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setView(getBinding().getRoot());
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogLiveBinding.inflate(inflater, container, false);
     }
 
     @Override
     protected void initView() {
         adapter = new LiveAdapter(this);
-        adapter.setAction(action);
+        binding.recycler.setLayoutManager(new DialogRowLayoutManager(requireContext()));
         binding.recycler.setAdapter(adapter);
         binding.recycler.setItemAnimator(null);
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
-        binding.recycler.post(() -> binding.recycler.scrollToPosition(LiveConfig.getHomeIndex()));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
+        PlaybackDialogFocus.selectRow(binding.recycler, LiveConfig.getHomeIndex());
     }
 
     @Override
@@ -94,6 +85,5 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
     public void onStart() {
         super.onStart();
         if (adapter.getItemCount() == 0) dismiss();
-        else setWidth(0.4f);
     }
 }

@@ -1,5 +1,10 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.view.LayoutInflater;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentManager;
@@ -11,9 +16,8 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.QRCode;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-public final class DeviceSyncDialog extends BaseAlertDialog {
+public final class DeviceSyncDialog extends BaseSideSheetDialog {
 
     private static final String TAG = DeviceSyncDialog.class.getSimpleName();
 
@@ -36,29 +40,18 @@ public final class DeviceSyncDialog extends BaseAlertDialog {
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogDevicePairingBinding.inflate(getLayoutInflater());
-    }
-
-    @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setTitle(R.string.device_backup_title).setMessage(R.string.backup_menu_pairing).setView(getBinding().getRoot());
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogDevicePairingBinding.inflate(inflater, container, false);
     }
 
     @Override
     protected void initView() {
-        binding.qr.getRoot().setImageBitmap(QRCode.getWhiteBitmap(Server.get().getAddress(), QRCode.DEFAULT_SIZE, 4));
+        binding.qr.setImageBitmap(QRCode.getWhiteBitmap(Server.get().getAddress(), QRCode.DEFAULT_SIZE, 4));
+        OneShotPreDrawListener.add(binding.button1, binding.button1::requestFocusFromTouch);
     }
 
     @Override
     protected void initEvent() {
         binding.button1.setOnClickListener(view -> dismiss());
-    }
-
-    @Override
-    public void onStart() {
-        super.onStart();
-        setWidth(0.55f);
-        OneShotPreDrawListener.add(binding.button1, binding.button1::requestFocusFromTouch);
     }
 }

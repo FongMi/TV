@@ -1,23 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginHorizontal="@dimen/playback_dialog_inset"
-    android:minHeight="48dp"
+    style="@style/PlaybackDialogSwitchRow"
     android:visibility="gone">
 
     <com.google.android.material.textview.MaterialTextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical"
-        android:importantForAccessibility="no"
-        android:paddingEnd="64dp"
-        android:text="@string/player_sdr_output"
-        android:textAppearance="?attr/textAppearanceBodyLarge" />
+        style="@style/PlaybackDialogSwitchLabel"
+        android:text="@string/player_sdr_output" />
 
     <FrameLayout
-        style="@style/PlaybackDialogSwitchContainer"
-        android:layout_gravity="end|center_vertical">
+        style="@style/PlaybackDialogSwitchContainer.End">
 
         <com.google.android.material.materialswitch.MaterialSwitch
             android:id="@+id/sdrOutput"

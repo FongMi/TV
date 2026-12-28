@@ -6,6 +6,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.bean.Filter;
@@ -17,8 +18,9 @@ import java.util.List;
 
 public class FilterDialog extends BaseBottomSheetDialog {
 
+    private static final String TAG = "category-filter";
+
     private DialogFilterBinding binding;
-    private FilterListener listener;
     private List<Filter> filter;
 
     public static FilterDialog create() {
@@ -31,9 +33,13 @@ public class FilterDialog extends BaseBottomSheetDialog {
     }
 
     public void show(Fragment fragment) {
-        for (Fragment f : fragment.getChildFragmentManager().getFragments()) if (f instanceof FilterDialog) return;
-        show(fragment.getChildFragmentManager(), null);
-        this.listener = (FilterListener) fragment;
+        FragmentManager manager = fragment.getChildFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null) showNow(manager, TAG);
+    }
+
+    @Override
+    protected boolean hasDialogContent() {
+        return filter != null;
     }
 
     @Override
@@ -44,6 +50,13 @@ public class FilterDialog extends BaseBottomSheetDialog {
     @Override
     protected void initView() {
         binding.recycler.setHasFixedSize(true);
-        binding.recycler.setAdapter(new FilterAdapter(listener, filter));
+        binding.recycler.setAdapter(new FilterAdapter((FilterListener) requireParentFragment(), filter));
+    }
+
+    @Override
+    public void onDestroyView() {
+        if (binding != null) binding.recycler.setAdapter(null);
+        binding = null;
+        super.onDestroyView();
     }
 }

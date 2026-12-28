@@ -6,23 +6,46 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogRestoreBinding;
 import com.fongmi.android.tv.ui.adapter.RestoreAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 
 import java.io.File;
 
-public class RestoreDialog extends BaseListSheetDialog implements RestoreAdapter.OnClickListener {
+public class RestoreDialog extends SettingsSheet implements RestoreAdapter.OnClickListener {
 
     private DialogRestoreBinding binding;
     private RestoreAdapter adapter;
+    private AlertDialog confirmation;
 
     public static void show(FragmentManager manager) {
         if (manager.isStateSaved() || manager.findFragmentByTag(RestoreConfirmation.RESTORE) != null) return;
         new RestoreDialog().showNow(manager, RestoreConfirmation.RESTORE);
+    }
+
+    @Override
+    protected boolean limitsHeightToHalf() {
+        return true;
+    }
+
+    @Override
+    protected boolean fillsMaxHeight() {
+        return false;
+    }
+
+    @Override
+    protected boolean canAdaptSheet() {
+        return confirmation == null && super.canAdaptSheet();
+    }
+
+    @Override
+    protected int getSideSheetWidth(View host) {
+        return ListSheetWidth.getRowWidth(binding.recycler, adapter, super.getSideSheetWidth(host));
     }
 
     @Override
@@ -32,10 +55,9 @@ public class RestoreDialog extends BaseListSheetDialog implements RestoreAdapter
 
     @Override
     protected void initView() {
-        binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);
         binding.recycler.setAdapter(adapter = new RestoreAdapter(this));
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
         updateList();
     }
 
@@ -46,7 +68,11 @@ public class RestoreDialog extends BaseListSheetDialog implements RestoreAdapter
 
     @Override
     public void onItemClick(File item) {
-        RestoreConfirmation.confirmRestore(this, item);
+        confirmation = RestoreConfirmation.confirmRestore(this, item);
+        confirmation.setOnDismissListener(dialog -> {
+            confirmation = null;
+            updatePresentation();
+        });
     }
 
     @Override
@@ -57,5 +83,6 @@ public class RestoreDialog extends BaseListSheetDialog implements RestoreAdapter
 
     private void updateList() {
         binding.recycler.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
+        updateSheetSize();
     }
 }

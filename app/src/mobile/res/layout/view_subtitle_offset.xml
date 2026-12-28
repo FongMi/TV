@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogColumn">
 
     <include
         android:id="@+id/timeOffset"
@@ -14,19 +12,11 @@
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/linkOffsetsRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingVertical="12dp">
+        style="@style/PlaybackSwitchRow">
 
         <com.google.android.material.textview.MaterialTextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/subtitle_offset_link"
-            android:textAppearance="?attr/textAppearanceBodyLarge" />
+            style="@style/PlaybackSettingLabel"
+            android:text="@string/subtitle_offset_link" />
 
         <FrameLayout style="@style/PlaybackDialogSwitchContainer">
 

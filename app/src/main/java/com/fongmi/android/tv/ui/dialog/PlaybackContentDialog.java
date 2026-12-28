@@ -1,14 +1,11 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import android.content.res.Configuration;
 import android.os.Parcelable;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.DialogFragment;
-import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModel;
@@ -26,6 +23,7 @@ public final class PlaybackContentDialog {
     public static final int SUBTITLE = 0;
     public static final int DANMAKU = 1;
 
+    private static final String TAG = "playback_content";
     private int type;
 
     public static PlaybackContentDialog create() {
@@ -40,33 +38,14 @@ public final class PlaybackContentDialog {
     public void show(FragmentActivity activity) {
         if (!(activity instanceof PlaybackActivity)) return;
         FragmentManager manager = activity.getSupportFragmentManager();
-        if (manager.isStateSaved()) return;
-        for (Fragment fragment : manager.getFragments()) if (fragment instanceof BottomSheet || fragment instanceof SideSheet) return;
+        if (manager.isStateSaved() || manager.getFragments().stream().anyMatch(Sheet.class::isInstance)) return;
         State state = new ViewModelProvider(activity).get(State.class);
         state.tab = type;
-        showSheet(activity);
+        Sheet next = PlaybackDialog.usesSideSheet(activity) ? new SideSheet() : new BottomSheet();
+        next.showNow(manager, TAG);
     }
 
-    private static void showSheet(FragmentActivity activity) {
-        FragmentManager manager = activity.getSupportFragmentManager();
-        if (manager.isStateSaved()) return;
-        for (Fragment fragment : manager.getFragments()) if (fragment instanceof BottomSheet || fragment instanceof SideSheet) return;
-        if (PlaybackDialog.usesSideSheet(activity)) new SideSheet().show(manager, null);
-        else new BottomSheet().show(manager, null);
-    }
-
-    private static void updateSheet(DialogFragment fragment) {
-        if (!fragment.isAdded() || fragment.getView() == null) return;
-        fragment.getView().post(() -> {
-            if (!fragment.isAdded() || fragment.getParentFragmentManager().isStateSaved()) return;
-            FragmentActivity activity = fragment.requireActivity();
-            if ((fragment instanceof SideSheet) == PlaybackDialog.usesSideSheet(activity)) return;
-            fragment.dismissNow();
-            showSheet(activity);
-        });
-    }
-
-    public static final class BottomSheet extends BaseBottomSheetDialog {
+    private abstract static class Sheet extends PlaybackSheetDialog {
 
         private DialogPlaybackContentBinding binding;
         private PlaybackContentPanel panel;
@@ -82,6 +61,16 @@ public final class PlaybackContentDialog {
         }
 
         @Override
+        protected boolean usesSideSheet() {
+            return PlaybackDialog.usesSideSheet(requireActivity());
+        }
+
+        @Override
+        protected boolean updatesSheetPresentation() {
+            return true;
+        }
+
+        @Override
         protected void initView() {
             panel = new PlaybackContentPanel(binding, (PlaybackActivity) requireActivity());
             panel.bind();
@@ -91,19 +80,12 @@ public final class PlaybackContentDialog {
         public void onResume() {
             super.onResume();
             if (panel != null) panel.start();
-            updateSheet(this);
         }
 
         @Override
         public void onPause() {
             if (panel != null) panel.stop();
             super.onPause();
-        }
-
-        @Override
-        public void onConfigurationChanged(@NonNull Configuration newConfig) {
-            super.onConfigurationChanged(newConfig);
-            updateSheet(this);
         }
 
         @Override
@@ -115,48 +97,10 @@ public final class PlaybackContentDialog {
         }
     }
 
-    public static final class SideSheet extends BaseSideSheetDialog {
+    public static final class BottomSheet extends Sheet {
+    }
 
-        private DialogPlaybackContentBinding binding;
-        private PlaybackContentPanel panel;
-
-        @Override
-        protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
-            return binding = DialogPlaybackContentBinding.inflate(inflater, container, false);
-        }
-
-        @Override
-        protected void initView() {
-            panel = new PlaybackContentPanel(binding, (PlaybackActivity) requireActivity());
-            panel.bind();
-        }
-
-        @Override
-        public void onResume() {
-            super.onResume();
-            if (panel != null) panel.start();
-            updateSheet(this);
-        }
-
-        @Override
-        public void onPause() {
-            if (panel != null) panel.stop();
-            super.onPause();
-        }
-
-        @Override
-        public void onConfigurationChanged(@NonNull Configuration newConfig) {
-            super.onConfigurationChanged(newConfig);
-            updateSheet(this);
-        }
-
-        @Override
-        public void onDestroyView() {
-            if (panel != null) panel.release();
-            panel = null;
-            binding = null;
-            super.onDestroyView();
-        }
+    public static final class SideSheet extends Sheet {
     }
 
     public static final class State extends ViewModel {

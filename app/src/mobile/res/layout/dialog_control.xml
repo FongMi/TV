@@ -6,46 +6,34 @@
     android:orientation="vertical">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        style="@style/PlaybackDialogHeader"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        style="@style/PlaybackDialogHeader.Row.Actions">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            style="@style/PlaybackDialogTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackDialogTitle.Weighted"
             android:layout_marginEnd="@dimen/playback_dialog_spacing"
-            android:layout_weight="1"
             android:text="@string/control_title" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/controlBar"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/control_shortcuts" />
+            style="@style/PlaybackDialogAction"
+            android:text="@string/control_customize" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
     <androidx.core.widget.NestedScrollView
-        android:layout_width="match_parent"
+        android:id="@+id/scroll"
+        style="@style/DialogScrollView"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:fillViewport="true"
-        android:overScrollMode="never">
+        android:fillViewport="true">
 
         <androidx.appcompat.widget.LinearLayoutCompat
-            style="@style/PlaybackDialogBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            style="@style/PlaybackDialogBody.Column">
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/playbackTitle"
-                style="@style/PlaybackControlHeading"
+                style="@style/PlaybackSectionTitle"
                 android:text="@string/control_playback" />
 
             <com.google.android.flexbox.FlexboxLayout
@@ -54,7 +42,7 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/contentTitle"
-                style="@style/PlaybackControlHeading"
+                style="@style/PlaybackSectionTitle"
                 android:text="@string/control_content" />
 
             <com.google.android.flexbox.FlexboxLayout
@@ -63,7 +51,7 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/sourceTitle"
-                style="@style/PlaybackControlHeading"
+                style="@style/PlaybackSectionTitle"
                 android:text="@string/control_source" />
 
             <com.google.android.flexbox.FlexboxLayout
@@ -78,7 +66,7 @@
                     android:visibility="gone">
 
                     <com.google.android.material.textview.MaterialTextView
-                        style="@style/PlaybackControlHeading"
+                        style="@style/PlaybackSectionTitle"
                         android:paddingStart="0dp"
                         android:paddingEnd="0dp"
                         android:text="@string/parse"
@@ -101,7 +89,7 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/toolTitle"
-                style="@style/PlaybackControlHeading"
+                style="@style/PlaybackSectionTitle"
                 android:text="@string/control_tools" />
 
             <com.google.android.flexbox.FlexboxLayout

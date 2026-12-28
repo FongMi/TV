@@ -1,6 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
-abstract class BaseListSheetDialog extends BaseBottomSheetDialog {
+abstract class BaseListSheetDialog extends PlaybackSheetDialog {
 
     @Override
     protected final boolean limitsHeightToHalf() {

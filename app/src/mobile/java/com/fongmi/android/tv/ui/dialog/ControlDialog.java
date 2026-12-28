@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import android.content.res.Configuration;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -12,7 +11,6 @@ import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Parse;
 import com.fongmi.android.tv.databinding.DialogControlBinding;
@@ -26,12 +24,11 @@ import com.fongmi.android.tv.ui.custom.PlaybackButtonsView;
 import com.fongmi.android.tv.ui.custom.PlaybackControlView;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.google.android.material.button.MaterialButton;
-import com.google.android.material.sidesheet.SideSheetDialog;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public final class ControlDialog extends BaseBottomSheetDialog implements ParseAdapter.OnClickListener {
+public final class ControlDialog extends PlaybackSheetDialog implements ParseAdapter.OnClickListener {
 
     private static final String TAG = "vod_controls";
     private final List<Option> options = new ArrayList<>();
@@ -58,8 +55,9 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
         return PlaybackDialog.usesSideSheet(requireActivity());
     }
 
-    private boolean isSideSheet() {
-        return requireDialog() instanceof SideSheetDialog;
+    @Override
+    protected boolean updatesSheetPresentation() {
+        return true;
     }
 
     @Override
@@ -79,26 +77,6 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
     @Override
     protected void initEvent() {
         binding.controlBar.setOnClickListener(this::onControlBar);
-    }
-
-    @Override
-    public void onResume() {
-        super.onResume();
-        App.post(this::adaptSheet);
-    }
-
-    @Override
-    public void onConfigurationChanged(@NonNull Configuration config) {
-        super.onConfigurationChanged(config);
-        App.post(this::adaptSheet);
-    }
-
-    private void adaptSheet() {
-        if (binding == null || !isAdded() || isSideSheet() == usesSideSheet()) return;
-        FragmentManager manager = getParentFragmentManager();
-        if (manager.isStateSaved()) return;
-        dismissNow();
-        new ControlDialog().showNow(manager, TAG);
     }
 
     @Override
@@ -130,14 +108,14 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
 
     private void bindVodOptions() {
         addOptions(binding.playbackOptions, Action.OPENING, Action.ENDING, Action.REPLAY, Action.REPEAT);
-        if (isSideSheet()) addOption(binding.playbackOptions, Action.EPISODES);
+        if (usesSideSheet()) addOption(binding.playbackOptions, Action.EPISODES);
         bindVodSourceOptions();
         addOptions(binding.contentOptions, Action.DANMAKU, Action.EDITION, Action.CHAPTER, Action.DISC_MENU);
     }
 
     private void bindLiveOptions() {
-        addOptions(binding.sourceOptions, Action.HOME, Action.LINE);
-        addOptions(binding.toolOptions, Action.CONFIG, Action.INVERT, Action.ACROSS, Action.CHANGE);
+        addOptions(binding.sourceOptions, Action.CONFIG, Action.HOME, Action.LINE);
+        addOptions(binding.toolOptions, Action.INVERT, Action.ACROSS, Action.CHANGE);
     }
 
     private void bindVodSourceOptions() {
@@ -149,7 +127,7 @@ public final class ControlDialog extends BaseBottomSheetDialog implements ParseA
     private void bindParse() {
         binding.parse.setHasFixedSize(true);
         binding.parse.setItemAnimator(null);
-        binding.parse.addItemDecoration(new SpaceItemDecoration(8));
+        binding.parse.addItemDecoration(new SpaceItemDecoration(binding.parse, R.dimen.dialog_parse_list_spacing));
         binding.parse.setAdapter(new ParseAdapter(this));
     }
 

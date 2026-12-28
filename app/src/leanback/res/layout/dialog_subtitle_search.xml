@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogColumn">
 
     <include
         android:id="@+id/searchBar"
@@ -12,41 +9,22 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/searchStatus"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogStatusText"
         android:layout_marginHorizontal="24dp"
         android:layout_marginBottom="8dp"
-        android:accessibilityLiveRegion="polite"
-        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="14sp"
         android:visibility="gone" />
 
     <com.google.android.material.progressindicator.CircularProgressIndicator
         android:id="@+id/progress"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:layout_marginBottom="16dp"
-        android:indeterminate="true"
-        android:visibility="gone"
-        app:indicatorColor="?attr/colorPrimary"
-        app:indicatorSize="32dp"
-        app:trackThickness="2dp"
+        style="@style/DialogSearchProgress"
         tools:visibility="visible" />
 
     <com.fongmi.android.tv.ui.custom.DialogRecyclerView
         android:id="@+id/recycler"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogRecyclerView.Inset"
         android:nestedScrollingEnabled="false"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="24dp"
         android:visibility="gone"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         tools:listitem="@layout/adapter_subtitle"
         tools:visibility="visible" />
 

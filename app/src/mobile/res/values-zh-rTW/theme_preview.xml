@@ -1,0 +1,7 @@
+<resources>
+
+    <string name="theme_preview">預覽</string>
+    <string name="theme_preview_primary">主色</string>
+    <string name="theme_preview_selected">已選</string>
+
+</resources>

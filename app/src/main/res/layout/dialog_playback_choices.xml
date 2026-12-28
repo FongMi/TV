@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/DialogColumn">
+
+    <FrameLayout
+        style="@style/PlaybackDialogHeader">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/title"
+            style="@style/PlaybackDialogTitle.FullWidth" />
+
+    </FrameLayout>
+
+    <androidx.core.widget.NestedScrollView
+        style="@style/DialogScrollView"
+        android:fillViewport="true">
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:id="@+id/choices"
+            style="@style/PlaybackDialogChoiceContent"
+            android:paddingBottom="@dimen/playback_dialog_inset" />
+
+    </androidx.core.widget.NestedScrollView>
+
+</androidx.appcompat.widget.LinearLayoutCompat>

@@ -57,10 +57,11 @@ public class EditionAdapter extends RecyclerView.Adapter<EditionAdapter.ViewHold
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         MediaEdition item = mItems.get(position);
         holder.binding.text.setSelected(item.selected);
-        holder.binding.text.setText(getText(item));
+        holder.binding.text.setText(getLabel(position));
     }
 
-    private String getText(MediaEdition item) {
+    public String getLabel(int position) {
+        MediaEdition item = mItems.get(position);
         if (item.durationUs == C.TIME_UNSET) return item.label;
         return item.label + " [" + Util.timeMs(item.durationUs / 1000) + "]";
     }

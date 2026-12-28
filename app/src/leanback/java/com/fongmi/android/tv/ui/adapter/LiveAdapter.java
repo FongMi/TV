@@ -12,15 +12,25 @@ import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.databinding.AdapterLiveBinding;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 public class LiveAdapter extends RecyclerView.Adapter<LiveAdapter.ViewHolder> {
 
     private final OnClickListener listener;
+    private final Consumer<Live> onSelect;
     private final List<Live> mItems;
-    private boolean action;
 
     public LiveAdapter(OnClickListener listener) {
+        this(listener::onItemClick, listener);
+    }
+
+    public LiveAdapter(Consumer<Live> onSelect) {
+        this(onSelect, null);
+    }
+
+    private LiveAdapter(Consumer<Live> onSelect, OnClickListener listener) {
         this.listener = listener;
+        this.onSelect = onSelect;
         this.mItems = LiveConfig.get().getLives();
     }
 
@@ -35,10 +45,6 @@ public class LiveAdapter extends RecyclerView.Adapter<LiveAdapter.ViewHolder> {
         boolean onBootLongClick(Live item);
 
         boolean onPassLongClick(Live item);
-    }
-
-    public void setAction(boolean action) {
-        this.action = action;
     }
 
     @Override
@@ -56,12 +62,15 @@ public class LiveAdapter extends RecyclerView.Adapter<LiveAdapter.ViewHolder> {
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Live item = mItems.get(position);
         holder.binding.text.setText(item.getName());
-        holder.binding.text.setSelected(item.isSelected());
-        holder.binding.boot.setImageResource(item.getBootIcon());
-        holder.binding.pass.setImageResource(item.getPassIcon());
-        holder.binding.boot.setVisibility(action ? View.VISIBLE : View.GONE);
-        holder.binding.pass.setVisibility(action ? View.VISIBLE : View.GONE);
-        holder.binding.text.setOnClickListener(v -> listener.onItemClick(item));
+        holder.binding.text.setChecked(item.isSelected());
+        holder.binding.boot.setIconResource(item.getBootIcon());
+        holder.binding.pass.setIconResource(item.getPassIcon());
+        holder.binding.boot.setChecked(item.isBoot());
+        holder.binding.pass.setChecked(!item.isPass());
+        holder.binding.boot.setVisibility(listener == null ? View.GONE : View.VISIBLE);
+        holder.binding.pass.setVisibility(listener == null ? View.GONE : View.VISIBLE);
+        holder.binding.text.setOnClickListener(v -> onSelect.accept(item));
+        if (listener == null) return;
         holder.binding.boot.setOnClickListener(v -> listener.onBootClick(position, item));
         holder.binding.pass.setOnClickListener(v -> listener.onPassClick(position, item));
         holder.binding.boot.setOnLongClickListener(v -> listener.onBootLongClick(item));

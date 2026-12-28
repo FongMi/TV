@@ -31,7 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.StringJoiner;
 
-public class InfoDialog extends BaseBottomSheetDialog {
+public class InfoDialog extends PlaybackSheetDialog {
 
     private final Map<String, String> headers = new LinkedHashMap<>();
     private DialogInfoBinding binding;

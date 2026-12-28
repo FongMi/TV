@@ -13,6 +13,8 @@
     <!-- Collect -->
     <string name="collect_result">Search results for <xliff:g name="name">%s</xliff:g></string>
 
+    <string name="dialog_action_delete_config">Delete configuration record <xliff:g name="name">%s</xliff:g></string>
+    <string name="dialog_action_delete_backup">Delete backup <xliff:g name="name">%s</xliff:g></string>
     <string name="dialog_action_site_searchable">Choose searchable sites</string>
     <string name="dialog_action_site_changeable">Choose switchable sites</string>
     <string name="dialog_action_select_all">Select all</string>

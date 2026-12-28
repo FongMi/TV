@@ -1,279 +1,179 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    style="@style/PlaybackDialogLayout">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
-        style="@style/PlaybackDialogHeader"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+    <com.google.android.flexbox.FlexboxLayout
+        style="@style/PlaybackDialogHeader.Actions">
 
         <com.google.android.material.textview.MaterialTextView
-            style="@style/PlaybackDialogTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+            style="@style/PlaybackDialogTitle.Flex"
             android:text="@string/audio_setting" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/compare"
-            style="@style/PlaybackDialogAction"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="@dimen/playback_dialog_spacing"
-            android:text="@string/audio_effect_compare" />
+        <androidx.appcompat.widget.LinearLayoutCompat
+            style="@style/PlaybackDialogActionGroup">
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/reset"
-            style="@style/PlaybackDialogAction"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/audio_effect_reset" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/compare"
+                style="@style/PlaybackDialogAction.Compact"
+                android:layout_marginEnd="@dimen/playback_dialog_spacing"
+                android:text="@string/audio_effect_compare" />
 
-    </androidx.appcompat.widget.LinearLayoutCompat>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/reset"
+                style="@style/PlaybackDialogAction.Compact"
+                android:text="@string/audio_effect_reset" />
 
-    <com.fongmi.android.tv.ui.custom.PlaybackSettingTabs
-        android:id="@+id/tabGroup"
-        style="@style/PlaybackDialogTabs"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        </androidx.appcompat.widget.LinearLayoutCompat>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabPreset"
-            style="@style/PlaybackSettingTab"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/audio_effect_tab_preset" />
+    </com.google.android.flexbox.FlexboxLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabEqualizer"
-            style="@style/PlaybackSettingTab"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/audio_effect_tab_equalizer" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabOffset"
-            style="@style/PlaybackSettingTab"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/setting_tab_offset" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/tabAdvanced"
-            style="@style/PlaybackSettingTab"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/audio_effect_tab_advanced" />
-
-    </com.fongmi.android.tv.ui.custom.PlaybackSettingTabs>
-
-    <com.google.android.material.textview.MaterialTextView
-        android:id="@+id/unsupported"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="@dimen/playback_dialog_inset"
-        android:layout_marginTop="@dimen/playback_dialog_spacing"
-        android:layout_marginEnd="@dimen/playback_dialog_inset"
-        android:layout_marginBottom="@dimen/playback_dialog_tab_content_spacing"
-        android:text="@string/error_audio_effect_unsupported"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorError"
-        android:visibility="gone" />
-
-    <androidx.core.widget.NestedScrollView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:overScrollMode="never">
+    <androidx.core.widget.NestedScrollView style="@style/SettingsScrollView">
 
         <androidx.appcompat.widget.LinearLayoutCompat
-            style="@style/PlaybackDialogBody"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
+            style="@style/PlaybackDialogBody.Column">
+
+            <com.fongmi.android.tv.ui.custom.PlaybackSettingTabs
+                android:id="@+id/tabGroup"
+                style="@style/PlaybackDialogTabs">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tabPreset"
+                    style="@style/PlaybackSettingTab"
+                    android:text="@string/audio_effect_tab_preset" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tabEqualizer"
+                    style="@style/PlaybackSettingTab"
+                    android:text="@string/audio_effect_tab_equalizer" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tabOffset"
+                    style="@style/PlaybackSettingTab"
+                    android:text="@string/setting_tab_offset" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/tabAdvanced"
+                    style="@style/PlaybackSettingTab"
+                    android:text="@string/audio_effect_tab_advanced" />
+
+            </com.fongmi.android.tv.ui.custom.PlaybackSettingTabs>
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/unsupported"
+                style="@style/PlaybackUnsupported"
+                android:text="@string/error_audio_effect_unsupported" />
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/presetSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
+                style="@style/DialogColumn"
                 android:visibility="visible">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="24dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp"
-                    android:text="@string/setting_effect_basic"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+                    style="@style/PlaybackSectionTitle"
+                    android:text="@string/setting_effect_basic" />
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/presetBasicGroup"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="24dp"
-                    app:chipSpacingVertical="0dp"
-                    app:singleSelection="true">
+                    style="@style/PlaybackChipGroup">
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetOriginal"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/setting_preset_original" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetNatural"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_natural" />
 
                 </com.google.android.material.chip.ChipGroup>
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="24dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp"
-                    android:text="@string/audio_effect_category_tone"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+                    style="@style/PlaybackSectionTitle"
+                    android:text="@string/audio_effect_category_tone" />
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/presetToneGroup"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="24dp"
-                    app:chipSpacingVertical="0dp"
-                    app:singleSelection="true">
+                    style="@style/PlaybackChipGroup">
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetVocal"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_vocal" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetCinema"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_cinema" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetBass"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_bass" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetTreble"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_treble" />
 
                 </com.google.android.material.chip.ChipGroup>
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="24dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp"
-                    android:text="@string/audio_effect_category_genre"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+                    style="@style/PlaybackSectionTitle"
+                    android:text="@string/audio_effect_category_genre" />
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/presetGenreGroup"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="24dp"
-                    app:chipSpacingVertical="0dp"
-                    app:singleSelection="true">
+                    style="@style/PlaybackChipGroup">
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetPop"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_pop" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetRock"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_rock" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetDance"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_dance" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetElectronic"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_electronic" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetHipHop"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_hiphop" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetJazz"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_jazz" />
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetClassical"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_classical" />
 
                 </com.google.android.material.chip.ChipGroup>
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="24dp"
-                    android:paddingTop="8dp"
-                    android:paddingBottom="4dp"
-                    android:text="@string/setting_effect_custom"
-                    android:textAppearance="?attr/textAppearanceBodyLarge" />
+                    style="@style/PlaybackSectionTitle"
+                    android:text="@string/setting_effect_custom" />
 
                 <com.google.android.material.chip.ChipGroup
                     android:id="@+id/presetCustomGroup"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="24dp"
-                    app:chipSpacingVertical="0dp"
-                    app:singleSelection="true">
+                    style="@style/PlaybackChipGroup">
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/presetCustom"
-                        style="@style/Widget.Material3.Chip.Filter"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
+                        style="@style/PlaybackFilterChip"
                         android:text="@string/audio_effect_custom" />
 
                 </com.google.android.material.chip.ChipGroup>
@@ -282,24 +182,18 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/equalizerSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
+                style="@style/DialogColumn"
                 android:visibility="gone">
 
                 <androidx.appcompat.widget.LinearLayoutCompat
                     android:id="@+id/bands"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical" />
+                    style="@style/DialogColumn" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/offsetSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
+                style="@style/DialogColumn"
                 android:visibility="gone">
 
                 <include
@@ -310,29 +204,17 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/advancedSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
+                style="@style/DialogColumn"
                 android:visibility="gone">
 
-                <FrameLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginHorizontal="@dimen/playback_dialog_inset"
-                    android:minHeight="48dp">
+                <FrameLayout style="@style/PlaybackDialogSwitchRow">
 
                     <com.google.android.material.textview.MaterialTextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_vertical"
-                        android:importantForAccessibility="no"
-                        android:paddingEnd="64dp"
-                        android:text="@string/player_audio_pass_through"
-                        android:textAppearance="?attr/textAppearanceBodyLarge" />
+                        style="@style/PlaybackDialogSwitchLabel"
+                        android:text="@string/player_audio_pass_through" />
 
                     <FrameLayout
-                        style="@style/PlaybackDialogSwitchContainer"
-                        android:layout_gravity="end|center_vertical">
+                        style="@style/PlaybackDialogSwitchContainer.End">
 
                         <com.google.android.material.materialswitch.MaterialSwitch
                             android:id="@+id/audioPassThrough"
@@ -345,9 +227,7 @@
 
                 <androidx.appcompat.widget.LinearLayoutCompat
                     android:id="@+id/audioSettingOptions"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                    style="@style/DialogColumn">
 
                     <FrameLayout
                         android:layout_width="match_parent"
@@ -357,10 +237,8 @@
                         android:paddingBottom="8dp">
 
                         <androidx.appcompat.widget.LinearLayoutCompat
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            style="@style/DialogColumn"
                             android:importantForAccessibility="no"
-                            android:orientation="vertical"
                             android:paddingStart="0dp"
                             android:paddingEnd="64dp">
 
@@ -371,17 +249,13 @@
                                 android:textAppearance="?attr/textAppearanceBodyLarge" />
 
                             <com.google.android.material.textview.MaterialTextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:alpha="0.7"
-                                android:text="@string/audio_effect_loudness_summary"
-                                android:textAppearance="?attr/textAppearanceBodySmall" />
+                                style="@style/AudioEffectSummary"
+                                android:text="@string/audio_effect_loudness_summary" />
 
                         </androidx.appcompat.widget.LinearLayoutCompat>
 
                         <FrameLayout
-                            style="@style/PlaybackDialogSwitchContainer"
-                            android:layout_gravity="end|center_vertical">
+                            style="@style/PlaybackDialogSwitchContainer.End">
 
                             <com.google.android.material.materialswitch.MaterialSwitch
                                 android:id="@+id/loudness"
@@ -397,13 +271,10 @@
                         layout="@layout/view_setting_slider" />
 
                     <com.google.android.material.textview.MaterialTextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:alpha="0.7"
+                        style="@style/AudioEffectSummary"
                         android:paddingHorizontal="24dp"
                         android:paddingBottom="4dp"
-                        android:text="@string/audio_effect_stability_summary"
-                        android:textAppearance="?attr/textAppearanceBodySmall" />
+                        android:text="@string/audio_effect_stability_summary" />
 
                     <include
                         android:id="@+id/dialogue"
@@ -419,54 +290,34 @@
 
                     <androidx.appcompat.widget.LinearLayoutCompat
                         android:id="@+id/channelSection"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
+                        style="@style/DialogColumn">
 
                         <com.google.android.material.textview.MaterialTextView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingHorizontal="24dp"
-                            android:paddingTop="8dp"
-                            android:paddingBottom="4dp"
-                            android:text="@string/audio_channel_mode"
-                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                            style="@style/PlaybackSectionTitle"
+                            android:text="@string/audio_channel_mode" />
 
                         <com.google.android.material.chip.ChipGroup
                             android:id="@+id/channelModeGroup"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingHorizontal="24dp"
-                            app:chipSpacingVertical="0dp"
-                            app:selectionRequired="true"
-                            app:singleSelection="true">
+                            style="@style/PlaybackChipGroup.Required">
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/channelAuto"
-                                style="@style/Widget.Material3.Chip.Filter"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                style="@style/PlaybackFilterChip"
                                 android:text="@string/audio_channel_auto" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/channelStereo"
-                                style="@style/Widget.Material3.Chip.Filter"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                style="@style/PlaybackFilterChip"
                                 android:text="@string/audio_channel_stereo" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/channelMono"
-                                style="@style/Widget.Material3.Chip.Filter"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                style="@style/PlaybackFilterChip"
                                 android:text="@string/audio_channel_mono" />
 
                             <com.google.android.material.chip.Chip
                                 android:id="@+id/channelReverse"
-                                style="@style/Widget.Material3.Chip.Filter"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                style="@style/PlaybackFilterChip"
                                 android:text="@string/audio_channel_reverse" />
 
                         </com.google.android.material.chip.ChipGroup>

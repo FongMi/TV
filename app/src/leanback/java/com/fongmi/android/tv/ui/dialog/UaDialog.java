@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import android.text.TextUtils;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 
@@ -40,16 +39,14 @@ public class UaDialog extends BaseAlertDialog {
 
     @Override
     protected void initView() {
-        String text = Setting.getUa();
-        binding.text.setText(text);
-        binding.text.setSelection(TextUtils.isEmpty(text) ? 0 : text.length());
+        binding.text.setText(Setting.getUa());
     }
 
     @Override
     protected void initEvent() {
-        binding.phone.setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
-        binding.positive.setOnClickListener(this::onPositive);
-        binding.negative.setOnClickListener(this::onNegative);
+        binding.button3.setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
+        binding.button1.setOnClickListener(this::onPositive);
+        binding.button2.setOnClickListener(this::onNegative);
         binding.text.addTextChangedListener(new CustomTextListener() {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -57,7 +54,7 @@ public class UaDialog extends BaseAlertDialog {
             }
         });
         binding.text.setOnEditorActionListener((textView, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE) binding.positive.performClick();
+            if (actionId == EditorInfo.IME_ACTION_DONE) binding.button1.performClick();
             return true;
         });
     }
@@ -89,7 +86,7 @@ public class UaDialog extends BaseAlertDialog {
     public void onServerEvent(ServerEvent event) {
         if (event.type() != ServerEvent.Type.SETTING) return;
         binding.text.setText(event.text());
-        binding.positive.performClick();
+        binding.button1.performClick();
     }
 
     @Override

@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogColumn"
     android:padding="24dp">
 
     <com.google.android.material.textview.MaterialTextView
@@ -13,44 +12,56 @@
 
     <com.fongmi.android.tv.ui.custom.CustomEditText
         android:id="@+id/text"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogSingleLineInput"
         android:layout_marginBottom="@dimen/dialog_underlined_input_action_spacing"
         android:hint="@string/dialog_config_hint"
-        android:imeOptions="actionDone"
         android:importantForAutofill="no"
-        android:nextFocusDown="@id/positive"
         android:inputType="text"
-        android:singleLine="true"
-        android:textSize="18sp" />
+        android:nextFocusDown="@id/phone"
+        android:textSize="16sp">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
+        <requestFocus />
+
+    </com.fongmi.android.tv.ui.custom.CustomEditText>
+
+    <com.google.android.flexbox.FlexboxLayout
+        android:id="@id/serviceActions"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        app:alignItems="center"
+        app:dividerDrawableHorizontal="@drawable/shape_dialog_button_gap"
+        app:flexWrap="wrap"
+        app:showDividerHorizontal="middle">
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/phone"
-            style="@style/DialogButton"
-            android:layout_marginEnd="12dp"
+            style="@style/DialogAuxiliaryButton.Spaced"
+            android:nextFocusUp="@id/text"
             android:text="@string/phone_input" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/choose"
-            style="@style/DialogButton"
-            android:layout_marginEnd="12dp"
+            style="@style/DialogAuxiliaryButton.Spaced"
+            android:nextFocusUp="@id/text"
             android:text="@string/setting_choose" />
 
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/positive"
-            style="@style/DialogButton"
-            android:layout_marginEnd="12dp"
-            android:text="@string/dialog_positive" />
+        <com.fongmi.android.tv.ui.custom.DialogButtonBar
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:orientation="horizontal"
+            app:layout_flexGrow="1">
 
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/negative"
-            style="@style/DialogButton"
-            android:text="@string/dialog_negative" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@android:id/button2"
+                style="@style/DialogSecondaryButton"
+                android:text="@string/dialog_negative" />
 
-    </androidx.appcompat.widget.LinearLayoutCompat>
+            <com.google.android.material.button.MaterialButton
+                android:id="@android:id/button1"
+                style="@style/DialogSaveButton.Spaced"
+                android:text="@string/dialog_positive" />
+
+        </com.fongmi.android.tv.ui.custom.DialogButtonBar>
+    </com.google.android.flexbox.FlexboxLayout>
 </androidx.appcompat.widget.LinearLayoutCompat>

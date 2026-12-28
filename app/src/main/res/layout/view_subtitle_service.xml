@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:overScrollMode="never">
+    style="@style/DialogScrollView">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
+        style="@style/DialogColumn"
         android:paddingTop="@dimen/service_dialog_title_spacing">
 
         <FrameLayout
@@ -21,18 +17,12 @@
             android:importantForAccessibility="no">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical"
-                android:importantForAccessibility="no"
-                android:paddingEnd="64dp"
+                style="@style/PlaybackDialogSwitchLabel"
                 android:text="@string/translation_enable"
-                android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:textColor="?attr/colorOnSurface" />
 
             <FrameLayout
-                style="@style/PlaybackDialogSwitchContainer"
-                android:layout_gravity="end|center_vertical">
+                style="@style/PlaybackDialogSwitchContainer.End">
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/serviceEnabled"
@@ -47,8 +37,6 @@
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/serviceKeyInput"
             style="@style/PlaybackDialogTextInput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/playback_dialog_inset"
             android:layout_marginTop="@dimen/service_dialog_first_field_spacing"
             android:layout_marginEnd="@dimen/playback_dialog_inset"
@@ -57,13 +45,10 @@
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/serviceKey"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
+                style="@style/DialogCredentialInput"
                 android:imeOptions="actionDone"
                 android:importantForAutofill="no"
-                android:inputType="textPassword"
-                android:saveEnabled="false"
-                android:singleLine="true" />
+                android:inputType="textPassword" />
 
         </com.google.android.material.textfield.TextInputLayout>
 

@@ -2,7 +2,7 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
 
     <item android:color="@color/white_40" android:state_enabled="false" />
-    <item android:color="@color/black" android:state_checked="true" />
+    <item android:color="?attr/colorOnDialogAccent" android:state_checked="true" />
     <item android:color="@color/white" />
 
 </selector>

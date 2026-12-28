@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<selector xmlns:android="http://schemas.android.com/apk/res/android">
-    <item android:drawable="@drawable/shape_item_focused" android:state_focused="true" />
-    <item android:drawable="@drawable/shape_item_activated" android:state_selected="true" />
-    <item android:drawable="@drawable/shape_item_normal" />
-</selector>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+
+    <corners android:radius="4dp" />
+
+    <solid android:color="@color/selector_video_option_background" />
+
+    <padding
+        android:bottom="8dp"
+        android:left="12dp"
+        android:right="12dp"
+        android:top="8dp" />
+
+    <stroke
+        android:width="@dimen/focus_stroke"
+        android:color="@color/selector_focus_stroke" />
+
+</shape>

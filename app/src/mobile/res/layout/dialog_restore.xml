@@ -2,50 +2,29 @@
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogColumn">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        android:tag="bottom_sheet_header"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogHeaderWithActions"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="16dp">
+        android:orientation="horizontal">
 
         <com.google.android.material.textview.MaterialTextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/restore_select"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="16sp" />
+            style="@style/DialogTitleWithIcon.Weighted"
+            android:text="@string/restore_select" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/chooseFile"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            style="@style/DialogIconButton"
             android:contentDescription="@string/restore_choose_file"
-            android:src="@drawable/ic_action_choose" />
+            app:icon="@drawable/ic_action_choose" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
     <com.fongmi.android.tv.ui.custom.DialogRecyclerView
         android:id="@+id/recycler"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogRecyclerView.Inset"
         android:nestedScrollingEnabled="false"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="24dp"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         tools:listitem="@layout/adapter_restore" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

@@ -562,6 +562,8 @@
     <string name="dialog_action_search_danmaku">搜尋彈幕</string>
     <string name="dialog_action_load_danmaku">載入彈幕</string>
     <string name="dialog_action_search_settings">搜尋設定</string>
+    <string name="dialog_action_live_password">密碼保護</string>
+    <string name="dialog_action_live_boot">開機啟動</string>
 
     <string name="mpv_script_buttons">腳本</string>
     <string name="exo_command_buttons">指令</string>

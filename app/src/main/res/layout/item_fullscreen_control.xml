@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    style="@style/DialogRow"
     android:background="@drawable/selector_control_editor_sort"
     android:focusable="false"
-    android:gravity="center_vertical"
     android:importantForAccessibility="no"
-    android:minHeight="48dp"
-    android:orientation="horizontal">
+    android:minHeight="48dp">
 
     <androidx.appcompat.widget.AppCompatImageButton
         android:id="@+id/reorder"
@@ -26,12 +23,9 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/label"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        style="@style/PlaybackSettingLabel"
         android:layout_marginEnd="@dimen/playback_dialog_spacing"
-        android:layout_weight="1"
-        android:importantForAccessibility="no"
-        android:textAppearance="?attr/textAppearanceBodyLarge" />
+        android:importantForAccessibility="no" />
 
     <FrameLayout style="@style/PlaybackDialogSwitchContainer">
 

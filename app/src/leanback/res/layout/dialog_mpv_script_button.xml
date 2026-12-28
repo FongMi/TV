@@ -1,112 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <com.fongmi.android.tv.ui.custom.CustomTabLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    style="@style/PlaybackDialogLayout">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
-        style="@style/PlaybackDialogHeader"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+    <com.google.android.flexbox.FlexboxLayout
+        android:id="@+id/header"
+        style="@style/PlaybackDialogHeader.Actions"
+        android:paddingTop="@dimen/script_header_action_top_inset">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/heading"
-            style="@style/PlaybackDialogTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+            style="@style/PlaybackDialogTitle.Flex"
             android:ellipsize="end"
-            android:maxLines="2"
+            android:maxLines="3"
             android:text="@string/mpv_script_buttons" />
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/primary"
-            style="@style/PlaybackDialogAction"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="@dimen/playback_dialog_spacing"
-            android:text="@string/mpv_script_import" />
+        <com.fongmi.android.tv.ui.custom.DialogHeaderRow
+            style="@style/PlaybackDialogActionGroup">
 
-    </androidx.appcompat.widget.LinearLayoutCompat>
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/primary"
+                style="@style/PlaybackDialogAction"
+                android:focusableInTouchMode="true"
+                android:minHeight="@dimen/dialog_button_height"
+                android:text="@string/mpv_script_import"
+                app:backgroundTint="@color/selector_script_action_background"
+                app:strokeColor="@color/selector_script_action_stroke" />
 
-    <com.google.android.material.button.MaterialButtonToggleGroup
+        </com.fongmi.android.tv.ui.custom.DialogHeaderRow>
+
+    </com.google.android.flexbox.FlexboxLayout>
+
+    <com.fongmi.android.tv.ui.custom.PlaybackSettingTabs
         android:id="@+id/tabGroup"
-        style="@style/PlaybackDialogTabs"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        style="@style/PlaybackDialogTabs">
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabButtons"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+            style="@style/PlaybackSettingTab"
             android:nextFocusUp="@id/primary"
             android:text="@string/mpv_script_tab_buttons" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/tabAutomatic"
-            style="@style/PlaybackDialogTab"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
+            style="@style/PlaybackSettingTab"
             android:nextFocusUp="@id/primary"
             android:text="@string/mpv_script_tab_automatic" />
 
-    </com.google.android.material.button.MaterialButtonToggleGroup>
+    </com.fongmi.android.tv.ui.custom.PlaybackSettingTabs>
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1">
+    <FrameLayout style="@style/PlaybackDialogPageHost">
 
         <com.fongmi.android.tv.ui.custom.CustomRecyclerView
             android:id="@+id/items"
-            style="@style/PlaybackDialogBody"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
+            style="@style/PlaybackDialogBody.Scroll"
             android:nestedScrollingEnabled="false"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:paddingHorizontal="@dimen/playback_dialog_inset"
-            android:paddingTop="@dimen/playback_dialog_spacing"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/empty"
-            android:layout_width="match_parent"
+            style="@style/PlaybackDialogEmptyText"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:gravity="center"
-            android:padding="@dimen/playback_dialog_inset"
             android:text="@string/mpv_script_empty"
             android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurfaceVariant"
             android:visibility="gone" />
 
         <androidx.core.widget.NestedScrollView
             android:id="@+id/form"
-            style="@style/PlaybackDialogBody"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:paddingHorizontal="@dimen/playback_dialog_inset"
-            android:paddingTop="@dimen/playback_dialog_spacing"
+            style="@style/PlaybackDialogBody.Scroll"
             android:visibility="gone">
 
-            <androidx.appcompat.widget.LinearLayoutCompat
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
+            <androidx.appcompat.widget.LinearLayoutCompat style="@style/DialogColumn">
 
                 <com.google.android.material.textfield.TextInputLayout
                     style="@style/PlaybackDialogTextInput"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
                     android:hint="@string/mpv_script_title">
 
                     <com.fongmi.android.tv.ui.custom.CustomEditText
@@ -123,46 +91,37 @@
 
                 <com.google.android.material.textfield.TextInputLayout
                     android:id="@+id/commandInput"
-                    style="@style/PlaybackDialogTextInput"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="@dimen/playback_dialog_spacing"
+                    style="@style/PlaybackDialogTextInput.Spaced"
                     android:hint="@string/mpv_script_command"
                     android:visibility="gone">
 
                     <com.fongmi.android.tv.ui.custom.CustomEditText
                         android:id="@+id/command"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:imeOptions="actionDone"
+                        style="@style/DialogSingleLineInput"
                         android:importantForAutofill="no"
                         android:inputType="textNoSuggestions"
-                        android:nextFocusUp="@id/title"
-                        android:singleLine="true" />
+                        android:nextFocusDown="@id/remoteInput"
+                        android:nextFocusUp="@id/title" />
 
                 </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/remoteInput"
+                    style="@style/DialogAuxiliaryButton"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/phone_input" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
         </androidx.core.widget.NestedScrollView>
 
         <androidx.core.widget.NestedScrollView
             android:id="@+id/status_scroll"
-            style="@style/PlaybackDialogBody"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:paddingHorizontal="@dimen/playback_dialog_inset"
-            android:paddingTop="@dimen/playback_dialog_spacing"
+            style="@style/PlaybackDialogBody.Scroll"
             android:visibility="gone">
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceBodyMedium"
-                android:textColor="?attr/colorOnSurfaceVariant"
-                android:textIsSelectable="true" />
+                style="@style/MpvScriptStatus" />
         </androidx.core.widget.NestedScrollView>
     </FrameLayout>
 </com.fongmi.android.tv.ui.custom.CustomTabLayout>

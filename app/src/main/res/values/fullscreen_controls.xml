@@ -1,9 +1,5 @@
 <resources>
 
-    <dimen name="fullscreen_control_icon_size">20dp</dimen>
-    <dimen name="fullscreen_control_icon_min_width">48dp</dimen>
-    <dimen name="fullscreen_reorder_size">24dp</dimen>
-
     <string name="control_shortcuts">Controls</string>
     <string name="control_customize">Edit</string>
     <string name="control_restore">Reset</string>

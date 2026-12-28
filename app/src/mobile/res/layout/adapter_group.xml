@@ -10,12 +10,8 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/name"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/LiveListTitle"
         android:background="@drawable/shape_live"
-        android:duplicateParentState="true"
-        android:ellipsize="marquee"
-        android:singleLine="true"
         android:textColor="@color/selector_text"
         android:textSize="14sp"
         tools:text="收藏" />

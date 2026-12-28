@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.dialog;
 import android.content.Context;
 import android.os.Bundle;
 
+import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.LifecycleOwner;
@@ -24,15 +25,21 @@ public final class RestoreConfirmation {
         manager.setFragmentResultListener(CHOOSE_FILE, owner, (key, result) -> chooseFile.run());
     }
 
-    static void confirmRestore(DialogFragment list, File file) {
+    static AlertDialog confirmRestore(DialogFragment list, File file) {
         Context context = list.requireContext();
         String name = BackupManager.isManual(file) ? context.getString(R.string.backup_manual) : file.getName();
-        confirmRestore(context, name, () -> selectRestore(list, file));
+        return showConfirmation(context, name, () -> selectRestore(list, file));
     }
 
     public static void confirmRestore(Context context, String name, Runnable onRestore) {
-        BackupConfirmationDialog.create(context, R.string.setting_restore, context.getString(R.string.backup_menu_confirm_restore, name),
-                R.string.setting_restore, onRestore).show();
+        showConfirmation(context, name, onRestore);
+    }
+
+    private static AlertDialog showConfirmation(Context context, String name, Runnable onRestore) {
+        AlertDialog dialog = BackupConfirmationDialog.create(context, R.string.setting_restore, context.getString(R.string.backup_menu_confirm_restore, name),
+                R.string.setting_restore, onRestore);
+        dialog.show();
+        return dialog;
     }
 
     static void chooseFile(DialogFragment list) {

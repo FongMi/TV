@@ -9,6 +9,7 @@ import androidx.media3.mpvplayer.MpvPlayer;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ViewDeinterlaceBinding;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.Task;
 import com.google.common.util.concurrent.Futures;
 import com.google.common.util.concurrent.ListenableFuture;
@@ -51,7 +52,8 @@ final class MpvDeinterlaceSettingPanel {
     void update() {
         boolean available = player.supportsDeinterlacing();
         binding.deinterlaceToggle.setChecked(player.isDeinterlacingEnabled());
-        binding.deinterlaceToggle.setEnabled(available);
+        binding.deinterlaceToggle.setEnabled(available || pending != null && Util.isLeanback());
+        DialogActions.setActionFocusable(binding.deinterlaceToggle, available || pending != null);
         binding.deinterlaceToggle.setClickable(available && pending == null && !resetting);
     }
 

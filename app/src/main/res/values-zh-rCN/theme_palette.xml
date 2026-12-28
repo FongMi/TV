@@ -1,0 +1,19 @@
+<resources>
+
+    <string name="theme_color_default">默认</string>
+    <string name="theme_color_wallpaper">壁纸取色</string>
+    <string name="theme_color_yellow">暖黄</string>
+    <string name="theme_color_purple">灰紫</string>
+    <string name="theme_color_indigo">靛蓝</string>
+    <string name="theme_color_blue">冷蓝</string>
+    <string name="theme_color_cyan">青蓝</string>
+    <string name="theme_color_teal">青绿</string>
+    <string name="theme_color_green">墨绿</string>
+    <string name="theme_color_lime">草绿</string>
+    <string name="theme_color_orange">暖橙</string>
+    <string name="theme_color_red">珊瑚红</string>
+    <string name="theme_color_pink">玫瑰粉</string>
+    <string name="theme_color_violet">紫罗兰</string>
+    <string name="theme_color_brown">栗棕</string>
+
+</resources>

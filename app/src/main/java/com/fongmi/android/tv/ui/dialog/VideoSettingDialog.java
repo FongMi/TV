@@ -21,7 +21,7 @@ public final class VideoSettingDialog {
         PlaybackDialog.showSetting(activity, "video_setting", BottomSheet::new, SideSheet::new);
     }
 
-    public static final class BottomSheet extends BaseBottomSheetDialog {
+    public static final class BottomSheet extends PlaybackSheetDialog {
 
         private DialogVideoSettingBinding binding;
         private VideoSettingPanel panel;
@@ -60,6 +60,11 @@ public final class VideoSettingDialog {
     }
 
     public static final class SideSheet extends BaseSideSheetDialog {
+
+        @Override
+        protected boolean followsPlaybackTheme() {
+            return true;
+        }
 
         private DialogVideoSettingBinding binding;
         private VideoSettingPanel panel;

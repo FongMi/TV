@@ -87,7 +87,6 @@ final class SubtitleSettingPanel implements Player.Listener {
     void release() {
         binding.tabGroup.clearOnButtonCheckedListeners();
         if (source != null) source.removeListener(this);
-        offsetPanel.release();
     }
 
     @Override

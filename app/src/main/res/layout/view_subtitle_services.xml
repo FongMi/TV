@@ -8,9 +8,8 @@
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         style="@style/TranslationServiceToolbar"
-        android:layout_width="match_parent"
         app:title="@string/subtitle_service_title"
-        app:titleTextAppearance="@style/ToolbarTextAppearance" />
+        app:titleTextAppearance="@style/TextAppearance.ToolbarTitle" />
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/services"
@@ -20,6 +19,7 @@
         android:clipToPadding="false"
         android:paddingStart="@dimen/settings_list_inset"
         android:paddingEnd="@dimen/settings_list_inset"
-        android:paddingBottom="16dp" />
+        android:paddingBottom="@dimen/settings_list_spacing"
+        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

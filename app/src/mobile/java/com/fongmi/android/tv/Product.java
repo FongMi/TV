@@ -1,6 +1,7 @@
 package com.fongmi.android.tv;
 
 import android.content.Context;
+import android.content.res.Resources;
 
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -20,10 +21,13 @@ public class Product {
     public static void updateGrid(RecyclerView recycler, Style style, Consumer<int[]> setSize) {
         if (!(recycler.getLayoutManager() instanceof GridLayoutManager grid)) return;
         Context context = recycler.getContext();
+        Resources res = recycler.getResources();
         int width = recycler.getWidth();
-        if (width == 0) width = ResUtil.dp2px(context, context.getResources().getConfiguration().screenWidthDp);
+        if (width == 0) width = ResUtil.dp2px(context, res.getConfiguration().screenWidthDp);
         width -= recycler.getPaddingLeft() + recycler.getPaddingRight();
-        int space = ResUtil.dp2px(context, style.isOval() ? 32 : 16);
+        float margin = res.getDimension(R.dimen.vod_item_margin);
+        if (style.isOval()) margin += res.getDimension(R.dimen.vod_oval_margin);
+        int space = (int) (margin * 2);
         int columns = getColumn(context, width, space, style);
         grid.setSpanCount(columns);
         int posterWidth = Math.max(1, width / columns - space);

@@ -111,7 +111,10 @@ final class MotionSettingPanel {
         if (resetting || isUpdatePending()) {
             if (pendingFps != null) checkOption(getOptionIndex(pendingFps));
             else if (binding.motionGroup.getCheckedChipId() == View.NO_ID) checkOption(getOptionIndex(getTargetFps()));
-            for (Chip option : options) option.setClickable(false);
+            for (Chip option : options) {
+                option.setClickable(false);
+                DialogActions.setActionFocusable(option, option.hasFocus());
+            }
             return;
         }
         if (mpv == null) {
@@ -121,6 +124,7 @@ final class MotionSettingPanel {
         boolean supported = mpv.canSetMotionInterpolationFps();
         if (!supported && !isMpvVideoOutputReady()) {
             checkOption(OutputSetting.getMotion());
+            for (Chip option : options) setOptionClickable(option, false);
             updateStatus("");
             return;
         }
@@ -130,7 +134,7 @@ final class MotionSettingPanel {
         for (int i = 0; i < options.length; i++) {
             boolean enabled = mpv.canSetMotionInterpolationFps(OutputSetting.getMotionFps(i));
             options[i].setEnabled(enabled);
-            options[i].setClickable(enabled);
+            setOptionClickable(options[i], enabled);
         }
         updateStatus(getStatus(supported, fps, index));
     }
@@ -139,7 +143,7 @@ final class MotionSettingPanel {
         checkOption(0);
         boolean canChange = !resetting && !isUpdatePending();
         for (int i = 0; i < options.length; i++) {
-            options[i].setEnabled(i == 0);
+            DialogActions.setActionEnabled(options[i], i == 0);
             options[i].setClickable(i == 0 && canChange);
         }
         updateStatus("");
@@ -154,10 +158,15 @@ final class MotionSettingPanel {
         for (int i = 0; i < options.length; i++) {
             boolean enabled = exo.canSetTargetFps(OutputSetting.getMotionFps(i));
             if (support != FormatSupport.UNKNOWN) options[i].setEnabled(enabled);
-            options[i].setClickable(enabled);
+            setOptionClickable(options[i], enabled);
         }
         if (support != FormatSupport.SUPPORTED || output == OutputState.SWITCHING || output == OutputState.INACTIVE) updateStatus("");
         else updateStatus(index < 0 ? formatRate(fps) : "");
+    }
+
+    private void setOptionClickable(Chip option, boolean clickable) {
+        option.setClickable(clickable);
+        DialogActions.setActionFocusable(option, clickable);
     }
 
     private void checkOption(int index) {

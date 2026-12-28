@@ -68,8 +68,8 @@ import com.fongmi.android.tv.ui.dialog.ControlDialog;
 import com.fongmi.android.tv.ui.dialog.EpgDialog;
 import com.fongmi.android.tv.ui.dialog.HistoryDialog;
 import com.fongmi.android.tv.ui.dialog.InfoDialog;
-import com.fongmi.android.tv.ui.dialog.LiveDialog;
 import com.fongmi.android.tv.ui.dialog.LivePlaybackListDialog;
+import com.fongmi.android.tv.ui.dialog.LiveSourceDialog;
 import com.fongmi.android.tv.ui.dialog.PassDialog;
 import com.fongmi.android.tv.ui.dialog.PlayerEngineDialog;
 import com.fongmi.android.tv.ui.dialog.DecoderSettingDialog;
@@ -459,7 +459,7 @@ public class LiveActivity extends PlaybackActivity implements TouchInput.Listene
     private void onHome() {
         if (LiveConfig.isOnly()) setLive(getHome());
         else if (LivePlaybackListDialog.canShowSideSheet(this)) LivePlaybackListDialog.showSites(this);
-        else LiveDialog.show(this);
+        else LiveSourceDialog.show(this);
         hideControl();
     }
 

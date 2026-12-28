@@ -36,6 +36,10 @@ public class DohAdapter extends RecyclerView.Adapter<DohAdapter.ViewHolder> {
         return select;
     }
 
+    public String getLabel(int position) {
+        return mItems.get(position).getName();
+    }
+
     @Override
     public int getItemCount() {
         return mItems.size();
@@ -50,8 +54,8 @@ public class DohAdapter extends RecyclerView.Adapter<DohAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Doh item = mItems.get(position);
-        holder.binding.text.setText(item.getName());
-        holder.binding.text.setSelected(select == position);
+        holder.binding.text.setText(getLabel(position));
+        holder.binding.text.setChecked(select == position);
         holder.binding.text.setOnClickListener(v -> listener.onItemClick(item));
     }
 

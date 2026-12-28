@@ -3,18 +3,15 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fitsSystemWindows="true"
     android:orientation="vertical">
 
     <com.google.android.material.appbar.MaterialToolbar
         style="@style/SettingsListToolbar"
-        android:layout_width="match_parent"
-        android:gravity="center_vertical"
         app:contentInsetEnd="0dp"
         app:title="@string/setting_module"
-        app:titleTextAppearance="@style/ToolbarTextAppearance">
+        app:titleTextAppearance="@style/TextAppearance.ToolbarTitle">
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.fongmi.android.tv.ui.custom.SettingsToolbarAction
             android:id="@+id/check"
             style="@style/SettingsListToolbarAction"
             android:layout_gravity="end|center_vertical"
@@ -39,65 +36,48 @@
 
             <include
                 android:id="@+id/mpv"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content" />
+                style="@style/IncludeRowLayout"
+                layout="@layout/item_module" />
 
             <include
                 android:id="@+id/ocr"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                style="@style/IncludeRowLayout.Spaced"
+                layout="@layout/item_module" />
 
             <include
                 android:id="@+id/bdj"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                style="@style/IncludeRowLayout.Spaced"
+                layout="@layout/item_module" />
 
             <include
                 android:id="@+id/silero"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                style="@style/IncludeRowLayout.Spaced"
+                layout="@layout/item_module" />
 
             <include
                 android:id="@+id/python"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                style="@style/IncludeRowLayout.Spaced"
+                layout="@layout/item_module" />
 
             <include
                 android:id="@+id/nodejs"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                style="@style/IncludeRowLayout.Spaced"
+                layout="@layout/item_module" />
 
             <include
                 android:id="@+id/quickjs"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                style="@style/IncludeRowLayout.Spaced"
+                layout="@layout/item_module" />
 
             <include
                 android:id="@+id/thunder"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                style="@style/IncludeRowLayout.Spaced"
+                layout="@layout/item_module" />
 
             <include
                 android:id="@+id/newpipe"
-                layout="@layout/item_module"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" />
+                style="@style/IncludeRowLayout.Spaced"
+                layout="@layout/item_module" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
     </androidx.core.widget.NestedScrollView>

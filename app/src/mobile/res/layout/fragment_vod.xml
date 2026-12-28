@@ -36,7 +36,7 @@
                 android:ellipsize="marquee"
                 android:singleLine="true"
                 android:text="@string/app_name"
-                android:textAppearance="@style/ToolbarTextAppearance" />
+                android:textAppearance="@style/TextAppearance.ToolbarTitle" />
 
         </com.google.android.material.appbar.MaterialToolbar>
 

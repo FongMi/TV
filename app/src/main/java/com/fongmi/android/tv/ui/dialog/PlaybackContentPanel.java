@@ -104,7 +104,7 @@ final class PlaybackContentPanel implements PlaybackContentAdapter.OnClickListen
         if (player != null) state.prepare(player);
         binding.recycler.setItemAnimator(null);
         binding.recycler.setAdapter(adapter);
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
         SettingPanelViews.bindTabs(binding.tabs, new MaterialButton[]{binding.subtitles, binding.danmaku}, this::showTab);
         updateTabNavigation();
         bindKeyword(!state.keyword[state.tab].isEmpty());

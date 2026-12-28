@@ -2,18 +2,13 @@
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/serviceItem"
     style="@style/TranslationServiceItem"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:layout_marginBottom="16dp"
-    android:gravity="center_vertical"
-    android:minHeight="48dp"
-    android:orientation="horizontal">
+    android:layout_marginBottom="@dimen/settings_list_spacing"
+    android:minHeight="48dp">
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/serviceName"
         style="@style/TranslationServiceText"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
         android:layout_weight="1"
         android:textColor="@color/white" />
 
@@ -32,11 +27,7 @@
         <com.google.android.material.progressindicator.CircularProgressIndicator
             android:id="@+id/serviceProgress"
             style="@style/SettingsRowProgress"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:importantForAccessibility="no"
-            android:visibility="gone" />
+            android:importantForAccessibility="no" />
 
     </FrameLayout>
 

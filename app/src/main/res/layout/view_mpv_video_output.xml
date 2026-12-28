@@ -1,29 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
+    style="@style/DialogColumn"
     android:visibility="gone">
 
     <FrameLayout
         android:id="@+id/mpvGpuNextRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/playback_dialog_inset"
-        android:minHeight="48dp">
+        style="@style/PlaybackDialogSwitchRow">
 
         <com.google.android.material.textview.MaterialTextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:importantForAccessibility="no"
-            android:paddingEnd="64dp"
-            android:text="@string/player_mpv_gpu_next"
-            android:textAppearance="?attr/textAppearanceBodyLarge" />
+            style="@style/PlaybackDialogSwitchLabel"
+            android:text="@string/player_mpv_gpu_next" />
 
         <FrameLayout
-            style="@style/PlaybackDialogSwitchContainer"
-            android:layout_gravity="end|center_vertical">
+            style="@style/PlaybackDialogSwitchContainer.End">
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/mpvGpuNext"
@@ -36,23 +25,14 @@
 
     <FrameLayout
         android:id="@+id/mpvVulkanRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/playback_dialog_inset"
-        android:minHeight="48dp">
+        style="@style/PlaybackDialogSwitchRow">
 
         <com.google.android.material.textview.MaterialTextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center_vertical"
-            android:importantForAccessibility="no"
-            android:paddingEnd="64dp"
-            android:text="@string/player_mpv_vulkan"
-            android:textAppearance="?attr/textAppearanceBodyLarge" />
+            style="@style/PlaybackDialogSwitchLabel"
+            android:text="@string/player_mpv_vulkan" />
 
         <FrameLayout
-            style="@style/PlaybackDialogSwitchContainer"
-            android:layout_gravity="end|center_vertical">
+            style="@style/PlaybackDialogSwitchContainer.End">
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/mpvVulkan"
@@ -65,10 +45,7 @@
 
     <FrameLayout
         android:id="@+id/mpvDirectVideoOutputRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="@dimen/playback_dialog_inset"
-        android:minHeight="48dp">
+        style="@style/PlaybackDialogSwitchRow">
 
         <com.google.android.material.textview.MaterialTextView
             android:layout_width="match_parent"
@@ -80,8 +57,7 @@
             android:textAppearance="?attr/textAppearanceBodyLarge" />
 
         <FrameLayout
-            style="@style/PlaybackDialogSwitchContainer"
-            android:layout_gravity="end|center_vertical">
+            style="@style/PlaybackDialogSwitchContainer.End">
 
             <com.google.android.material.materialswitch.MaterialSwitch
                 android:id="@+id/mpvDirectVideoOutput"

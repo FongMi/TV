@@ -13,6 +13,8 @@
     <!-- Collect -->
     <string name="collect_result">「<xliff:g name="name">%s</xliff:g>」的搜尋結果</string>
 
+    <string name="dialog_action_delete_config">刪除配置紀錄<xliff:g name="name">%s</xliff:g></string>
+    <string name="dialog_action_delete_backup">刪除備份<xliff:g name="name">%s</xliff:g></string>
     <string name="dialog_action_site_searchable">設定可搜尋站源</string>
     <string name="dialog_action_site_changeable">設定可換源站源</string>
     <string name="dialog_action_select_all">全選</string>

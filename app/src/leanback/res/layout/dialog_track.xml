@@ -2,102 +2,66 @@
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogColumn">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="16dp">
+    <com.fongmi.android.tv.ui.custom.DialogHeaderRow style="@style/DialogListHeader.Actions">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textColor="@color/white"
-            android:textSize="16sp"
+            style="@style/DialogListTitle"
             tools:text="選擇字幕" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/content"
-            android:layout_width="40dp"
-            android:layout_height="wrap_content"
+            style="@style/DialogIconButton"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/selector_chip_round"
             android:contentDescription="@string/content_title"
             android:focusable="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_action_content" />
+            app:icon="@drawable/ic_action_content" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/translate"
-            android:layout_width="40dp"
-            android:layout_height="wrap_content"
+            style="@style/DialogIconButton"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/selector_chip_round"
             android:contentDescription="@string/content_translate"
             android:focusable="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_action_translate"
+            app:icon="@drawable/ic_action_translate"
             android:visibility="gone"
             tools:visibility="visible" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/search"
+            style="@style/DialogIconButton"
             android:contentDescription="@string/dialog_action_search_subtitles"
-            android:layout_width="40dp"
-            android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/selector_chip_round"
             android:focusable="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_action_search"
+            app:icon="@drawable/ic_action_search"
             android:visibility="gone"
             tools:visibility="visible" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/choose"
+            style="@style/DialogIconButton"
             android:contentDescription="@string/dialog_action_load_subtitles"
-            android:layout_width="40dp"
-            android:layout_height="wrap_content"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/selector_chip_round"
             android:focusable="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_action_choose"
+            app:icon="@drawable/ic_action_choose"
             android:visibility="gone"
             tools:visibility="visible" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/setting"
-            android:layout_width="40dp"
-            android:layout_height="wrap_content"
-            android:background="@drawable/selector_chip_round"
+            style="@style/DialogIconButton"
             android:focusable="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_action_setting"
+            app:icon="@drawable/ic_action_setting"
             android:visibility="gone"
             tools:visibility="visible" />
 
-    </androidx.appcompat.widget.LinearLayoutCompat>
+    </com.fongmi.android.tv.ui.custom.DialogHeaderRow>
 
     <com.fongmi.android.tv.ui.custom.DialogRecyclerView
         android:id="@+id/recycler"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:paddingStart="24dp"
-        android:paddingEnd="24dp"
-        android:paddingBottom="24dp"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
+        style="@style/DialogRecyclerView.Inset"
         tools:listitem="@layout/adapter_track" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

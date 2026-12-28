@@ -397,6 +397,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.director.setOnClickListener(view -> onDirector());
         mBinding.content.setOnLongClickListener(view -> onCopy());
         mBinding.control.back.setOnClickListener(view -> onBack());
+        mBinding.control.fullscreen.setOnClickListener(view -> enterFullscreen());
         mBinding.control.cast.setOnClickListener(view -> onCast());
         mBinding.control.info.setOnClickListener(view -> onInfo());
         mBinding.control.keep.setOnClickListener(view -> onKeep());
@@ -449,16 +450,16 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     private void setRecyclerView() {
         mBinding.flag.setHasFixedSize(true);
         mBinding.flag.setItemAnimator(null);
-        mBinding.flag.addItemDecoration(new SpaceItemDecoration(8));
+        mBinding.flag.addItemDecoration(new SpaceItemDecoration(mBinding.flag, R.dimen.playback_option_spacing));
         mBinding.flag.setAdapter(mFlagAdapter = new FlagAdapter(this));
         mBinding.quick.setAdapter(mQuickAdapter = new QuickAdapter(this));
         mBinding.episode.setHasFixedSize(true);
         mBinding.episode.setItemAnimator(null);
-        mBinding.episode.addItemDecoration(new SpaceItemDecoration(8));
+        mBinding.episode.addItemDecoration(new SpaceItemDecoration(mBinding.episode, R.dimen.playback_option_spacing));
         mBinding.episode.setAdapter(mEpisodeAdapter = new EpisodeAdapter(this, ViewType.HORI));
         mBinding.quality.setHasFixedSize(true);
         mBinding.quality.setItemAnimator(null);
-        mBinding.quality.addItemDecoration(new SpaceItemDecoration(8));
+        mBinding.quality.addItemDecoration(new SpaceItemDecoration(mBinding.quality, R.dimen.playback_option_spacing));
         mBinding.quality.setAdapter(mQualityAdapter = new QualityAdapter(this));
     }
 
@@ -1265,7 +1266,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onEdition() {
-        EditionDialog.create().player(player()).show(this);
+        EditionDialog.create().show(this);
         hideControl();
     }
 
@@ -1402,7 +1403,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     }
 
     private void onPlayer() {
-        PlayerEngineDialog.show(this);
+        PlayerEngineDialog.show(this, isFullscreen());
         hideControl();
     }
 
@@ -1505,7 +1506,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.control.danmaku.setVisibility(isLock() || !player().haveDanmaku() ? View.GONE : View.VISIBLE);
         mBinding.control.setting.setVisibility(mHistory == null ? View.GONE : View.VISIBLE);
         boolean expanded = isFullscreen();
-        mBinding.control.right.rotate.setVisibility(isFullscreen() && !mFold.isSplit() && !isLock() ? View.VISIBLE : View.GONE);
+        mBinding.control.right.rotate.setVisibility(expanded && !mFold.isSplit() && !isLock() ? View.VISIBLE : View.GONE);
         mBinding.control.keep.setVisibility(mHistory == null || expanded ? View.GONE : View.VISIBLE);
         mBinding.control.action.getRoot().setVisibility(expanded ? View.VISIBLE : View.GONE);
         mBinding.control.right.lock.setVisibility(expanded ? View.VISIBLE : View.GONE);
@@ -1950,6 +1951,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     private void setFullscreen(boolean fullscreen) {
         this.fullscreen = fullscreen;
+        mBinding.control.fullscreen.setVisibility(fullscreen ? View.GONE : View.VISIBLE);
         Util.toggleFullscreen(this, fullscreen);
     }
 

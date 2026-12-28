@@ -31,12 +31,12 @@ final class BackupItemsForm {
     }
 
     void update(boolean enabled, boolean allowOverwrite) {
-        binding.config.setEnabled(enabled && allowOverwrite);
-        binding.settings.setEnabled(enabled && allowOverwrite);
-        binding.history.setEnabled(enabled);
-        binding.keep.setEnabled(enabled);
-        binding.folders.setEnabled(enabled);
-        binding.currentSource.setEnabled(enabled);
+        DialogActions.setActionEnabled(binding.config, enabled && allowOverwrite);
+        DialogActions.setActionEnabled(binding.settings, enabled && allowOverwrite);
+        DialogActions.setActionEnabled(binding.history, enabled);
+        DialogActions.setActionEnabled(binding.keep, enabled);
+        DialogActions.setActionEnabled(binding.folders, enabled);
+        DialogActions.setActionEnabled(binding.currentSource, enabled);
         binding.folders.setVisibility(binding.config.isChecked() ? View.VISIBLE : View.GONE);
     }
 

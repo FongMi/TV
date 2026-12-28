@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,10 +18,16 @@ import com.fongmi.android.tv.playback.PlaybackAction;
 import com.fongmi.android.tv.player.PlayerManager;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
+import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.RuntimeModule;
 
-public final class PlayerEngineDialog extends BaseBottomSheetDialog {
+public final class PlayerEngineDialog extends PlaybackSheetDialog {
 
+    private static final String FULLSCREEN = "fullscreen";
+    private static final int FULLSCREEN_WIDTH_DP = 360;
+
+    private final DialogHostLayout bottomSheetWidth = new DialogHostLayout(this::applyBottomSheetWidth);
     private DialogPlayerEngineBinding binding;
     private PlayerManager player;
 
@@ -33,15 +40,46 @@ public final class PlayerEngineDialog extends BaseBottomSheetDialog {
     }
 
     public static void show(FragmentActivity activity) {
+        show(activity, Util.isFullscreen(activity));
+    }
+
+    public static void show(FragmentActivity activity, boolean fullscreen) {
         FragmentManager manager = activity.getSupportFragmentManager();
         if (manager.isStateSaved()) return;
         for (Fragment fragment : manager.getFragments()) if (fragment instanceof PlayerEngineDialog) return;
-        new PlayerEngineDialog().show(manager, null);
+        Bundle args = new Bundle();
+        args.putBoolean(FULLSCREEN, fullscreen);
+        PlayerEngineDialog dialog = new PlayerEngineDialog();
+        dialog.setArguments(args);
+        dialog.show(manager, null);
     }
 
     @Override
     protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
         return binding = DialogPlayerEngineBinding.inflate(inflater, container, false);
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        Bundle args = getArguments();
+        if (args != null && args.getBoolean(FULLSCREEN)) bottomSheetWidth.start(requireActivity());
+    }
+
+    @Override
+    public void onStop() {
+        bottomSheetWidth.stop();
+        super.onStop();
+    }
+
+    private void applyBottomSheetWidth(View host) {
+        View sheet = requireDialog().findViewById(com.google.android.material.R.id.design_bottom_sheet);
+        if (sheet == null) return;
+        int width = ResUtil.isLand(host.getContext()) ? Math.min(host.getWidth(), ResUtil.dp2px(host.getContext(), FULLSCREEN_WIDTH_DP)) : ViewGroup.LayoutParams.MATCH_PARENT;
+        ViewGroup.LayoutParams params = sheet.getLayoutParams();
+        if (params.width == width) return;
+        params.width = width;
+        sheet.setLayoutParams(params);
     }
 
     @Override
@@ -55,9 +93,9 @@ public final class PlayerEngineDialog extends BaseBottomSheetDialog {
         int engine = PlaybackAction.getEngine(player);
         boolean mpv = RuntimeModule.MPV.isInstalled();
         binding.mpv.setVisibility(mpv ? View.VISIBLE : View.GONE);
-        binding.exo.setSelected(engine == PlayerSetting.ENGINE_EXO);
-        binding.mpv.setSelected(mpv && engine == PlayerSetting.ENGINE_MPV);
-        (binding.mpv.isSelected() ? binding.mpv : binding.exo).requestFocus();
+        binding.exo.setChecked(engine == PlayerSetting.ENGINE_EXO);
+        binding.mpv.setChecked(mpv && engine == PlayerSetting.ENGINE_MPV);
+        (binding.mpv.isChecked() ? binding.mpv : binding.exo).requestFocus();
     }
 
     @Override

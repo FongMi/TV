@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 
@@ -20,10 +21,13 @@ import com.google.android.material.tabs.TabLayoutMediator;
 import java.util.ArrayList;
 import java.util.List;
 
-public class EpisodeGridDialog extends BaseBottomSheetDialog {
+public class EpisodeGridDialog extends PlaybackSheetDialog {
+
+    private static final String TAG = "episode-grid";
 
     private final List<String> titles;
     private DialogEpisodeGridBinding binding;
+    private TabLayoutMediator tabs;
     private List<Episode> episodes;
     private List<String> labels;
     private boolean reverse;
@@ -52,8 +56,13 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
     }
 
     public void show(FragmentActivity activity) {
-        for (Fragment f : activity.getSupportFragmentManager().getFragments()) if (f instanceof EpisodeGridDialog) return;
-        show(activity.getSupportFragmentManager(), null);
+        FragmentManager manager = activity.getSupportFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null) showNow(manager, TAG);
+    }
+
+    @Override
+    protected boolean hasDialogContent() {
+        return episodes != null;
     }
 
     @Override
@@ -70,7 +79,7 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
 
     @Override
     protected void initEvent() {
-        getChildFragmentManager().setFragmentResultListener("result", this, (requestKey, bundle) -> {
+        getChildFragmentManager().setFragmentResultListener("result", getViewLifecycleOwner(), (requestKey, bundle) -> {
             ((EpisodeAdapter.OnClickListener) requireActivity()).onItemClick(bundle.getParcelable("episode"));
             dismiss();
         });
@@ -95,8 +104,9 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
     }
 
     private void setPager() {
-        binding.pager.setAdapter(new PageAdapter(this));
-        new TabLayoutMediator(binding.tabs, binding.pager, (tab, position) -> tab.setText(titles.get(position))).attach();
+        binding.pager.setAdapter(new PageAdapter());
+        tabs = new TabLayoutMediator(binding.tabs, binding.pager, (tab, position) -> tab.setText(titles.get(position)));
+        tabs.attach();
         setCurrentPage();
     }
 
@@ -109,10 +119,19 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
         }
     }
 
+    @Override
+    public void onDestroyView() {
+        if (tabs != null) tabs.detach();
+        if (binding != null) binding.pager.setAdapter(null);
+        tabs = null;
+        binding = null;
+        super.onDestroyView();
+    }
+
     class PageAdapter extends FragmentStateAdapter {
 
-        public PageAdapter(@NonNull Fragment fragment) {
-            super(fragment);
+        public PageAdapter() {
+            super(getChildFragmentManager(), getViewLifecycleOwner().getLifecycle());
         }
 
         @NonNull

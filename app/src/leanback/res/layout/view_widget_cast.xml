@@ -14,40 +14,21 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            style="@style/Shadow"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="16dp"
+            style="@style/PlaybackTextShadow.Title"
             android:layout_toStartOf="@+id/clock"
-            android:ellipsize="marquee"
-            android:singleLine="true"
-            android:textColor="@color/white"
-            android:textSize="20sp"
             tools:text="慶餘年第一季：第一集" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/clock"
-            style="@style/Shadow"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_alignParentEnd="true"
-            android:fontFeatureSettings="tnum"
-            android:textColor="@color/white"
-            android:textSize="20sp"
+            style="@style/PlaybackTextShadow.Clock"
             tools:text="09:20:00" />
 
     </RelativeLayout>
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/error"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
+        style="@style/PlaybackWidgetPanel"
         android:layout_marginTop="8dp"
-        android:background="@drawable/shape_widget"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:visibility="gone"
         tools:visibility="visible">
 
         <androidx.appcompat.widget.AppCompatImageView
@@ -57,39 +38,20 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/text"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:textColor="@color/white"
-            android:textSize="16sp"
+            style="@style/PlaybackWidgetText"
             tools:text="@string/error_play_url" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/message"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|center_horizontal"
-        android:layout_marginTop="40dp"
-        android:background="@drawable/shape_widget_message"
-        android:fontFeatureSettings="tnum"
-        android:gravity="center"
-        android:textColor="@color/white"
-        android:textSize="16sp"
-        android:visibility="gone"
+        style="@style/PlaybackWidgetMessage"
         tools:text="Speed 3.0x"
         tools:visibility="visible" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/center"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center"
-        android:background="@drawable/shape_widget"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:visibility="gone"
+        style="@style/PlaybackWidgetPanel"
         tools:visibility="visible">
 
         <androidx.appcompat.widget.AppCompatImageView
@@ -105,11 +67,7 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/position"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFeatureSettings="tnum"
-                android:textColor="@color/white"
-                android:textSize="16sp"
+                style="@style/PlaybackWidgetTime"
                 tools:text="00:00:00" />
 
             <com.google.android.material.textview.MaterialTextView
@@ -123,11 +81,7 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/duration"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFeatureSettings="tnum"
-                android:textColor="@color/white"
-                android:textSize="16sp"
+                style="@style/PlaybackWidgetTime"
                 tools:text="00:00:00" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>

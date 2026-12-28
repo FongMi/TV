@@ -531,7 +531,8 @@ public final class TrackTranslationDialog {
         int start = reset.getPaddingStart();
         int end = reset.getPaddingEnd();
         View labels = (View) offset.title.getParent();
-        labels.setPaddingRelative(start, labels.getPaddingTop(), end, labels.getPaddingBottom());
+        labels.setMinimumHeight(reset.getMinimumHeight());
+        labels.setPaddingRelative(start, 0, end, 0);
 
         int trackInset = offset.slider.getTrackSidePadding() - offset.slider.getTrackCornerSize();
         ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) offset.slider.getLayoutParams();
@@ -539,16 +540,16 @@ public final class TrackTranslationDialog {
         margins.setMarginEnd(end - trackInset);
         offset.slider.setLayoutParams(margins);
 
-        if (Util.isLeanback()) spaceLeanbackAudioOffset(offset.getRoot(), reset);
-    }
-
-    private static void spaceLeanbackAudioOffset(View offset, View reset) {
-        ViewGroup.MarginLayoutParams offsetMargins = (ViewGroup.MarginLayoutParams) offset.getLayoutParams();
-        offsetMargins.topMargin = reset.getResources().getDimensionPixelSize(R.dimen.playback_dialog_spacing);
-        offset.setLayoutParams(offsetMargins);
         ViewGroup.MarginLayoutParams resetMargins = (ViewGroup.MarginLayoutParams) reset.getLayoutParams();
         resetMargins.topMargin = 0;
         reset.setLayoutParams(resetMargins);
+        if (Util.isLeanback()) spaceAudioAction(offset.getRoot());
+    }
+
+    private static void spaceAudioAction(View action) {
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) action.getLayoutParams();
+        margins.topMargin = action.getResources().getDimensionPixelSize(R.dimen.playback_dialog_spacing);
+        action.setLayoutParams(margins);
     }
 
     private void setAudioOffset(ViewSettingSliderBinding offset, long valueMs) {
@@ -568,6 +569,7 @@ public final class TrackTranslationDialog {
     }
 
     private void focusOption(int position) {
+        if (position == DEFAULT_FOCUS) position = step.page().selectedPosition();
         View option = binding.options.getChildAt(position);
         if (option == null) option = binding.statusAction.getVisibility() == View.VISIBLE ? stop : binding.options.getChildAt(0);
         if (option != null) option.post(option::requestFocusFromTouch);
@@ -625,14 +627,14 @@ public final class TrackTranslationDialog {
 
     private void updateTranslationStatus() {
         boolean root = history.isEmpty();
-        bindTranslationStatus(binding, stop, root ? translationStatus() : "", root && playbackState.active(), audioTrack);
+        bindTranslationStatus(binding, stop, root ? translationStatus() : "", root && playbackState.active());
     }
 
-    static void bindTranslationStatus(DialogSubtitleTranslationBinding binding, View stop, String status, boolean active, boolean audioTrack) {
+    static void bindTranslationStatus(DialogSubtitleTranslationBinding binding, View stop, String status, boolean active) {
         boolean restoreFocus = !active && stop.hasFocus();
         if (!TextUtils.equals(binding.description.getText(), status)) binding.description.setText(status);
         binding.description.setVisibility(status.isEmpty() ? View.GONE : View.VISIBLE);
-        updateStopAction(binding, active, audioTrack);
+        updateStopAction(binding, active);
         View first = binding.options.getChildAt(0);
         if (first != null) {
             first.setNextFocusUpId(active ? R.id.stop : View.NO_ID);
@@ -640,13 +642,12 @@ public final class TrackTranslationDialog {
         }
     }
 
-    private static void updateStopAction(DialogSubtitleTranslationBinding binding, boolean active, boolean audioTrack) {
+    private static void updateStopAction(DialogSubtitleTranslationBinding binding, boolean active) {
         int visibility = active ? View.VISIBLE : View.GONE;
         if (binding.statusAction.getVisibility() == visibility) return;
         binding.statusAction.setVisibility(visibility);
         View options = binding.options;
-        boolean spaceActions = active && !(audioTrack && Util.isLeanback());
-        int spacing = spaceActions ? PlaybackDialog.getActionSpacing(options) : options.getResources().getDimensionPixelSize(R.dimen.playback_dialog_spacing);
+        int spacing = active ? PlaybackDialog.getActionSpacing(options) : options.getResources().getDimensionPixelSize(R.dimen.playback_dialog_spacing);
         options.setPaddingRelative(options.getPaddingStart(), spacing, options.getPaddingEnd(), options.getPaddingBottom());
     }
 
@@ -710,6 +711,11 @@ public final class TrackTranslationDialog {
             this(title, choices, 0);
         }
 
+        int selectedPosition() {
+            for (int i = 0; i < choices.size(); i++) if (choices.get(i).selected()) return i;
+            return DEFAULT_FOCUS;
+        }
+
         int positionOf(@IdRes int actionId) {
             if (actionId == View.NO_ID) return DEFAULT_FOCUS;
             for (int i = 0; i < choices.size(); i++) if (choices.get(i).id() == actionId) return i;
@@ -735,7 +741,7 @@ public final class TrackTranslationDialog {
         }
     }
 
-    public static final class BottomSheet extends BaseBottomSheetDialog {
+    public static final class BottomSheet extends PlaybackSheetDialog {
 
         private TrackTranslationDialog picker;
 
@@ -774,6 +780,11 @@ public final class TrackTranslationDialog {
     }
 
     public static final class SideSheet extends BaseSideSheetDialog {
+
+        @Override
+        protected boolean followsPlaybackTheme() {
+            return true;
+        }
 
         private TrackTranslationDialog picker;
 

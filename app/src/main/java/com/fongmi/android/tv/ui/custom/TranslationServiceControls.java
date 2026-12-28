@@ -12,6 +12,7 @@ import android.widget.TextView;
 
 import androidx.annotation.StringRes;
 
+import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 
@@ -48,6 +49,7 @@ final class TranslationServiceControls {
 
     static void showFieldError(TextInputLayout field, @StringRes int error) {
         field.setError(field.getResources().getString(error));
+        if (Util.isLeanback() && field.getEditText() != null) field.getEditText().requestFocus();
         reveal(field);
     }
 

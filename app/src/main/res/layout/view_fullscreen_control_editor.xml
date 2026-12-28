@@ -1,21 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    style="@style/PlaybackDialogLayout">
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/shortcuts"
+        style="@style/FullscreenControlList"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:clipToPadding="false"
         android:paddingStart="@dimen/playback_dialog_inset"
         android:paddingTop="@dimen/playback_dialog_spacing"
         android:paddingEnd="@dimen/playback_dialog_inset"
-        android:paddingBottom="@dimen/playback_dialog_spacing"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
+        android:paddingBottom="@dimen/playback_dialog_spacing" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

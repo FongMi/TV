@@ -104,8 +104,13 @@ public final class TrackDialog extends BaseListSheetDialog implements Player.Lis
     }
 
     @Override
+    protected boolean usesSideSheet() {
+        return PlaybackDialog.usesSideSheet(requireActivity());
+    }
+
+    @Override
     protected void initView() {
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
         PlaybackDialog.observe(this, this::bindPlayer);
     }
 
@@ -132,7 +137,7 @@ public final class TrackDialog extends BaseListSheetDialog implements Player.Lis
     }
 
     private void observePlayer() {
-        if (player.isReleased() || !isTranslationTrackType() && player.getYouTubeVideoId() == null) return;
+        if (player.isReleased()) return;
         observedPlayer = player.getPlayer();
         observedPlayer.addListener(this);
     }
@@ -145,7 +150,7 @@ public final class TrackDialog extends BaseListSheetDialog implements Player.Lis
     @Override
     public void onEvents(Player source, Player.Events events) {
         if (source != observedPlayer) return;
-        if (type == C.TRACK_TYPE_VIDEO && events.contains(Player.EVENT_TRACKS_CHANGED)) refreshTrackRows();
+        if (events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED)) refreshTrackRows();
         if (isTranslationTrackType() && events.containsAny(Player.EVENT_TRACKS_CHANGED, Player.EVENT_TRACK_SELECTION_PARAMETERS_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_TIMELINE_CHANGED, Player.EVENT_MEDIA_ITEM_TRANSITION)) updateTranslationVisibility();
     }
 

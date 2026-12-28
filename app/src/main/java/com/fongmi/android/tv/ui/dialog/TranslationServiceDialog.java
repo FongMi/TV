@@ -4,8 +4,10 @@ import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
@@ -88,7 +90,7 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
             form = new TranslationServiceForm(binding, service, () -> notifyChanged(manager));
             builder.setTitle(service.label);
         }
-        return ServiceDialogActions.attach(builder, binding.getRoot(), R.string.module_test);
+        return ServiceDialogActions.attachTranslation(builder, binding.getRoot());
     }
 
     @Override
@@ -109,12 +111,23 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
     private void bindTvFocus(AlertDialog dialog, View test) {
         setWidth(0.55f);
         binding.getRoot().setFocusable(false);
+        if (binding.translationKeyInput.getVisibility() == View.VISIBLE) bindRemoteInput(dialog);
         OneShotPreDrawListener.add(binding.getRoot(), binding.translationEnabled::requestFocusFromTouch);
         dialog.setOnKeyListener((ignored, key, event) -> moveTvFocus(dialog, test, key, event));
     }
 
+    private void bindRemoteInput(AlertDialog dialog) {
+        View remote = ServiceDialogActions.find(dialog, R.id.remoteInput);
+        if (remote.getVisibility() == View.VISIBLE) return;
+        boolean endpointFirst = isEndpointFirst();
+        var first = endpointFirst ? binding.translationAccount : binding.translationKey;
+        var second = endpointFirst ? binding.translationKey : binding.translationAccount;
+        remote.setVisibility(View.VISIBLE);
+        LocalConnectDialog.bindInput(this, remote, first, second, binding.translationCustomModel);
+    }
+
     private boolean moveTvFocus(AlertDialog dialog, View test, int key, KeyEvent event) {
-        if (event.getAction() != KeyEvent.ACTION_DOWN) return false;
+        if (event.getAction() != KeyEvent.ACTION_DOWN || !event.hasNoModifiers()) return false;
         boolean vertical = key == KeyEvent.KEYCODE_DPAD_UP || key == KeyEvent.KEYCODE_DPAD_DOWN;
         if (!vertical && key != KeyEvent.KEYCODE_DPAD_LEFT && key != KeyEvent.KEYCODE_DPAD_RIGHT) return false;
         if (binding.translationModelValue.isPopupShowing() || isKeyboardVisible()) return false;
@@ -127,19 +140,45 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
         if (binding.translationKeyInput.hasFocus()) focused = binding.translationKey;
         if (binding.translationModel.hasFocus()) focused = binding.translationModelValue;
         if (focused == binding.chatgptManageUsage) focused = binding.chatgptAction;
+        if (!(test.getParent() instanceof ViewGroup actions)) return false;
+        View firstAction = getFirstAction(actions);
+        boolean down = key == KeyEvent.KEYCODE_DPAD_DOWN;
         List<View> fields = focusableFields();
         int position = fields.indexOf(focused);
-        if (focused.getParent() == test.getParent()) position = fields.size();
-        if (position < 0) return false;
-        int next = position + (key == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1);
+        if (position < 0) {
+            if (down || firstAction == null || !isFirstActionRow(focused, actions, firstAction)) return false;
+            position = fields.size();
+        }
+        int next = position + (down ? 1 : -1);
         if (next < 0 || next > fields.size()) return true;
-        View target = next == fields.size() ? test : fields.get(next);
-        return target.requestFocus();
+        View target = next == fields.size() ? firstAction : fields.get(next);
+        return target == null || target.requestFocus();
+    }
+
+    private boolean isFirstActionRow(View focused, ViewGroup actions, View first) {
+        if (focused.getParent() == actions) {
+            if (actions instanceof LinearLayout row && row.getOrientation() == LinearLayout.VERTICAL) return focused == first;
+            return focused.getTop() == first.getTop();
+        }
+        if (!(focused.getParent() instanceof LinearLayout row) || row.getParent() != actions) return false;
+        return row.getTop() == first.getTop() && (row.getOrientation() == LinearLayout.HORIZONTAL || focused == getFirstAction(row));
+    }
+
+    private View getFirstAction(ViewGroup actions) {
+        for (int i = 0; i < actions.getChildCount(); i++) {
+            View child = actions.getChildAt(i);
+            if (child.isShown() && child.isEnabled() && child.isFocusable()) return child;
+        }
+        return null;
+    }
+
+    private boolean isEndpointFirst() {
+        var credentials = binding.translationCredentials;
+        return credentials.indexOfChild(binding.translationAccountInput) < credentials.indexOfChild(binding.translationKeyInput);
     }
 
     private List<View> focusableFields() {
-        var credentials = binding.translationCredentials;
-        boolean endpointFirst = credentials.indexOfChild(binding.translationAccountInput) < credentials.indexOfChild(binding.translationKeyInput);
+        boolean endpointFirst = isEndpointFirst();
         View first = endpointFirst ? binding.translationAccount : binding.translationKey;
         View second = endpointFirst ? binding.translationKey : binding.translationAccount;
         return Stream.of(binding.translationEnabled, first, second, binding.chatgptAction, binding.translationModelValue, binding.translationCustomModel)

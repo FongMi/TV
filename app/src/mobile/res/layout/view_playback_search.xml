@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+<com.google.android.flexbox.FlexboxLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -7,71 +7,76 @@
     android:layout_marginTop="24dp"
     android:layout_marginBottom="16dp"
     android:background="@drawable/shape_playback_search_bar"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:padding="2dp">
+    android:clipChildren="false"
+    android:padding="2dp"
+    app:alignItems="center"
+    app:flexWrap="wrap"
+    app:justifyContent="flex_end">
 
-    <com.google.android.material.textfield.TextInputEditText
-        android:id="@+id/keyword"
+    <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:background="@null"
-        android:gravity="start|center_vertical"
-        android:hint="@string/subtitle_search_title"
-        android:imeOptions="actionSearch"
-        android:inputType="textCapWords|textAutoCorrect|textAutoComplete"
-        android:maxLength="255"
-        android:minHeight="48dp"
-        android:paddingHorizontal="14dp"
-        android:paddingVertical="10dp"
-        android:singleLine="true"
-        android:textSize="14sp" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_flexGrow="1"
+        app:layout_flexShrink="0"
+        app:layout_minWidth="156dp">
 
-    <View
-        android:id="@+id/episodeDivider"
-        android:layout_width="1dp"
-        android:layout_height="24dp"
-        android:background="?attr/colorOutlineVariant" />
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/keyword"
+            style="@style/PlaybackSearchInput"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:background="@null"
+            android:gravity="start|center_vertical"
+            android:hint="@string/subtitle_search_title"
+            android:inputType="textCapWords|textAutoCorrect|textAutoComplete"
+            android:maxLength="255"
+            android:paddingHorizontal="14dp"
+            android:paddingVertical="10dp" />
 
-    <com.google.android.material.textfield.TextInputEditText
-        android:id="@+id/episode"
-        android:layout_width="88dp"
-        android:layout_height="wrap_content"
-        android:background="@null"
-        android:gravity="start|center_vertical"
-        android:hint="@string/subtitle_search_episode"
-        android:imeOptions="actionSearch"
-        android:inputType="text|textNoSuggestions"
-        android:maxLength="24"
-        android:minHeight="48dp"
-        android:paddingStart="14dp"
-        android:paddingEnd="8dp"
-        android:paddingVertical="10dp"
-        android:singleLine="true"
-        android:textSize="14sp" />
+        <View
+            android:id="@+id/episodeDivider"
+            android:layout_width="1dp"
+            android:layout_height="24dp"
+            android:background="?attr/colorOutlineVariant" />
 
-    <com.fongmi.android.tv.ui.custom.DialogActionView
-        android:id="@+id/searchButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="16dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:clickable="true"
-        android:contentDescription="@string/dialog_action_search_subtitles"
-        android:focusable="true"
-        android:src="@drawable/ic_action_search" />
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/episode"
+            style="@style/PlaybackSearchInput"
+            android:layout_width="88dp"
+            android:background="@null"
+            android:gravity="start|center_vertical"
+            android:hint="@string/subtitle_search_episode"
+            android:inputType="text|textNoSuggestions"
+            android:maxLength="24"
+            android:paddingStart="14dp"
+            android:paddingEnd="8dp"
+            android:paddingVertical="10dp" />
+    </androidx.appcompat.widget.LinearLayoutCompat>
 
-    <com.fongmi.android.tv.ui.custom.DialogActionView
-        android:id="@+id/searchSource"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="12dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:clickable="true"
-        android:contentDescription="@string/subtitle_source_title"
-        android:focusable="true"
-        android:src="@drawable/ic_action_filter"
-        app:tint="?attr/colorControlNormal" />
+    <androidx.appcompat.widget.LinearLayoutCompat
+        style="@style/PlaybackControlStrip"
+        android:clipChildren="false"
+        android:gravity="center_vertical"
+        app:layout_flexShrink="0">
 
-</androidx.appcompat.widget.LinearLayoutCompat>
+        <com.fongmi.android.tv.ui.custom.DialogActionView
+            android:id="@+id/searchButton"
+            style="@style/PlaybackSearchIconButton"
+            android:layout_marginEnd="16dp"
+            android:clickable="true"
+            android:contentDescription="@string/dialog_action_search_subtitles"
+            android:focusable="true"
+            app:icon="@drawable/ic_action_search" />
+
+        <com.fongmi.android.tv.ui.custom.DialogActionView
+            android:id="@+id/searchSource"
+            style="@style/PlaybackSearchIconButton"
+            android:layout_marginEnd="12dp"
+            android:clickable="true"
+            android:contentDescription="@string/subtitle_source_title"
+            android:focusable="true"
+            app:icon="@drawable/ic_action_filter" />
+    </androidx.appcompat.widget.LinearLayoutCompat>
+</com.google.android.flexbox.FlexboxLayout>

@@ -8,10 +8,7 @@
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        app:navigationIconTint="@android:color/white"
-        app:titleTextAppearance="@style/ToolbarTextAppearance" />
+        style="@style/PageToolbar.Titled" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"
@@ -20,30 +17,20 @@
 
         <com.fongmi.android.tv.ui.custom.CustomRecyclerView
             android:id="@+id/collect"
+            style="@style/ContentRecyclerView"
             android:layout_width="120dp"
-            android:layout_height="match_parent"
-            android:layout_marginTop="-8dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
             android:overScrollMode="never"
-            android:paddingStart="8dp"
             android:paddingEnd="0dp"
-            android:paddingBottom="8dp"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
             tools:listitem="@layout/adapter_collect" />
 
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler"
+            style="@style/ContentRecyclerView"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
             android:layout_weight="1"
-            android:layout_marginTop="-8dp"
-            android:clipChildren="false"
-            android:clipToPadding="false"
             android:overScrollMode="never"
             android:paddingStart="0dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="8dp"
             app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
             tools:listitem="@layout/adapter_search" />
 

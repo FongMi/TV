@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fillViewport="true"
+    style="@style/SettingsPageScrollView"
     tools:ignore="NestedWeights">
 
     <androidx.appcompat.widget.LinearLayoutCompat
@@ -20,34 +18,16 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/vod"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.Column"
+                android:layout_marginEnd="16dp">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:layout_weight="0.3"
-                    android:text="@string/setting_vod"
-                    android:textColor="@color/white"
-                    android:textSize="18sp" />
+                    style="@style/SettingsLabel.Source"
+                    android:text="@string/setting_vod" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/vodUrl"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.7"
-                    android:ellipsize="middle"
-                    android:gravity="end"
-                    android:singleLine="true"
-                    android:textColor="@color/white"
-                    android:textSize="18sp"
+                    style="@style/SettingsValue.Source"
                     tools:ignore="NestedWeights"
                     tools:text="https://" />
 
@@ -55,23 +35,13 @@
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/vodHome"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/SettingsActionIcon"
                 android:layout_marginEnd="16dp"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:padding="8dp"
                 android:src="@drawable/ic_setting_home" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/vodHistory"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:padding="8dp"
+                style="@style/SettingsActionIcon"
                 android:src="@drawable/ic_setting_history" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
@@ -79,40 +49,22 @@
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/settings_list_spacing"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/live"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.Column"
+                android:layout_marginEnd="16dp">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:layout_weight="0.3"
-                    android:text="@string/setting_live"
-                    android:textColor="@color/white"
-                    android:textSize="18sp" />
+                    style="@style/SettingsLabel.Source"
+                    android:text="@string/setting_live" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/liveUrl"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.7"
-                    android:ellipsize="middle"
-                    android:gravity="end"
-                    android:singleLine="true"
-                    android:textColor="@color/white"
-                    android:textSize="18sp"
+                    style="@style/SettingsValue.Source"
                     tools:ignore="NestedWeights"
                     tools:text="https://" />
 
@@ -120,23 +72,13 @@
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/liveHome"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/SettingsActionIcon"
                 android:layout_marginEnd="16dp"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:padding="8dp"
                 android:src="@drawable/ic_setting_home" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/liveHistory"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:padding="8dp"
+                style="@style/SettingsActionIcon"
                 android:src="@drawable/ic_setting_history" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
@@ -144,41 +86,23 @@
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/settings_list_spacing"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/wall"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
+                style="@style/SettingsRow.Column"
                 android:layout_marginEnd="16dp"
-                android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:nextFocusDown="@id/player"
-                android:orientation="horizontal">
+                android:nextFocusDown="@id/player">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:layout_weight="0.3"
-                    android:text="@string/setting_wall"
-                    android:textColor="@color/white"
-                    android:textSize="18sp" />
+                    style="@style/SettingsLabel.Source"
+                    android:text="@string/setting_wall" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/wallUrl"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="0.7"
-                    android:ellipsize="middle"
-                    android:gravity="end"
-                    android:singleLine="true"
-                    android:textColor="@color/white"
-                    android:textSize="18sp"
+                    style="@style/SettingsValue.Source"
                     tools:ignore="NestedWeights"
                     tools:text="https://" />
 
@@ -186,40 +110,24 @@
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/wallDefault"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                style="@style/SettingsActionIcon"
                 android:layout_marginEnd="16dp"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:nextFocusDown="@id/player"
-                android:padding="8dp"
                 android:src="@drawable/ic_setting_home" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/wallRefresh"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
+                style="@style/SettingsActionIcon"
                 android:nextFocusDown="@id/player"
-                android:padding="8dp"
                 android:src="@drawable/ic_setting_refresh" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/player"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
+            style="@style/SettingsRow.MarginTop"
             android:nextFocusDown="@id/module"
-            android:nextFocusUp="@id/wall"
-            android:orientation="horizontal">
+            android:nextFocusUp="@id/wall">
 
             <com.google.android.material.textview.MaterialTextView
                 android:layout_width="wrap_content"
@@ -233,19 +141,13 @@
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/settings_list_spacing"
             android:orientation="horizontal">
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/module"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.Column"
+                android:layout_marginEnd="16dp">
 
                 <com.google.android.material.textview.MaterialTextView
                     android:layout_width="wrap_content"
@@ -258,32 +160,18 @@
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/size"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:nextFocusDown="@id/doh"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.Column"
+                android:nextFocusDown="@id/doh">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/setting_size"
-                    android:textColor="@color/white"
-                    android:textSize="18sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/setting_size" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/sizeText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    style="@style/SettingsValue"
                     android:ellipsize="end"
-                    android:gravity="end"
                     android:singleLine="true"
-                    android:textColor="@color/white"
-                    android:textSize="18sp"
                     tools:text="Medium" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
@@ -293,71 +181,63 @@
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="@dimen/settings_list_spacing"
             android:orientation="horizontal">
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/incognito"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.Column"
+                android:layout_marginEnd="16dp">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/setting_incognito"
-                    android:textColor="@color/white"
-                    android:textSize="18sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/setting_incognito" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/incognitoText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    style="@style/SettingsValue"
                     android:ellipsize="end"
-                    android:gravity="end"
                     android:singleLine="true"
-                    android:textColor="@color/white"
-                    android:textSize="18sp"
                     tools:text="Off" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/doh"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:background="@drawable/selector_item"
-                android:focusable="true"
-                android:focusableInTouchMode="true"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.Column"
+                android:nextFocusDown="@id/accent">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/setting_doh"
-                    android:textColor="@color/white"
-                    android:textSize="18sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/setting_doh" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/dohText"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    style="@style/SettingsValue"
                     android:ellipsize="end"
-                    android:gravity="end"
                     android:singleLine="true"
-                    android:textColor="@color/white"
-                    android:textSize="18sp"
                     tools:text="Google" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:id="@+id/accent"
+            style="@style/SettingsRow.MarginTop"
+            android:nextFocusDown="@id/backupMenu"
+            android:nextFocusUp="@id/doh">
+
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/SettingsLabel"
+                android:text="@string/setting_theme_color" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/accentText"
+                style="@style/SettingsValue"
+                android:ellipsize="end"
+                android:singleLine="true"
+                tools:text="@string/theme_color_default" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
@@ -365,71 +245,43 @@
             android:id="@+id/backupMenu"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/selector_item"
+            android:layout_marginTop="@dimen/settings_list_spacing"
+            android:background="@drawable/selector_navigation_item"
             android:focusable="true"
             android:focusableInTouchMode="true"
             android:nextFocusDown="@id/cache"
-            android:nextFocusUp="@id/doh"
+            android:nextFocusUp="@id/accent"
             android:text="@string/setting_backup_sync"
             android:textColor="@color/white"
             android:textSize="18sp" />
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/cache"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:nextFocusUp="@id/backupMenu"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginTop"
+            android:nextFocusUp="@id/backupMenu">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/setting_cache"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/setting_cache" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/cacheText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="1.0 MB" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/version"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/selector_item"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:orientation="horizontal">
+            style="@style/SettingsRow.MarginTop">
 
             <com.google.android.material.textview.MaterialTextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
-                android:text="@string/setting_version"
-                android:textColor="@color/white"
-                android:textSize="18sp" />
+                style="@style/SettingsLabel"
+                android:text="@string/setting_version" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/versionText"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="end"
-                android:textColor="@color/white"
-                android:textSize="18sp"
+                style="@style/SettingsValue"
                 tools:text="1.2.1" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>

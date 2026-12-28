@@ -1,5 +1,7 @@
 package com.fongmi.android.tv;
 
+import android.content.res.Resources;
+
 import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -20,8 +22,10 @@ public class Product {
 
     public static int[] getSpec(Style style) {
         int column = getColumn(style);
-        int space = ResUtil.dp2px(48) + ResUtil.dp2px(16 * (column - 1));
-        if (style.isOval()) space += ResUtil.dp2px(column * 16);
+        Resources res = App.get().getResources();
+        int space = (int) (res.getDimension(R.dimen.vod_list_inset) * 2);
+        space += (int) (res.getDimension(R.dimen.vod_list_spacing) * (column - 1));
+        if (style.isOval()) space += (int) (res.getDimension(R.dimen.vod_oval_margin) * 2 * column);
         return getSpec(space, column, style);
     }
 

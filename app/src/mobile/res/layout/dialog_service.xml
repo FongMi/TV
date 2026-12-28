@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogColumn">
+
+    <com.google.android.flexbox.FlexboxLayout
+        android:id="@+id/serviceActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:paddingStart="@dimen/playback_dialog_inset"
+        android:paddingEnd="@dimen/playback_dialog_inset"
+        android:paddingBottom="@dimen/playback_dialog_inset"
+        app:alignItems="center"
+        app:flexWrap="wrap"
+        app:justifyContent="flex_end">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@android:id/button3"
+            style="@style/DialogAuxiliaryButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:layout_marginEnd="8dp"
+            app:layout_flexShrink="0" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:layout_flexGrow="1" />
+
+        <com.fongmi.android.tv.ui.custom.DialogButtonBar
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:gravity="end"
+            android:orientation="horizontal"
+            app:layout_flexShrink="0">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@android:id/button2"
+                style="@style/DialogSecondaryButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/dialog_negative" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@android:id/button1"
+                style="@style/DialogSaveButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp" />
+
+        </com.fongmi.android.tv.ui.custom.DialogButtonBar>
+    </com.google.android.flexbox.FlexboxLayout>
+</androidx.appcompat.widget.LinearLayoutCompat>

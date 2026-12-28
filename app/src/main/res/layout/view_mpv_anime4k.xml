@@ -1,48 +1,32 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
+    style="@style/DialogColumn"
     android:paddingHorizontal="@dimen/playback_dialog_inset"
     android:visibility="gone">
 
     <com.google.android.material.textview.MaterialTextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingTop="8dp"
-        android:paddingBottom="4dp"
-        android:text="@string/player_mpv_anime4k"
-        android:textAppearance="?attr/textAppearanceBodyLarge" />
+        style="@style/PlaybackOptionHeading"
+        android:text="@string/player_mpv_anime4k" />
 
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/anime4kGroup"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:checkedChip="@id/anime4kOff"
-        app:chipSpacingVertical="0dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
+        style="@style/PlaybackOutputChoices"
+        app:checkedChip="@id/anime4kOff">
 
         <com.google.android.material.chip.Chip
             android:id="@+id/anime4kOff"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackFilterChip"
             android:text="@string/setting_off" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/anime4kFast"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackFilterChip"
             android:text="@string/player_mpv_anime4k_fast" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/anime4kHq"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackFilterChip"
             android:text="@string/player_mpv_anime4k_hq" />
 
     </com.google.android.material.chip.ChipGroup>
