@@ -57,7 +57,7 @@ public final class ConfigFolderBackup {
     private final Map<String, String> paths;
 
     public static ConfigFolderBackup plan(int items) throws IOException {
-        return plan(BackupSync.snapshot(items));
+        return plan(BackupSync.snapshot(items, false));
     }
 
     static ConfigFolderBackup plan(Backup backup) throws IOException {

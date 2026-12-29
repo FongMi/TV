@@ -22,6 +22,7 @@ import okhttp3.dnsoverhttps.DnsOverHttps;
 public class OkDns implements Dns {
 
     private final ConcurrentHashMap<String, String> map;
+    private volatile Map<String, String> local = Map.of();
     private volatile Supplier<Doh> supplier;
     private volatile DnsOverHttps doh;
 
@@ -40,18 +41,34 @@ public class OkDns implements Dns {
     }
 
     public void clear() {
+        local = Map.of();
         map.clear();
     }
 
     public void addAll(List<String> hosts) {
-        map.putAll(hosts.stream().filter(Objects::nonNull).map(host -> host.split("=", 2)).filter(splits -> splits.length == 2).collect(Collectors.toMap(s -> s[0].trim(), s -> s[1].trim(), (oldHost, newHost) -> newHost)));
+        map.putAll(parse(hosts));
+    }
+
+    public void setLocal(List<String> hosts) {
+        local = hosts.isEmpty() ? Map.of() : parse(hosts);
+    }
+
+    private Map<String, String> parse(List<String> hosts) {
+        return hosts.stream().filter(Objects::nonNull).map(host -> host.split("=", 2)).filter(splits -> splits.length == 2).collect(Collectors.toMap(s -> s[0].trim(), s -> s[1].trim(), (oldHost, newHost) -> newHost));
     }
 
     private String get(String hostname) {
-        String target = map.get(hostname);
-        if (target != null) return target;
-        for (Map.Entry<String, String> entry : map.entrySet()) if (Util.containOrMatch(hostname, entry.getKey())) return entry.getValue();
-        return hostname;
+        Map<String, String> local = this.local;
+        String target = local.get(hostname);
+        if (target == null) target = map.get(hostname);
+        if (target == null) target = match(local, hostname);
+        if (target == null) target = match(map, hostname);
+        return target == null ? hostname : target;
+    }
+
+    private String match(Map<String, String> hosts, String hostname) {
+        for (Map.Entry<String, String> entry : hosts.entrySet()) if (Util.containOrMatch(hostname, entry.getKey())) return entry.getValue();
+        return null;
     }
 
     @NonNull

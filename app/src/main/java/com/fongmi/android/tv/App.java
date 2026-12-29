@@ -71,6 +71,10 @@ public class App extends Application implements Application.ActivityLifecycleCal
         return get().activity;
     }
 
+    static boolean isForeground() {
+        return get().startedActivities > 0;
+    }
+
     public static void post(Runnable runnable) {
         get().handler.post(runnable);
     }
@@ -174,7 +178,10 @@ public class App extends Application implements Application.ActivityLifecycleCal
 
     @Override
     public void onActivityStarted(@NonNull Activity activity) {
-        if (startedActivities++ == 0 && isMainProcess()) WebDavSync.onForeground();
+        if (startedActivities++ == 0 && isMainProcess()) {
+            WebDavSync.onForeground();
+            KeepUpdater.onForeground();
+        }
     }
 
     @Override

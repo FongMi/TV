@@ -9,6 +9,7 @@ import androidx.room.InvalidationTracker;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.bean.Backup;
 import com.fongmi.android.tv.setting.WebDavSetting;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -460,6 +461,7 @@ public final class WebDavSync {
     }
 
     private static String invalidRemoteReason(Throwable cause) {
+        if (cause instanceof Backup.InvalidKeepUpdates) return ResUtil.getString(R.string.webdav_remote_keep_updates_invalid);
         if (cause instanceof BackupSync.InvalidData data) {
             int field = switch (data.field) {
                 case CONFIG -> R.string.device_backup_config;

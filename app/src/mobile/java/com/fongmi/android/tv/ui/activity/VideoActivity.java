@@ -868,7 +868,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         renderArtwork(item.getPic());
         checkKeepImg();
         setText(item);
-        updateKeep();
+        mVod.updateKeep(mHistory);
     }
 
     @Override
@@ -882,7 +882,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         if (name.isEmpty() && pic.isEmpty()) return;
         if (!name.isEmpty()) renderFallbackName(name);
         if (!pic.isEmpty()) renderArtwork(pic);
-        updateKeep();
+        mVod.updateKeep(mHistory);
     }
 
     @Override
@@ -1207,7 +1207,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         Keep keep = Keep.find(getHistoryKey());
         Notify.show(keep != null ? R.string.keep_del : R.string.keep_add);
         if (keep != null) keep.delete();
-        else createKeep();
+        else mVod.createKeep(mHistory);
         checkKeepImg();
         RefreshEvent.keep();
     }
@@ -1603,26 +1603,6 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     private void checkDanmakuImg() {
         mBinding.control.danmaku.setImageResource(DanmakuSetting.isShow() ? R.drawable.ic_control_danmaku_on : R.drawable.ic_control_danmaku_off);
-    }
-
-    private void createKeep() {
-        Keep keep = new Keep();
-        keep.setKey(getHistoryKey());
-        keep.setCid(VodConfig.getCid());
-        keep.setVodPic(mHistory.getVodPic());
-        keep.setVodName(mHistory.getVodName());
-        keep.setSiteName(getSite().getName());
-        keep.setCreateTime(System.currentTimeMillis());
-        keep.save();
-    }
-
-    private void updateKeep() {
-        Keep keep = Keep.find(getHistoryKey());
-        if (keep != null) {
-            keep.setVodName(mHistory.getVodName());
-            keep.setVodPic(mHistory.getVodPic());
-            keep.save();
-        }
     }
 
     private final PlaybackService.NavigationCallback mNavigationCallback = new PlaybackService.NavigationCallback() {

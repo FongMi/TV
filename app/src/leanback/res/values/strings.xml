@@ -21,5 +21,7 @@
     <string name="dialog_action_clear_all">Clear selection</string>
     <string name="dialog_action_grid">Switch to grid</string>
     <string name="dialog_action_list">Switch to list</string>
+    <string name="keep_clock_notice">%1$s updated to %2$s</string>
+    <string name="keep_clock_episode">Episode %1$d</string>
 
 </resources>

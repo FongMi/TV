@@ -120,6 +120,30 @@ public class Setting {
         Prefers.put("incognito", incognito);
     }
 
+    public static boolean isKeepRecent() {
+        return Prefers.getBoolean("keep_recent");
+    }
+
+    public static void putKeepRecent(boolean recent) {
+        Prefers.put("keep_recent", recent);
+    }
+
+    public static boolean isKeepNotify() {
+        return Prefers.getBoolean("keep_notify");
+    }
+
+    public static void putKeepNotify(boolean notify) {
+        Prefers.put("keep_notify", notify);
+    }
+
+    public static long getKeepNotice() {
+        return Prefers.getLong("keep_notice");
+    }
+
+    public static void putKeepNotice(long time) {
+        Prefers.put("keep_notice", time);
+    }
+
     public static boolean getUpdate() {
         return Prefers.getBoolean("update", true);
     }

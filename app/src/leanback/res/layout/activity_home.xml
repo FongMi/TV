@@ -38,13 +38,24 @@
             android:textColor="@color/white"
             android:textSize="24sp" />
 
-        <com.google.android.material.textview.MaterialTextView
-            android:id="@+id/clock"
+        <com.fongmi.android.tv.ui.custom.KeepClockView
+            android:id="@+id/keepClock"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textColor="@color/white"
-            android:textSize="24sp"
-            tools:text="09:20:00" />
+            android:layout_height="wrap_content">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/clock"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|center_vertical"
+                android:textColor="@color/white"
+                android:textSize="24sp"
+                tools:text="09:20:00" />
+
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/KeepClockNotice" />
+
+        </com.fongmi.android.tv.ui.custom.KeepClockView>
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
@@ -59,10 +70,11 @@
             android:layout_height="match_parent"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:paddingStart="24dp"
+            android:paddingStart="@dimen/vod_list_inset"
             android:paddingTop="8dp"
-            android:paddingEnd="24dp"
+            android:paddingEnd="@dimen/vod_list_inset"
             android:paddingBottom="24dp"
+            android:verticalSpacing="@dimen/vod_list_spacing"
             app:focusOutEnd="true"
             app:focusOutFront="true" />
 

@@ -18,7 +18,7 @@
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/recycler"
             style="@style/ContentRecyclerView"
-            android:layout_height="match_parent"
+            app:layoutManager="androidx.recyclerview.widget.GridLayoutManager"
             tools:listitem="@layout/adapter_vod" />
 
     </com.fongmi.android.tv.ui.custom.ProgressLayout>

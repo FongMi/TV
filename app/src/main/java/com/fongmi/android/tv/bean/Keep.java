@@ -2,17 +2,24 @@ package com.fongmi.android.tv.bean;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
 
+import com.fongmi.android.tv.KeepNotification;
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.db.BackupSync;
 import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.db.dao.KeepDao;
 import com.fongmi.android.tv.impl.Diffable;
+import com.fongmi.android.tv.setting.Setting;
+import com.fongmi.android.tv.utils.ResUtil;
 import com.google.gson.annotations.SerializedName;
 
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -35,6 +42,9 @@ public class Keep implements Diffable<Keep> {
     private int type;
     @SerializedName("cid")
     private int cid;
+    @ColumnInfo(defaultValue = "0")
+    private transient boolean skipCheck;
+    private transient KeepUpdate update;
 
     public static Keep find(String key) {
         return find(VodConfig.getCid(), key);
@@ -73,6 +83,7 @@ public class Keep implements Diffable<Keep> {
             return recorded;
         });
         if (removed) WebDavSync.onLocalChange(BackupSync.KEEP);
+        KeepNotification.cancelIfRead();
     }
 
     public static void delete(String key) {
@@ -81,6 +92,31 @@ public class Keep implements Diffable<Keep> {
 
     public static List<Keep> getVod() {
         return AppDatabase.get().getKeepDao().getVod();
+    }
+
+    public static List<Keep> getFavorites() {
+        List<Keep> items = AppDatabase.get().getKeepDao().getFavorites();
+        if (Setting.isKeepRecent()) items.sort(Comparator.comparingLong(Keep::getUpdateTime).reversed());
+        return items;
+    }
+
+    public static KeepDao.Unread getUnread() {
+        return Setting.isKeepNotify() ? AppDatabase.get().getKeepDao().getUnread() : new KeepDao.Unread(0, 0);
+    }
+
+    public static List<Keep> getCheckList(int cid) {
+        return getCheckList(cid, false);
+    }
+
+    public static List<Keep> getCheckList(int cid, boolean manual) {
+        KeepDao dao = AppDatabase.get().getKeepDao();
+        List<Keep> items = manual ? dao.getVod(cid) : dao.getFavorites(cid);
+        long now = System.currentTimeMillis();
+        return items.stream().filter(item -> item.canCheck() && (manual || item.shouldCheck(now))).toList();
+    }
+
+    public boolean shouldCheck(long now) {
+        return update == null ? !skipCheck : update.shouldCheck(now);
     }
 
     public static List<Keep> getLive() {
@@ -97,9 +133,11 @@ public class Keep implements Diffable<Keep> {
         KeepDao dao = db.getKeepDao();
         Keep keep = dao.find(VodConfig.getCid(), oldKey);
         if (keep == null) return false;
+        long oldTime = keep.getCreateTime();
         RecordDeletion.rememberKeep(db, List.of(keep));
         keep.setKey(newKey);
         keep.saveVod(db);
+        dao.moveUpdate(oldKey, oldTime, newKey, keep.getCreateTime());
         dao.delete(keep.getCid(), oldKey);
         return true;
     }
@@ -161,12 +199,43 @@ public class Keep implements Diffable<Keep> {
         this.cid = cid;
     }
 
+    public boolean isSkipCheck() {
+        return skipCheck;
+    }
+
+    public void setSkipCheck(boolean skipCheck) {
+        this.skipCheck = skipCheck;
+    }
+
+    public KeepUpdate getUpdate() {
+        return update;
+    }
+
+    public void setUpdate(KeepUpdate update) {
+        this.update = update;
+    }
+
+    public long getUpdateTime() {
+        return update == null ? 0 : update.time();
+    }
+
+    public String getUpdateLabel() {
+        if (update == null) return "";
+        return update.unread() ? ResUtil.getString(R.string.keep_new, update.getLabel()) : update.getLabel();
+    }
+
     public String getSiteKey() {
         return getKey().split(AppDatabase.SYMBOL)[0];
     }
 
     public String getVodId() {
         return getKey().split(AppDatabase.SYMBOL)[1];
+    }
+
+    public boolean canCheck() {
+        String[] parts = getKey().split(AppDatabase.SYMBOL);
+        if (parts.length != 3 || parts[0].isEmpty() || parts[1].isEmpty()) return false;
+        return parts[2].equals(String.valueOf(cid)) && !SiteApi.LOCAL.equals(parts[0]) && !SiteApi.PUSH.equals(parts[0]);
     }
 
     public Keep cid(int cid) {
@@ -204,6 +273,7 @@ public class Keep implements Diffable<Keep> {
             return recorded;
         });
         if (removed) WebDavSync.onLocalChange(BackupSync.KEEP);
+        KeepNotification.cancelIfRead();
         return this;
     }
 
@@ -226,6 +296,7 @@ public class Keep implements Diffable<Keep> {
 
     @Override
     public boolean isSameContent(Keep other) {
-        return getVodName().equals(other.getVodName()) && getVodPic().equals(other.getVodPic()) && getCreateTime() == other.getCreateTime();
+        if (getCreateTime() != other.getCreateTime() || !Objects.equals(getVodName(), other.getVodName()) || !Objects.equals(getVodPic(), other.getVodPic())) return false;
+        return update == null ? other.update == null : update.isSameUpdate(other.update);
     }
 }

@@ -17,7 +17,6 @@ import org.simpleframework.xml.Text;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 
 public class Flag implements Parcelable, Diffable<Flag> {
@@ -106,8 +105,8 @@ public class Flag implements Parcelable, Diffable<Flag> {
         String[] urls = url.contains("#") ? url.split("#") : new String[]{url};
         for (int i = 0; i < urls.length; i++) {
             String[] split = urls[i].split("\\$", 2);
-            String number = String.format(Locale.getDefault(), "%02d", i + 1);
-            Episode episode = split.length > 1 ? Episode.create(split[0].isEmpty() ? number : split[0].trim(), split[1]) : Episode.create(number, urls[i]);
+            boolean named = split.length > 1 && !split[0].isEmpty();
+            Episode episode = named ? Episode.create(split[0].trim(), split[1]) : Episode.create(i + 1, split[split.length - 1]);
             if (!getEpisodes().contains(episode)) getEpisodes().add(episode);
         }
     }

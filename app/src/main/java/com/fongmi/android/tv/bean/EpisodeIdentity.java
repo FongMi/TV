@@ -63,8 +63,11 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
     @Nullable
     public static EpisodeIdentity from(String name, String line, String title) {
         String label = normalize(line);
-        String normalizedTitle = normalize(title);
-        return VERSION.matcher(label).find() || isExtra(label) ? null : parse(name, normalizedTitle, label, true);
+        return isMainEpisodeLabel(label) ? parse(name, normalize(title), label, true) : null;
+    }
+
+    static boolean isNumber(String name) {
+        return NUMBER_ONLY.matcher(name).matches();
     }
 
     @Nullable
@@ -171,7 +174,7 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
         return isExtra(episode.getName()) || isExtra(episode.getDesc());
     }
 
-    private static boolean isExtra(String label) {
+    static boolean isExtra(String label) {
         return EXTRA.matcher(normalize(label)).find();
     }
 
@@ -216,7 +219,7 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
         return Normalizer.normalize(value, Normalizer.Form.NFKC).replace("\u200e", "").replace("\u200f", "").trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
     }
 
-    private static String episodeLabel(String label) {
+    static String episodeLabel(String label) {
         return stripQualityLabels(filenameLabel(label));
     }
 
@@ -241,7 +244,7 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
         return release == null ? name : release.shortName();
     }
 
-    private String shortName() {
+    String shortName() {
         if (part != null) return (season < 0 ? "" : "第" + season + "季") + "第" + number + "期" + part;
         return season < 0 ? "E" + number : String.format(Locale.ROOT, "S%02dE%02d", season, number);
     }
@@ -253,7 +256,7 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
         String file = filenameLabel(name);
         if (isExtra(file)) return null;
         String label = stripQualityLabels(file);
-        if (season > 0 && NUMBER_ONLY.matcher(label).matches() && seasonOfLine(line) == season) return create(null, label, season, null, null);
+        if (season > 0 && isNumber(label) && seasonOfLine(line) == season) return create(null, label, season, null, null);
         EpisodeIdentity episode = parseLabel(label, season, entireName);
         if (episode != null) return episode;
         String suffix = stripTitle(label, title);

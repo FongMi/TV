@@ -33,6 +33,10 @@ public class OkProxySelector extends ProxySelector {
         proxy.sort(null);
     }
 
+    public synchronized void removeAll(List<Proxy> items) {
+        proxy.removeAll(items);
+    }
+
     public synchronized void clear() {
         Authenticator.setDefault(null);
         generation++;

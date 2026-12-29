@@ -70,7 +70,7 @@ public final class WebDavBackup {
             Backup local;
             String hash;
             try {
-                local = BackupSync.snapshot(item);
+                local = BackupSync.snapshot(item, item == BackupSync.KEEP);
                 file = File.createTempFile("webdav-", ".tv", Path.cache());
                 hash = prepareUpload(item, local, file);
                 if (automatic && hash.equals(WebDavSetting.getUploadHash(item))) return;
@@ -204,7 +204,7 @@ public final class WebDavBackup {
 
     private static Backup readSnapshot(File file, int item) throws IOException {
         try (var stream = Files.newInputStream(file.toPath())) {
-            return BackupSync.read(stream, item);
+            return BackupSync.readWebDav(stream, item);
         }
     }
 

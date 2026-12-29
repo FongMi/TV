@@ -16,6 +16,7 @@
     <string name="webdav_upload_read_failed">无法读取远程备份。</string>
     <string name="webdav_upload_merge_failed">无法合并本机与远程备份数据。</string>
     <string name="webdav_upload_write_failed">无法写入远程备份。</string>
+    <string name="webdav_remote_keep_updates_invalid">远程备份的收藏更新数据无效或与收藏记录不符。</string>
     <string name="webdav_remote_field_invalid">远程备份中的“%1$s”数据缺失或无效。</string>
     <string name="webdav_remote_deletions">删除记录</string>
     <string name="webdav_remote_compression_invalid">远程备份的压缩格式错误或内容不完整。</string>

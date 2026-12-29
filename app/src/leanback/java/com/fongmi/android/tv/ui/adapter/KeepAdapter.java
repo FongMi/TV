@@ -9,19 +9,19 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.Product;
 import com.fongmi.android.tv.bean.Keep;
+import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.databinding.AdapterVodBinding;
 import com.fongmi.android.tv.utils.ImgUtil;
-import com.fongmi.android.tv.utils.ResUtil;
 
 public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
 
     private final OnClickListener listener;
-    private int width, height;
+    private final int[] size;
     private boolean delete;
 
     public KeepAdapter(OnClickListener listener) {
         this.listener = listener;
-        setLayoutSize();
+        this.size = Product.getSpec(Style.rect());
     }
 
     public interface OnClickListener {
@@ -31,13 +31,6 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
         void onItemDelete(Keep item);
 
         boolean onLongClick();
-    }
-
-    private void setLayoutSize() {
-        int space = ResUtil.dp2px(48) + ResUtil.dp2px(16 * (Product.getColumn() - 1));
-        int base = ResUtil.getScreenWidth() - space;
-        width = base / Product.getColumn();
-        height = (int) (width / 0.75f);
     }
 
     public boolean isDelete() {
@@ -61,17 +54,19 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
         ViewHolder holder = new ViewHolder(AdapterVodBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
-        holder.binding.getRoot().getLayoutParams().width = width;
-        holder.binding.image.getLayoutParams().height = height;
+        holder.binding.getRoot().getLayoutParams().width = size[0];
+        holder.binding.image.getLayoutParams().height = size[1];
         return holder;
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Keep item = getItem(position);
+        String label = item.getUpdateLabel();
         setClickListener(holder.itemView, item);
         holder.binding.name.setText(item.getVodName());
-        holder.binding.remark.setVisibility(View.GONE);
+        holder.binding.remark.setText(label);
+        holder.binding.remark.setVisibility(label.isEmpty() ? View.GONE : View.VISIBLE);
         holder.binding.site.setVisibility(View.VISIBLE);
         holder.binding.site.setText(item.getSiteName());
         holder.binding.delete.setVisibility(!delete ? View.GONE : View.VISIBLE);

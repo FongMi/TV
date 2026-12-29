@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.server;
 
 import com.fongmi.android.tv.api.config.LiveConfig;
+import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Device;
 import com.fongmi.android.tv.server.impl.Process;
 import com.fongmi.android.tv.server.process.Action;
@@ -48,6 +49,16 @@ public class Nano extends NanoHTTPD {
         super(port);
         this.owner = owner;
         addProcess();
+    }
+
+    Nano(VodConfig config) {
+        super("127.0.0.1", 0);
+        owner = null;
+        process = List.of(new Local(), new Proxy(config));
+    }
+
+    boolean isLocal() {
+        return getHostname() != null;
     }
 
     private void addProcess() {
@@ -129,6 +140,7 @@ public class Nano extends NanoHTTPD {
     @Override
     public Response serve(IHTTPSession session) {
         String url = session.getUri().trim();
+        if (isLocal() && !url.startsWith("/file/") && !url.startsWith("/proxy")) return getAssets(url.substring(1));
         if (Ocr.isRequest(url)) return ocr.serve(session, url);
         if (BackupTransfer.isRequest(url)) return backupTransfer.serve(session, url);
         Map<String, String> files = new HashMap<>();
@@ -166,6 +178,7 @@ public class Nano extends NanoHTTPD {
         try {
             if (path.isEmpty()) path = INDEX;
             InputStream is = Asset.open(path);
+            if (is == null) return error(Response.Status.NOT_FOUND, "File not found");
             return newFixedLengthResponse(Response.Status.OK, getMimeTypeForFile(path), is, -1);
         } catch (Exception e) {
             return newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_HTML, null, 0);

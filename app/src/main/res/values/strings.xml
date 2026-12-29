@@ -27,6 +27,17 @@
     <string name="keep">Keep</string>
     <string name="keep_add">Added</string>
     <string name="keep_del">Removed</string>
+    <string name="keep_recent">Recently updated</string>
+    <string name="keep_added">Recently added</string>
+    <string name="keep_check">Check for updates</string>
+    <string name="keep_notifications">New episode alerts</string>
+    <string name="keep_new">New · %1$s</string>
+    <string name="keep_updates">New episodes in favorites</string>
+    <string name="keep_updates_more">%1$s and more (%2$d)</string>
+    <string name="keep_no_updates">No new episodes found</string>
+    <string name="keep_no_sources">No favorites to check in this source list</string>
+    <string name="keep_checked">Checked (%1$d) · Unavailable (%2$d)</string>
+    <string name="keep_updated">Favorites with new episodes (%1$d)</string>
 
     <!-- Play -->
     <string name="play">Play</string>

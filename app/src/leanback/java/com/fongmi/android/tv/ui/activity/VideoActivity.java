@@ -757,7 +757,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         renderArtwork(item.getPic());
         checkKeepImg();
         setText(item);
-        updateKeep();
+        mVod.updateKeep(mHistory);
     }
 
     @Override
@@ -772,7 +772,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         if (!name.isEmpty()) renderFallbackName(name);
         if (!name.isEmpty()) setPartAdapter();
         if (!pic.isEmpty()) renderArtwork(pic);
-        updateKeep();
+        mVod.updateKeep(mHistory);
     }
 
     @Override
@@ -1379,7 +1379,7 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
         Keep keep = Keep.find(getHistoryKey());
         Notify.show(keep != null ? R.string.keep_del : R.string.keep_add);
         if (keep != null) keep.delete();
-        else createKeep();
+        else mVod.createKeep(mHistory);
         checkKeepImg();
         RefreshEvent.keep();
     }
@@ -1689,26 +1689,6 @@ public class VideoActivity extends PlaybackActivity implements VodPlaybackHost, 
 
     private void checkKeepImg() {
         mBinding.keep.setCompoundDrawablesWithIntrinsicBounds(Keep.find(getHistoryKey()) == null ? R.drawable.ic_detail_keep_off : R.drawable.ic_detail_keep_on, 0, 0, 0);
-    }
-
-    private void createKeep() {
-        Keep keep = new Keep();
-        keep.setKey(getHistoryKey());
-        keep.setCid(VodConfig.getCid());
-        keep.setVodPic(mHistory.getVodPic());
-        keep.setVodName(mHistory.getVodName());
-        keep.setSiteName(getSite().getName());
-        keep.setCreateTime(System.currentTimeMillis());
-        keep.save();
-    }
-
-    private void updateKeep() {
-        Keep keep = Keep.find(getHistoryKey());
-        if (keep != null) {
-            keep.setVodName(mHistory.getVodName());
-            keep.setVodPic(mHistory.getVodPic());
-            keep.save();
-        }
     }
 
     private final PlaybackService.NavigationCallback mNavigationCallback = new PlaybackService.NavigationCallback() {

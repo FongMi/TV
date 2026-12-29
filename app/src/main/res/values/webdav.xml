@@ -16,6 +16,7 @@
     <string name="webdav_upload_read_failed">Could not read the remote backup.</string>
     <string name="webdav_upload_merge_failed">Could not merge the local and remote backup data.</string>
     <string name="webdav_upload_write_failed">Could not write the remote backup.</string>
+    <string name="webdav_remote_keep_updates_invalid">Favorites update data in the remote backup is invalid or does not match the saved favorites.</string>
     <string name="webdav_remote_field_invalid">The remote backup has missing or invalid data for %1$s.</string>
     <string name="webdav_remote_deletions">deleted records</string>
     <string name="webdav_remote_compression_invalid">The remote backup has an invalid or incomplete compressed file.</string>

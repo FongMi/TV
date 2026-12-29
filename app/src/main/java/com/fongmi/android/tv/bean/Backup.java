@@ -33,6 +33,8 @@ public class Backup {
     private List<Live> live;
     @SerializedName("keep")
     private List<Keep> keep;
+    @SerializedName("keepUpdates")
+    private List<KeepUpdate> keepUpdates;
     @SerializedName("config")
     private List<Config> config;
     @SerializedName("history")
@@ -53,6 +55,7 @@ public class Backup {
         backup.setSite(db.getSiteDao().findAll());
         backup.setLive(db.getLiveDao().findAll());
         backup.setKeep(db.getKeepDao().findAll());
+        backup.keepUpdates = db.getKeepDao().getUpdates();
         backup.setConfig(db.getConfigDao().findAll());
         backup.setHistory(db.getHistoryDao().findAll());
         backup.setDeletions(db.getRecordDeletionDao().findAll());
@@ -110,6 +113,7 @@ public class Backup {
         db.getSiteDao().insertOrUpdate(getSite());
         db.getLiveDao().insertOrUpdate(getLive());
         db.getKeepDao().insertOrUpdate(getKeep());
+        if (keepUpdates != null && !keepUpdates.isEmpty()) db.getKeepDao().saveUpdates(keepUpdates);
         db.getConfigDao().insertOrUpdate(getConfig());
         db.getHistoryDao().insertOrUpdate(getHistory());
         db.getRecordDeletionDao().insertOrUpdate(getDeletions());
@@ -121,7 +125,7 @@ public class Backup {
     }
 
     private boolean isLongSetting(String key) {
-        return key.equals("danmaku_duration") || key.equals("danmaku_fixed_duration") || key.startsWith("module_update_");
+        return key.equals("danmaku_duration") || key.equals("danmaku_fixed_duration") || key.equals("keep_notice") || key.startsWith("module_update_");
     }
 
     public List<Site> getSite() {
@@ -146,6 +150,29 @@ public class Backup {
 
     public void setKeep(List<Keep> keep) {
         this.keep = keep;
+    }
+
+    public void collectKeepUpdates() {
+        keepUpdates = getKeep().stream().filter(item -> item.getUpdate() != null).map(item -> item.getUpdate().forSync(item.getKey())).toList();
+    }
+
+    public void attachKeepUpdates() {
+        if (keepUpdates == null) throw new InvalidKeepUpdates();
+        Map<String, Keep> favorites = new HashMap<>();
+        for (Keep item : getKeep()) favorites.put(item.getKey(), item);
+        for (KeepUpdate update : keepUpdates) {
+            if (update == null || !update.isValid()) throw new InvalidKeepUpdates();
+            Keep item = favorites.remove(update.key());
+            if (item == null || item.getCreateTime() != update.createTime()) throw new InvalidKeepUpdates();
+            item.setUpdate(update);
+        }
+    }
+
+    public static final class InvalidKeepUpdates extends IllegalArgumentException {
+
+        private InvalidKeepUpdates() {
+            super("keepUpdates");
+        }
     }
 
     public List<Config> getConfig() {

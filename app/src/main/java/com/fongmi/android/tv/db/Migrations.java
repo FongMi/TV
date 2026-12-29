@@ -65,4 +65,34 @@ public class Migrations {
             database.execSQL("CREATE TABLE IF NOT EXISTS RecordDeletion (source TEXT NOT NULL, item INTEGER NOT NULL, `key` TEXT NOT NULL, time INTEGER NOT NULL, PRIMARY KEY(source, item, `key`))");
         }
     };
+
+    public static final Migration MIGRATION_37_38 = new Migration(37, 38) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE KeepUpdate (`key` TEXT NOT NULL, createTime INTEGER NOT NULL, season INTEGER NOT NULL, number INTEGER NOT NULL, part INTEGER NOT NULL, time INTEGER NOT NULL, unread INTEGER NOT NULL, PRIMARY KEY(`key`), FOREIGN KEY(`key`) REFERENCES Keep(`key`) ON DELETE CASCADE)");
+        }
+    };
+
+    public static final Migration MIGRATION_38_39 = new Migration(38, 39) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE Keep ADD COLUMN skipCheck INTEGER NOT NULL DEFAULT 0");
+        }
+    };
+
+    public static final Migration MIGRATION_39_40 = new Migration(39, 40) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE KeepUpdate ADD COLUMN episodeTime INTEGER NOT NULL DEFAULT 0");
+            database.execSQL("ALTER TABLE KeepUpdate ADD COLUMN checkTime INTEGER NOT NULL DEFAULT 0");
+            database.execSQL("UPDATE KeepUpdate SET episodeTime = time");
+        }
+    };
+
+    public static final Migration MIGRATION_40_41 = new Migration(40, 41) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE KeepUpdate ADD COLUMN updateHour INTEGER NOT NULL DEFAULT -1");
+        }
+    };
 }

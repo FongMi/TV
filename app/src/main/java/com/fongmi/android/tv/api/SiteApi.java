@@ -186,18 +186,20 @@ public class SiteApi {
         if (PUSH.equals(key) && builtin && !push) return directDetail(originalId, id, id, R.string.push);
         Site site = VodConfig.get().getSite(key);
         if (site.isEmpty() && PUSH.equals(key)) return directDetail(originalId, id, id, R.string.push);
-        Result result;
-        if (isSpider(site)) {
-            result = readSpiderResult("detail", site.recent().spider().detailContent(Arrays.asList(id)));
-        } else {
-            ArrayMap<String, String> params = new ArrayMap<>();
-            params.put("ac", ac(site.getType()));
-            params.put("ids", id);
-            result = callResult(site, params, "detail");
-        }
+        if (isSpider(site)) site.recent();
+        Result result = loadDetail(site, id);
         if (push) result.getVod().setId(originalId);
         Source.get().parse(result.getVod().setFlags());
         return result;
+    }
+
+    @NonNull
+    public static Result loadDetail(@NonNull Site site, @NonNull String id) throws Exception {
+        if (isSpider(site)) return readSpiderResult("detail", site.spider().detailContent(Arrays.asList(id)));
+        ArrayMap<String, String> params = new ArrayMap<>();
+        params.put("ac", ac(site.getType()));
+        params.put("ids", id);
+        return callResult(site, params, "detail");
     }
 
     @NonNull

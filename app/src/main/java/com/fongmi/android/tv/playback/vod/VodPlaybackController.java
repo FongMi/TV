@@ -8,6 +8,7 @@ import androidx.media3.common.PlaybackRegionObserver.Region;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.Clock;
 
+import com.fongmi.android.tv.KeepUpdater;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -99,6 +100,27 @@ public class VodPlaybackController {
         if (!Source.isPush(id)) return id;
         host.usePushId(id);
         return host.getVodId();
+    }
+
+    public void createKeep(History history) {
+        Keep keep = new Keep();
+        keep.setKey(host.getHistoryKey());
+        keep.setCid(VodConfig.getCid());
+        keep.setSiteName(VodConfig.get().getSite(host.getVodKey()).getName());
+        keep.setCreateTime(System.currentTimeMillis());
+        saveKeep(keep, history);
+    }
+
+    public void updateKeep(History history) {
+        Keep keep = Keep.find(host.getHistoryKey());
+        if (keep != null) saveKeep(keep, history);
+    }
+
+    private void saveKeep(Keep keep, History history) {
+        keep.setVodName(history.getVodName());
+        keep.setVodPic(history.getVodPic());
+        keep.save();
+        KeepUpdater.viewed(keep, state.getDetail());
     }
 
     public void requestDetail() {

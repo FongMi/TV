@@ -91,7 +91,8 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
 
     @Override
     public void onItemDelete(History item) {
-        mAdapter.remove(item.remove(), () -> {
+        item.remove();
+        mAdapter.setItems(History.get(), () -> {
             if (mAdapter.getItemCount() == 0) mAdapter.setDelete(false);
         });
     }

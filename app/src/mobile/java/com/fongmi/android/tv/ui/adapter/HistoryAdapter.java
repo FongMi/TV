@@ -79,12 +79,13 @@ public class HistoryAdapter extends BaseDiffAdapter<History, HistoryAdapter.View
         holder.binding.delete.setVisibility(!delete ? View.GONE : View.VISIBLE);
         holder.binding.remark.setVisibility(delete || same ? View.GONE : View.VISIBLE);
         ImgUtil.load(item.getVodName(), item.getVodPic(), holder.binding.image);
-        setClickListener(holder.binding.getRoot(), item);
+        setClickListener(holder, item);
     }
 
-    private void setClickListener(View root, History item) {
-        root.setOnLongClickListener(view -> listener.onLongClick());
-        root.setOnClickListener(view -> {
+    private void setClickListener(ViewHolder holder, History item) {
+        holder.itemView.setOnLongClickListener(view -> holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION || listener.onLongClick());
+        holder.itemView.setOnClickListener(view -> {
+            if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION) return;
             if (isDelete()) listener.onItemDelete(item);
             else listener.onItemClick(item);
         });

@@ -19,6 +19,9 @@ import androidx.fragment.app.Fragment;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.KeepJobService;
+import com.fongmi.android.tv.KeepNotification;
+import com.fongmi.android.tv.KeepUpdater;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.api.config.LiveConfig;
@@ -63,6 +66,8 @@ import com.google.android.material.navigation.NavigationBarView;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.util.EnumSet;
+
 public class HomeActivity extends BaseActivity implements NavigationBarView.OnItemSelectedListener {
 
     private static final String STATE_ACTION_HANDLED = "action_handled";
@@ -72,6 +77,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         return instanceCount > 0;
     }
 
+    private final EnumSet<ConfigEvent.Type> pendingConfig = EnumSet.noneOf(ConfigEvent.Type.class);
     private FragmentStateManager mManager;
     private ActivityHomeBinding mBinding;
     private Intent pendingAction;
@@ -126,6 +132,8 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
             if (!TextUtils.isEmpty(keyword)) SearchActivity.start(this, keyword);
         } else if (MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH.equals(intent.getAction())) {
             searchAndPlay(intent.getStringExtra(SearchManager.QUERY));
+        } else if (KeepNotification.ACTION.equals(intent.getAction())) {
+            KeepNotification.open(this);
         }
     }
 
@@ -183,8 +191,14 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     }
 
     private void initConfig() {
-        VodConfig.get().init().load(getCallback());
-        LiveConfig.get().init().load();
+        KeepUpdater.cancelBackground();
+        VodConfig vod = VodConfig.get().init();
+        LiveConfig live = LiveConfig.get().init();
+        String url = LiveConfig.getUrl();
+        pendingConfig.add(ConfigEvent.Type.VOD);
+        if (!TextUtils.isEmpty(url) && !url.equals(VodConfig.getUrl())) pendingConfig.add(ConfigEvent.Type.LIVE);
+        live.load();
+        vod.load(getCallback());
         WallConfig.get().init();
     }
 
@@ -285,15 +299,18 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onConfigEvent(ConfigEvent event) {
+        pendingConfig.remove(event.type());
         switch (event.type()) {
             case VOD:
                 RefreshEvent.home();
+                KeepJobService.schedule();
+                KeepUpdater.onForeground();
                 break;
             case COMMON:
                 setNavigation();
                 break;
             case BOOT:
-                LiveActivity.start(this);
+                if (!KeepNotification.ACTION.equals(getIntent().getAction()) || actionReady && pendingConfig.isEmpty()) LiveActivity.start(this);
                 break;
         }
     }

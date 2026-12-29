@@ -11,6 +11,7 @@ import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Device;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Keep;
+import com.fongmi.android.tv.bean.KeepUpdate;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.RecordDeletion;
 import com.fongmi.android.tv.bean.Site;
@@ -24,10 +25,10 @@ import com.fongmi.android.tv.db.dao.RecordDeletionDao;
 import com.fongmi.android.tv.db.dao.SiteDao;
 import com.fongmi.android.tv.db.dao.TrackDao;
 
-@Database(entities = {Keep.class, Site.class, Live.class, Track.class, Config.class, Device.class, History.class, RecordDeletion.class}, version = AppDatabase.VERSION)
+@Database(entities = {Keep.class, KeepUpdate.class, Site.class, Live.class, Track.class, Config.class, Device.class, History.class, RecordDeletion.class}, version = AppDatabase.VERSION)
 public abstract class AppDatabase extends RoomDatabase {
 
-    public static final int VERSION = 37;
+    public static final int VERSION = 41;
     public static final String NAME = "tv";
     public static final String SYMBOL = "@@@";
 
@@ -47,6 +48,10 @@ public abstract class AppDatabase extends RoomDatabase {
                 .addMigrations(Migrations.MIGRATION_34_35)
                 .addMigrations(Migrations.MIGRATION_35_36)
                 .addMigrations(Migrations.MIGRATION_36_37)
+                .addMigrations(Migrations.MIGRATION_37_38)
+                .addMigrations(Migrations.MIGRATION_38_39)
+                .addMigrations(Migrations.MIGRATION_39_40)
+                .addMigrations(Migrations.MIGRATION_40_41)
                 .fallbackToDestructiveMigration(true)
                 .allowMainThreadQueries().build();
     }

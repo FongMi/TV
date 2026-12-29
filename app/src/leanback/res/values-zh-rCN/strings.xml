@@ -21,5 +21,7 @@
     <string name="dialog_action_clear_all">取消全选</string>
     <string name="dialog_action_grid">切换为网格</string>
     <string name="dialog_action_list">切换为列表</string>
+    <string name="keep_clock_notice">%1$s更新至%2$s</string>
+    <string name="keep_clock_episode">第 %1$d 集</string>
 
 </resources>

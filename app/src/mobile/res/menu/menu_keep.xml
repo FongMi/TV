@@ -8,4 +8,11 @@
         android:title="@string/menu_delete"
         app:showAsAction="always" />
 
+    <item
+        android:id="@+id/setting"
+        android:icon="@drawable/ic_action_setting"
+        android:title="@string/nav_setting"
+        app:iconTint="@color/white"
+        app:showAsAction="always" />
+
 </menu>

@@ -11,6 +11,7 @@ import com.fongmi.android.tv.bean.Backup;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Keep;
+import com.fongmi.android.tv.bean.KeepUpdate;
 import com.fongmi.android.tv.bean.RecordDeletion;
 import com.fongmi.android.tv.db.dao.KeepDao;
 import com.fongmi.android.tv.event.ConfigEvent;
@@ -87,26 +88,26 @@ public final class BackupSync {
 
     public static String create(int items, String source) throws IOException {
         AppDatabase db = AppDatabase.get();
-        return pack(db.runInTransaction(() -> snapshot(db, items, source)));
+        return pack(db.runInTransaction(() -> snapshot(db, items, source, false)));
     }
 
-    static Backup snapshot(int items) {
+    static Backup snapshot(int items, boolean withUpdates) {
         AppDatabase db = AppDatabase.get();
-        return db.runInTransaction(() -> snapshot(db, items, ""));
+        return db.runInTransaction(() -> snapshot(db, items, "", withUpdates));
     }
 
     private static String pack(Backup backup) throws IOException {
         return Base64.encodeToString(backup.encode(), Base64.NO_WRAP);
     }
 
-    private static Backup snapshot(AppDatabase db, int items, String source) {
+    private static Backup snapshot(AppDatabase db, int items, String source, boolean withUpdates) {
         Backup backup = new Backup();
         List<Config> configs = db.getConfigDao().findAll().stream().filter(config -> !config.isEmpty() && config.getType() >= 0 && config.getType() <= 2).toList();
         int cid = historySourceId(configs, source);
         Set<Integer> vodIds = new HashSet<>();
         for (Config config : configs) if (config.getType() == 0) vodIds.add(config.getId());
         if (includes(items, HISTORY)) backup.setHistory(snapshotHistory(db, vodIds, cid));
-        if (includes(items, KEEP)) backup.setKeep(snapshotKeep(db, vodIds));
+        if (includes(items, KEEP)) snapshotKeep(db.getKeepDao(), backup, vodIds, withUpdates);
         if (includes(items, HISTORY) || includes(items, KEEP)) backup.setDeletions(db.getRecordDeletionDao().findAll().stream().filter(deletion -> includesDeletion(deletion, items, source)).toList());
         if (includes(items, SETTINGS)) backup.setPrefers(exportSettings());
         Set<Integer> references = referencedConfigs(backup.getHistory(), backup.getKeep());
@@ -121,8 +122,10 @@ public final class BackupSync {
         return history.stream().filter(item -> vodIds.contains(item.getCid()) && validKey(item.getKey(), item.getCid())).toList();
     }
 
-    private static List<Keep> snapshotKeep(AppDatabase db, Set<Integer> vodIds) {
-        return db.getKeepDao().getVod().stream().filter(item -> vodIds.contains(item.getCid()) && validKey(item.getKey(), item.getCid())).toList();
+    private static void snapshotKeep(KeepDao dao, Backup backup, Set<Integer> vodIds, boolean withUpdates) {
+        List<Keep> keep = withUpdates ? dao.getFavorites() : dao.getVod();
+        backup.setKeep(keep.stream().filter(item -> vodIds.contains(item.getCid()) && validKey(item.getKey(), item.getCid())).toList());
+        if (withUpdates) backup.collectKeepUpdates();
     }
 
     private static int historySourceId(List<Config> configs, String source) {
@@ -156,6 +159,14 @@ public final class BackupSync {
     }
 
     static Backup read(InputStream snapshot, int items) throws IOException {
+        return read(snapshot, items, false);
+    }
+
+    static Backup readWebDav(InputStream snapshot, int item) throws IOException {
+        return read(snapshot, item, item == KEEP);
+    }
+
+    private static Backup read(InputStream snapshot, int items, boolean attachKeepUpdates) throws IOException {
         String json = Backup.expand(snapshot);
         JsonObject data = JsonParser.parseString(json).getAsJsonObject();
         if (!valid(items) || !hasArray(data, Field.CONFIG)) throw new InvalidData(Field.CONFIG);
@@ -165,6 +176,7 @@ public final class BackupSync {
         Backup backup = Backup.parse(json);
         validateRecords(backup, items);
         if (includes(items, SETTINGS)) importSettings(backup.getPrefers());
+        if (attachKeepUpdates && data.has("keepUpdates")) backup.attachKeepUpdates();
         return backup;
     }
 
@@ -242,6 +254,7 @@ public final class BackupSync {
         } else {
             keep.values().removeIf(entry -> removed(deletions, sources.get(entry.getCid()), KEEP, entry.getKey(), entry.getCid(), entry.getCreateTime()));
             backup.setKeep(new ArrayList<>(keep.values()));
+            backup.collectKeepUpdates();
         }
         backup.setDeletions(new ArrayList<>(deletions.values()));
         return backup;
@@ -282,9 +295,16 @@ public final class BackupSync {
         } else {
             for (Keep entry : backup.getKeep()) {
                 Keep mapped = entry.cid(ids.get(entry.getCid()));
-                keep.merge(mapped.getKey(), mapped, (first, second) -> first.getCreateTime() > second.getCreateTime() ? first : second);
+                keep.merge(mapped.getKey(), mapped, BackupSync::latestKeep);
             }
         }
+    }
+
+    private static Keep latestKeep(Keep first, Keep second) {
+        if (first.getCreateTime() != second.getCreateTime()) return first.getCreateTime() > second.getCreateTime() ? first : second;
+        KeepUpdate update = first.getUpdate();
+        if (update != null && update.shouldReplace(second.getUpdate())) second.setUpdate(update);
+        return second;
     }
 
     public static int overwrite(Backup backup, int items) {
@@ -420,17 +440,19 @@ public final class BackupSync {
         int oldCid = item.getCid();
         String oldKey = item.getKey();
         item.cid(cid);
-        if (allowRecord(db, KEEP, cid, item.getKey(), item.getCreateTime())) restoreKeep(dao, item);
+        if (allowRecord(db, KEEP, cid, item.getKey(), item.getCreateTime())) restoreKeep(dao, item, oldKey);
         dao.delete(oldCid, oldKey);
     }
 
-    private static void restoreKeep(KeepDao dao, Keep item) {
+    private static void restoreKeep(KeepDao dao, Keep item, String oldKey) {
         String key = item.getKey();
         long time = item.getCreateTime();
         Keep local = dao.find(item.getCid(), key);
         if (local != null && local.getCreateTime() > time) return;
         if (dao.find(key) != null) throw new IllegalArgumentException("keep");
         if (local == null || local.getCreateTime() < time) dao.insertOrUpdate(item);
+        KeepUpdate update = dao.getUpdate(oldKey, time);
+        if (update != null && update.shouldReplace(dao.getUpdate(key, time))) dao.moveUpdate(oldKey, time, key, time);
     }
 
     private static void restoreDeletions(AppDatabase db, Map<String, String> paths, Set<Integer> items) {
@@ -456,7 +478,7 @@ public final class BackupSync {
         AppDatabase db = AppDatabase.get();
         String snapshot = db.runInTransaction(() -> {
             applyRecords(db, backup, items, source, true);
-            String result = pack(snapshot(db, items, source));
+            String result = pack(snapshot(db, items, source, false));
             if (result.length() > limit) throw new IOException("Backup too large");
             return result;
         });
@@ -523,11 +545,15 @@ public final class BackupSync {
     }
 
     static void mergeKeep(AppDatabase db, Keep keep) {
-        Keep local = db.getKeepDao().find(keep.getCid(), keep.getKey());
+        KeepDao dao = db.getKeepDao();
+        Keep local = dao.find(keep.getCid(), keep.getKey());
         if (local != null && local.getCreateTime() > keep.getCreateTime()) return;
         if (!allowRecord(db, KEEP, keep.getCid(), keep.getKey(), keep.getCreateTime())) return;
-        if (db.getKeepDao().find(keep.getKey()) != null) throw new IllegalArgumentException("keep");
-        db.getKeepDao().insertOrUpdate(keep);
+        if (dao.find(keep.getKey()) != null) throw new IllegalArgumentException("keep");
+        keep.setSkipCheck(local != null && local.getCreateTime() == keep.getCreateTime() && local.isSkipCheck());
+        dao.insertOrUpdate(keep);
+        KeepUpdate update = keep.getUpdate();
+        if (update != null && dao.getUpdate(keep.getKey(), keep.getCreateTime()) == null) dao.saveUpdate(update.forSync(keep.getKey()));
     }
 
     private static boolean allowRecord(AppDatabase db, int item, int cid, String key, long time) {
@@ -603,17 +629,21 @@ public final class BackupSync {
     }
 
     private static void replaceKeep(AppDatabase db, List<Keep> records, Map<Integer, Integer> ids) {
-        List<Keep> keep = new ArrayList<>(records.size());
-        Set<String> keys = new HashSet<>();
-        for (Keep record : db.getKeepDao().getLive()) keys.add(record.getKey());
+        KeepDao dao = db.getKeepDao();
+        Map<String, Keep> keep = new LinkedHashMap<>();
+        Set<String> live = new HashSet<>();
+        for (Keep record : dao.getLive()) live.add(record.getKey());
         for (Keep record : records) {
             Keep mapped = record.cid(ids.get(record.getCid()));
-            if (!keys.add(mapped.getKey())) throw new IllegalArgumentException("keep");
+            if (live.contains(mapped.getKey()) || keep.putIfAbsent(mapped.getKey(), mapped) != null) throw new IllegalArgumentException("keep");
             restoreRecord(db, KEEP, mapped.getCid(), mapped.getKey());
-            keep.add(mapped);
         }
-        db.getKeepDao().delete();
-        db.getKeepDao().insertOrUpdate(keep);
+        for (Keep local : dao.getVod()) {
+            Keep mapped = keep.get(local.getKey());
+            if (mapped == null || mapped.getCreateTime() != local.getCreateTime()) dao.delete(local.getCid(), local.getKey());
+            else mapped.setSkipCheck(local.isSkipCheck());
+        }
+        dao.insertOrUpdate(new ArrayList<>(keep.values()));
     }
 
     private static void replaceConfigList(AppDatabase db, List<Config> selected, Set<Integer> importedIds) {

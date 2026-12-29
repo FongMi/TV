@@ -93,15 +93,6 @@ public abstract class BaseDiffAdapter<T extends Diffable<T>, VH extends Recycler
         setItems(current, runnable);
     }
 
-    public void remove(T item) {
-        remove(item, null);
-    }
-
-    public void remove(T item, Runnable runnable) {
-        List<T> current = new ArrayList<>(getItems());
-        if (current.remove(item)) setItems(current, runnable);
-    }
-
     public void clear() {
         clear(null);
     }

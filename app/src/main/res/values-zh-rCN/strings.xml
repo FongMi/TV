@@ -27,6 +27,17 @@
     <string name="keep">收藏</string>
     <string name="keep_add">已加入收藏</string>
     <string name="keep_del">已取消收藏</string>
+    <string name="keep_recent">最近更新</string>
+    <string name="keep_added">收藏时间</string>
+    <string name="keep_check">检查更新</string>
+    <string name="keep_notifications">追剧更新通知</string>
+    <string name="keep_new">新 · %1$s</string>
+    <string name="keep_updates">收藏有更新</string>
+    <string name="keep_updates_more">%1$s 等 %2$d 部有更新</string>
+    <string name="keep_no_updates">暂无新集数</string>
+    <string name="keep_no_sources">当前配置没有可检查的收藏</string>
+    <string name="keep_checked">已检查 %1$d 部，%2$d 部暂时无法检查</string>
+    <string name="keep_updated">%1$d 部收藏有更新</string>
 
     <!-- Play -->
     <string name="play">播放</string>
