@@ -76,19 +76,10 @@ public class ModuleFragment extends BaseFragment {
         mBinding.toolbar.getMenu().getItem(0).setEnabled(!ModuleUtil.isBusy(models));
     }
 
-    private void refresh() {
-        if (mBinding != null && !isHidden()) for (ModuleViewModel model : models) model.refresh();
-    }
-
-    @Override
-    public void onHiddenChanged(boolean hidden) {
-        if (!hidden) refresh();
-    }
-
     @Override
     public void onResume() {
         super.onResume();
-        refresh();
+        for (ModuleViewModel model : models) model.refresh();
     }
 
     @Override

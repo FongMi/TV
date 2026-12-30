@@ -78,17 +78,21 @@ public class ImgUtil {
         load(text, url, view, true);
     }
 
+    public static void clear(ImageView view) {
+        Glide.with(view.getContext().getApplicationContext()).clear(view);
+    }
+
     public static void load(String text, String url, ImageView view, boolean vod) {
         view.setScaleType(vod ? CENTER_CROP : FIT_CENTER);
         if (!vod && TextUtils.isEmpty(url)) {
-            Glide.with(view).clear(view);
+            clear(view);
             view.setImageDrawable(null);
             view.setVisibility(View.GONE);
             return;
         }
         if (!vod) view.setVisibility(View.VISIBLE);
         if (TextUtils.isEmpty(url) || failed.contains(url)) {
-            Glide.with(view).clear(view);
+            clear(view);
             view.setImageDrawable(getTextDrawable(text, vod));
             return;
         }

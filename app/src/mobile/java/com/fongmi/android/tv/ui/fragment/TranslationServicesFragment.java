@@ -175,7 +175,6 @@ public final class TranslationServicesFragment extends BaseFragment {
     @Override
     public void onHiddenChanged(boolean hidden) {
         if (hidden && autoSort != null) autoSort.cancel();
-        else if (!hidden) refreshServices();
     }
 
     @Override

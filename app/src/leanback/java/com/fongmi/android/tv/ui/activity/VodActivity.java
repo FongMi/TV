@@ -4,42 +4,44 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
 import android.view.KeyEvent;
-import android.view.View;
-import android.view.ViewGroup;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentManager;
-import androidx.leanback.widget.OnChildViewHolderSelectedListener;
+import androidx.lifecycle.LiveData;
+import androidx.lifecycle.MutableLiveData;
+import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
-import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
-import androidx.viewpager.widget.ViewPager;
 
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Cache;
 import com.fongmi.android.tv.bean.Class;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.databinding.ActivityVodBinding;
+import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.model.SiteViewModel;
-import com.fongmi.android.tv.ui.adapter.CategoryPagerAdapter;
 import com.fongmi.android.tv.ui.adapter.TypeAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.custom.PagerTabs;
 import com.fongmi.android.tv.ui.fragment.FolderFragment;
 import com.fongmi.android.tv.utils.KeyUtil;
-import com.fongmi.android.tv.utils.ResUtil;
 
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class VodActivity extends BaseActivity implements TypeAdapter.OnClickListener {
 
     private ActivityVodBinding mBinding;
     private TypeAdapter mAdapter;
-    private View mOldView;
-    private final Runnable mSelectPage = this::selectPage;
+    private SiteViewModel mViewModel;
+    private PageState mPageState;
+    private PagerTabs mTabs;
+    private boolean mUserInteracted;
 
     public static void start(Activity activity, Result result) {
         start(activity, VodConfig.get().getHome().getKey(), result, true);
@@ -66,16 +68,18 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
         return getIntent().getParcelableExtra("result");
     }
 
+    @Nullable
     private Class getType() {
-        return hasCategories() ? mAdapter.get(mBinding.pager.getCurrentItem()) : null;
+        int position = mBinding.pager.getCurrentItem();
+        return position < mAdapter.getItemCount() ? mAdapter.get(position) : null;
     }
 
-    private boolean hasCategories() {
-        return mAdapter.getItemCount() > 0;
-    }
-
+    @Nullable
     private FolderFragment getFragment() {
-        return (FolderFragment) mBinding.pager.getAdapter().instantiateItem(mBinding.pager, mBinding.pager.getCurrentItem());
+        Class type = getType();
+        if (type == null) return null;
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) if (fragment instanceof FolderFragment folder && type.equals(folder.getType())) return folder;
+        return null;
     }
 
     @Override
@@ -85,80 +89,61 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
 
     @Override
     protected void initView(Bundle savedInstanceState) {
-        setRecyclerView();
-        setTypes();
-        setPager();
-        setViewModel();
-    }
-
-    @Override
-    protected void initEvent() {
-        mBinding.pager.addOnPageChangeListener(new ViewPager.SimpleOnPageChangeListener() {
-            @Override
-            public void onPageSelected(int position) {
-                selectCategory(position);
-            }
-        });
-        mBinding.recycler.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
-            @Override
-            public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
-                onChildSelected(child);
-            }
-        });
-    }
-
-    private void setRecyclerView() {
-        mBinding.recycler.requestFocus();
-        mBinding.recycler.setHorizontalSpacing(ResUtil.dp2px(16));
-        mBinding.recycler.setRowHeight(ViewGroup.LayoutParams.WRAP_CONTENT);
+        mPageState = new ViewModelProvider(this).get(PageState.class);
         mBinding.recycler.setAdapter(mAdapter = new TypeAdapter(this));
+        mTabs = new PagerTabs(mBinding.recycler, mBinding.pager);
+        setPages();
+        setViewModel(savedInstanceState);
     }
 
-    private void setTypes() {
+    private void setPages() {
         mAdapter.addAll(getResult().getTypes());
+        mTabs.setPages(this, position -> FolderFragment.newInstance(getKey(), mAdapter.get(position)));
     }
 
-    private void setPager() {
-        mBinding.pager.setAdapter(new PageAdapter(getSupportFragmentManager()));
+    private void setViewModel(Bundle savedInstanceState) {
+        mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
+        mViewModel.getAction().observe(this, result -> WebActivity.handleAction(this, result));
+        mViewModel.getResult().observe(this, this::restoreFilters);
+        if (!mPageState.waitingForSite()) return;
+        if (savedInstanceState == null) mPageState.siteReady.setValue(true);
+        else if (!VodConfig.get().getSites().isEmpty() || VodConfig.get().getConfig().isEmpty()) restoreSite();
+        else VodConfig.get().loadInitialConfig();
     }
 
-    private void setViewModel() {
-        SiteViewModel viewModel = new ViewModelProvider(this).get(SiteViewModel.class);
-        viewModel.getAction().observe(this, result -> WebActivity.handleAction(this, result));
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onConfigEvent(ConfigEvent event) {
+        if (event.isVod() && mPageState.waitingForSite()) restoreSite();
+    }
+
+    private void restoreSite() {
+        VodConfig config = VodConfig.get();
+        if (getIntent().getBooleanExtra("home", false) && getKey().equals(config.getHome().getKey())) {
+            mPageState.loadingFilters = true;
+            mViewModel.homeContent();
+        } else {
+            mPageState.siteReady.setValue(!config.getSite(getKey()).isEmpty());
+        }
+    }
+
+    private void restoreFilters(Result result) {
+        if (!mPageState.loadingFilters) return;
+        mPageState.loadingFilters = false;
+        Cache.clear().put(result);
+        mViewModel.clearResult();
+        mAdapter.notifyItemRangeChanged(0, mAdapter.getItemCount());
+        mPageState.siteReady.setValue(true);
     }
 
     private void applyHomeContent(Result result) {
-        clearCategorySelection();
-        ((PageAdapter) mBinding.pager.getAdapter()).clearPages(mBinding.pager);
+        mPageState.pending = null;
+        mPageState.loadingFilters = false;
+        mTabs.reset(getSupportFragmentManager(), FolderFragment.class);
+        mPageState.pages.clear();
         getIntent().putExtra("result", result);
         Cache.clear().put(result);
-        setTypes();
-        setPager();
-        if (hasCategories()) selectCategory(0);
-    }
-
-    private void selectCategory(int position) {
-        mBinding.recycler.setSelectedPosition(position);
-        mBinding.recycler.requestFocus();
-    }
-
-    private void onChildSelected(@Nullable RecyclerView.ViewHolder child) {
-        clearCategorySelection();
-        if (child == null) return;
-        mOldView = child.itemView;
-        mOldView.setSelected(true);
-        mBinding.recycler.postDelayed(mSelectPage, 100);
-    }
-
-    private void clearCategorySelection() {
-        mBinding.recycler.removeCallbacks(mSelectPage);
-        if (mOldView != null) mOldView.setSelected(false);
-        mOldView = null;
-    }
-
-    private void selectPage() {
-        int position = mBinding.recycler.getSelectedPosition();
-        if (position >= 0 && position < mAdapter.getItemCount()) mBinding.pager.setCurrentItem(position);
+        if (!Boolean.TRUE.equals(mPageState.siteReady.getValue())) mPageState.siteReady.setValue(true);
+        setPages();
     }
 
     private boolean isFilterVisible() {
@@ -169,8 +154,12 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
     private void updateFilter(Class item) {
         int position = mAdapter.indexOf(item);
         if (!hasCategory(item, position)) return;
+        mBinding.pager.setCurrentItem(position, false);
+        FolderFragment fragment = getFragment();
+        boolean hasFilters = fragment == null ? !Cache.get(item).isEmpty() : fragment.hasFilters();
+        if (!hasFilters && !item.getFilter()) return;
         item.setFilter(!item.getFilter());
-        getFragment().toggleFilter(item.getFilter());
+        if (fragment != null) fragment.toggleFilter(item.getFilter());
         mAdapter.notifyItemRangeChanged(position, 1);
     }
 
@@ -184,17 +173,26 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
-        if (event.getType() == RefreshEvent.Type.CATEGORY && hasCategories()) getFragment().onRefresh();
+        if (event.getType() == RefreshEvent.Type.CATEGORY) refreshPage();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onHomeContentLoaded(RefreshEvent.HomeContentLoaded event) {
-        if (getIntent().getBooleanExtra("home", false) && event.siteKey().equals(getKey())) applyHomeContent(event.result());
+        if (!getIntent().getBooleanExtra("home", false) || !event.siteKey().equals(getKey())) return;
+        if (getSupportFragmentManager().isStateSaved()) mPageState.pending = event.result();
+        else applyHomeContent(event.result());
+    }
+
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        if (mPageState == null || mPageState.pending == null) return;
+        applyHomeContent(mPageState.pending);
     }
 
     @Override
     protected void onDestroy() {
-        if (mBinding != null) mBinding.recycler.removeCallbacks(mSelectPage);
+        if (mTabs != null) mTabs.release();
         super.onDestroy();
     }
 
@@ -205,45 +203,71 @@ public class VodActivity extends BaseActivity implements TypeAdapter.OnClickList
 
     @Override
     public void onRefresh(Class item) {
-        if (hasCategory(item, mAdapter.indexOf(item))) getFragment().onRefresh();
+        int position = mAdapter.indexOf(item);
+        if (!hasCategory(item, position)) return;
+        mBinding.pager.setCurrentItem(position, false);
+        refreshPage();
+    }
+
+    private void refreshPage() {
+        FolderFragment fragment = getFragment();
+        if (fragment != null) fragment.onRefresh();
+    }
+
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        mUserInteracted = true;
+    }
+
+    public boolean canRestoreFocus() {
+        return !mUserInteracted;
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (KeyUtil.isMenuKey(event) && hasCategories()) updateFilter(getType());
+        if (KeyUtil.isMenuKey(event)) {
+            if (mBinding.recycler.hasFocus()) mTabs.selectPage();
+            Class type = getType();
+            if (type != null) updateFilter(type);
+        }
         return super.dispatchKeyEvent(event);
     }
 
     @Override
     protected void onBackInvoked() {
-        if (!hasCategories()) super.onBackInvoked();
-        else if (isFilterVisible()) closeFilter();
-        else navigateCategoryBack();
-    }
-
-    private void navigateCategoryBack() {
+        if (isFilterVisible()) {
+            closeFilter();
+            return;
+        }
         FolderFragment fragment = getFragment();
-        if (fragment.moveToTop()) return;
-        if (fragment.canBack()) fragment.goBack();
+        if (fragment != null && fragment.moveToTop()) return;
+        if (fragment != null && fragment.canBack()) fragment.goBack();
         else super.onBackInvoked();
     }
 
-    class PageAdapter extends CategoryPagerAdapter {
+    public static class PageState extends ViewModel {
 
-        public PageAdapter(@NonNull FragmentManager fm) {
-            super(fm);
+        private final Map<String, List<Result>> pages = new HashMap<>();
+        private final MutableLiveData<Boolean> siteReady = new MutableLiveData<>();
+        private boolean loadingFilters;
+        private Result pending;
+
+        private boolean waitingForSite() {
+            return siteReady.getValue() == null && !loadingFilters;
         }
 
-        @NonNull
-        @Override
-        public Fragment getItem(int position) {
-            Class type = mAdapter.get(position);
-            return FolderFragment.newInstance(getKey(), type);
+        public LiveData<Boolean> getSiteReady() {
+            return siteReady;
         }
 
-        @Override
-        public int getCount() {
-            return mAdapter.getItemCount();
+        public void save(String key, List<Result> items) {
+            pages.put(key, items);
+        }
+
+        @Nullable
+        public List<Result> take(String key) {
+            return pages.remove(key);
         }
     }
 }

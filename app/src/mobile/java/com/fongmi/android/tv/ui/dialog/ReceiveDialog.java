@@ -6,8 +6,8 @@ import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -20,28 +20,26 @@ import com.fongmi.android.tv.ui.activity.VideoActivity;
 import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 
-public class ReceiveDialog extends BaseBottomSheetDialog {
+public class ReceiveDialog extends PlaybackSheetDialog {
+
+    private static final String TAG = "receive-cast";
 
     private DialogReceiveBinding binding;
     private CastEvent event;
+    private boolean loading;
+    private boolean pendingCast;
 
-    public static ReceiveDialog create() {
-        return new ReceiveDialog();
+    public static void show(FragmentActivity activity, CastEvent event) {
+        FragmentManager manager = activity.getSupportFragmentManager();
+        if (activity.isFinishing() || manager.isStateSaved() || manager.findFragmentByTag(TAG) != null) return;
+        ReceiveDialog dialog = new ReceiveDialog();
+        dialog.event = event;
+        dialog.showNow(manager, TAG);
     }
 
-    public ReceiveDialog event(CastEvent event) {
-        this.event = event;
-        return this;
-    }
-
-    public void show(FragmentActivity activity) {
-        for (Fragment f : activity.getSupportFragmentManager().getFragments()) if (f instanceof ReceiveDialog) return;
-        show(activity.getSupportFragmentManager(), null);
-    }
-
-    public void show(Fragment fragment) {
-        for (Fragment f : fragment.getChildFragmentManager().getFragments()) if (f instanceof ReceiveDialog) return;
-        show(fragment.getChildFragmentManager(), null);
+    @Override
+    protected boolean hasDialogContent() {
+        return event != null;
     }
 
     @Override
@@ -53,7 +51,7 @@ public class ReceiveDialog extends BaseBottomSheetDialog {
     protected void initView() {
         History item = event.history();
         binding.name.setText(item.getVodName());
-        setLoading(false);
+        showLoading();
         binding.from.setText(event.device().getName());
         ImgUtil.load(item.getVodName(), item.getVodPic(), binding.image);
     }
@@ -64,6 +62,11 @@ public class ReceiveDialog extends BaseBottomSheetDialog {
     }
 
     private void setLoading(boolean loading) {
+        this.loading = loading;
+        if (binding != null) showLoading();
+    }
+
+    private void showLoading() {
         binding.frame.setEnabled(!loading);
         binding.frame.setContentDescription(loading ? null : getText(R.string.play));
         binding.play.setVisibility(loading ? View.GONE : View.VISIBLE);
@@ -80,19 +83,36 @@ public class ReceiveDialog extends BaseBottomSheetDialog {
         }
     }
 
+    private void resumeCast() {
+        if (!pendingCast || !isResumed() || getParentFragmentManager().isStateSaved() || getDialog() == null || !getDialog().isShowing()) return;
+        pendingCast = false;
+        onReceiveCast();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        resumeCast();
+    }
+
+    @Override
+    public void onDestroyView() {
+        binding = null;
+        super.onDestroyView();
+    }
+
     private Callback getCallback() {
         return new Callback() {
             @Override
             public void success() {
-                if (getView() == null) return;
+                pendingCast = true;
                 setLoading(false);
-                onReceiveCast();
+                resumeCast();
             }
 
             @Override
             public void error(String msg) {
-                if (getView() == null) return;
-                Notify.show(msg);
+                if (binding != null) Notify.show(msg);
                 setLoading(false);
             }
         };

@@ -87,6 +87,10 @@ public class VodConfig extends BaseConfig {
         return config(Config.vod());
     }
 
+    public void loadInitialConfig() {
+        if (getSelectedConfig() == null && !getConfig().isEmpty()) init().load(new Callback());
+    }
+
     public VodConfig config(Config config) {
         this.config = config;
         return this;

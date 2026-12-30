@@ -29,8 +29,10 @@ import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.custom.CustomScroller;
 import com.fongmi.android.tv.utils.ResUtil;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.UUID;
 
 public class TypeFragment extends BaseFragment implements CustomScroller.Callback, VodAdapter.OnClickListener, SwipeRefreshLayout.OnRefreshListener {
 
@@ -39,11 +41,16 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     private CustomScroller mScroller;
     private SiteViewModel mViewModel;
     private VodAdapter mAdapter;
+    private Page mPage;
+
+    record Page(List<Vod> items, int number, int count) {
+    }
 
     public static TypeFragment newInstance(String key, String typeId, Style style, HashMap<String, String> extend, boolean folder, int y) {
         Bundle args = new Bundle();
         args.putInt("y", y);
         args.putString("key", key);
+        args.putString("page", UUID.randomUUID().toString());
         args.putString("typeId", typeId);
         args.putBoolean("folder", folder);
         args.putParcelable("style", style);
@@ -100,6 +107,29 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         mScroller = new CustomScroller(this);
         mExtends = getExtend();
         setRecyclerView();
+        restorePage();
+    }
+
+    private void restorePage() {
+        if (isHome() || !(getParent().getParentFragment() instanceof VodFragment vod)) return;
+        mPage = vod.takePage(requireArguments().getString("page"));
+        if (mPage == null) return;
+        setViewModel();
+        mBinding.progressLayout.showContent();
+        mScroller.setPage(mPage.number(), mPage.count());
+        updateStyle(mPage.items().get(0));
+        mAdapter.setItems(mPage.items());
+    }
+
+    private void savePage() {
+        if (mPage == null || isRemoving()) return;
+        if (getParent().getParentFragment() instanceof VodFragment vod) vod.savePage(requireArguments().getString("page"), mPage);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (mViewModel != null) return;
         setViewModel();
         getVideo();
     }
@@ -114,7 +144,9 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         mBinding.recycler.setTranslationY(-ResUtil.dp2px(getY()));
         mBinding.recycler.setHasFixedSize(true);
         mBinding.recycler.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (right - left != oldRight - oldLeft) view.post(this::updateGrid);
+            if (right - left != oldRight - oldLeft) view.post(() -> {
+                if (mBinding != null && mBinding.recycler == view) updateGrid();
+            });
         });
         setStyle(getStyle());
     }
@@ -125,26 +157,40 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         updateGrid();
     }
 
-    private void updateGrid() {
-        Product.updateGrid(mBinding.recycler, mAdapter.getStyle(), mAdapter::setSize);
+    public void updateGrid() {
+        if (mAdapter != null) Product.updateGrid(mBinding.recycler, mAdapter.getStyle(), mAdapter::setSize);
     }
 
     private void setViewModel() {
         mViewModel = new ViewModelProvider(this).get(SiteViewModel.class);
+        mViewModel.clearResult();
         mViewModel.getResult().observe(getViewLifecycleOwner(), this::setAdapter);
     }
 
     private void getHome() {
-        mAdapter.clear(() -> mViewModel.homeContent());
+        VodAdapter adapter = mAdapter;
+        adapter.clear(() -> {
+            if (mAdapter == adapter) mViewModel.homeContent();
+        });
     }
 
     private void getVideo() {
+        mPage = null;
         mScroller.reset();
-        mAdapter.clear(() -> {
-            if (!mBinding.swipeLayout.isRefreshing()) mBinding.progressLayout.showProgress();
-            if (isHome()) setAdapter(getParent().getResult());
-            else getVideo(getTypeId(), "1");
+        VodAdapter adapter = mAdapter;
+        adapter.clear(() -> {
+            if (mAdapter == adapter) loadFirstPage();
         });
+    }
+
+    private void loadFirstPage() {
+        if (!mBinding.swipeLayout.isRefreshing()) mBinding.progressLayout.showProgress();
+        if (isHome()) setAdapter(getParent().getResult());
+        else getVideo(getTypeId(), "1");
+    }
+
+    public void updateHomeContent() {
+        if (isHome() && mViewModel != null) getVideo();
     }
 
     private void getVideo(String typeId, String page) {
@@ -152,6 +198,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     }
 
     private void setAdapter(Result result) {
+        if (result == null) return;
         boolean first = mScroller.first();
         int size = result.getList().size();
         mBinding.progressLayout.showContent(first, size);
@@ -160,31 +207,41 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
         if (size > 0) addVideo(result);
     }
 
-    private void addVideo(Result result) {
-        Style style = result.getVod().getStyle(getStyle());
+    private void updateStyle(Vod item) {
+        Style style = item.getStyle(getStyle());
         if (!style.equals(mAdapter.getStyle())) setStyle(style);
-        mAdapter.addAll(result.getList(), this::checkMore);
     }
 
-    private void checkMore() {
-        mBinding.recycler.post(() -> {
-            if (isHome()) return;
-            mScroller.checkMore(mBinding.recycler);
+    private void addVideo(Result result) {
+        updateStyle(result.getVod());
+        VodAdapter adapter = mAdapter;
+        int page = mScroller.getPage();
+        adapter.addAll(result.getList(), () -> {
+            if (mAdapter != adapter || isHome()) return;
+            mPage = new Page(adapter.getItems(), page, result.getPageCount());
+            checkMore(mBinding);
+        });
+    }
+
+    private void checkMore(FragmentTypeBinding binding) {
+        binding.recycler.post(() -> {
+            if (mBinding == binding) mScroller.checkMore(binding.recycler);
         });
     }
 
     public void scrollToTop() {
-        mBinding.recycler.smoothScrollToPosition(0);
+        if (mBinding != null) mBinding.recycler.smoothScrollToPosition(0);
     }
 
     public void setFilter(String key, Value value) {
+        if (mAdapter == null) return;
         if (value.isSelected()) mExtends.put(key, value.getV());
         else mExtends.remove(key);
         onRefresh();
     }
 
     public List<Filter> getFilters() {
-        return getParent().getType().getFilters().stream().map(this::copyFilter).toList();
+        return mExtends == null ? Collections.emptyList() : getParent().getType().getFilters().stream().map(this::copyFilter).toList();
     }
 
     private Filter copyFilter(Filter filter) {
@@ -196,6 +253,7 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
 
     @Override
     public void onRefresh() {
+        if (mViewModel == null) return;
         if (isHome()) getHome();
         else getVideo();
     }
@@ -217,6 +275,21 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
             if (getSite().isIndex()) SearchActivity.start(requireActivity(), item.getName());
             else VideoActivity.start(requireActivity(), getKey(), item, isFolder() ? item.getName() : null);
         }
+    }
+
+    @Override
+    public void onDestroyView() {
+        savePage();
+        mBinding.recycler.removeOnScrollListener(mScroller);
+        mBinding.swipeLayout.setOnRefreshListener(null);
+        mBinding.recycler.setAdapter(null);
+        mBinding = null;
+        mScroller = null;
+        mAdapter = null;
+        mPage = null;
+        mViewModel = null;
+        mExtends = null;
+        super.onDestroyView();
     }
 
     @Override

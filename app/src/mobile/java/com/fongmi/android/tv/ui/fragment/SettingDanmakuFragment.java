@@ -35,7 +35,8 @@ public class SettingDanmakuFragment extends BaseFragment implements DanmakuListe
     }
 
     @Override
-    protected void initView() {
+    public void onResume() {
+        super.onResume();
         mBinding.danmakuApiText.setText(getApiStatus());
         mBinding.danmakuAutoText.setText(Setting.getSwitch(DanmakuSetting.isAuto()));
         mBinding.danmakuLoadText.setText(Setting.getSwitch(DanmakuSetting.isLoad()));
@@ -97,7 +98,8 @@ public class SettingDanmakuFragment extends BaseFragment implements DanmakuListe
     }
 
     @Override
-    public void onHiddenChanged(boolean hidden) {
-        if (!hidden) initView();
+    public void onDestroyView() {
+        mBinding = null;
+        super.onDestroyView();
     }
 }

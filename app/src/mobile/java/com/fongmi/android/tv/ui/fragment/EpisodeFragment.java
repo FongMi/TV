@@ -60,6 +60,13 @@ public class EpisodeFragment extends BaseFragment implements EpisodeAdapter.OnCl
     }
 
     @Override
+    public void onDestroyView() {
+        mBinding.recycler.setAdapter(null);
+        mBinding = null;
+        super.onDestroyView();
+    }
+
+    @Override
     public void onItemClick(Episode item) {
         Bundle result = new Bundle();
         result.putParcelable("episode", item);

@@ -41,12 +41,6 @@ public final class SubtitleServicesFragment extends BaseFragment {
     }
 
     @Override
-    public void onHiddenChanged(boolean hidden) {
-        super.onHiddenChanged(hidden);
-        refreshStatus();
-    }
-
-    @Override
     public void onResume() {
         super.onResume();
         refreshStatus();

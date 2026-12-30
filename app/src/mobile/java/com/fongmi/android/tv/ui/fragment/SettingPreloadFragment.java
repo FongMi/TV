@@ -31,11 +31,6 @@ public class SettingPreloadFragment extends BaseFragment {
     }
 
     @Override
-    protected void initView() {
-        refresh();
-    }
-
-    @Override
     protected void initEvent() {
         mBinding.preload.setOnClickListener(this::setPreload);
         mBinding.preloadNext.setOnClickListener(this::setPreloadNext);
@@ -45,7 +40,9 @@ public class SettingPreloadFragment extends BaseFragment {
         mBinding.preloadThread.setOnClickListener(view -> PreloadDialog.show(this, PreloadDialog.THREADS));
     }
 
-    private void refresh() {
+    @Override
+    public void onResume() {
+        super.onResume();
         mBinding.preloadText.setText(Setting.getSwitch(PreloadSetting.isEnabled()));
         mBinding.preloadNextText.setText(Setting.getSwitch(PreloadSetting.isNextEpisodeEnabled()));
         setPreloadDecoderText();
@@ -112,7 +109,8 @@ public class SettingPreloadFragment extends BaseFragment {
     }
 
     @Override
-    public void onHiddenChanged(boolean hidden) {
-        if (!hidden) refresh();
+    public void onDestroyView() {
+        mBinding = null;
+        super.onDestroyView();
     }
 }

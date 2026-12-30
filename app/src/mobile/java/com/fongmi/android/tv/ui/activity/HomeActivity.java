@@ -16,9 +16,11 @@ import androidx.core.content.pm.ShortcutManagerCompat;
 import androidx.core.graphics.drawable.IconCompat;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.fragment.app.Fragment;
+import androidx.lifecycle.ViewModel;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.KeepJobService;
 import com.fongmi.android.tv.KeepNotification;
 import com.fongmi.android.tv.KeepUpdater;
@@ -32,6 +34,7 @@ import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.databinding.ActivityHomeBinding;
 import com.fongmi.android.tv.db.BackupManager;
 import com.fongmi.android.tv.db.WebDavSync;
+import com.fongmi.android.tv.event.CastEvent;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.event.ServerEvent;
@@ -45,16 +48,7 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.ui.base.BaseActivity;
-import com.fongmi.android.tv.ui.custom.FragmentStateManager;
-import com.fongmi.android.tv.ui.fragment.BackupFragment;
-import com.fongmi.android.tv.ui.fragment.ModuleFragment;
-import com.fongmi.android.tv.ui.fragment.TranslationServicesFragment;
-import com.fongmi.android.tv.ui.fragment.SettingDanmakuFragment;
-import com.fongmi.android.tv.ui.fragment.SettingFragment;
-import com.fongmi.android.tv.ui.fragment.SettingOutputFragment;
-import com.fongmi.android.tv.ui.fragment.SettingPlayerFragment;
-import com.fongmi.android.tv.ui.fragment.SettingPreloadFragment;
-import com.fongmi.android.tv.ui.fragment.SubtitleServicesFragment;
+import com.fongmi.android.tv.ui.dialog.ReceiveDialog;
 import com.fongmi.android.tv.ui.fragment.VodFragment;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
@@ -71,6 +65,7 @@ import java.util.EnumSet;
 public class HomeActivity extends BaseActivity implements NavigationBarView.OnItemSelectedListener {
 
     private static final String STATE_ACTION_HANDLED = "action_handled";
+    private static final String STATE_NAVIGATION_VISIBLE = "navigation_visible";
     private static volatile int instanceCount;
 
     public static boolean isRunning() {
@@ -78,14 +73,18 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     }
 
     private final EnumSet<ConfigEvent.Type> pendingConfig = EnumSet.noneOf(ConfigEvent.Type.class);
-    private FragmentStateManager mManager;
     private ActivityHomeBinding mBinding;
     private Intent pendingAction;
+    private CastState mCastState;
     private boolean actionReady;
+    private boolean autoOpenLive;
+    private boolean navigationWasVisible;
 
     @Override
     protected ViewBinding getBinding() {
-        return mBinding = ActivityHomeBinding.inflate(getLayoutInflater());
+        mBinding = ActivityHomeBinding.inflate(getLayoutInflater());
+        restoreNavigation();
+        return mBinding;
     }
 
     @Override
@@ -108,6 +107,8 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         instanceCount++;
+        autoOpenLive = savedInstanceState == null;
+        navigationWasVisible = savedInstanceState != null && savedInstanceState.getBoolean(STATE_NAVIGATION_VISIBLE);
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
     }
@@ -115,10 +116,12 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     @Override
     protected void initView(Bundle savedInstanceState) {
         if (savedInstanceState == null || !savedInstanceState.getBoolean(STATE_ACTION_HANDLED)) pendingAction = getIntent();
-        new ViewModelProvider(this).get(SiteViewModel.class).getAction().observe(this, result -> WebActivity.handleAction(this, result));
+        ViewModelProvider provider = new ViewModelProvider(this);
+        mCastState = provider.get(CastState.class);
+        provider.get(SiteViewModel.class).getAction().observe(this, result -> WebActivity.handleAction(this, result));
         mBinding.navigation.setOnItemSelectedListener(this);
         mBinding.rail.setOnItemSelectedListener(this);
-        initFragment(savedInstanceState);
+        if (getSupportFragmentManager().getPrimaryNavigationFragment() == null) change(HomePage.VOD);
         mBinding.getRoot().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutNavigation(right - left, bottom - top));
         Updater.get().start(this, false);
         checkPermission();
@@ -156,27 +159,6 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     private void onConfigReady() {
         actionReady = true;
         consumeAction();
-    }
-
-    private void initFragment(Bundle savedInstanceState) {
-        mManager = new FragmentStateManager(mBinding.container, getSupportFragmentManager(), this::createFragment);
-        if (savedInstanceState == null) change(0);
-    }
-
-    private Fragment createFragment(int position) {
-        return switch (position) {
-            case 0 -> VodFragment.newInstance();
-            case 1 -> SettingFragment.newInstance();
-            case 2 -> SettingPlayerFragment.newInstance();
-            case 3 -> SettingDanmakuFragment.newInstance();
-            case 4 -> SettingPreloadFragment.newInstance();
-            case 5 -> SettingOutputFragment.newInstance();
-            case 6 -> ModuleFragment.newInstance();
-            case 7 -> TranslationServicesFragment.newInstance();
-            case 8 -> new SubtitleServicesFragment();
-            case 9 -> new BackupFragment();
-            default -> null;
-        };
     }
 
     private void checkPermission() {
@@ -235,6 +217,14 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         });
     }
 
+    private void restoreNavigation() {
+        if (navigationWasVisible) setNavigation();
+        Fragment current = getSupportFragmentManager().getPrimaryNavigationFragment();
+        if (current == null || current instanceof VodFragment) return;
+        mBinding.navigation.getMenu().findItem(R.id.setting).setChecked(true);
+        mBinding.rail.getMenu().findItem(R.id.setting).setChecked(true);
+    }
+
     private void setNavigation() {
         boolean live = LiveConfig.hasUrl();
         setNavigation(mBinding.navigation, live);
@@ -280,21 +270,10 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         return true;
     }
 
-    public void change(int position) {
-        if (position < 2) getNavigation().setSelectedItemId(position == 0 ? R.id.vod : R.id.setting);
-        else mManager.change(position);
-    }
-
-    public void showTranslationServices() {
-        change(7);
-    }
-
-    public void showSubtitleServices() {
-        change(8);
-    }
-
-    public void showBackup() {
-        change(9);
+    public void change(HomePage page) {
+        if (page == HomePage.VOD) getNavigation().setSelectedItemId(R.id.vod);
+        else if (page == HomePage.SETTING) getNavigation().setSelectedItemId(R.id.setting);
+        else page.show(getSupportFragmentManager());
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -310,14 +289,42 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
                 setNavigation();
                 break;
             case BOOT:
-                if (!KeepNotification.ACTION.equals(getIntent().getAction()) || actionReady && pendingConfig.isEmpty()) LiveActivity.start(this);
+                openLiveOnStartup();
                 break;
         }
+    }
+
+    private void openLiveOnStartup() {
+        if (!autoOpenLive || isFinishing()) return;
+        if (KeepNotification.ACTION.equals(getIntent().getAction()) && (!actionReady || !pendingConfig.isEmpty())) return;
+        autoOpenLive = false;
+        LiveActivity.start(this);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
         if (event.getType() == RefreshEvent.Type.THEME) recreate();
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onCastEvent(CastEvent event) {
+        if (App.activity() != this) return;
+        mCastState.pending = event;
+        showPendingCast();
+    }
+
+    private void showPendingCast() {
+        if (mCastState.pending == null || App.activity() != this || getSupportFragmentManager().isStateSaved()) return;
+        if (!(getSupportFragmentManager().getPrimaryNavigationFragment() instanceof VodFragment)) return;
+        CastEvent event = mCastState.pending;
+        mCastState.pending = null;
+        ReceiveDialog.show(this, event);
+    }
+
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        showPendingCast();
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -328,8 +335,12 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
 
     @Override
     public boolean onNavigationItemSelected(@NonNull MenuItem item) {
-        if (item.getItemId() == R.id.setting) return mManager.change(1);
-        if (item.getItemId() == R.id.vod) return mManager.change(0);
+        if (item.getItemId() == R.id.setting) return HomePage.SETTING.show(getSupportFragmentManager());
+        if (item.getItemId() == R.id.vod) {
+            if (!HomePage.VOD.show(getSupportFragmentManager())) return false;
+            showPendingCast();
+            return true;
+        }
         if (item.getItemId() == R.id.live) return openLive();
         return false;
     }
@@ -337,6 +348,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         outState.putBoolean(STATE_ACTION_HANDLED, pendingAction == null);
+        outState.putBoolean(STATE_NAVIGATION_VISIBLE, getNavigation().getMenu().findItem(R.id.vod).isVisible());
         super.onSaveInstanceState(outState);
     }
 
@@ -344,13 +356,14 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     protected void onBackInvoked() {
         if (!getNavigation().getMenu().findItem(R.id.vod).isVisible()) {
             setNavigation();
-        } else if (mManager.isVisible(3) || mManager.isVisible(4) || mManager.isVisible(5) || mManager.isVisible(7) || mManager.isVisible(8)) {
-            change(2);
-        } else if (mManager.isVisible(2) || mManager.isVisible(6) || mManager.isVisible(9)) {
-            change(1);
-        } else if (mManager.isVisible(1)) {
-            change(0);
-        } else if (mManager.canBack(0)) {
+            return;
+        }
+        Fragment current = getSupportFragmentManager().getPrimaryNavigationFragment();
+        if (current == null) return;
+        HomePage parent = HomePage.parentOf(current);
+        if (parent != null) {
+            change(parent);
+        } else if (current instanceof VodFragment vod && vod.canBack()) {
             if (PlaybackService.isRunning()) Util.moveToBackground(this);
             else super.onBackInvoked();
         }
@@ -373,5 +386,10 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         Source.get().exit();
         Server.get().stop();
         NodeRuntime.get().releaseIfUnused();
+    }
+
+    public static class CastState extends ViewModel {
+
+        private CastEvent pending;
     }
 }

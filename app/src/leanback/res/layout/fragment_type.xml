@@ -16,10 +16,11 @@
             android:layout_height="match_parent"
             android:clipChildren="false"
             android:clipToPadding="false"
-            android:paddingStart="24dp"
+            android:paddingStart="@dimen/vod_list_inset"
             android:paddingTop="16dp"
-            android:paddingEnd="24dp"
+            android:paddingEnd="@dimen/vod_list_inset"
             android:paddingBottom="24dp"
+            android:verticalSpacing="@dimen/vod_list_spacing"
             app:focusOutEnd="true"
             app:focusOutFront="true" />
 

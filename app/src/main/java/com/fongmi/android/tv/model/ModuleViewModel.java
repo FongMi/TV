@@ -122,7 +122,7 @@ public final class ModuleViewModel extends AndroidViewModel {
         super(application);
         this.module = module;
         registerReceiver(application);
-        check();
+        checkInstalledStatus();
     }
 
     private void registerReceiver(Application application) {
@@ -325,11 +325,7 @@ public final class ModuleViewModel extends AndroidViewModel {
     public void refresh() {
         State current = state.getValue();
         if (cleared || current.isBusy()) return;
-        if (current.runtime() == null) {
-            check();
-            return;
-        }
-        if (current.isPending() || packageChanged) {
+        if (current.runtime() == null || current.isPending() || packageChanged) {
             checkInstalledStatus();
             return;
         }

@@ -1814,8 +1814,7 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onCastEvent(CastEvent event) {
-        if (isRedirect()) return;
-        ReceiveDialog.create().event(event).show(this);
+        if (App.activity() == this && !isRedirect()) ReceiveDialog.show(this, event);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

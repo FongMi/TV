@@ -31,7 +31,6 @@ import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
-import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Cache;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Func;
@@ -51,9 +50,7 @@ import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.event.ServerEvent;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.model.SiteViewModel;
-import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.playback.ExternalPlayback;
-import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.DLNARendererService;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.setting.Setting;
@@ -74,9 +71,7 @@ import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
-import com.github.catvod.net.OkHttp;
 import com.google.common.collect.Lists;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -91,15 +86,12 @@ import java.util.Optional;
 public class HomeActivity extends BaseActivity implements CustomTitleView.Listener, VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
 
     private static final String STATE_ACTION_HANDLED = "action_handled";
-    private static volatile int instanceCount;
-
-    public static boolean isRunning() {
-        return instanceCount > 0;
-    }
+    private static int instanceCount;
 
     private final EnumSet<ConfigEvent.Type> pendingConfig = EnumSet.noneOf(ConfigEvent.Type.class);
     private final Runnable mRefreshKeep = this::refreshKeep;
     private ActivityHomeBinding mBinding;
+    private final Runnable mEnableTitle = () -> mBinding.title.setFocusable(true);
     private ArrayObjectAdapter mHistoryAdapter;
     private ArrayObjectAdapter mFuncAdapter;
     private ArrayObjectAdapter mAdapter;
@@ -108,6 +100,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private SiteViewModel mViewModel;
     private Intent pendingAction;
     private boolean actionReady;
+    private boolean autoOpenLive;
     private int mKeepCount;
     private Result mResult;
     private Clock mClock;
@@ -144,6 +137,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         instanceCount++;
+        autoOpenLive = savedInstanceState == null;
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
     }
@@ -199,11 +193,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         selector.addPresenter(Integer.class, new HeaderPresenter());
         selector.addPresenter(String.class, new ProgressPresenter());
         selector.addPresenter(Vod.class, new VodPresenter(this, Style.list()));
-        selector.addPresenter(ListRow.class, new CustomRowPresenter(16), VodPresenter.class);
-        selector.addPresenter(ListRow.class, new CustomRowPresenter(16), FuncPresenter.class);
-        selector.addPresenter(ListRow.class, new CustomRowPresenter(16, FocusHighlight.ZOOM_FACTOR_SMALL, HorizontalGridView.FOCUS_SCROLL_ALIGNED), HistoryPresenter.class);
+        selector.addPresenter(ListRow.class, new CustomRowPresenter(R.dimen.vod_list_spacing), VodPresenter.class);
+        selector.addPresenter(ListRow.class, new CustomRowPresenter(R.dimen.vod_list_spacing), FuncPresenter.class);
+        selector.addPresenter(ListRow.class, new CustomRowPresenter(R.dimen.vod_list_spacing, FocusHighlight.ZOOM_FACTOR_SMALL, HorizontalGridView.FOCUS_SCROLL_ALIGNED), HistoryPresenter.class);
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter = new ArrayObjectAdapter(selector)));
-        mBinding.recycler.setVerticalSpacing(ResUtil.dp2px(16));
     }
 
     private void setViewModel() {
@@ -308,7 +301,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private void setFocus() {
         mBinding.title.setSelected(true);
-        App.post(() -> mBinding.title.setFocusable(true), 500);
+        App.post(mEnableTitle, 500);
         if (!mBinding.title.hasFocus()) mBinding.recycler.requestFocus();
     }
 
@@ -427,9 +420,16 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 setFunc();
                 break;
             case BOOT:
-                if (!KeepNotification.ACTION.equals(getIntent().getAction()) || actionReady && pendingConfig.isEmpty()) LiveActivity.start(this);
+                openLiveOnStartup();
                 break;
         }
+    }
+
+    private void openLiveOnStartup() {
+        if (!autoOpenLive || isFinishing()) return;
+        if (KeepNotification.ACTION.equals(getIntent().getAction()) && (!actionReady || !pendingConfig.isEmpty())) return;
+        autoOpenLive = false;
+        LiveActivity.start(this);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -552,7 +552,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (KeyUtil.isMenuKey(event)) showDialog();
-        if (KeyUtil.isActionDown(event) & KeyUtil.isDownKey(event) && getCurrentFocus() == mBinding.title) return mBinding.recycler.getChildAt(0).requestFocus();
+        if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event) && getCurrentFocus() == mBinding.title && mBinding.recycler.getChildCount() > 0) return mBinding.recycler.getChildAt(0).requestFocus();
         return super.dispatchKeyEvent(event);
     }
 
@@ -598,21 +598,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onDestroy() {
+        App.removeCallbacks(mEnableTitle, mRefreshKeep);
         if (--instanceCount == 0 && !isChangingConfigurations()) {
             BackupManager.backupAutomatically();
             releaseResources();
         }
         super.onDestroy();
-    }
-
-    public static void releaseResources() {
-        if (isRunning() || PlaybackService.isRunning()) return;
-        DLNARendererService.stop(App.get());
-        LiveConfig.get().clear();
-        VodConfig.get().destroy();
-        OkHttp.get().clear();
-        Source.get().exit();
-        Server.get().stop();
-        NodeRuntime.get().releaseIfUnused();
     }
 }

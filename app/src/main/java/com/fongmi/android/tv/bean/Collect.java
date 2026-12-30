@@ -41,7 +41,23 @@ public class Collect implements Parcelable, Diffable<Collect> {
     }
 
     public static Collect create(List<Vod> list) {
-        return new Collect(list.get(0).getSite(), list);
+        return new Collect(list.get(0).getSite(), new ArrayList<>(list));
+    }
+
+    public static Collect create(Result result) {
+        Collect item = create(result.getList());
+        item.setPageCount(result.getPageCount());
+        return item;
+    }
+
+    public void addPage(Result result) {
+        if (!result.getList().isEmpty()) {
+            list.addAll(result.getList());
+            setPage(getPage() + 1);
+            setPageCount(result.getPageCount());
+        } else if (result.getPageCount() != 0) {
+            setPageCount(result.getPageCount());
+        }
     }
 
     public Site getSite() {

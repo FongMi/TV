@@ -51,12 +51,14 @@
             android:paddingTop="0dp"
             android:paddingEnd="8dp"
             android:paddingBottom="12dp"
+            android:visibility="gone"
             app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-            tools:listitem="@layout/adapter_type" />
+            tools:listitem="@layout/adapter_type"
+            tools:visibility="visible" />
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <com.fongmi.android.tv.ui.custom.CustomViewPager
+    <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/pager"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

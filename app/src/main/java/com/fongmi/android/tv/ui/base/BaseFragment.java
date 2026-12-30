@@ -12,9 +12,6 @@ import androidx.viewbinding.ViewBinding;
 
 public abstract class BaseFragment extends Fragment {
 
-    private boolean isViewCreated;
-    private boolean isDataLoaded;
-
     protected abstract ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container);
 
     @Nullable
@@ -25,14 +22,7 @@ public abstract class BaseFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
-        isViewCreated = true;
-        if (getUserVisibleHint()) {
-            lazyLoad();
-            isDataLoaded = true;
-        }
-    }
-
-    private void lazyLoad() {
+        super.onViewCreated(view, savedInstanceState);
         initMenu();
         initView();
         initEvent();
@@ -45,25 +35,5 @@ public abstract class BaseFragment extends Fragment {
     }
 
     protected void initEvent() {
-    }
-
-    public boolean canBack() {
-        return true;
-    }
-
-    @Override
-    public void setUserVisibleHint(boolean isVisibleToUser) {
-        super.setUserVisibleHint(isVisibleToUser);
-        if (isVisibleToUser && isViewCreated && !isDataLoaded) {
-            lazyLoad();
-            isDataLoaded = true;
-        }
-    }
-
-    @Override
-    public void onDestroyView() {
-        super.onDestroyView();
-        isViewCreated = false;
-        isDataLoaded = false;
     }
 }

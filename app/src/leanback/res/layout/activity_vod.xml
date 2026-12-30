@@ -7,17 +7,13 @@
 
     <androidx.leanback.widget.HorizontalGridView
         android:id="@+id/recycler"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:paddingStart="24dp"
+        style="@style/PagerTabs"
+        android:saveEnabled="false"
         android:paddingTop="24dp"
-        android:paddingEnd="24dp"
         app:focusOutEnd="false"
         app:focusOutFront="false" />
 
-    <com.fongmi.android.tv.ui.custom.CustomViewPager
+    <androidx.viewpager2.widget.ViewPager2
         android:id="@+id/pager"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />

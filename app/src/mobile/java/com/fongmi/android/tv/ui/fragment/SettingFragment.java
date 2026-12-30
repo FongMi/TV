@@ -29,6 +29,7 @@ import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.setting.ThemePalette;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
+import com.fongmi.android.tv.ui.activity.HomePage;
 import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.dialog.ConfigDialog;
 import com.fongmi.android.tv.ui.dialog.DeviceConnectDialog;
@@ -90,8 +91,6 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
         mBinding.liveUrl.setText(LiveConfig.getDesc());
         mBinding.wallUrl.setText(WallConfig.getDesc());
         mBinding.versionText.setText(BuildConfig.VERSION_NAME);
-        setOtherText();
-        setCacheText();
     }
 
     private void setOtherText() {
@@ -102,10 +101,12 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
     }
 
     private void setCacheText() {
+        FragmentSettingBinding binding = mBinding;
+        if (binding == null) return;
         FileUtil.getCacheSize(new Callback() {
             @Override
             public void success(String result) {
-                mBinding.cacheText.setText(result);
+                if (mBinding == binding) binding.cacheText.setText(result);
             }
         });
     }
@@ -245,11 +246,11 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
     }
 
     private void onPlayer(View view) {
-        getRoot().change(2);
+        getRoot().change(HomePage.PLAYER);
     }
 
     private void onModule(View view) {
-        getRoot().change(6);
+        getRoot().change(HomePage.MODULE);
     }
 
     private void onThemeColor(View view) {
@@ -312,7 +313,7 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
     }
 
     private void onBackupMenu(View view) {
-        ((HomeActivity) requireActivity()).showBackup();
+        getRoot().change(HomePage.BACKUP);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -321,12 +322,6 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
         mBinding.vodUrl.setText(VodConfig.getDesc());
         mBinding.liveUrl.setText(LiveConfig.getDesc());
         mBinding.wallUrl.setText(WallConfig.getDesc());
-    }
-
-    @Override
-    public void onHiddenChanged(boolean hidden) {
-        if (hidden) return;
-        setCacheText();
     }
 
     @Override
@@ -339,7 +334,8 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
 
     @Override
     public void onDestroyView() {
-        super.onDestroyView();
         EventBus.getDefault().unregister(this);
+        mBinding = null;
+        super.onDestroyView();
     }
 }

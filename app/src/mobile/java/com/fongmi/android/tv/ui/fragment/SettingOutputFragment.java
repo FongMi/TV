@@ -35,7 +35,8 @@ public class SettingOutputFragment extends BaseFragment {
     }
 
     @Override
-    protected void initView() {
+    public void onResume() {
+        super.onResume();
         renderModes = ResUtil.getStringArray(R.array.select_render);
         setVisible();
         refresh();
@@ -153,7 +154,8 @@ public class SettingOutputFragment extends BaseFragment {
     }
 
     @Override
-    public void onHiddenChanged(boolean hidden) {
-        if (!hidden) initView();
+    public void onDestroyView() {
+        mBinding = null;
+        super.onDestroyView();
     }
 }

@@ -16,6 +16,7 @@ import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
+import com.fongmi.android.tv.ui.activity.HomePage;
 import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.dialog.BufferDialog;
 import com.fongmi.android.tv.ui.dialog.MpvConfDialog;
@@ -27,7 +28,6 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
 
     private FragmentSettingPlayerBinding mBinding;
     private String[] background;
-    private String[] engine;
 
     public static SettingPlayerFragment newInstance() {
         return new SettingPlayerFragment();
@@ -39,7 +39,8 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
     }
 
     @Override
-    protected void initView() {
+    public void onResume() {
+        super.onResume();
         setVisible();
         updateEngine();
         mBinding.adblockText.setText(Setting.getSwitch(Setting.isAdblock()));
@@ -50,15 +51,15 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
     @Override
     protected void initEvent() {
         mBinding.engine.setOnClickListener(this::setEngine);
-        mBinding.output.setOnClickListener(this::onOutput);
+        mBinding.output.setOnClickListener(view -> change(HomePage.OUTPUT));
         mBinding.adblock.setOnClickListener(this::setAdblock);
         mBinding.mpvConf.setOnClickListener(this::onMpvConf);
         mBinding.background.setOnClickListener(this::onBackground);
         mBinding.buffer.setOnClickListener(this::onBuffer);
-        mBinding.preload.setOnClickListener(this::onPreload);
-        mBinding.danmaku.setOnClickListener(this::onDanmaku);
-        mBinding.subtitleServices.setOnClickListener(this::onSubtitleServices);
-        mBinding.translationService.setOnClickListener(this::onTranslationService);
+        mBinding.preload.setOnClickListener(view -> change(HomePage.PRELOAD));
+        mBinding.danmaku.setOnClickListener(view -> change(HomePage.DANMAKU));
+        mBinding.subtitleServices.setOnClickListener(view -> change(HomePage.SUBTITLE));
+        mBinding.translationService.setOnClickListener(view -> change(HomePage.TRANSLATION));
         mBinding.ua.setOnClickListener(this::onUa);
     }
 
@@ -81,8 +82,7 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
     }
 
     private void updateEngine() {
-        engine = ResUtil.getStringArray(R.array.select_engine);
-        mBinding.engineText.setText(engine[PlayerSetting.getEngine()]);
+        mBinding.engineText.setText(ResUtil.getStringArray(R.array.select_engine)[PlayerSetting.getEngine()]);
     }
 
     private void onBuffer(View view) {
@@ -108,24 +108,8 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
         mBinding.adblockText.setText(Setting.getSwitch(Setting.isAdblock()));
     }
 
-    private void onPreload(View view) {
-        ((HomeActivity) requireActivity()).change(4);
-    }
-
-    private void onDanmaku(View view) {
-        ((HomeActivity) requireActivity()).change(3);
-    }
-
-    private void onOutput(View view) {
-        ((HomeActivity) requireActivity()).change(5);
-    }
-
-    private void onSubtitleServices(View view) {
-        ((HomeActivity) requireActivity()).showSubtitleServices();
-    }
-
-    private void onTranslationService(View view) {
-        ((HomeActivity) requireActivity()).showTranslationServices();
+    private void change(HomePage page) {
+        ((HomeActivity) requireActivity()).change(page);
     }
 
     private void onUa(View view) {
@@ -138,7 +122,8 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
     }
 
     @Override
-    public void onHiddenChanged(boolean hidden) {
-        if (!hidden) initView();
+    public void onDestroyView() {
+        mBinding = null;
+        super.onDestroyView();
     }
 }

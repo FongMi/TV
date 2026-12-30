@@ -43,6 +43,10 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
         page = 1;
     }
 
+    public int getPage() {
+        return page;
+    }
+
     public boolean first() {
         return page == 1;
     }

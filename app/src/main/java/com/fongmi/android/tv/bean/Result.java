@@ -229,6 +229,10 @@ public class Result implements Parcelable {
         this.types = types;
     }
 
+    public boolean hasHomeContent() {
+        return types != null || list != null;
+    }
+
     public List<Vod> getList() {
         return list == null ? Collections.emptyList() : list;
     }
