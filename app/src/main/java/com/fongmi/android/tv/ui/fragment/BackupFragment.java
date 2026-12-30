@@ -76,7 +76,7 @@ public final class BackupFragment extends BaseFragment {
     @Override
     protected void initEvent() {
         getChildFragmentManager().setFragmentResultListener(BackupOptionsDialog.RESULT, getViewLifecycleOwner(), (key, result) -> requestBackup(result.getBoolean(BackupOptionsDialog.FOLDERS)));
-        RestoreConfirmation.listen(getChildFragmentManager(), getViewLifecycleOwner(), this::restoreBackup, () -> FileChooser.from(restoreFile).show());
+        RestoreConfirmation.listen(getChildFragmentManager(), getViewLifecycleOwner(), this::restoreBackup, () -> FileChooser.from(restoreFile).showExtension(BackupManager.BACKUP_EXTENSION));
     }
 
     @Override

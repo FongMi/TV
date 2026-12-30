@@ -145,11 +145,11 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
 
     @Override
     public void setConfig(Config config) {
-        if (config.getUrl().startsWith("file")) PermissionUtil.requestFile(this, allGranted -> load(config));
-        else load(config);
+        if (config.getUrl().startsWith("file")) PermissionUtil.requestFile(this, allGranted -> loadConfig(config));
+        else loadConfig(config);
     }
 
-    private void load(Config config) {
+    public void loadConfig(Config config) {
         switch (config.getType()) {
             case 0:
                 VodConfig.load(config, getCallback());

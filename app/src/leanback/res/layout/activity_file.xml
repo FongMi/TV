@@ -1,15 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.fongmi.android.tv.ui.custom.ProgressLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/progressLayout"
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
-    <androidx.leanback.widget.VerticalGridView
-        android:id="@+id/recycler"
+    <com.fongmi.android.tv.ui.custom.ProgressLayout
+        android:id="@+id/progressLayout"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:padding="24dp" />
+        android:layout_height="0dp"
+        android:layout_weight="1">
 
-</com.fongmi.android.tv.ui.custom.ProgressLayout>
+        <androidx.leanback.widget.VerticalGridView
+            android:id="@+id/recycler"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:padding="24dp"
+            android:verticalSpacing="@dimen/file_list_spacing"
+            app:focusOutEnd="true" />
+
+    </com.fongmi.android.tv.ui.custom.ProgressLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/confirm"
+        style="@style/DialogPrimaryButton"
+        android:layout_gravity="end"
+        android:layout_marginEnd="24dp"
+        android:layout_marginBottom="16dp"
+        android:nextFocusLeft="@id/recycler"
+        android:nextFocusUp="@id/recycler"
+        android:text="@string/dialog_positive"
+        android:textColor="@color/selector_highlight_text"
+        android:visibility="gone"
+        app:backgroundTint="@color/selector_button_background" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

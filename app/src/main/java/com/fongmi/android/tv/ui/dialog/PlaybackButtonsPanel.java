@@ -556,7 +556,7 @@ final class PlaybackButtonsPanel {
         PermissionUtil.requestFile(owner, granted -> {
             if (!granted) return;
             replaceId = id;
-            FileChooser.from(picker).show();
+            FileChooser.from(picker).showExtension(".lua");
         });
     }
 

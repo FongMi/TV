@@ -35,7 +35,7 @@ public final class BackupManager {
 
     private static final String TAG = BackupManager.class.getSimpleName();
     private static final int MAX_AUTOMATIC = 7;
-    private static final String BACKUP_EXTENSION = ".tv";
+    public static final String BACKUP_EXTENSION = ".tv";
     private static final String MANUAL_BACKUP = "manual.tv";
     private static final Pattern DATE = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
     private static final DateTimeFormatter EXPORT_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ROOT);

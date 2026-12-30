@@ -6,7 +6,8 @@
     android:background="@drawable/shape_vod_list"
     android:focusable="true"
     android:focusableInTouchMode="true"
-    android:foreground="@drawable/selector_vod">
+    android:foreground="@drawable/selector_vod"
+    android:nextFocusRight="@id/confirm">
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"
@@ -23,12 +24,9 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/name"
+            style="@style/VideoMetadata"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
             android:layout_marginEnd="16dp"
-            android:singleLine="true"
-            android:textColor="@color/white"
-            android:textSize="16sp"
             tools:text="Download" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>

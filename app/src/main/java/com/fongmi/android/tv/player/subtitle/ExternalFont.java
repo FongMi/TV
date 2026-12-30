@@ -64,6 +64,10 @@ public final class ExternalFont {
         return Path.mpv("fonts");
     }
 
+    private static File getSubtitleDirectory() {
+        return Path.files("subtitle-fonts");
+    }
+
     public static List<Entry> getAll() {
         return getAll(null);
     }
@@ -78,6 +82,7 @@ public final class ExternalFont {
 
     private static List<Entry> getAll(@Nullable File additionalDirectory, @Nullable Item selected, boolean includeCollectionFaces) {
         List<File> directories = getDirectories(additionalDirectory);
+        if (includeCollectionFaces) addDirectory(directories, getSubtitleDirectory());
         List<File[]> filesByDirectory = new ArrayList<>();
         List<Entry> entries = new ArrayList<>();
         for (int i = 0; i < directories.size(); i++) {
@@ -164,11 +169,19 @@ public final class ExternalFont {
     }
 
     public static Item importFrom(Uri uri) throws IOException {
-        File directory = getDirectory();
+        return importFont(uri, getDirectory(), false);
+    }
+
+    public static List<Entry> importSubtitleFont(Uri uri) throws IOException {
+        return readSubtitleFile(importFont(uri, getSubtitleDirectory(), true).file());
+    }
+
+    private static Item importFont(Uri uri, File directory, boolean additional) throws IOException {
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) throw new IOException("Unable to create font directory");
         File temporary = File.createTempFile(TEMP_FILE_PREFIX, TEMP_FILE_SUFFIX, directory);
         try {
             PreparedFont font = prepareFont(uri, temporary);
-            return installFont(uri, directory, temporary, font);
+            return installFont(uri, directory, temporary, font, additional);
         } finally {
             Path.clear(temporary);
         }
@@ -238,18 +251,18 @@ public final class ExternalFont {
         }
     }
 
-    private static Item installFont(Uri uri, File directory, File temporary, PreparedFont font) throws IOException {
+    private static Item installFont(Uri uri, File directory, File temporary, PreparedFont font, boolean additional) throws IOException {
         synchronized (IMPORT_LOCK) {
-            Item duplicate = findDuplicate(directory, font.sha256());
-            return duplicate == null ? installNewFont(uri, directory, temporary, font) : duplicate;
+            Item duplicate = findDuplicate(directory, font.sha256(), additional);
+            return duplicate == null ? installNewFont(uri, directory, temporary, font, additional) : duplicate;
         }
     }
 
-    private static Item installNewFont(Uri uri, File directory, File temporary, PreparedFont font) throws IOException {
+    private static Item installNewFont(Uri uri, File directory, File temporary, PreparedFont font, boolean additional) throws IOException {
         String displayName = FileUtil.getDisplayName(uri, "font.ttf");
         File target = nextAvailableFile(directory, sanitizeFileName(displayName));
         Path.move(temporary, target);
-        return new Item(target.getName(), font.familyName(), getRevision(target));
+        return new Item(target.getName(), font.familyName(), getRevision(target), additional ? target : null);
     }
 
     private static String requireFamilyName(File file) throws IOException {
@@ -344,12 +357,12 @@ public final class ExternalFont {
     }
 
     @Nullable
-    private static Item findDuplicate(File directory, byte[] sha256) {
+    private static Item findDuplicate(File directory, byte[] sha256, boolean additional) {
         File[] files = listSupportedFiles(directory);
         if (files == null) return null;
         return Arrays.stream(files)
                 .filter(file -> hasSha256(file, sha256))
-                .map(ExternalFont::getItem)
+                .map(file -> getItem(file, additional))
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);

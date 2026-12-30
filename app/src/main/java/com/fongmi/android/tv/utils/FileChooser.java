@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.utils;
 
 import android.app.Activity;
+import android.content.ClipDescription;
 import android.content.ContentResolver;
 import android.content.ContentUris;
 import android.content.Context;
@@ -14,10 +15,12 @@ import android.os.Environment;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.text.TextUtils;
+import android.webkit.MimeTypeMap;
 
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.annotation.Nullable;
+import androidx.media3.common.MimeTypes;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
@@ -28,11 +31,15 @@ import com.github.catvod.utils.Task;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public final class FileChooser {
+
+    private static final Map<String, String> FONT_TYPES = Map.of("ttf", "font/ttf", "otf", "font/otf", "ttc", "font/collection", "otc", "font/collection");
 
     private final ActivityResultLauncher<Intent> launcher;
 
@@ -57,18 +64,46 @@ public final class FileChooser {
     }
 
     public void show(String mimeType, String[] mimeTypes) {
-        Intent intent = createIntent(mimeType, mimeTypes);
-        launcher.launch(useInternal(intent) ? intent.setClass(App.get(), FileActivity.class) : intent);
+        show(mimeType, mimeTypes, false);
     }
 
-    private static Intent createIntent(String mimeType, String[] mimeTypes) {
-        return new Intent(Intent.ACTION_OPEN_DOCUMENT)
+    public void show(String[] mimeTypes, boolean multiple) {
+        show("*/*", mimeTypes, multiple);
+    }
+
+    public void showExtension(String extension) {
+        launch(createIntent("*/*", new String[0], false), new String[]{extension});
+    }
+
+    private void show(String mimeType, String[] mimeTypes, boolean multiple) {
+        launch(createIntent(mimeType, getSystemTypes(mimeTypes), multiple), mimeTypes);
+    }
+
+    private void launch(Intent intent, String[] accepted) {
+        if (useInternal(intent)) intent.setClass(App.get(), FileActivity.class).putExtra(Intent.EXTRA_MIME_TYPES, accepted);
+        launcher.launch(intent);
+    }
+
+    private static String[] getSystemTypes(String[] types) {
+        return Arrays.stream(types).filter(type -> !TextUtils.isEmpty(type)).map(FileChooser::getSystemType).filter(type -> !type.isEmpty()).distinct().toArray(String[]::new);
+    }
+
+    private static String getSystemType(String type) {
+        String value = type.trim().toLowerCase(Locale.ROOT);
+        if (!value.startsWith(".")) return value;
+        String mimeType = getMimeType(value);
+        return mimeType == null ? "*/*" : mimeType;
+    }
+
+    private static Intent createIntent(String mimeType, String[] mimeTypes, boolean multiple) {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .setType(mimeType)
                 .addCategory(Intent.CATEGORY_OPENABLE)
-                .putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes)
-                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+                .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, multiple)
                 .putExtra("android.content.extra.SHOW_ADVANCED", true)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        if (mimeTypes.length > 0) intent.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
+        return intent;
     }
 
     private static boolean useInternal(Intent intent) {
@@ -82,13 +117,59 @@ public final class FileChooser {
         return packageName != null && !packageName.contains("frameworkpackagestubs");
     }
 
+    public static List<File> listFiles(File directory, Intent request) {
+        String[] accepted = request.getStringArrayExtra(Intent.EXTRA_MIME_TYPES);
+        if (accepted == null || accepted.length == 0) accepted = new String[]{request.getType()};
+        List<String> types = Arrays.stream(accepted).filter(type -> !TextUtils.isEmpty(type)).map(type -> normalizeFontType(type.trim().toLowerCase(Locale.ROOT))).filter(type -> !type.isEmpty()).toList();
+        List<File> files = Path.list(directory);
+        if (types.isEmpty() || types.contains("*/*")) return files;
+        return files.stream().filter(file -> file.isDirectory() || matchesType(file, types)).toList();
+    }
+
+    private static boolean matchesType(File file, List<String> types) {
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        if (types.stream().anyMatch(type -> type.startsWith(".") && name.endsWith(type))) return true;
+        String mimeType = getMimeType(SubtitleFile.getExtension(name));
+        String actual = mimeType == null ? "application/octet-stream" : mimeType;
+        return types.stream().anyMatch(type -> ClipDescription.compareMimeTypes(actual, type));
+    }
+
+    private static String normalizeFontType(String type) {
+        return switch (type) {
+            case "application/x-font-ttf" -> "font/ttf";
+            case "application/x-font-opentype" -> "font/otf";
+            default -> type;
+        };
+    }
+
+    @Nullable
+    private static String getMimeType(String extension) {
+        if (extension.isEmpty()) return null;
+        String suffix = extension.substring(1);
+        String fontType = FONT_TYPES.get(suffix);
+        if (fontType != null) return fontType;
+        String subtitleType = MimeTypes.getSubtitleMimeTypeFromExtension(extension);
+        return subtitleType != null ? subtitleType : MimeTypeMap.getSingleton().getMimeTypeFromExtension(suffix);
+    }
+
+    @Nullable
+    public static Uri getSelectedUri(ActivityResult result) {
+        return result.getResultCode() == Activity.RESULT_OK ? getSelectedUri(result.getData()) : null;
+    }
+
+    @Nullable
+    private static Uri getSelectedUri(@Nullable Intent data) {
+        Uri uri = data == null ? null : data.getData();
+        return isFileSource(uri) ? uri : null;
+    }
+
     public static void getUri(ActivityResult result, Consumer<Uri> callback) {
         if (result.getResultCode() == Activity.RESULT_OK) getUri(result.getData(), callback);
     }
 
     public static void getUri(@Nullable Intent data, Consumer<Uri> callback) {
-        Uri uri = data == null ? null : data.getData();
-        if (isFileSource(uri) && persistReadPermission(data, uri)) callback.accept(uri);
+        Uri uri = getSelectedUri(data);
+        if (uri != null && persistReadPermission(data, uri)) callback.accept(uri);
     }
 
     public static boolean persistReadPermission(@Nullable Intent data, Uri uri) {

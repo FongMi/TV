@@ -12,21 +12,34 @@ import com.fongmi.android.tv.databinding.AdapterFileBinding;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 public class FileAdapter extends RecyclerView.Adapter<FileAdapter.ViewHolder> {
 
-    private final OnClickListener mListener;
+    private final OnClickListener listener;
+    private final Predicate<File> isSelected;
     private final List<File> mItems;
 
-    public FileAdapter(OnClickListener listener) {
-        mListener = listener;
-        mItems = new ArrayList<>();
+    public FileAdapter(OnClickListener listener, Predicate<File> isSelected) {
+        this.mItems = new ArrayList<>();
+        this.listener = listener;
+        this.isSelected = isSelected;
+    }
+
+    public interface OnClickListener {
+
+        void onItemClick(File file);
     }
 
     public void addAll(List<File> items) {
         mItems.clear();
         mItems.addAll(items);
         notifyDataSetChanged();
+    }
+
+    public void updateSelection(File file) {
+        int position = mItems.indexOf(file);
+        if (position >= 0) notifyItemChanged(position, file);
     }
 
     @Override
@@ -43,14 +56,11 @@ public class FileAdapter extends RecyclerView.Adapter<FileAdapter.ViewHolder> {
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         File file = mItems.get(position);
+        boolean selected = isSelected.test(file);
         holder.binding.name.setText(file.getName());
-        holder.binding.image.setImageResource(file.isDirectory() ? R.drawable.ic_folder : R.drawable.ic_file);
-        holder.binding.getRoot().setOnClickListener(v -> mListener.onItemClick(file));
-    }
-
-    public interface OnClickListener {
-
-        void onItemClick(File file);
+        holder.binding.getRoot().setSelected(selected);
+        holder.binding.getRoot().setOnClickListener(v -> listener.onItemClick(file));
+        holder.binding.image.setImageResource(selected ? R.drawable.ic_action_check : file.isDirectory() ? R.drawable.ic_folder : R.drawable.ic_file);
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {

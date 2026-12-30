@@ -106,7 +106,7 @@ public final class DanmakuDialog extends BaseListSheetDialog implements DanmakuA
 
     private void onChoose(View view) {
         if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
-        FileChooser.from(launcher).show(new String[]{"text/*"});
+        FileChooser.from(launcher).show(new String[]{"text/*", "application/xml", "application/json", ".xml", ".json"});
         player.pause();
     }
 
