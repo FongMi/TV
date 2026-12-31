@@ -1,7 +1,7 @@
 <resources>
 
-    <string name="setting_webdav">WebDAV Sync</string>
-    <string name="webdav_connection">Connection</string>
+    <string name="setting_webdav">WebDAV</string>
+    <string name="webdav_connection">Settings</string>
     <string name="webdav_reset">Reset</string>
     <string name="webdav_reset_title">Reset WebDAV</string>
     <string name="webdav_reset_confirm">Clear the WebDAV URL, username and password on this device and turn off automatic sync? Local data and remote backups will be kept.</string>

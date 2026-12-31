@@ -1,7 +1,7 @@
 <resources>
 
-    <string name="setting_webdav">WebDAV 同步</string>
-    <string name="webdav_connection">连接设置</string>
+    <string name="setting_webdav">WebDAV</string>
+    <string name="webdav_connection">设置</string>
     <string name="webdav_reset">重置</string>
     <string name="webdav_reset_title">重置 WebDAV</string>
     <string name="webdav_reset_confirm">要清除此设备的 WebDAV 地址、账号和密码，并关闭自动同步吗？本地数据和远程备份都会保留。</string>
