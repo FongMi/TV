@@ -9,7 +9,7 @@
     <com.google.android.material.textview.MaterialTextView
         style="@style/PlaybackDialogTitle.FullWidth"
         android:layout_marginTop="@dimen/playback_dialog_inset"
-        android:layout_marginBottom="16dp"
+        android:layout_marginBottom="@dimen/dialog_list_spacing"
         android:gravity="center_vertical"
         android:text="@string/play_timer" />
 
@@ -27,27 +27,27 @@
             <include
                 android:id="@+id/time1"
                 style="@style/IncludeRowLayout"
-                layout="@layout/adapter_mpv_script" />
+                layout="@layout/item_playback_action" />
 
             <include
                 android:id="@+id/time2"
                 style="@style/IncludeRowLayout.DialogChoice"
-                layout="@layout/adapter_mpv_script" />
+                layout="@layout/item_playback_action" />
 
             <include
                 android:id="@+id/time3"
                 style="@style/IncludeRowLayout.DialogChoice"
-                layout="@layout/adapter_mpv_script" />
+                layout="@layout/item_playback_action" />
 
             <include
                 android:id="@+id/time4"
                 style="@style/IncludeRowLayout.DialogChoice"
-                layout="@layout/adapter_mpv_script" />
+                layout="@layout/item_playback_action" />
 
             <include
                 android:id="@+id/episodeEnd"
                 style="@style/IncludeRowLayout.DialogChoice"
-                layout="@layout/adapter_mpv_script" />
+                layout="@layout/item_playback_action" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 

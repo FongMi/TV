@@ -12,7 +12,6 @@ import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
-import com.fongmi.android.tv.databinding.AdapterMpvScriptBinding;
 import com.fongmi.android.tv.databinding.DialogTimerBinding;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.ui.activity.VideoActivity;
@@ -137,8 +136,8 @@ public final class TimerDialog extends PlaybackSheetDialog {
     }
 
     private void setChoiceLabel(View choice, @StringRes int label) {
-        if (choice instanceof TextView text) text.setText(label);
-        else AdapterMpvScriptBinding.bind(choice).text.setText(label);
+        TextView text = choice instanceof TextView button ? button : choice.findViewById(R.id.text);
+        text.setText(label);
     }
 
     private PlaybackActivity activity() {
