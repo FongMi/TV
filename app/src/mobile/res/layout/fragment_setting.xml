@@ -215,10 +215,10 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/backupMenu"
+                style="@style/ItemBackground"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="@dimen/settings_list_spacing"
-                android:background="@drawable/shape_item"
                 android:text="@string/setting_backup_sync"
                 android:textColor="@color/white"
                 android:textSize="16sp" />

@@ -17,6 +17,8 @@ import com.fongmi.android.tv.setting.ThemePalette;
 import com.github.bassaer.library.MDColor;
 import com.google.android.material.color.MaterialColors;
 
+import java.util.List;
+
 public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> {
 
     private static final double MIN_ICON_CONTRAST = 3.0;
@@ -38,7 +40,7 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
     public void setSelected(int color) {
         int previous = selected;
         selected = color;
-        for (int i = 0; i < colors.length; i++) if (colors[i].getSeed() == previous || colors[i].getSeed() == color) notifyItemChanged(i);
+        for (int i = 0; i < colors.length; i++) if (colors[i].getSeed() == previous || colors[i].getSeed() == color) notifyItemChanged(i, Boolean.TRUE);
     }
 
     @Override
@@ -57,10 +59,22 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         ThemePalette option = colors[position];
         int color = option.getSeed();
         bindSwatch(holder.binding, color);
+        bindSelection(holder.binding, color);
         View row = holder.binding.getRoot();
         row.setContentDescription(row.getResources().getText(option.getLabel()));
-        row.setSelected(selected == color);
         row.setOnClickListener(v -> listener.onItemClick(color));
+    }
+
+    @Override
+    public void onBindViewHolder(@NonNull ViewHolder holder, int position, @NonNull List<Object> payloads) {
+        if (!payloads.isEmpty() && payloads.stream().allMatch(Boolean.TRUE::equals)) bindSelection(holder.binding, colors[position].getSeed());
+        else onBindViewHolder(holder, position);
+    }
+
+    private void bindSelection(AdapterThemeBinding binding, int color) {
+        boolean checked = selected == color;
+        binding.getRoot().setSelected(checked);
+        binding.check.setVisibility(checked ? View.VISIBLE : View.INVISIBLE);
     }
 
     private void bindSwatch(AdapterThemeBinding binding, int color) {
@@ -68,7 +82,6 @@ public class ThemeAdapter extends RecyclerView.Adapter<ThemeAdapter.ViewHolder> 
         binding.circle.setBackground(getCircle(swatch));
         int tint = ColorUtils.calculateContrast(Color.WHITE, swatch) < MIN_ICON_CONTRAST ? Color.BLACK : Color.WHITE;
         binding.check.setImageTintList(ColorStateList.valueOf(tint));
-        binding.check.setVisibility(selected == color ? View.VISIBLE : View.INVISIBLE);
     }
 
     private int getSwatchColor(View view, int color) {

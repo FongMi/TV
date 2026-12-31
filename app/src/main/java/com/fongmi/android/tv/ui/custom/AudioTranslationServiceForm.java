@@ -21,7 +21,7 @@ import com.google.android.material.textfield.TextInputEditText;
 
 public final class AudioTranslationServiceForm {
 
-    private final ViewTranslationServiceBinding binding;
+    private ViewTranslationServiceBinding binding;
     private final AudioTranslationService service;
     private final Credentials original;
     private final Credentials displayed;
@@ -39,35 +39,27 @@ public final class AudioTranslationServiceForm {
         displayed = option.credentials();
         initiallyEnabled = option.enabled();
         custom = service.isCustom() ? new CustomTranslationServiceForm(binding, Mode.AUDIO) : null;
-        bindEnabled();
-        bindCredentials();
-        bindEdits();
+        if (custom == null) {
+            String account = service == AudioTranslationService.CLOUDFLARE ? displayed.account() : null;
+            TranslationServiceControls.setCredentials(binding, initiallyEnabled, displayed.key(), account);
+        }
+        bindControls();
     }
 
-    private void bindEnabled() {
-        if (custom == null) binding.translationEnabled.setChecked(initiallyEnabled);
-        binding.translationEnabledRow.setOnClickListener(view -> binding.translationEnabled.performClick());
-        binding.translationEnabled.setOnCheckedChangeListener((button, checked) -> clearValidationErrors());
+    public void rebind(ViewTranslationServiceBinding binding) {
+        TranslationServiceControls.copyDraft(this.binding, binding);
+        this.binding = binding;
+        if (custom != null) custom.bind(binding);
+        bindControls();
     }
 
-    private void bindCredentials() {
-        if (custom == null) binding.translationKey.setText(displayed.key());
-        if (service == AudioTranslationService.CLOUDFLARE) bindCloudflareCredentials();
-    }
-
-    private void bindEdits() {
-        TranslationServiceControls.watchTextChanges(this::onCredentialsChanged, binding.translationKey, binding.translationAccount);
+    private void bindControls() {
+        TranslationServiceControls.bindCredentials(binding, service == AudioTranslationService.CLOUDFLARE, this::clearValidationErrors, this::onCredentialsChanged);
     }
 
     private void onCredentialsChanged() {
         clearTest();
         clearValidationErrors();
-    }
-
-    private void bindCloudflareCredentials() {
-        binding.translationKeyInput.setHint(R.string.translation_cloudflare_token);
-        binding.translationAccountInput.setVisibility(View.VISIBLE);
-        binding.translationAccount.setText(displayed.account());
     }
 
     private Credentials readCredentials() {

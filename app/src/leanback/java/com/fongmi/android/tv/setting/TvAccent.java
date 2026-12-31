@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.setting;
 
+import android.content.res.Resources;
+
+import com.fongmi.android.tv.R;
 import com.github.catvod.utils.Prefers;
 
 public final class TvAccent {
@@ -17,5 +20,12 @@ public final class TvAccent {
 
     public static void save(ThemePalette accent) {
         Prefers.put(KEY, accent.name());
+    }
+
+    public static Resources.Theme createTheme(Resources resources, ThemePalette accent) {
+        Resources.Theme theme = resources.newTheme();
+        theme.applyStyle(R.style.Theme_App, true);
+        if (accent.getTvOverlay() != 0) theme.applyStyle(accent.getTvOverlay(), true);
+        return theme;
     }
 }

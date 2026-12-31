@@ -317,6 +317,11 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onRefreshEvent(RefreshEvent event) {
+        if (event.getType() == RefreshEvent.Type.THEME) mBinding.themeColorText.setText(getThemeText());
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
     public void onConfigEvent(ConfigEvent event) {
         if (event.type() != ConfigEvent.Type.COMMON) return;
         mBinding.vodUrl.setText(VodConfig.getDesc());

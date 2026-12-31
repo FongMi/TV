@@ -51,10 +51,23 @@
         <item name="android:paddingBottom">16dp</item>
     </style>
 
-    <style name="SettingsRow">
+    <style name="ItemBackground">
+        <item name="android:background">@drawable/shape_item</item>
+        <item name="android:paddingStart">12dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:paddingBottom">8dp</item>
+    </style>
+
+    <style name="ItemBackground.Round" parent="ItemBackground">
+        <item name="android:background">@drawable/shape_item_round</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">6dp</item>
+    </style>
+
+    <style name="SettingsRow" parent="ItemBackground">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:background">@drawable/shape_item</item>
         <item name="android:orientation">horizontal</item>
     </style>
 
@@ -108,6 +121,14 @@
         <item name="android:layout_marginEnd">16dp</item>
         <item name="android:textColor">@color/white</item>
         <item name="android:textSize">14sp</item>
+    </style>
+
+    <style name="VideoOptionText" parent="ItemBackground">
+        <item name="android:textColor">@color/selector_text</item>
+    </style>
+
+    <style name="CategoryText" parent="ItemBackground.Round">
+        <item name="android:textColor">@color/selector_text</item>
     </style>
 
     <style name="VideoOptionList">
@@ -172,24 +193,33 @@
         <item name="android:background">@drawable/shape_accent</item>
     </style>
 
-    <style name="SearchSuggestion">
+    <style name="SearchSuggestion" parent="ItemBackground.Round">
         <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
         <item name="android:layout_margin">@dimen/search_suggestion_margin</item>
-        <item name="android:background">@drawable/shape_item_round</item>
         <item name="android:ellipsize">marquee</item>
         <item name="android:singleLine">true</item>
         <item name="android:textColor">@color/white</item>
         <item name="android:textSize">14sp</item>
     </style>
 
-    <style name="VodSiteBadge">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:background">@drawable/shape_vod_site</item>
-        <item name="android:singleLine">true</item>
-        <item name="android:textColor">?attr/colorOnErrorContainer</item>
+    <style name="VodCardBadge" parent="BaseVodCardBadge">
         <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="VodYearBadge" parent="VodCardBadge">
+        <item name="android:background">@drawable/shape_vod_year</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="VodRemarkBadge" parent="VodCardBadge">
+        <item name="android:background">@drawable/shape_vod_remark</item>
+        <item name="android:textColor">?attr/colorOnSecondaryContainer</item>
+    </style>
+
+    <style name="VodSiteBadge" parent="VodCardBadge">
+        <item name="android:background">@drawable/shape_vod_site</item>
+        <item name="android:textColor">?attr/colorOnErrorContainer</item>
     </style>
 
     <style name="VodCardTitle">

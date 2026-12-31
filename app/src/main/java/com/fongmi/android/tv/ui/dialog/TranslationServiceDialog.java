@@ -83,11 +83,13 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
         MaterialAlertDialogBuilder builder = builder();
         binding = ViewTranslationServiceBinding.inflate(LayoutInflater.from(builder.getContext()));
         if (audioService != null) {
-            audioForm = new AudioTranslationServiceForm(binding, audioService);
+            if (audioForm == null) audioForm = new AudioTranslationServiceForm(binding, audioService);
+            else audioForm.rebind(binding);
             builder.setTitle(audioService.label);
         } else {
             FragmentManager manager = getParentFragmentManager();
-            form = new TranslationServiceForm(binding, service, () -> notifyChanged(manager));
+            if (form == null) form = new TranslationServiceForm(binding, service, () -> notifyChanged(manager));
+            else form.rebind(binding);
             builder.setTitle(service.label);
         }
         return ServiceDialogActions.attachTranslation(builder, binding.getRoot());
@@ -105,7 +107,7 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
         else audioForm.bindTestAction(test);
         ServiceDialogActions.bind(dialog, this::save);
         if (Util.isLeanback()) bindTvFocus(dialog, test);
-        if (form != null) form.refreshModels();
+        if (form != null && !isRebuildingDialog()) form.refreshModels();
     }
 
     private void bindTvFocus(AlertDialog dialog, View test) {
@@ -211,10 +213,12 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
 
     @Override
     public void onDestroyView() {
-        if (form != null) form.close();
-        if (audioForm != null) audioForm.close();
-        form = null;
-        audioForm = null;
+        if (!isRebuildingDialog()) {
+            if (form != null) form.close();
+            if (audioForm != null) audioForm.close();
+            form = null;
+            audioForm = null;
+        }
         binding = null;
         super.onDestroyView();
     }

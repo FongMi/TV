@@ -291,10 +291,7 @@
         <item name="android:focusableInTouchMode">true</item>
     </style>
 
-    <style name="VodCardBadge">
-        <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">wrap_content</item>
-        <item name="android:singleLine">true</item>
+    <style name="VodCardBadge" parent="BaseVodCardBadge">
         <item name="android:textSize">14sp</item>
     </style>
 

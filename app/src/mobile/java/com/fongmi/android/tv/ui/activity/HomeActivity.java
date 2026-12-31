@@ -48,6 +48,7 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.custom.ThemeTextView;
 import com.fongmi.android.tv.ui.dialog.ReceiveDialog;
 import com.fongmi.android.tv.ui.fragment.VodFragment;
 import com.fongmi.android.tv.utils.Notify;
@@ -55,6 +56,7 @@ import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.OkHttp;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.navigation.NavigationBarView;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -217,6 +219,18 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         });
     }
 
+    @Override
+    protected void onThemeChanged() {
+        updateNavigationColors(mBinding.navigation);
+        updateNavigationColors(mBinding.rail);
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) if (fragment instanceof VodFragment vod) vod.updateColors();
+    }
+
+    private void updateNavigationColors(NavigationBarView navigation) {
+        navigation.setItemIconTintList(getColorStateList(R.color.selector_navigation_icon));
+        navigation.setItemActiveIndicatorColor(MaterialColors.getColorStateListOrNull(this, com.google.android.material.R.attr.colorSecondaryContainer));
+    }
+
     private void restoreNavigation() {
         if (navigationWasVisible) setNavigation();
         Fragment current = getSupportFragmentManager().getPrimaryNavigationFragment();
@@ -303,7 +317,9 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
-        if (event.getType() == RefreshEvent.Type.THEME) recreate();
+        if (event.getType() != RefreshEvent.Type.THEME || !applyThemeColor()) return;
+        onThemeChanged();
+        ThemeTextView.updateColors(mBinding.container);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

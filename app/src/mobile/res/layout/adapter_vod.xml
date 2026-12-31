@@ -22,23 +22,18 @@
         android:visibility="gone"
         tools:visibility="visible" />
 
-    <com.google.android.material.textview.MaterialTextView
+    <com.fongmi.android.tv.ui.custom.NightModeTextView
         android:id="@+id/site"
         style="@style/VodSiteBadge"
         android:visibility="gone"
         tools:text="泥巴"
         tools:visibility="visible" />
 
-    <com.google.android.material.textview.MaterialTextView
+    <com.fongmi.android.tv.ui.custom.NightModeTextView
         android:id="@+id/remark"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/VodRemarkBadge"
         android:layout_above="@+id/progress"
         android:layout_marginEnd="16dp"
-        android:background="@drawable/shape_vod_remark"
-        android:singleLine="true"
-        android:textColor="?attr/colorOnSecondaryContainer"
-        android:textSize="12sp"
         tools:text="1080p" />
 
     <com.google.android.material.progressindicator.LinearProgressIndicator

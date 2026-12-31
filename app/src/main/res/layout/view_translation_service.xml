@@ -156,6 +156,7 @@
             android:layout_marginTop="12dp"
             android:layout_marginEnd="@dimen/playback_dialog_inset"
             android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="@color/selector_translation_status"
             android:visibility="gone" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>

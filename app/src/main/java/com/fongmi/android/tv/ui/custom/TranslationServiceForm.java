@@ -37,8 +37,7 @@ public final class TranslationServiceForm {
 
     private static final long MODEL_REFRESH_DELAY_MS = 750;
 
-    private final ViewTranslationServiceBinding binding;
-    private final Context context;
+    private ViewTranslationServiceBinding binding;
     private final Service service;
     private final Config original;
     private final Config displayed;
@@ -58,23 +57,38 @@ public final class TranslationServiceForm {
         this.binding = binding;
         this.service = service;
         this.onChanged = onChanged;
-        context = binding.getRoot().getContext();
         ServiceOption option = SubtitleTranslationSetting.getOption(service);
         original = SubtitleTranslationSetting.getLocalConfig(service);
         displayed = option.config();
         custom = service == Service.CUSTOM ? new CustomTranslationServiceForm(binding, Mode.SUBTITLE) : null;
-        if (custom == null) binding.translationEnabled.setChecked(option.enabled());
+        selectedModel = original.model();
+        if (custom == null) {
+            String account = service == Service.CLOUDFLARE ? displayed.endpoint() : null;
+            TranslationServiceControls.setCredentials(binding, option.enabled(), displayed.key(), account);
+        }
         bindConfig();
         bindEvents();
     }
 
+    public void rebind(ViewTranslationServiceBinding binding) {
+        dismissPopups();
+        TranslationServiceControls.copyDraft(this.binding, binding);
+        this.binding = binding;
+        modelOptions = List.of();
+        if (custom != null) custom.bind(binding);
+        bindConfig();
+        bindEvents();
+    }
+
+    private Context getContext() {
+        return binding.getRoot().getContext();
+    }
+
     private void bindEvents() {
-        binding.translationEnabledRow.setOnClickListener(view -> binding.translationEnabled.performClick());
-        binding.translationEnabled.setOnCheckedChangeListener((button, checked) -> clearErrors());
+        TranslationServiceControls.bindCredentials(binding, service == Service.CLOUDFLARE, this::clearErrors, this::onCredentialsEdited);
         binding.translationModelValue.setOnItemClickListener((parent, view, position, id) -> selectModel(modelOptions.get(position)));
         binding.chatgptAction.setOnClickListener(this::onChatGptAction);
         binding.chatgptManageUsage.setOnClickListener(view -> openBrowser(ChatGptAccount.USAGE_URL));
-        TranslationServiceControls.watchTextChanges(this::onCredentialsEdited, binding.translationKey, binding.translationAccount);
         TranslationServiceControls.watchTextChanges(this::onFormEdited, binding.translationCustomModel);
     }
 
@@ -89,28 +103,22 @@ public final class TranslationServiceForm {
     }
 
     private void bindConfig() {
-        selectedModel = original.model();
-        if (custom == null) binding.translationKey.setText(displayed.key());
         boolean hasKey = service.hasKey();
         boolean hasCredentials = hasKey || service == Service.CHATGPT;
         boolean hasModel = service.hasModel();
         binding.translationCredentials.setVisibility(hasCredentials ? View.VISIBLE : View.GONE);
         binding.translationKeyInput.setVisibility(hasKey ? View.VISIBLE : View.GONE);
         binding.translationModel.setVisibility(hasModel ? View.VISIBLE : View.GONE);
+        binding.translationCustomModelInput.setVisibility(selectedModel == null ? View.VISIBLE : View.GONE);
         if (hasModel && Util.isMobile()) binding.translationModelValue.ellipsizeMiddle();
         if (!hasCredentials && hasModel) bindModelFirstFieldSpacing();
-        if (service == Service.CLOUDFLARE) {
-            binding.translationKeyInput.setHint(context.getString(R.string.translation_cloudflare_token));
-            binding.translationAccount.setText(displayed.endpoint());
-            binding.translationAccountInput.setVisibility(View.VISIBLE);
-        }
         updateModelLabel();
         bindChatGptAccount();
     }
 
     private void bindModelFirstFieldSpacing() {
         var params = (ViewGroup.MarginLayoutParams) binding.translationModel.getLayoutParams();
-        params.topMargin = context.getResources().getDimensionPixelSize(R.dimen.service_dialog_first_field_spacing);
+        params.topMargin = getContext().getResources().getDimensionPixelSize(R.dimen.service_dialog_first_field_spacing);
         binding.translationModel.setLayoutParams(params);
     }
 
@@ -127,7 +135,7 @@ public final class TranslationServiceForm {
         for (String model : config.getModels()) options.add(new ModelOption(model, model));
         String configured = config.getModel();
         if (!configured.isEmpty() && options.stream().noneMatch(option -> configured.equals(option.id()))) options.add(new ModelOption(configured, configured));
-        if (service == Service.DOUBAO || service == Service.OPENAI && !config.endpoint().isEmpty() && !Config.isOfficialOpenAi(config.getUrl())) options.add(new ModelOption(null, context.getString(R.string.translation_custom_model)));
+        if (service == Service.DOUBAO || service == Service.OPENAI && !config.endpoint().isEmpty() && !Config.isOfficialOpenAi(config.getUrl())) options.add(new ModelOption(null, getContext().getString(R.string.translation_custom_model)));
         return options;
     }
 
@@ -171,6 +179,7 @@ public final class TranslationServiceForm {
             startSignIn(null);
             return;
         }
+        Context context = getContext();
         List<String> labels = new ArrayList<>();
         for (ChatGptAccount.Profile profile : profiles) labels.add(profile.label());
         labels.add(context.getString(R.string.chatgpt_another_account));
@@ -196,7 +205,7 @@ public final class TranslationServiceForm {
         SignInRequest request = new SignInRequest();
         signIn = request;
         bindChatGptAccount();
-        showFeedback(context.getString(R.string.chatgpt_pending), false);
+        showFeedback(getContext().getString(R.string.chatgpt_pending), false);
         new Thread(() -> runSignIn(request, clientId), "ChatGPT sign-in").start();
     }
 
@@ -214,7 +223,7 @@ public final class TranslationServiceForm {
 
     private boolean openBrowser(String url) {
         try {
-            context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));
+            getContext().startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE));
             return true;
         } catch (ActivityNotFoundException e) {
             Notify.show(R.string.chatgpt_browser_required);
@@ -242,7 +251,7 @@ public final class TranslationServiceForm {
         clearTest();
         signIn = null;
         bindChatGptAccount();
-        if (message != 0) showFeedback(context.getString(message), true);
+        if (message != 0) showFeedback(getContext().getString(message), true);
         else notifyChanged();
     }
 
@@ -284,7 +293,7 @@ public final class TranslationServiceForm {
         Config config = SubtitleTranslationSetting.resolve(readConfig());
         bindModelOptions(config);
         String model = selectedModel == null ? null : config.getModel();
-        String label = model == null ? context.getString(R.string.translation_custom_model) : model;
+        String label = model == null ? getContext().getString(R.string.translation_custom_model) : model;
         binding.translationModelValue.setChoice(modelOptions.indexOf(new ModelOption(model, label)), label);
     }
 
@@ -346,7 +355,7 @@ public final class TranslationServiceForm {
     private boolean validate(Config config) {
         clearErrors();
         if (service == Service.CHATGPT && !SubtitleTranslationSetting.isReady(config)) {
-            showFeedback(context.getString(R.string.chatgpt_permission), true);
+            showFeedback(getContext().getString(R.string.chatgpt_permission), true);
             return false;
         }
         SubtitleTranslationSetting.Field error = config.validate();
@@ -380,7 +389,7 @@ public final class TranslationServiceForm {
         SubtitleTranslationProbe task = new SubtitleTranslationProbe();
         probe = task;
         updateTestAction();
-        showFeedback(context.getString(R.string.module_testing), false);
+        showFeedback(getContext().getString(R.string.module_testing), false);
         new Thread(() -> runTest(task, config, language), "Subtitle translation test").start();
     }
 
@@ -393,8 +402,8 @@ public final class TranslationServiceForm {
         if (probe != task) return;
         probe = null;
         updateTestAction();
-        if (result.error() != 0) showFeedback(context.getString(result.error()), true);
-        else showFeedback(context.getString(R.string.translation_test_result, SubtitleTranslationProbe.sample(language), result.translation()), false);
+        if (result.error() != 0) showFeedback(getContext().getString(result.error()), true);
+        else showFeedback(getContext().getString(R.string.translation_test_result, SubtitleTranslationProbe.sample(language), result.translation()), false);
     }
 
     private void showFeedback(CharSequence text, boolean error) {
@@ -419,7 +428,7 @@ public final class TranslationServiceForm {
     private void showEndpointError() {
         if (service == Service.CUSTOM) TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_custom_invalid_url);
         else if (service == Service.CLOUDFLARE) TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_cloudflare_invalid_account);
-        else showFeedback(context.getString(R.string.content_translation_check_settings), true);
+        else showFeedback(getContext().getString(R.string.content_translation_check_settings), true);
     }
 
     private void showModelError() {
@@ -439,6 +448,10 @@ public final class TranslationServiceForm {
         clearTest();
         cancelSignIn();
         testAction = null;
+        dismissPopups();
+    }
+
+    private void dismissPopups() {
         binding.translationModelValue.dismissDropDown();
         if (accountPicker != null) accountPicker.dismiss();
         accountPicker = null;

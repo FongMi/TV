@@ -25,7 +25,7 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
 
     static final int MAX_WIDTH_DP = 420;
 
-    private final PlaybackSheetAppearance appearance = new PlaybackSheetAppearance(this, () -> false, () -> true);
+    private final DialogAppearance appearance = new DialogAppearance(this);
     private final DialogHostLayout hostLayout = new DialogHostLayout(this::applySheetWidth);
 
     protected abstract ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container);
@@ -45,10 +45,11 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     }
 
     protected final SideSheetDialog createSideSheet(int theme) {
-        return createDialog(appearance.context(requireContext(), followsPlaybackTheme()), Util.isFullscreen(getActivity()), theme);
+        appearance.captureNightMode(followsPlaybackTheme());
+        return createDialog(requireContext(), Util.isFullscreen(getActivity()), theme);
     }
 
-    final void refreshSheetAppearance() {
+    final void updatePresentation() {
         appearance.schedule();
     }
 
@@ -63,13 +64,13 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     @Override
     public void onResume() {
         super.onResume();
-        appearance.schedule();
+        updatePresentation();
     }
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration config) {
         super.onConfigurationChanged(config);
-        appearance.schedule();
+        updatePresentation();
     }
 
     @Override

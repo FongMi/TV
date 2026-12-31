@@ -53,9 +53,7 @@ public final class TvAccentDialog extends BaseSideSheetDialog {
 
     private void applyPreviewColors(View row, ThemePalette accent) {
         Resources resources = row.getResources();
-        Resources.Theme theme = resources.newTheme();
-        theme.applyStyle(R.style.Theme_App, true);
-        if (accent.getTvOverlay() != 0) theme.applyStyle(accent.getTvOverlay(), true);
+        Resources.Theme theme = TvAccent.createTheme(resources, accent);
         GradientDrawable background = (GradientDrawable) row.getBackground().mutate();
         background.setColor(resources.getColorStateList(R.color.selector_tv_accent_preview_background, theme));
         TextView text = row.findViewById(R.id.text);

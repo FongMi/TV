@@ -13,18 +13,21 @@ import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Field;
 
 final class CustomTranslationServiceForm {
 
-    private final ViewTranslationServiceBinding binding;
+    private ViewTranslationServiceBinding binding;
     private final CustomTranslationSetting settings = CustomTranslationSetting.current();
     private final Mode mode;
     private final Config original;
 
     CustomTranslationServiceForm(ViewTranslationServiceBinding binding, Mode mode) {
-        this.binding = binding;
         this.mode = mode;
         original = settings.connection(mode);
+        TranslationServiceControls.setCredentials(binding, settings.isEnabled(mode), original.key(), original.endpoint());
+        bind(binding);
+    }
+
+    void bind(ViewTranslationServiceBinding binding) {
+        this.binding = binding;
         bindConnectionFields();
-        bindConnection(original);
-        binding.translationEnabled.setChecked(settings.isEnabled(mode));
         TranslationServiceControls.watchTextChanges(this::clearToken, binding.translationAccount);
     }
 
@@ -71,11 +74,6 @@ final class CustomTranslationServiceForm {
         if (error == Field.KEY) TranslationServiceControls.showFieldError(binding.translationKeyInput, R.string.translation_invalid_key);
         else TranslationServiceControls.showFieldError(binding.translationAccountInput, R.string.translation_custom_invalid_url);
         return false;
-    }
-
-    private void bindConnection(Config config) {
-        binding.translationAccount.setText(config.endpoint());
-        binding.translationKey.setText(config.key());
     }
 
     private void clearToken() {

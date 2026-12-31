@@ -1,8 +1,5 @@
 package com.fongmi.android.tv.ui.custom;
 
-import static androidx.appcompat.R.attr.colorError;
-import static com.google.android.material.R.attr.colorOnSurfaceVariant;
-
 import android.graphics.Rect;
 import android.text.Editable;
 import android.text.TextUtils;
@@ -10,13 +7,53 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.databinding.ViewTranslationServiceBinding;
 import com.fongmi.android.tv.utils.Util;
-import com.google.android.material.color.MaterialColors;
 import com.google.android.material.textfield.TextInputLayout;
 
-final class TranslationServiceControls {
+public final class TranslationServiceControls {
+
+    private TranslationServiceControls() {
+    }
+
+    static void setCredentials(ViewTranslationServiceBinding binding, boolean enabled, String key, @Nullable String account) {
+        binding.translationEnabled.setChecked(enabled);
+        binding.translationKey.setText(key);
+        if (account != null) binding.translationAccount.setText(account);
+    }
+
+    static void bindCredentials(ViewTranslationServiceBinding binding, boolean cloudflare, Runnable clearErrors, Runnable onEdited) {
+        if (cloudflare) {
+            binding.translationKeyInput.setHint(R.string.translation_cloudflare_token);
+            binding.translationAccountInput.setVisibility(View.VISIBLE);
+        }
+        binding.translationEnabledRow.setOnClickListener(view -> binding.translationEnabled.performClick());
+        binding.translationEnabled.setOnCheckedChangeListener((button, checked) -> clearErrors.run());
+        watchTextChanges(onEdited, binding.translationKey, binding.translationAccount);
+    }
+
+    public static void copyInput(EditText source, EditText target) {
+        target.setText(source.getText().toString());
+        int start = source.getSelectionStart();
+        int end = source.getSelectionEnd();
+        if (start >= 0 && end >= 0) target.setSelection(start, end);
+    }
+
+    static void copyDraft(ViewTranslationServiceBinding source, ViewTranslationServiceBinding target) {
+        target.translationEnabled.setChecked(source.translationEnabled.isChecked());
+        copyInput(source.translationAccount, target.translationAccount);
+        copyInput(source.translationKey, target.translationKey);
+        copyInput(source.translationCustomModel, target.translationCustomModel);
+        TextView result = source.translationTestResult;
+        if (result.getVisibility() != View.VISIBLE) return;
+        target.translationTestResult.setActivated(result.isActivated());
+        target.translationTestResult.setText(result.getText());
+        target.translationTestResult.setVisibility(View.VISIBLE);
+    }
 
     static void watchTextChanges(Runnable onChanged, EditText... fields) {
         for (EditText field : fields) watchTextChanges(field, onChanged);
@@ -41,7 +78,7 @@ final class TranslationServiceControls {
     }
 
     static void showFeedback(TextView message, CharSequence text, boolean error) {
-        message.setTextColor(MaterialColors.getColor(message, error ? colorError : colorOnSurfaceVariant));
+        message.setActivated(error);
         message.setText(text);
         message.setVisibility(View.VISIBLE);
         reveal(message);

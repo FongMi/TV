@@ -90,8 +90,8 @@ public final class PlaybackChoiceDialog extends PlaybackSheetDialog {
         if (!isRebuildingSheet()) {
             listener = null;
             Fragment owner = getParentFragment();
-            if (owner instanceof BaseBottomSheetDialog bottomSheet) bottomSheet.refreshSheetAppearance();
-            else if (owner instanceof BaseSideSheetDialog sideSheet) sideSheet.refreshSheetAppearance();
+            if (owner instanceof BaseBottomSheetDialog bottomSheet) bottomSheet.updatePresentation();
+            else if (owner instanceof BaseSideSheetDialog sideSheet) sideSheet.updatePresentation();
         }
         super.onDestroyView();
     }

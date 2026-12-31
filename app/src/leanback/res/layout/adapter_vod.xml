@@ -36,7 +36,7 @@
         tools:text="泥巴"
         tools:visibility="visible" />
 
-    <com.google.android.material.textview.MaterialTextView
+    <com.fongmi.android.tv.ui.custom.VodRemarkView
         android:id="@+id/remark"
         style="@style/VodCardBadge.Remark"
         android:layout_above="@+id/name"

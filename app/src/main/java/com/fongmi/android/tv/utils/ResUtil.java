@@ -77,6 +77,10 @@ public class ResUtil {
         return context.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
     }
 
+    public static int getNightMode(Context context) {
+        return context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK;
+    }
+
     public static boolean isPad() {
         return isPad(App.get());
     }

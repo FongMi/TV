@@ -48,6 +48,8 @@ import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.google.android.material.appbar.AppBarLayout;
+import com.google.android.material.color.MaterialColors;
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
 
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
@@ -186,6 +188,18 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
             mAdapter.setSelected(position);
         }
         setFabVisible(position);
+    }
+
+    public void updateColors() {
+        if (mBinding == null) return;
+        updateFabColors(mBinding.filter);
+        updateFabColors(mBinding.link);
+        updateFabColors(mBinding.top);
+    }
+
+    private void updateFabColors(FloatingActionButton button) {
+        button.setBackgroundTintList(MaterialColors.getColorStateListOrNull(requireContext(), com.google.android.material.R.attr.colorSecondaryContainer));
+        button.setImageTintList(MaterialColors.getColorStateListOrNull(requireContext(), com.google.android.material.R.attr.colorOnSecondaryContainer));
     }
 
     private void setFabVisible(int position) {
