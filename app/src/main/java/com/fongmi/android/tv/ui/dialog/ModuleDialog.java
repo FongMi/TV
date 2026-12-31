@@ -73,6 +73,7 @@ public class ModuleDialog extends BaseAlertDialog {
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
         model = ModuleViewModel.get(requireActivity(), module);
+        model.refresh();
         MaterialAlertDialogBuilder builder = builder();
         builder.setCustomTitle(getTitle(builder.getContext())).setView(getBinding().getRoot());
         return Util.isLeanback() ? builder : builder.setPositiveButton(R.string.module_test, null).setNegativeButton(R.string.module_remove, (dialog, which) -> model.remove());
