@@ -1,6 +1,14 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -11,61 +19,73 @@ import com.fongmi.android.tv.impl.SiteListener;
 import com.fongmi.android.tv.ui.adapter.SiteAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.Notify;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
 
-public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickListener {
+public class SiteDialog extends SettingsSheet implements SiteAdapter.OnClickListener {
+
+    private static final String TAG = "sites";
 
     private DialogSiteBinding binding;
-    private SiteListener listener;
     private SiteAdapter adapter;
-    private boolean search;
-    private boolean change;
 
     public static SiteDialog create() {
-        return new SiteDialog();
+        SiteDialog dialog = new SiteDialog();
+        dialog.setArguments(new Bundle());
+        return dialog;
     }
 
     public SiteDialog search() {
-        search = true;
+        requireArguments().putBoolean("search", true);
         return this;
     }
 
     public SiteDialog change() {
-        change = true;
+        requireArguments().putBoolean("change", true);
         return this;
     }
 
     public void show(Fragment fragment) {
-        show(fragment.getChildFragmentManager(), null);
-        if (fragment instanceof SiteListener) listener = (SiteListener) fragment;
+        FragmentManager manager = fragment.getChildFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null) showNow(manager, TAG);
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogSiteBinding.inflate(getLayoutInflater());
+    protected int getSideSheetWidth(View host) {
+        Bundle arguments = getArguments();
+        if (arguments == null || !arguments.getBoolean("search") && !arguments.getBoolean("change")) return ListSheetWidth.get(host, binding.recycler, index -> adapter.getItems().get(index).getName());
+        return ListSheetWidth.getRowWidth(binding.recycler, adapter, super.getSideSheetWidth(host));
     }
 
     @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setView(getBinding().getRoot());
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogSiteBinding.inflate(inflater, container, false);
+    }
+
+    @Override
+    protected boolean limitsHeightToHalf() {
+        return true;
+    }
+
+    @Override
+    protected boolean fillsMaxHeight() {
+        return false;
     }
 
     @Override
     protected void initView() {
+        Bundle arguments = getArguments();
         adapter = new SiteAdapter(this);
         binding.recycler.setAdapter(adapter);
-        adapter.search(search).change(change);
+        if (arguments != null) adapter.search(arguments.getBoolean("search")).change(arguments.getBoolean("change"));
         binding.recycler.setItemAnimator(null);
-        binding.recycler.setHasFixedSize(true);
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 8));
-        binding.recycler.post(() -> binding.recycler.scrollToPosition(VodConfig.getHomeIndex()));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_source_list_spacing));
+        binding.recycler.scrollToPosition(VodConfig.getHomeIndex());
     }
 
     @Override
     public void onTextClick(Site item) {
-        if (listener != null) listener.setSite(item);
+        if (getParentFragment() instanceof SiteListener listener) listener.setSite(item);
         dismiss();
     }
 
@@ -107,6 +127,5 @@ public class SiteDialog extends BaseAlertDialog implements SiteAdapter.OnClickLi
     public void onStart() {
         super.onStart();
         if (adapter.getItemCount() == 0) dismiss();
-        else setLandscapeWidth(0.5f);
     }
 }

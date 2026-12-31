@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 
@@ -20,11 +21,15 @@ import com.google.android.material.tabs.TabLayoutMediator;
 import java.util.ArrayList;
 import java.util.List;
 
-public class EpisodeGridDialog extends BaseBottomSheetDialog {
+public class EpisodeGridDialog extends PlaybackSheetDialog {
+
+    private static final String TAG = "episode-grid";
 
     private final List<String> titles;
     private DialogEpisodeGridBinding binding;
+    private TabLayoutMediator tabs;
     private List<Episode> episodes;
+    private List<String> labels;
     private boolean reverse;
     private int spanCount;
     private int itemCount;
@@ -43,14 +48,21 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
         return this;
     }
 
-    public EpisodeGridDialog episodes(List<Episode> episodes) {
-        this.episodes = episodes;
+    public EpisodeGridDialog episodes(EpisodeAdapter adapter) {
+        episodes = new ArrayList<>(adapter.getItems());
+        labels = new ArrayList<>(episodes.size());
+        for (int i = 0; i < episodes.size(); i++) labels.add(adapter.getLabel(i));
         return this;
     }
 
     public void show(FragmentActivity activity) {
-        for (Fragment f : activity.getSupportFragmentManager().getFragments()) if (f instanceof EpisodeGridDialog) return;
-        show(activity.getSupportFragmentManager(), null);
+        FragmentManager manager = activity.getSupportFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null) showNow(manager, TAG);
+    }
+
+    @Override
+    protected boolean hasDialogContent() {
+        return episodes != null;
     }
 
     @Override
@@ -67,14 +79,14 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
 
     @Override
     protected void initEvent() {
-        getChildFragmentManager().setFragmentResultListener("result", this, (requestKey, bundle) -> {
+        getChildFragmentManager().setFragmentResultListener("result", getViewLifecycleOwner(), (requestKey, bundle) -> {
             ((EpisodeAdapter.OnClickListener) requireActivity()).onItemClick(bundle.getParcelable("episode"));
             dismiss();
         });
     }
 
     private void setSpanCount() {
-        int avg = (int) Math.ceil(episodes.stream().mapToInt(e -> e.getName().length()).average().orElse(0));
+        int avg = (int) Math.ceil(labels.stream().mapToInt(String::length).average().orElse(0));
         if (avg >= 12) spanCount = 1;
         else if (avg >= 8) spanCount = 2;
         else if (avg >= 4) spanCount = 3;
@@ -83,13 +95,18 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
     }
 
     private void setTitles() {
-        if (reverse) for (int i = episodes.size(); i > 0; i -= itemCount) titles.add(i + " - " + Math.max(i - itemCount - 1, 1));
-        else for (int i = 0; i < episodes.size(); i += itemCount) titles.add((i + 1) + " - " + Math.min(i + itemCount, episodes.size()));
+        titles.clear();
+        int size = episodes.size();
+        for (int start = 0; start < size; start += itemCount) {
+            int end = Math.min(start + itemCount, size);
+            titles.add(reverse ? (size - start) + " - " + (size - end + 1) : (start + 1) + " - " + end);
+        }
     }
 
     private void setPager() {
-        binding.pager.setAdapter(new PageAdapter(this));
-        new TabLayoutMediator(binding.tabs, binding.pager, (tab, position) -> tab.setText(titles.get(position))).attach();
+        binding.pager.setAdapter(new PageAdapter());
+        tabs = new TabLayoutMediator(binding.tabs, binding.pager, (tab, position) -> tab.setText(titles.get(position)));
+        tabs.attach();
         setCurrentPage();
     }
 
@@ -102,16 +119,27 @@ public class EpisodeGridDialog extends BaseBottomSheetDialog {
         }
     }
 
+    @Override
+    public void onDestroyView() {
+        if (tabs != null) tabs.detach();
+        if (binding != null) binding.pager.setAdapter(null);
+        tabs = null;
+        binding = null;
+        super.onDestroyView();
+    }
+
     class PageAdapter extends FragmentStateAdapter {
 
-        public PageAdapter(@NonNull Fragment fragment) {
-            super(fragment);
+        public PageAdapter() {
+            super(getChildFragmentManager(), getViewLifecycleOwner().getLifecycle());
         }
 
         @NonNull
         @Override
         public Fragment createFragment(int position) {
-            return EpisodeFragment.newInstance(spanCount, episodes.subList(position * itemCount, Math.min(position * itemCount + itemCount, episodes.size())));
+            int start = position * itemCount;
+            int end = Math.min(start + itemCount, episodes.size());
+            return EpisodeFragment.newInstance(spanCount, episodes.subList(start, end), labels.subList(start, end));
         }
 
         @Override

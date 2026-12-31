@@ -7,7 +7,7 @@
     <string name="epg_today">Today</string>
     <string name="epg_tomorrow">Tomorrow</string>
     <string name="epg_yesterday">Yesterday</string>
-    <string name="epg_day_before_yesterday">Day before yesterday</string>
+    <string name="epg_outside_catchup_range">Outside the configured catch-up range</string>
     <string name="live_pass">Pass</string>
     <string name="live_refresh">Refresh</string>
     <string name="live_line">Line <xliff:g name="name">%s</xliff:g></string>
@@ -27,12 +27,32 @@
     <string name="keep">Keep</string>
     <string name="keep_add">Added</string>
     <string name="keep_del">Removed</string>
+    <string name="keep_recent">Recently updated</string>
+    <string name="keep_added">Recently added</string>
+    <string name="keep_check">Check for updates</string>
+    <string name="keep_notifications">New episode alerts</string>
+    <string name="keep_new">New · %1$s</string>
+    <string name="keep_updates">New episodes in favorites</string>
+    <string name="keep_updates_more">%1$s and more (%2$d)</string>
+    <string name="keep_no_updates">No new episodes found</string>
+    <string name="keep_no_sources">No favorites to check in this source list</string>
+    <string name="keep_checked">Checked (%1$d) · Unavailable (%2$d)</string>
+    <string name="keep_updated">Favorites with new episodes (%1$d)</string>
 
     <!-- Play -->
     <string name="play">Play</string>
     <string name="pause">Pause</string>
     <string name="play_op">OP</string>
     <string name="play_ed">ED</string>
+    <string name="play_op_adjust">Adjust opening</string>
+    <string name="play_ed_adjust">Adjust ending</string>
+    <string name="play_skip_back_five">−5 s</string>
+    <string name="play_skip_back_one">−1 s</string>
+    <string name="play_skip_forward_one">+1 s</string>
+    <string name="play_skip_forward_five">+5 s</string>
+    <string name="play_skip_preview">Preview</string>
+    <string name="play_skip_save">Save</string>
+    <string name="play_skip_adjust_unavailable">The current position cannot be adjusted</string>
     <string name="play_exo">EXO</string>
     <string name="play_mpv">MPV</string>
     <string name="play_other">Other</string>
@@ -55,6 +75,13 @@
     <string name="play_scale">Default</string>
     <string name="play_config">Config</string>
     <string name="play_change">Change</string>
+    <string name="episode_names_compact">Short names</string>
+    <string name="episode_names_original">Original names</string>
+    <string name="episode_names_state">Showing %1$s</string>
+    <string name="play_source_select_episode">Select an episode. Previous source: %1$s</string>
+    <string name="play_source_select_episode_manual">Select an episode</string>
+    <string name="play_source_failed">Failed to switch source</string>
+    <string name="play_source_position">%1$s at %2$s</string>
     <string name="play_invert">Invert</string>
     <string name="play_across">Across</string>
     <string name="play_reverse">Reverse</string>
@@ -234,6 +261,7 @@
     <string name="danmaku_color_default">Default</string>
     <string name="danmaku_color_colorful">Colorful</string>
     <string name="danmaku_color_gradient">Gradient</string>
+    <string name="danmaku_color_boxed">Color boxes</string>
     <string name="danmaku_color_override_hint">Original colors will be ignored</string>
     <string name="danmaku_auto">Auto</string>
     <string name="danmaku_duration">Scroll duration</string>
@@ -356,6 +384,7 @@
     <string name="player_aac_track">Prefer aac track</string>
     <string name="player_adblock">Remove ads</string>
     <string name="player_tunnel">Tunnel mode</string>
+    <string name="player_deinterlace">Deinterlacing</string>
     <string name="player_buffer">Buffer time</string>
     <string name="player_output_setting">Output settings</string>
     <string name="player_preload_setting">Preload setting</string>
@@ -549,8 +578,12 @@
     <string name="decoder_mode_hardware_detail">Hardware MediaCodec decoding only</string>
     <string name="decoder_mode_software">Software decode</string>
     <string name="decoder_mode_software_detail">Software MediaCodec decoding only</string>
-    <string name="decoder_mode_ffmpeg">Software</string>
+    <string name="decoder_mode_ffmpeg">FFmpeg software</string>
     <string name="decoder_mode_ffmpeg_detail">FFmpeg software decoding</string>
+    <string name="decoder_preferred">Preferred decoder</string>
+    <string name="decoder_preferred_detail">Choose a system decoder for the current format</string>
+    <string name="decoder_preferred_unavailable">No decoder choices are available for the current track.</string>
+    <string name="decoder_preferred_name_unavailable">%1$s is unavailable for the current track</string>
     <string name="decoder_mode_unavailable">This engine has no selectable decoder modes.</string>
 
     <string name="dialog_action_search_subtitles">Search subtitles</string>
@@ -558,6 +591,8 @@
     <string name="dialog_action_search_danmaku">Search danmaku</string>
     <string name="dialog_action_load_danmaku">Load danmaku</string>
     <string name="dialog_action_search_settings">Search settings</string>
+    <string name="dialog_action_live_password">Password protection</string>
+    <string name="dialog_action_live_boot">Start on boot</string>
 
     <string name="mpv_script_buttons">Scripts</string>
     <string name="exo_command_buttons">Commands</string>
@@ -597,8 +632,6 @@
     <string name="mpv_script_hide">Hide button</string>
     <string name="mpv_script_show">Show button</string>
     <string name="mpv_script_hidden">Hidden</string>
-    <string name="mpv_script_move_earlier">Move earlier</string>
-    <string name="mpv_script_move_later">Move later</string>
     <string name="mpv_script_loading">Loading</string>
     <string name="mpv_script_loaded">Loaded</string>
 
@@ -613,7 +646,6 @@
 
     <string name="phone_input">Remote input</string>
     <string name="log_action">Logs</string>
-    <string name="device_open_web">Controls</string>
     <string name="device_view_logs">Logs</string>
     <string name="device_rename">Name device</string>
     <string name="device_identity_invalid">This device has no valid identifier</string>
@@ -623,13 +655,10 @@
     <string name="device_empty">No devices found. Use the same network.</string>
     <string name="device_network_denied">Local network permission is required to discover or connect to devices. Grant it in app settings, then refresh.</string>
     <string name="device_cast_pending">Sending cast to %1$s…</string>
-    <string name="device_sync_pending">Sending sync to %1$s…</string>
     <string name="device_connect">Device connection</string>
     <string name="device_searching">Searching for devices…</string>
     <string name="device_dlna_searching">Searching for cast devices. You can refresh to search again.</string>
     <string name="device_cast_title">Cast to a device</string>
-    <string name="device_sync_history_title">Sync history</string>
-    <string name="device_sync_keep_title">Sync favorites</string>
     <string name="error_mpv_runtime">MPV is unavailable. Using ExoPlayer: %1$s</string>
     <string name="transfer_paused">Paused</string>
     <string name="transfer_resume">Continue</string>

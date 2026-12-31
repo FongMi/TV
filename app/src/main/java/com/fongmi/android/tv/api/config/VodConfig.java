@@ -5,6 +5,7 @@ import android.text.TextUtils;
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.KeepUpdater;
 import com.fongmi.android.tv.api.loader.BaseLoader;
 import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Config;
@@ -16,19 +17,23 @@ import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.utils.UrlUtil;
 import com.github.catvod.bean.Doh;
 import com.github.catvod.bean.Header;
 import com.github.catvod.bean.Proxy;
+import com.github.catvod.net.OkHttp;
 import com.github.catvod.runtime.NodeRuntimeApi;
 import com.github.catvod.utils.Decoder;
 import com.github.catvod.utils.Json;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -45,6 +50,10 @@ public class VodConfig extends BaseConfig {
     private List<String> ads;
     private List<String> flags;
     private List<Parse> parses;
+    private List<Header> headers = List.of();
+    private List<Proxy> proxy = List.of();
+    private boolean released;
+    private Thread siteLoader;
 
     public static VodConfig get() {
         return Loader.INSTANCE;
@@ -78,6 +87,10 @@ public class VodConfig extends BaseConfig {
         return config(Config.vod());
     }
 
+    public void loadInitialConfig() {
+        if (getSelectedConfig() == null && !getConfig().isEmpty()) init().load(new Callback());
+    }
+
     public VodConfig config(Config config) {
         this.config = config;
         return this;
@@ -102,6 +115,7 @@ public class VodConfig extends BaseConfig {
     }
 
     private VodConfig clear(boolean exiting) {
+        KeepUpdater.cancel();
         ads = null;
         doh = null;
         home = null;
@@ -139,7 +153,77 @@ public class VodConfig extends BaseConfig {
     }
 
     @Override
-    protected void load(Config config) throws Throwable {
+    protected synchronized void load(Config config) throws Exception {
+        load(config, false);
+    }
+
+    public VodConfig loadSites(VodConfig vod) throws Exception {
+        synchronized (this) {
+            if (Thread.currentThread().isInterrupted()) throw new CancellationException();
+            if (isLoaded()) return this;
+            if (!Server.get().startLocal(vod)) throw new CancellationException();
+        }
+        vod.loadLocalSites();
+        return vod;
+    }
+
+    private void loadLocalSites() throws Exception {
+        beginSiteLoad();
+        try {
+            load(config, true);
+        } finally {
+            endSiteLoad();
+        }
+    }
+
+    private synchronized void beginSiteLoad() {
+        if (released || Thread.currentThread().isInterrupted()) throw new CancellationException();
+        siteLoader = Thread.currentThread();
+    }
+
+    private synchronized void endSiteLoad() {
+        siteLoader = null;
+    }
+
+    public synchronized void releaseSites() {
+        released = true;
+        try {
+            cancelSiteLoad();
+        } finally {
+            OkHttp.responseInterceptor().removeAll(headers);
+            OkHttp.selector().removeAll(proxy);
+            OkHttp.dns().setLocal(List.of());
+        }
+    }
+
+    private void cancelSiteLoad() {
+        if (siteLoader == null) return;
+        siteLoader.interrupt();
+        if (NodeRuntime.isConfig(config.getUrl())) cancelLoad();
+    }
+
+    @Override
+    protected synchronized void setHeaders(List<Header> headers) {
+        if (released) throw new CancellationException();
+        if (this != get()) this.headers = headers;
+        super.setHeaders(headers);
+    }
+
+    @Override
+    protected synchronized void setProxy(List<Proxy> proxy) {
+        if (released) throw new CancellationException();
+        if (this != get()) this.proxy = proxy;
+        super.setProxy(proxy);
+    }
+
+    @Override
+    protected synchronized void setHosts(List<String> hosts) {
+        if (released) throw new CancellationException();
+        if (this == get()) super.setHosts(hosts);
+        else OkHttp.dns().setLocal(hosts);
+    }
+
+    private void load(Config config, boolean sitesOnly) throws Exception {
         boolean node = NodeRuntime.isConfig(config.getUrl());
         NodeRuntime runtime = NodeRuntime.get();
         if (!node) runtime.clear();
@@ -147,8 +231,9 @@ public class VodConfig extends BaseConfig {
         try {
             if (node) loaded = runtime.loadConfig(config.getUrl());
             String json = node ? loaded.json() : Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
-            runtime.prune(loaded, Config.getAll(VOD).stream().map(Config::getUrl).toList(), config.getUrl());
-            checkJson(config, Json.parse(json).getAsJsonObject(), loaded);
+            JsonObject object = Json.parse(json).getAsJsonObject();
+            if (!sitesOnly) runtime.prune(loaded, Config.getAll(VOD).stream().map(Config::getUrl).toList(), config.getUrl());
+            checkJson(config, object, loaded, sitesOnly);
         } catch (Throwable e) {
             if (node) runtime.fail(loaded);
             throw e;
@@ -160,20 +245,28 @@ public class VodConfig extends BaseConfig {
         return !getSites().isEmpty();
     }
 
-    private void checkJson(Config config, JsonObject object, NodeRuntimeApi.LoadedConfig loaded) throws Throwable {
+    private void checkJson(Config config, JsonObject object, NodeRuntimeApi.LoadedConfig loaded, boolean sitesOnly) throws Exception {
         if (object.has("msg")) throw new Exception(object.get("msg").getAsString());
         if (object.has("urls")) {
-            List<Depot> items = Depot.arrayFrom(object.getAsJsonArray("urls").toString());
-            if (items.isEmpty()) throw new Exception("Depot urls is empty");
-            if (loaded != null) NodeRuntime.get().accept(loaded);
-            parseDepot(config, items);
+            if (sitesOnly) throw new CancellationException();
+            parseDepot(config, object, loaded);
             return;
         }
-        parseConfig(config, object);
+        if (sitesOnly) parseSites(config, object);
+        else parseConfig(config, object);
         if (loaded != null) NodeRuntime.get().accept(loaded);
     }
 
-    private void parseDepot(Config config, List<Depot> items) throws Throwable {
+    private void parseSites(Config config, JsonObject object) {
+        if (Thread.currentThread().isInterrupted()) throw new CancellationException();
+        initList(object);
+        initSite(config, object);
+    }
+
+    private void parseDepot(Config config, JsonObject object, NodeRuntimeApi.LoadedConfig loaded) throws Exception {
+        List<Depot> items = Depot.arrayFrom(object.getAsJsonArray("urls").toString());
+        if (items.isEmpty()) throw new Exception("Depot urls is empty");
+        if (loaded != null) NodeRuntime.get().accept(loaded);
         List<Config> configs = new ArrayList<>();
         for (Depot item : items) configs.add(Config.find(item, VOD));
         load(this.config = configs.get(0));
@@ -192,11 +285,17 @@ public class VodConfig extends BaseConfig {
         config.setService(Service.objectFrom(object.get("service")));
     }
 
+    private JsonArray loadArray(JsonObject object, String key) {
+        JsonArray items = fetchArray(object, key);
+        if (Thread.currentThread().isInterrupted()) throw new CancellationException();
+        return items;
+    }
+
     private void initList(JsonObject object) {
-        setHeaders(Header.arrayFrom(fetchArray(object, "headers")));
-        setProxy(Proxy.arrayFrom(fetchArray(object, "proxy")));
-        setRules(Rule.arrayFrom(fetchArray(object, "rules")));
-        setDoh(Doh.arrayFrom(fetchArray(object, "doh")));
+        setHeaders(Header.arrayFrom(loadArray(object, "headers")));
+        setProxy(Proxy.arrayFrom(loadArray(object, "proxy")));
+        setRules(Rule.arrayFrom(loadArray(object, "rules")));
+        setDoh(Doh.arrayFrom(loadArray(object, "doh")));
         setFlags(Json.safeListString(object, "flags"));
         setHosts(Json.safeListString(object, "hosts"));
         setAds(Json.safeListString(object, "ads"));

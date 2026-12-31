@@ -1,0 +1,9 @@
+<resources>
+
+    <item name="edit_controls" type="id" />
+    <item name="episodes" type="id" />
+    <item name="playPause" type="id" />
+    <item name="sleep_timer" type="id" />
+    <item name="switch_source" type="id" />
+
+</resources>

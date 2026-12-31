@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="128dp"
-    android:layout_margin="8dp"
+    android:layout_margin="@dimen/vod_item_margin"
     android:background="@drawable/shape_vod_list"
     android:foreground="@drawable/shape_vod">
 
@@ -13,18 +13,13 @@
         android:layout_width="96dp"
         android:layout_height="match_parent"
         android:background="@color/black_10"
-        app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
+        app:shapeAppearanceOverlay="@style/VodShape.Grid.Large" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/site"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/shape_vod_site"
+        style="@style/VodSiteBadge"
         android:ellipsize="end"
         android:maxWidth="90dp"
-        android:singleLine="true"
-        android:textColor="@color/text_site"
-        android:textSize="12sp"
         android:visibility="gone"
         tools:text="泥巴"
         tools:visibility="visible" />

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.SearchManager;
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.text.TextUtils;
 import android.view.KeyEvent;
 import android.view.View;
@@ -22,34 +23,37 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.KeepNotification;
+import com.fongmi.android.tv.KeepUpdater;
 import com.fongmi.android.tv.Product;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.Updater;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
-import com.fongmi.android.tv.api.node.NodeRuntime;
 import com.fongmi.android.tv.bean.Cache;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Func;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Result;
 import com.fongmi.android.tv.bean.Site;
 import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityHomeBinding;
+import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.db.BackupManager;
+import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.event.CastEvent;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.event.ServerEvent;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.model.SiteViewModel;
-import com.fongmi.android.tv.player.extractor.Source;
 import com.fongmi.android.tv.playback.ExternalPlayback;
-import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.DLNARendererService;
 import com.fongmi.android.tv.service.PlaybackService;
+import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.adapter.BaseDiffCallback;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.fongmi.android.tv.ui.custom.CustomRowPresenter;
@@ -67,9 +71,7 @@ import com.fongmi.android.tv.utils.ImgUtil;
 import com.fongmi.android.tv.utils.KeyUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
-import com.github.catvod.net.OkHttp;
 import com.google.common.collect.Lists;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -77,19 +79,19 @@ import org.greenrobot.eventbus.ThreadMode;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 
 public class HomeActivity extends BaseActivity implements CustomTitleView.Listener, VodPresenter.OnClickListener, FuncPresenter.OnClickListener, HistoryPresenter.OnClickListener {
 
     private static final String STATE_ACTION_HANDLED = "action_handled";
-    private static volatile int instanceCount;
+    private static int instanceCount;
 
-    public static boolean isRunning() {
-        return instanceCount > 0;
-    }
-
+    private final EnumSet<ConfigEvent.Type> pendingConfig = EnumSet.noneOf(ConfigEvent.Type.class);
+    private final Runnable mRefreshKeep = this::refreshKeep;
     private ActivityHomeBinding mBinding;
+    private final Runnable mEnableTitle = () -> mBinding.title.setFocusable(true);
     private ArrayObjectAdapter mHistoryAdapter;
     private ArrayObjectAdapter mFuncAdapter;
     private ArrayObjectAdapter mAdapter;
@@ -98,6 +100,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private SiteViewModel mViewModel;
     private Intent pendingAction;
     private boolean actionReady;
+    private boolean autoOpenLive;
+    private int mKeepCount;
     private Result mResult;
     private Clock mClock;
 
@@ -133,6 +137,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         instanceCount++;
+        autoOpenLive = savedInstanceState == null;
         SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
     }
@@ -156,6 +161,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         mBinding.recycler.addOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable RecyclerView.ViewHolder child, int position, int subposition) {
+                if (position == 0 && isGone(mBinding.toolbar)) App.post(mRefreshKeep, 0);
+                if (position != 0) mBinding.keepClock.reset();
                 mBinding.toolbar.setVisibility(position == 0 ? View.VISIBLE : View.GONE);
                 if (mPresenter.isDelete()) setHistoryDelete(false);
             }
@@ -168,6 +175,8 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         } else if (Intent.ACTION_SEARCH.equals(intent.getAction())) {
             String keyword = intent.getStringExtra(SearchManager.QUERY);
             if (!TextUtils.isEmpty(keyword)) SearchActivity.start(this, keyword);
+        } else if (KeepNotification.ACTION.equals(intent.getAction())) {
+            KeepNotification.open(this);
         }
     }
 
@@ -184,11 +193,10 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         selector.addPresenter(Integer.class, new HeaderPresenter());
         selector.addPresenter(String.class, new ProgressPresenter());
         selector.addPresenter(Vod.class, new VodPresenter(this, Style.list()));
-        selector.addPresenter(ListRow.class, new CustomRowPresenter(16), VodPresenter.class);
-        selector.addPresenter(ListRow.class, new CustomRowPresenter(16), FuncPresenter.class);
-        selector.addPresenter(ListRow.class, new CustomRowPresenter(16, FocusHighlight.ZOOM_FACTOR_SMALL, HorizontalGridView.FOCUS_SCROLL_ALIGNED), HistoryPresenter.class);
+        selector.addPresenter(ListRow.class, new CustomRowPresenter(R.dimen.vod_list_spacing), VodPresenter.class);
+        selector.addPresenter(ListRow.class, new CustomRowPresenter(R.dimen.vod_list_spacing), FuncPresenter.class);
+        selector.addPresenter(ListRow.class, new CustomRowPresenter(R.dimen.vod_list_spacing, FocusHighlight.ZOOM_FACTOR_SMALL, HorizontalGridView.FOCUS_SCROLL_ALIGNED), HistoryPresenter.class);
         mBinding.recycler.setAdapter(new ItemBridgeAdapter(mAdapter = new ArrayObjectAdapter(selector)));
-        mBinding.recycler.setVerticalSpacing(ResUtil.dp2px(16));
     }
 
     private void setViewModel() {
@@ -211,12 +219,14 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void checkPermission() {
-        PermissionUtil.requestLocalNetwork(this, this::onNetworkPermissionResult);
+        boolean requestingNetwork = !PermissionUtil.hasLocalNetwork(this);
+        PermissionUtil.requestLocalNetwork(this, granted -> onNetworkPermissionResult(granted, requestingNetwork));
     }
 
-    private void onNetworkPermissionResult(boolean allGranted) {
+    private void onNetworkPermissionResult(boolean allGranted, boolean requestingNetwork) {
         PermissionUtil.requestNotify(this);
         if (allGranted) DLNARendererService.start(this);
+        if (allGranted && requestingNetwork) WebDavSync.onForeground();
         initConfig();
         setTitle();
         setLogo();
@@ -229,8 +239,13 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     }
 
     private void initConfig() {
-        VodConfig.get().init().load(getCallback());
-        LiveConfig.get().init().load();
+        VodConfig vod = VodConfig.get().init();
+        LiveConfig live = LiveConfig.get().init();
+        String url = LiveConfig.getUrl();
+        pendingConfig.add(ConfigEvent.Type.VOD);
+        if (!TextUtils.isEmpty(url) && !url.equals(VodConfig.getUrl())) pendingConfig.add(ConfigEvent.Type.LIVE);
+        live.load();
+        vod.load(getCallback());
         WallConfig.get().init();
     }
 
@@ -253,6 +268,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         actionReady = true;
         showContent();
         consumeAction();
+        App.post(mRefreshKeep, 0);
     }
 
     private void showContent() {
@@ -285,7 +301,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     private void setFocus() {
         mBinding.title.setSelected(true);
-        App.post(() -> mBinding.title.setFocusable(true), 500);
+        App.post(mEnableTitle, 500);
         if (!mBinding.title.hasFocus()) mBinding.recycler.requestFocus();
     }
 
@@ -327,10 +343,28 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
         items.add(Func.create(R.string.home_vod));
         if (LiveConfig.hasUrl()) items.add(Func.create(R.string.home_live));
         items.add(Func.create(R.string.home_search));
-        items.add(Func.create(R.string.home_keep));
+        items.add(Func.create(R.string.home_keep, mKeepCount));
         items.add(Func.create(R.string.home_push));
         items.add(Func.create(R.string.home_setting));
         mFuncAdapter.setItems(items, new BaseDiffCallback<Func>());
+    }
+
+    private void refreshKeep() {
+        if (!actionReady || App.activity() != this || !hasWindowFocus() || !getSystemService(PowerManager.class).isInteractive()) return;
+        var unread = Keep.getUnread();
+        if (mKeepCount != unread.count()) setKeepCount(unread.count());
+        if (unread.count() == 0) mBinding.keepClock.reset();
+        else if (isVisible(mBinding.toolbar) && !mBinding.keepClock.isPlaying() && unread.time() > Setting.getKeepNotice()) showKeepNotices();
+    }
+
+    private void setKeepCount(int count) {
+        mKeepCount = count;
+        setFunc();
+    }
+
+    private void showKeepNotices() {
+        var notices = AppDatabase.get().getKeepDao().getNotices(Setting.getKeepNotice());
+        mBinding.keepClock.play(notices, mRefreshKeep);
     }
 
     private void getHistory() {
@@ -374,19 +408,28 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onConfigEvent(ConfigEvent event) {
+        pendingConfig.remove(event.type());
         switch (event.type()) {
             case VOD:
                 RefreshEvent.history();
                 RefreshEvent.home();
                 setLogo();
+                KeepUpdater.onForeground();
                 break;
             case COMMON:
                 setFunc();
                 break;
             case BOOT:
-                LiveActivity.start(this);
+                openLiveOnStartup();
                 break;
         }
+    }
+
+    private void openLiveOnStartup() {
+        if (!autoOpenLive || isFinishing()) return;
+        if (KeepNotification.ACTION.equals(getIntent().getAction()) && (!actionReady || !pendingConfig.isEmpty())) return;
+        autoOpenLive = false;
+        LiveActivity.start(this);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -398,6 +441,9 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 break;
             case HISTORY:
                 getHistory();
+                break;
+            case KEEP:
+                App.post(mRefreshKeep, 0);
                 break;
             case SIZE:
                 getVideo();
@@ -475,7 +521,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     public void onItemDelete(History item) {
-        mHistoryAdapter.remove(item.delete());
+        mHistoryAdapter.remove(item.remove());
         if (mHistoryAdapter.size() > 0) return;
         mAdapter.removeItems(getHistoryIndex(), 1);
         mPresenter.setDelete(false);
@@ -506,7 +552,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (KeyUtil.isMenuKey(event)) showDialog();
-        if (KeyUtil.isActionDown(event) & KeyUtil.isDownKey(event) && getCurrentFocus() == mBinding.title) return mBinding.recycler.getChildAt(0).requestFocus();
+        if (KeyUtil.isActionDown(event) && KeyUtil.isDownKey(event) && getCurrentFocus() == mBinding.title && mBinding.recycler.getChildCount() > 0) return mBinding.recycler.getChildAt(0).requestFocus();
         return super.dispatchKeyEvent(event);
     }
 
@@ -514,12 +560,26 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     protected void onResume() {
         super.onResume();
         mClock.start();
+        if (actionReady) KeepUpdater.onForeground();
+        App.post(mRefreshKeep, 0);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && actionReady) {
+            KeepUpdater.onForeground();
+            App.post(mRefreshKeep, 0);
+        }
+        if (!hasFocus) mBinding.keepClock.reset();
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         mClock.stop();
+        App.removeCallbacks(mRefreshKeep);
+        mBinding.keepClock.reset();
     }
 
     @Override
@@ -538,21 +598,11 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
 
     @Override
     protected void onDestroy() {
+        App.removeCallbacks(mEnableTitle, mRefreshKeep);
         if (--instanceCount == 0 && !isChangingConfigurations()) {
-            BackupManager.backup();
+            BackupManager.backupAutomatically();
             releaseResources();
         }
         super.onDestroy();
-    }
-
-    public static void releaseResources() {
-        if (isRunning() || PlaybackService.isRunning()) return;
-        DLNARendererService.stop(App.get());
-        LiveConfig.get().clear();
-        VodConfig.get().destroy();
-        OkHttp.get().clear();
-        Source.get().exit();
-        Server.get().stop();
-        NodeRuntime.get().releaseIfUnused();
     }
 }

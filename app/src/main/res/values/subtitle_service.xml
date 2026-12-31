@@ -19,8 +19,4 @@
     <string name="subtitle_search_episode_invalid">Enter an episode number or a season and episode, such as 5 or S02E05.</string>
     <string name="subtitle_search_failed_sources">Could not search %1$s</string>
 
-    <style name="SubtitleServiceRow">
-        <item name="android:background">?attr/selectableItemBackground</item>
-    </style>
-
 </resources>

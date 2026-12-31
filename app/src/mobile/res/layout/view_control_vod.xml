@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.fongmi.android.tv.ui.custom.PlaybackControlsLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
@@ -17,10 +17,7 @@
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/back"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:scaleType="center"
+            style="@style/PlaybackControlIcon"
             android:src="@drawable/ic_control_back" />
 
         <androidx.appcompat.widget.LinearLayoutCompat
@@ -36,63 +33,39 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="marquee"
-                android:singleLine="true"
-                android:textColor="@color/white"
-                android:textSize="16sp"
+                style="@style/MobileControlTitle"
                 tools:text="慶餘年第一季" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/subtitle"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:singleLine="true"
-                android:textColor="@color/white_80"
-                android:textSize="14sp"
+                style="@style/MobileControlSubtitle"
                 android:visibility="gone"
                 tools:text="第1集"
                 tools:visibility="visible" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
 
-        <androidx.appcompat.widget.LinearLayoutCompat
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+        <androidx.appcompat.widget.LinearLayoutCompat style="@style/PlaybackControlStrip">
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/cast"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:scaleType="center"
+                style="@style/PlaybackControlIcon"
                 android:src="@drawable/ic_control_cast" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/info"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:scaleType="center"
+                style="@style/PlaybackControlIcon"
                 android:src="@drawable/ic_control_info" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/keep"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:scaleType="center"
+                style="@style/PlaybackControlIcon"
                 android:src="@drawable/ic_control_keep_off" />
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:id="@+id/setting"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:scaleType="center"
+                style="@style/PlaybackControlIcon"
+                android:contentDescription="@string/control_title"
                 android:src="@drawable/ic_control_setting" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
@@ -100,11 +73,9 @@
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/center"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/PlaybackControlStrip"
         android:layout_centerInParent="true"
-        android:gravity="center"
-        android:orientation="horizontal">
+        android:gravity="center">
 
         <androidx.appcompat.widget.AppCompatImageView
             android:id="@+id/prev"
@@ -119,8 +90,8 @@
             android:id="@+id/play"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:layout_marginStart="40dp"
-            android:layout_marginEnd="40dp"
+            android:layout_marginStart="@dimen/playback_transport_margin"
+            android:layout_marginEnd="@dimen/playback_transport_margin"
             android:background="@drawable/shape_control"
             android:src="@drawable/exo_icon_play" />
 
@@ -136,6 +107,7 @@
     </androidx.appcompat.widget.LinearLayoutCompat>
 
     <androidx.appcompat.widget.LinearLayoutCompat
+        android:id="@+id/danmakuControls"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_alignParentStart="true"
@@ -164,6 +136,15 @@
         android:layout_centerVertical="true"
         android:layout_marginEnd="4dp" />
 
+    <androidx.appcompat.widget.AppCompatImageView
+        android:id="@+id/fullscreen"
+        style="@style/PlaybackControlIcon"
+        android:layout_alignParentEnd="true"
+        android:layout_centerVertical="true"
+        android:layout_marginEnd="4dp"
+        android:contentDescription="@string/exo_controls_fullscreen_enter_description"
+        android:src="@drawable/exo_styled_controls_fullscreen_enter" />
+
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/bottom"
         android:layout_width="match_parent"
@@ -181,9 +162,8 @@
 
         <include
             android:id="@+id/action"
-            layout="@layout/view_control_vod_action"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content" />
+            style="@style/IncludeRowLayout"
+            layout="@layout/view_control_vod_action" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
-</RelativeLayout>
+</com.fongmi.android.tv.ui.custom.PlaybackControlsLayout>

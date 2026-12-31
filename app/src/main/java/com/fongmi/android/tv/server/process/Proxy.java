@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.server.process;
 
+import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.loader.BaseLoader;
 import com.fongmi.android.tv.server.Nano;
 import com.fongmi.android.tv.server.impl.Process;
@@ -21,6 +22,16 @@ public class Proxy implements Process {
 
     private static final String INVALID_RESPONSE = "Invalid proxy response";
 
+    private final VodConfig config;
+
+    public Proxy() {
+        this(null);
+    }
+
+    public Proxy(VodConfig config) {
+        this.config = config;
+    }
+
     @Override
     public boolean isRequest(IHTTPSession session, String url) {
         return url.startsWith("/proxy");
@@ -32,6 +43,7 @@ public class Proxy implements Process {
             Map<String, String> params = session.getParms();
             params.putAll(session.getHeaders());
             params.putAll(files);
+            if (config != null && params.containsKey("siteKey")) return createResponse(config.getSite(params.get("siteKey")).spider().proxy(params));
             return createResponse(BaseLoader.get().proxy(params));
         } catch (Throwable e) {
             RuntimeModule.MissingException missing = RuntimeModule.MissingException.find(e);

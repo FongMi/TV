@@ -3,6 +3,7 @@ package com.fongmi.android.tv.ui.adapter;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.RelativeLayout;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -31,8 +32,10 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
     }
 
     public void setSize(int[] size) {
+        if (width == size[0] && height == size[1]) return;
         this.width = size[0];
         this.height = size[1];
+        notifyItemRangeChanged(0, getItemCount());
     }
 
     public boolean isDelete() {
@@ -44,38 +47,33 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
         notifyItemRangeChanged(0, getItemCount());
     }
 
-    @Override
-    public void clear() {
-        super.clear();
-        setDelete(false);
-        Keep.deleteAll();
-    }
-
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        ViewHolder holder = new ViewHolder(AdapterVodBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
-        holder.binding.getRoot().getLayoutParams().width = width;
-        holder.binding.image.getLayoutParams().height = height;
-        return holder;
+        return new ViewHolder(AdapterVodBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
+        holder.binding.getRoot().getLayoutParams().width = width;
+        holder.binding.image.getLayoutParams().height = height;
+        holder.binding.image.requestLayout();
         Keep item = getItem(position);
+        String label = item.getUpdateLabel();
         holder.binding.name.setText(item.getVodName());
-        holder.binding.remark.setVisibility(View.GONE);
+        holder.binding.remark.setText(label);
+        holder.binding.remark.setVisibility(label.isEmpty() ? View.GONE : View.VISIBLE);
         holder.binding.site.setVisibility(View.VISIBLE);
         holder.binding.site.setText(item.getSiteName());
-        holder.binding.progress.setVisibility(View.GONE);
         holder.binding.delete.setVisibility(!delete ? View.GONE : View.VISIBLE);
         ImgUtil.load(item.getVodName(), item.getVodPic(), holder.binding.image);
-        setClickListener(holder.binding.getRoot(), item);
+        setClickListener(holder, item);
     }
 
-    private void setClickListener(View root, Keep item) {
-        root.setOnLongClickListener(view -> listener.onLongClick());
-        root.setOnClickListener(view -> {
+    private void setClickListener(ViewHolder holder, Keep item) {
+        holder.itemView.setOnLongClickListener(view -> holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION || listener.onLongClick());
+        holder.itemView.setOnClickListener(view -> {
+            if (holder.getBindingAdapterPosition() == RecyclerView.NO_POSITION) return;
             if (isDelete()) listener.onItemDelete(item);
             else listener.onItemClick(item);
         });
@@ -88,6 +86,9 @@ public class KeepAdapter extends BaseDiffAdapter<Keep, KeepAdapter.ViewHolder> {
         ViewHolder(@NonNull AdapterVodBinding binding) {
             super(binding.getRoot());
             this.binding = binding;
+            binding.progress.setVisibility(View.GONE);
+            RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) binding.remark.getLayoutParams();
+            params.addRule(RelativeLayout.ABOVE, binding.name.getId());
         }
     }
 }

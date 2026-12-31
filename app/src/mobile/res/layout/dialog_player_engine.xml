@@ -1,73 +1,52 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogColumn">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogHeaderWithActions"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="16dp">
+        android:orientation="horizontal">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/player_engine"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="16sp" />
+            style="@style/DialogTitleWithIcon.Weighted"
+            android:text="@string/player_engine" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/debug"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
+            style="@style/DialogIconButton"
             android:contentDescription="@string/player_debug"
-            android:src="@drawable/ic_action_debug" />
+            app:icon="@drawable/ic_action_debug" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
-    <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
+    <com.google.android.flexbox.FlexboxLayout
+        style="@style/PlaybackControlOptions"
         android:paddingStart="24dp"
         android:paddingEnd="24dp"
         android:paddingBottom="24dp">
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/exo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackOptionButton"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/shape_accent"
+            android:checkable="true"
             android:text="@string/play_exo"
-            android:textColor="@color/selector_control"
-            android:textSize="14sp" />
+            app:toggleCheckedStateOnClick="false" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/mpv"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackOptionButton"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/shape_accent"
+            android:checkable="true"
             android:text="@string/play_mpv"
-            android:textColor="@color/selector_control"
-            android:textSize="14sp" />
+            app:toggleCheckedStateOnClick="false" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/other"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/shape_accent"
-            android:text="@string/play_other"
-            android:textColor="@color/selector_control"
-            android:textSize="14sp" />
+            style="@style/PlaybackOptionButton"
+            android:text="@string/play_other" />
 
-    </androidx.appcompat.widget.LinearLayoutCompat>
+    </com.google.android.flexbox.FlexboxLayout>
 </androidx.appcompat.widget.LinearLayoutCompat>

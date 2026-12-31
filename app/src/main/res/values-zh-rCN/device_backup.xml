@@ -1,0 +1,35 @@
+<resources>
+
+    <string name="device_backup_title">设备同步</string>
+    <string name="device_backup_to">与 %1$s 同步</string>
+    <string name="device_backup_upload">发送</string>
+    <string name="device_backup_download">取回</string>
+    <string name="device_backup_both">双向</string>
+    <string name="device_backup_merge">合并</string>
+    <string name="device_backup_current_source">只同步当前点播源</string>
+    <string name="device_backup_config">配置</string>
+    <string name="device_backup_history">最近观看</string>
+    <string name="device_backup_keep">我的收藏</string>
+    <string name="device_backup_settings">设置</string>
+    <string name="device_backup_folders_preparing">正在查找配置文件夹…</string>
+    <string name="device_backup_overwrite">覆盖</string>
+    <string name="device_backup_overwrite_remote">覆盖 %1$s 的数据？</string>
+    <string name="device_backup_overwrite_local">用 %1$s 的备份覆盖本机数据？</string>
+    <string name="device_backup_merge_remote">将本机数据合并到 %1$s？</string>
+    <string name="device_backup_merge_local">将 %1$s 的数据合并到本机？</string>
+    <string name="device_backup_merge_both">与 %1$s 双向合并？</string>
+    <string name="device_backup_receive_request">%1$s 请求覆盖本机数据。</string>
+    <string name="device_backup_send_request">%1$s 请求取回本机数据。</string>
+    <string name="device_backup_receive_merge">%1$s 请求合并数据到本机。</string>
+    <string name="device_backup_receive_both">%1$s 请求双向合并。</string>
+    <string name="device_backup_wait">请在 %1$s 上确认同步。</string>
+    <string name="device_backup_allow">允许</string>
+    <string name="device_backup_progress">同步中…</string>
+    <string name="device_backup_done">同步完成</string>
+    <string name="device_backup_missing">同步完成。接收设备有 %1$d 个本地文件缺失或无法读取。</string>
+    <string name="device_backup_failed">无法完成同步。</string>
+    <string name="device_backup_busy">这台设备正在同步。</string>
+    <string name="device_backup_declined">设备拒绝同步，或确认已超时。</string>
+    <string name="device_backup_unsupported">请更新另一台设备上的 App 以使用此同步功能。</string>
+
+</resources>

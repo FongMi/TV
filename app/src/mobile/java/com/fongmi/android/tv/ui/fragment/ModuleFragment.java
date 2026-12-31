@@ -25,6 +25,7 @@ public class ModuleFragment extends BaseFragment {
     private FragmentModuleBinding mBinding;
     private ModuleViewModel[] models;
     private ItemModuleBinding[] items;
+    private boolean checkOnResume = true;
 
     public static ModuleFragment newInstance() {
         return new ModuleFragment();
@@ -49,8 +50,12 @@ public class ModuleFragment extends BaseFragment {
     }
 
     private boolean onCheck(MenuItem item) {
-        for (ModuleViewModel model : models) model.check();
+        checkModules();
         return true;
+    }
+
+    private void checkModules() {
+        for (ModuleViewModel model : models) model.check();
     }
 
     private void bind(ItemModuleBinding binding, ModuleViewModel model) {
@@ -76,19 +81,20 @@ public class ModuleFragment extends BaseFragment {
         mBinding.toolbar.getMenu().getItem(0).setEnabled(!ModuleUtil.isBusy(models));
     }
 
-    private void refresh() {
-        if (mBinding != null && !isHidden()) for (ModuleViewModel model : models) model.refresh();
-    }
-
     @Override
     public void onHiddenChanged(boolean hidden) {
-        if (!hidden) refresh();
+        if (hidden) checkOnResume = true;
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        refresh();
+        if (checkOnResume) {
+            checkOnResume = false;
+            checkModules();
+            return;
+        }
+        for (ModuleViewModel model : models) model.refresh();
     }
 
     @Override

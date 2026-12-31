@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.presenter;
 
 import android.view.LayoutInflater;
+import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
@@ -33,6 +34,9 @@ public class FuncPresenter extends Presenter {
         ViewHolder holder = (ViewHolder) viewHolder;
         holder.binding.text.setText(item.getText());
         holder.binding.icon.setImageResource(item.getDrawable());
+        String badge = item.getBadge();
+        holder.binding.badge.setText(badge);
+        holder.binding.badge.setVisibility(badge.isEmpty() ? View.GONE : View.VISIBLE);
         setOnClickListener(holder, view -> listener.onItemClick(item));
     }
 

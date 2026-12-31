@@ -58,6 +58,12 @@ public class CustomScroller extends RecyclerView.OnScrollListener {
         return page == 1;
     }
 
+    public void setPage(int page, int pageCount) {
+        this.page = page;
+        setLoading(false);
+        setEnable(pageCount);
+    }
+
     public boolean isLoading() {
         return loading;
     }

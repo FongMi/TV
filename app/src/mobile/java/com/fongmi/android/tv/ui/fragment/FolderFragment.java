@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentTransaction;
+import androidx.lifecycle.Lifecycle;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -41,7 +42,7 @@ public class FolderFragment extends BaseFragment {
     }
 
     public Class getType() {
-        return getArguments().getParcelable("type");
+        return mType == null ? requireArguments().getParcelable("type") : mType;
     }
 
     private int getY() {
@@ -64,7 +65,14 @@ public class FolderFragment extends BaseFragment {
     @Override
     protected void initView() {
         mType = getType();
-        getChildFragmentManager().beginTransaction().replace(R.id.container, TypeFragment.newInstance(getKey(), mType.getTypeId(), mType.getStyle(), getExtend(), mType.isFolder(), getY())).commit();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (getChild() != null) return;
+        TypeFragment child = TypeFragment.newInstance(getKey(), mType.getTypeId(), mType.getStyle(), getExtend(), mType.isFolder(), getY());
+        getChildFragmentManager().beginTransaction().setReorderingAllowed(true).replace(R.id.container, child).commit();
     }
 
     private HashMap<String, String> getExtend() {
@@ -74,9 +82,11 @@ public class FolderFragment extends BaseFragment {
     }
 
     public void openFolder(String typeId, HashMap<String, String> extend) {
+        if (getChildFragmentManager().isStateSaved()) return;
         TypeFragment next = TypeFragment.newInstance(getKey(), typeId, mType.getStyle(), new HashMap<>(extend), mType.isFolder(), getY());
-        FragmentTransaction ft = getChildFragmentManager().beginTransaction();
-        Optional.ofNullable(getChild()).ifPresent(ft::hide);
+        FragmentTransaction ft = getChildFragmentManager().beginTransaction().setReorderingAllowed(true);
+        TypeFragment current = getChild();
+        if (current != null) ft.hide(current).setMaxLifecycle(current, Lifecycle.State.STARTED);
         ft.add(R.id.container, next);
         ft.addToBackStack(null);
         ft.commit();
@@ -84,6 +94,16 @@ public class FolderFragment extends BaseFragment {
 
     public Result getResult() {
         return getParent().getResult();
+    }
+
+    public void updateCategory(Class type) {
+        mType = type;
+        if (!type.isHome()) return;
+        for (var fragment : getChildFragmentManager().getFragments()) if (fragment instanceof TypeFragment page) page.updateHomeContent();
+    }
+
+    public void updateGrid() {
+        for (var fragment : getChildFragmentManager().getFragments()) if (fragment instanceof TypeFragment page) page.updateGrid();
     }
 
     public void onRefresh() {
@@ -107,6 +127,6 @@ public class FolderFragment extends BaseFragment {
     }
 
     public void goBack() {
-        getChildFragmentManager().popBackStack();
+        if (!getChildFragmentManager().isStateSaved()) getChildFragmentManager().popBackStack();
     }
 }

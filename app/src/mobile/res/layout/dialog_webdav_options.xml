@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/PlaybackDialogBody.Column"
+    android:paddingTop="@dimen/dialog_action_header_top_inset">
+
+    <include
+        android:id="@+id/header"
+        layout="@layout/view_webdav_options_title" />
+
+    <include
+        android:id="@+id/options"
+        layout="@layout/view_webdav_options"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/playback_dialog_spacing"
+        android:layout_weight="1" />
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="@dimen/playback_dialog_inset"
+        android:layout_marginTop="16dp"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/syncNow"
+            style="@style/PlaybackDialogTab.Weighted"
+            android:layout_marginEnd="@dimen/dialog_button_spacing"
+            android:text="@string/webdav_sync_now" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/save"
+            style="@style/PlaybackDialogAction"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:text="@string/translation_save" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+</androidx.appcompat.widget.LinearLayoutCompat>

@@ -12,6 +12,8 @@ import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.utils.ResUtil;
+import com.fongmi.android.tv.utils.Util;
 import com.fongmi.android.tv.databinding.ItemTranslationServiceBinding;
 import com.fongmi.android.tv.setting.SubtitleServiceSetting;
 
@@ -173,7 +175,13 @@ public final class TranslationServiceAdapter<T extends Enum<T>> extends Recycler
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        return new ViewHolder(ItemTranslationServiceBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+        ItemTranslationServiceBinding binding = ItemTranslationServiceBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+        if (Util.isLeanback() && parent.getId() == R.id.services) {
+            View row = binding.getRoot();
+            int inset = ResUtil.dp2px(parent.getContext(), 16);
+            row.setPaddingRelative(inset, row.getPaddingTop(), inset, row.getPaddingBottom());
+        }
+        return new ViewHolder(binding);
     }
 
     @Override

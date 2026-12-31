@@ -1,50 +1,53 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.content.Context;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.databinding.DialogHistoryBinding;
 import com.fongmi.android.tv.impl.ConfigListener;
 import com.fongmi.android.tv.ui.adapter.ConfigAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
-import com.fongmi.android.tv.utils.ResUtil;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnClickListener {
+public class HistoryDialog extends SettingsSheet implements ConfigAdapter.OnClickListener {
 
     private DialogHistoryBinding binding;
     private ConfigListener listener;
     private ConfigAdapter adapter;
 
-    private int type;
-    private boolean readOnly;
-
     public static HistoryDialog create() {
-        return new HistoryDialog();
+        HistoryDialog dialog = new HistoryDialog();
+        dialog.setArguments(new Bundle());
+        return dialog;
     }
 
     public HistoryDialog vod() {
-        type = 0;
+        requireArguments().putInt("type", 0);
         return this;
     }
 
     public HistoryDialog live() {
-        type = 1;
+        requireArguments().putInt("type", 1);
         return this;
     }
 
     public HistoryDialog wall() {
-        type = 2;
+        requireArguments().putInt("type", 2);
         return this;
     }
 
     public HistoryDialog readOnly() {
-        readOnly = true;
+        requireArguments().putBoolean("readOnly", true);
         return this;
     }
 
@@ -60,6 +63,16 @@ public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnCl
         return getParentFragment() == null;
     }
 
+    private boolean isReadOnly() {
+        Bundle arguments = getArguments();
+        return arguments != null && arguments.getBoolean("readOnly");
+    }
+
+    @Override
+    protected boolean followsPlaybackTheme() {
+        return isFull() && isReadOnly();
+    }
+
     @Override
     public void onAttach(@NonNull Context context) {
         super.onAttach(context);
@@ -67,23 +80,38 @@ public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnCl
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogHistoryBinding.inflate(getLayoutInflater());
+    protected boolean usesSideSheet() {
+        return !isFull() && super.usesSideSheet();
     }
 
     @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setView(getBinding().getRoot());
+    protected int getSideSheetWidth(View host) {
+        if (isReadOnly()) return ListSheetWidth.get(host, binding.recycler, adapter::getLabel);
+        return ListSheetWidth.getRowWidth(binding.recycler, adapter, super.getSideSheetWidth(host));
+    }
+
+    @Override
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogHistoryBinding.inflate(inflater, container, false);
+    }
+
+    @Override
+    protected boolean limitsHeightToHalf() {
+        return true;
+    }
+
+    @Override
+    protected boolean fillsMaxHeight() {
+        return false;
     }
 
     @Override
     protected void initView() {
+        Bundle arguments = getArguments();
         adapter = new ConfigAdapter(this);
-        binding.recycler.setItemAnimator(null);
         binding.recycler.setHasFixedSize(false);
-        if (isFull()) binding.recycler.setMaxHeight(ResUtil.dp2px(264));
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 8));
-        binding.recycler.setAdapter(adapter.readOnly(readOnly).addAll(type));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_source_list_spacing));
+        binding.recycler.setAdapter(adapter.readOnly(isReadOnly()).addAll(arguments == null ? 0 : arguments.getInt("type")));
     }
 
     @Override
@@ -95,12 +123,12 @@ public class HistoryDialog extends BaseAlertDialog implements ConfigAdapter.OnCl
     @Override
     public void onDeleteClick(Config item) {
         if (adapter.remove(item) == 0) dismiss();
+        else updateSheetSize();
     }
 
     @Override
     public void onStart() {
         super.onStart();
         if (adapter.getItemCount() == 0) dismiss();
-        else setLandscapeWidth(0.5f);
     }
 }

@@ -1,199 +1,106 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+<com.fongmi.android.tv.ui.custom.ContentColumn xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    style="@style/SettingsColumn">
 
     <com.google.android.material.appbar.MaterialToolbar
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        app:navigationIconTint="@android:color/white"
-        app:title="@string/player_preload_setting"
-        app:titleTextAppearance="@style/ToolbarTextAppearance" />
+        style="@style/PageToolbar.Titled"
+        app:title="@string/player_preload_setting" />
 
-    <androidx.core.widget.NestedScrollView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:overScrollMode="never">
+    <androidx.core.widget.NestedScrollView style="@style/SettingsScrollView">
 
-        <androidx.appcompat.widget.LinearLayoutCompat
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:animateLayoutChanges="true"
-            android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingBottom="16dp">
+        <androidx.appcompat.widget.LinearLayoutCompat style="@style/SettingsContent">
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/preload"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/shape_item"
-                android:orientation="horizontal">
+                style="@style/SettingsRow">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/player_preload"
-                    android:textColor="@color/white"
-                    android:textSize="16sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/player_preload" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/preloadText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="end"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
+                    style="@style/SettingsValue.Weighted"
                     tools:text="Off" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/preloadNext"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/shape_item"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.MarginTop">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/player_preload_next"
-                    android:textColor="@color/white"
-                    android:textSize="16sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/player_preload_next" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/preloadNextText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="end"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
+                    style="@style/SettingsValue.Weighted"
                     tools:text="Off" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/preloadDecoder"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/shape_item"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.MarginTop">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/player_preload_decoder"
-                    android:textColor="@color/white"
-                    android:textSize="16sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/player_preload_decoder" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/preloadDecoderText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="end"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
+                    style="@style/SettingsValue.Weighted"
                     tools:text="On" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/preloadThread"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/shape_item"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.MarginTop">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/player_preload_threads"
-                    android:textColor="@color/white"
-                    android:textSize="16sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/player_preload_threads" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/preloadThreadText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="end"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
+                    style="@style/SettingsValue.Weighted"
                     tools:text="1" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/preloadSize"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/shape_item"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.MarginTop">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/player_preload_size"
-                    android:textColor="@color/white"
-                    android:textSize="16sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/player_preload_size" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/preloadSizeText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="end"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
+                    style="@style/SettingsValue.Weighted"
                     tools:text="512 MB" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/preloadTime"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:background="@drawable/shape_item"
-                android:orientation="horizontal">
+                style="@style/SettingsRow.MarginTop">
 
                 <com.google.android.material.textview.MaterialTextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="16dp"
-                    android:text="@string/player_preload_time"
-                    android:textColor="@color/white"
-                    android:textSize="16sp" />
+                    style="@style/SettingsLabel"
+                    android:text="@string/player_preload_time" />
 
                 <com.google.android.material.textview.MaterialTextView
                     android:id="@+id/preloadTimeText"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:gravity="end"
-                    android:textColor="@color/white"
-                    android:textSize="16sp"
+                    style="@style/SettingsValue.Weighted"
                     tools:text="60 s" />
 
             </androidx.appcompat.widget.LinearLayoutCompat>
         </androidx.appcompat.widget.LinearLayoutCompat>
     </androidx.core.widget.NestedScrollView>
-</androidx.appcompat.widget.LinearLayoutCompat>
+</com.fongmi.android.tv.ui.custom.ContentColumn>

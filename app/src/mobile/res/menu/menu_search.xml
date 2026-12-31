@@ -11,7 +11,7 @@
 
     <item
         android:id="@+id/action_site"
-        android:icon="@drawable/ic_action_site"
+        android:icon="@drawable/ic_setting_home"
         android:title="@string/menu_site"
         app:showAsAction="always" />
 

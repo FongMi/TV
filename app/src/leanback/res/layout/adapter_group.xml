@@ -3,6 +3,8 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:layout_marginTop="@dimen/live_item_margin"
+    android:layout_marginBottom="@dimen/live_item_margin"
     android:focusable="true"
     android:focusableInTouchMode="true"
     android:gravity="center"
@@ -10,13 +12,9 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/name"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/selector_live"
-        android:duplicateParentState="true"
-        android:ellipsize="marquee"
-        android:singleLine="true"
-        android:textColor="@color/text"
+        style="@style/LiveListTitle"
+        android:background="@drawable/shape_live"
+        android:textColor="@color/selector_item_text"
         android:textSize="16sp"
         tools:text="收藏" />
 

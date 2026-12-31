@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.view.View;
+import android.widget.Checkable;
 import android.widget.TextView;
 
 import com.fongmi.android.tv.R;
@@ -13,6 +14,8 @@ import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.slider.Slider;
 
 final class SpeedSettingPanel {
+
+    private static final float PRESET_TOLERANCE = 0.0001f;
 
     private final DialogSpeedSettingBinding binding;
     private final PlayerManager player;
@@ -33,20 +36,15 @@ final class SpeedSettingPanel {
         for (int i = 0; i < presetViews.length; i++) bindPreset(presetViews[i], i);
         binding.reset.setOnClickListener(this::onReset);
         syncControls();
-        updateLongPressSpeedNextFocus();
-        PlaybackDialogFocus.request(binding.getRoot(), binding.speed.slider);
+        if (Util.isLeanback()) PlaybackDialogFocus.request(binding.getRoot(), nearestPreset());
     }
 
     private void bindSpeed() {
-        ViewSettingSliderBinding item = binding.speed;
-        Slider slider = item.slider;
-        item.title.setText(R.string.speed_setting_current);
-        slider.setContentDescription(item.title.getText());
+        Slider slider = binding.speedSlider;
         slider.clearOnChangeListeners();
         SpeedSetting.setup(slider);
         slider.addOnChangeListener((source, value, fromUser) -> {
-            if (!fromUser) return;
-            setSpeed(value);
+            if (fromUser) setPlaybackSpeed(value);
         });
     }
 
@@ -64,45 +62,34 @@ final class SpeedSettingPanel {
     }
 
     private void onReset(View view) {
-        resetAll();
-    }
-
-    private void resetAll() {
         setLongPressSpeed(SpeedSetting.LONG_PRESS);
         syncLongPressSpeedSlider();
         setSkipSilenceEnabled(false);
-        setSpeedAndSync(SpeedSetting.NORMAL);
+        setPlaybackSpeed(SpeedSetting.NORMAL);
     }
 
     private void bindPreset(TextView view, int index) {
         float speed = presets[index];
         view.setText(SpeedSetting.formatValue(speed));
-        view.setOnClickListener(v -> setSpeedAndSync(speed));
+        view.setOnClickListener(v -> setPlaybackSpeed(speed));
     }
 
-    private void setSpeedAndSync(float speed) {
-        if (setSpeed(speed)) syncSpeedSlider();
-    }
-
-    private boolean setSpeed(float speed) {
-        if (player.isReleased()) return false;
-        speed = SpeedSetting.clamp(speed);
-        this.speed = player.setSpeed(speed);
-        updateSpeedValue();
-        updateLongPressSpeedNextFocus();
-        return true;
+    private void setPlaybackSpeed(float speed) {
+        if (!player.isReleased()) this.speed = player.setSpeed(SpeedSetting.clamp(speed));
+        syncPlaybackSpeed();
     }
 
     private void syncControls() {
         speed = getSpeed();
-        syncSpeedSlider();
+        syncPlaybackSpeed();
         syncLongPressSpeedSlider();
         updateSkipSilenceSwitch();
     }
 
-    private void syncSpeedSlider() {
-        SliderUtil.setValue(binding.speed.slider, speed);
-        updateSpeedValue();
+    private void syncPlaybackSpeed() {
+        SliderUtil.setValue(binding.speedSlider, speed);
+        binding.speedHeading.speedValue.setText(SpeedSetting.format(speed));
+        updatePresetSelection();
     }
 
     private void syncLongPressSpeedSlider() {
@@ -111,8 +98,8 @@ final class SpeedSettingPanel {
         binding.longPressSpeed.value.setText(SpeedSetting.format(speed));
     }
 
-    private void updateSpeedValue() {
-        binding.speed.value.setText(SpeedSetting.format(speed));
+    private void updatePresetSelection() {
+        for (int i = 0; i < presetViews.length; i++) ((Checkable) presetViews[i]).setChecked(Math.abs(presets[i] - speed) < PRESET_TOLERANCE);
     }
 
     private void setLongPressSpeed(float speed) {
@@ -126,11 +113,10 @@ final class SpeedSettingPanel {
         return SpeedSetting.clamp(player.getSpeed());
     }
 
-    private void updateLongPressSpeedNextFocus() {
-        if (!Util.isLeanback()) return;
+    private TextView nearestPreset() {
         int nearest = 0;
         for (int i = 1; i < presets.length; i++) if (Math.abs(presets[i] - speed) < Math.abs(presets[nearest] - speed)) nearest = i;
-        binding.longPressSpeed.slider.setNextFocusDownId(presetViews[nearest].getId());
+        return presetViews[nearest];
     }
 
     private void updateSkipSilenceSwitch() {
@@ -148,5 +134,4 @@ final class SpeedSettingPanel {
         player.setSkipSilenceEnabled(enabled);
         updateSkipSilenceSwitch();
     }
-
 }

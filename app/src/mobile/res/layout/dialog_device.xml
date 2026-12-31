@@ -2,55 +2,30 @@
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogColumn">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogHeaderWithActions"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="16dp">
+        android:orientation="horizontal">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/device_select"
-            android:textColor="?attr/colorOnSurface"
-            android:textSize="16sp" />
-
-        <com.fongmi.android.tv.ui.custom.DialogActionView
-            android:id="@+id/mode"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="16dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_sync_two"
-            android:tag="0"
-            android:visibility="gone"
-            tools:visibility="visible" />
+            style="@style/DialogTitleWithIcon.Weighted"
+            android:text="@string/device_select" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/scan"
+            style="@style/DialogIconButton"
             android:contentDescription="@string/dialog_action_scan"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="16dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_action_scan" />
+            android:layout_marginEnd="8dp"
+            app:icon="@drawable/ic_action_scan" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/refresh"
+            style="@style/DialogIconButton"
             android:contentDescription="@string/live_refresh"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:src="@drawable/ic_action_refresh" />
+            app:icon="@drawable/ic_action_refresh" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
@@ -68,10 +43,7 @@
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:id="@+id/pendingLayout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        style="@style/DialogRow"
         android:paddingStart="24dp"
         android:paddingEnd="24dp"
         android:paddingBottom="24dp"
@@ -97,16 +69,11 @@
 
     <com.fongmi.android.tv.ui.custom.CustomRecyclerView
         android:id="@+id/recycler"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/DialogRecyclerView"
         android:nestedScrollingEnabled="false"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
         android:paddingHorizontal="24dp"
         android:paddingBottom="24dp"
         android:visibility="gone"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
         tools:listitem="@layout/adapter_device" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

@@ -60,6 +60,7 @@ public class PlayerManager implements ParseCallback {
     private PlaySpec spec;
     @Nullable private volatile SourceInfo playbackSource;
     private Player player;
+    @Nullable private Integer suppressedRepeatMode;
     private final PlaybackReporter playbackReporter = new PlaybackReporter(this::getPlayer);
     private volatile String playbackId;
     private long playbackAttempt;
@@ -94,6 +95,11 @@ public class PlayerManager implements ParseCallback {
         if (engine != null) engine.release();
         engine = null;
         player = null;
+    }
+
+    @Nullable
+    public ExoPlayer getExoPlayer() {
+        return player instanceof ExoPlayer exo ? exo : null;
     }
 
     public Player getPlayer() {
@@ -410,20 +416,41 @@ public class PlayerManager implements ParseCallback {
     }
 
     public void prepareForReplacement() {
+        prepareForReplacement(false);
+    }
+
+    public void prepareForReplacement(boolean retry) {
         playbackReporter.clear();
         timeshift.clear();
         endSpeedPress();
-        reset();
+        if (retry) startupTimeout.cancel();
+        else reset();
         clearPreload();
         stopParse();
     }
 
     public boolean isRepeatOne() {
-        return player.getRepeatMode() == Player.REPEAT_MODE_ONE;
+        return (suppressedRepeatMode == null ? player.getRepeatMode() : suppressedRepeatMode) == Player.REPEAT_MODE_ONE;
     }
 
     public void setRepeatOne(boolean repeat) {
-        player.setRepeatMode(repeat ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
+        setRepeatMode(repeat ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
+    }
+
+    public void setRepeatMode(@Player.RepeatMode int repeatMode) {
+        if (suppressedRepeatMode != null) suppressedRepeatMode = repeatMode;
+        else player.setRepeatMode(repeatMode);
+    }
+
+    public void setEpisodeRepeatSuppressed(boolean suppressed) {
+        if (suppressed && suppressedRepeatMode == null) {
+            suppressedRepeatMode = player.getRepeatMode();
+            player.setRepeatMode(Player.REPEAT_MODE_OFF);
+        } else if (!suppressed && suppressedRepeatMode != null) {
+            int repeatMode = suppressedRepeatMode;
+            suppressedRepeatMode = null;
+            player.setRepeatMode(repeatMode);
+        }
     }
 
     public void replay(long positionMs) {

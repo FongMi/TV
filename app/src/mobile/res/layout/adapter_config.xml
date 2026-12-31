@@ -2,10 +2,7 @@
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:gravity="center_vertical"
-    android:orientation="horizontal">
+    style="@style/DialogRow">
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/text"
@@ -17,17 +14,14 @@
         android:singleLine="true"
         android:textColor="?attr/colorOnSurface"
         android:textSize="14sp"
-        app:backgroundTint="@color/selector_button"
-        app:strokeColor="@color/selector_stroke"
+        app:backgroundTint="@color/selector_button_background"
+        app:strokeColor="@color/selector_button_stroke"
         tools:text="https://fongmi.github.io/cat.json" />
 
     <com.fongmi.android.tv.ui.custom.DialogActionView
         android:id="@+id/delete"
+        style="@style/DialogSourceActionButton"
         android:contentDescription="@string/dialog_action_delete_config"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="16dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:src="@drawable/ic_setting_delete" />
+        app:icon="@drawable/ic_setting_delete" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

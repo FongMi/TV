@@ -33,8 +33,15 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.function.Predicate;
 
 public class Channel {
+
+    public static final String EPG_DATE = "{date}";
+    public static final String M3U_KEY_PREFIX = "m3u:";
+    public static final String SAMPLE_AES_KEY = "hls.sample_aes.key";
+    public static final String SAMPLE_AES_IV = "hls.sample_aes.iv";
 
     @SerializedName("urls")
     private List<String> urls;
@@ -77,8 +84,10 @@ public class Channel {
     private String show;
     private int index;
     private volatile List<Epg> dataList;
+    private transient String m3uKey;
+    private transient Map<Integer, M3uLine> m3uLines;
+    private transient boolean legacyFavorite;
     private transient boolean epgFromLive;
-    private transient volatile String xmlEpgApi;
     private transient Auth.Context auth;
 
     public Channel() {
@@ -109,7 +118,59 @@ public class Channel {
     }
 
     public void setUrls(List<String> urls) {
+        if (this.urls != urls) m3uLines = null;
         this.urls = urls;
+    }
+
+    public Map<String, String> getM3uProperties(int line) {
+        M3uLine options = m3uLines == null ? null : m3uLines.get(line);
+        return options == null ? Map.of() : options.properties();
+    }
+
+    public void addM3uLine(String url, Map<String, String> properties, M3uHeaders headers, @Nullable Drm drm, boolean invalidLicenseUrl) {
+        List<String> lines = getUrls();
+        lines.add(url);
+        if (!properties.isEmpty() || !headers.isEmpty() || drm != null || invalidLicenseUrl) setM3uLine(lines.size() - 1, new M3uLine(Map.copyOf(properties), headers, drm, invalidLicenseUrl));
+    }
+
+    public void appendM3uLines(Channel item) {
+        List<String> lines = getUrls();
+        int offset = lines.size();
+        lines.addAll(item.getUrls());
+        if (item.m3uLines != null) item.m3uLines.forEach((line, options) -> setM3uLine(offset + line, options));
+    }
+
+    private void setM3uLine(int line, M3uLine options) {
+        if (m3uLines == null) m3uLines = new HashMap<>();
+        m3uLines.put(line, options);
+    }
+
+    @Nullable
+    private M3uLine getM3uLine() {
+        return m3uLines == null ? null : m3uLines.get(getIndex());
+    }
+
+    private record M3uLine(Map<String, String> properties, M3uHeaders headers, @Nullable Drm drm, boolean invalidLicenseUrl) {
+    }
+
+    public record M3uHeaders(Map<String, String> common, Map<String, String> manifest, Map<String, String> stream, Map<String, String> inline) {
+
+        private boolean isEmpty() {
+            return common.isEmpty() && manifest.isEmpty() && stream.isEmpty() && inline.isEmpty();
+        }
+
+        private boolean hasScopedHeaders() {
+            return !manifest.isEmpty() || !stream.isEmpty();
+        }
+
+        private Map<String, String> resolve(Map<String, String> defaults, Map<String, String> scoped) {
+            Map<String, String> headers = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+            headers.putAll(defaults);
+            headers.putAll(common);
+            headers.putAll(scoped);
+            headers.putAll(inline);
+            return headers;
+        }
     }
 
     public String getNumber() {
@@ -146,12 +207,15 @@ public class Channel {
         return !epgFromLive && getEpg().startsWith("http");
     }
 
-    public boolean hasXmlEpgApi(String source) {
-        return source.equals(xmlEpgApi);
+    public int getEpgHistoryDays() {
+        if (!getEpg().contains(EPG_DATE)) return 0;
+        int days = getCatchup().getDays();
+        return days > 0 && hasCatchup() && !getCatchup().isEmpty() ? days : 0;
     }
 
-    public void setXmlEpgApi(String source) {
-        xmlEpgApi = source;
+    public long getCatchupStart(LocalDate today, ZoneId zoneId) {
+        int days = getCatchup().getDays();
+        return days == 0 ? 0 : today.minusDays(days).atStartOfDay(zoneId).toInstant().toEpochMilli();
     }
 
     public String getName() {
@@ -251,7 +315,8 @@ public class Channel {
     }
 
     public Drm getDrm() {
-        return drm;
+        M3uLine line = getM3uLine();
+        return line == null ? drm : line.drm();
     }
 
     public void setDrm(Drm drm) {
@@ -305,10 +370,12 @@ public class Channel {
         String date = day.format(Formatters.DATE);
         long midnight = day.atStartOfDay(zoneId).toInstant().toEpochMilli();
         long nextMidnight = day.plusDays(1).atStartOfDay(zoneId).toInstant().toEpochMilli();
+        long guideEnd = guide && getEpg().contains(EPG_DATE) ? day.plusDays(2).atStartOfDay(zoneId).toInstant().toEpochMilli() : nextMidnight;
+        boolean showHistory = guide && getEpgHistoryDays() > 0;
         Set<EpgData> programs = new LinkedHashSet<>();
         for (Epg epg : getDataList()) {
             if (guide && epg.isXml()) programs.addAll(epg.getList());
-            else addPrograms(programs, epg, date, midnight, nextMidnight);
+            else addPrograms(programs, epg, date, midnight, nextMidnight, guideEnd, showHistory);
         }
         Epg result = Epg.create(getTvgId(), date);
         result.getList().addAll(programs);
@@ -316,12 +383,12 @@ public class Channel {
         return result;
     }
 
-    private static void addPrograms(Set<EpgData> programs, Epg epg, String date, long midnight, long nextMidnight) {
+    private static void addPrograms(Set<EpgData> programs, Epg epg, String date, long midnight, long nextMidnight, long guideEnd, boolean showHistory) {
         List<EpgData> entries = epg.getList();
         boolean headerToday = epg.equal(date);
-        boolean includeHistory = headerToday || entries.stream().anyMatch(item -> startsWithin(item, midnight, nextMidnight));
+        boolean includeHistory = showHistory || headerToday || entries.stream().anyMatch(item -> startsWithin(item, midnight, nextMidnight));
         for (EpgData item : entries) {
-            boolean include = item.isValidRange() ? item.getStartTime() < nextMidnight && (includeHistory || item.getEndTime() > midnight) : headerToday;
+            boolean include = item.isValidRange() ? item.getStartTime() < guideEnd && (includeHistory || item.getEndTime() > midnight) : headerToday;
             if (include) programs.add(item);
         }
     }
@@ -348,13 +415,19 @@ public class Channel {
     }
 
     public void setIndex(String line) {
+        int position = findLine(line);
+        if (position != -1) setIndex(position);
+    }
+
+    public int findLine(String line) {
+        int exact = getUrls().indexOf(line);
+        if (exact != -1) return exact;
         for (int i = 0; i < getUrls().size(); i++) {
             String url = getUrls().get(i);
-            if (url.equals(line) || (url.contains("$") && line.equals(url.split("\\$")[0]))) {
-                setIndex(i);
-                break;
-            }
+            int separator = url.indexOf('$');
+            if (separator != -1 && line.equals(url.substring(0, separator))) return i;
         }
+        return -1;
     }
 
     public boolean isSelected() {
@@ -386,9 +459,12 @@ public class Channel {
     }
 
     public String getCurrent() {
-        if (getUrls().isEmpty()) return "";
-        String url = getUrls().get(getIndex());
+        String url = getLineUrl();
         return (getDrm() != null) ? url : url.split("\\$")[0];
+    }
+
+    public String getLineUrl() {
+        return getUrls().isEmpty() ? "" : getUrls().get(getIndex());
     }
 
     public boolean isOnly() {
@@ -404,16 +480,25 @@ public class Channel {
     }
 
     public boolean hasCatchup() {
-        if (getCatchup().isEmpty() && getCurrent().contains("/PLTV/")) setCatchup(Catchup.PLTV());
-        if (!getCatchup().getRegex().isEmpty()) return getCatchup().match(getCurrent());
-        return !getCatchup().isEmpty();
+        Catchup catchup = getCatchup();
+        if (!catchup.isEmpty() && catchup.getRegex().isEmpty()) return true;
+        String url = getCurrent();
+        if (catchup.isEmpty() && url.contains("/PLTV/")) {
+            catchup = Catchup.PLTV(catchup.getDays());
+            setCatchup(catchup);
+        }
+        return catchup.getRegex().isEmpty() ? !catchup.isEmpty() : catchup.match(url);
     }
 
     public String getLine() {
+        return getLine(getIndex());
+    }
+
+    public String getLine(int position) {
         if (getUrls().size() <= 1) return "";
-        String[] sp = getUrls().get(getIndex()).split("\\$");
+        String[] sp = getUrls().get(position).split("\\$");
         if (sp.length > 1 && !sp[1].isEmpty()) return sp[1];
-        return ResUtil.getString(R.string.live_line, getIndex() + 1);
+        return ResUtil.getString(R.string.live_line, position + 1);
     }
 
     public Channel group(Group group) {
@@ -423,12 +508,7 @@ public class Channel {
 
     public void live(Live live) {
         auth = live.getAuth();
-        if (!live.getUa().isEmpty() && getUa().isEmpty()) setUa(live.getUa());
-        if (!live.getClick().isEmpty() && getClick().isEmpty()) setClick(live.getClick());
-        if (!live.getHeader().isEmpty() && getHeader().isEmpty()) setHeader(live.getHeader());
-        if (!live.getOrigin().isEmpty() && getOrigin().isEmpty()) setOrigin(live.getOrigin());
-        if (!live.getCatchup().isEmpty() && getCatchup().isEmpty()) setCatchup(live.getCatchup());
-        if (!live.getReferer().isEmpty() && getReferer().isEmpty()) setReferer(live.getReferer());
+        applyPlaybackDefaults(live);
         if (live.getEpg().contains("{") && !getEpg().startsWith("http")) {
             setEpg(live.getEpgApi().replace("{id}", getTvgId()).replace("{name}", getTvgName()).replace("{epg}", getEpg()));
             epgFromLive = true;
@@ -436,7 +516,27 @@ public class Channel {
         if (live.getLogo().contains("{") && !getLogo().startsWith("http")) setLogo(live.getLogo().replace("{id}", getTvgId()).replace("{name}", getTvgName()).replace("{logo}", getLogo()));
     }
 
+    public void applyPlaybackDefaults(Live live) {
+        if (!live.getUa().isEmpty() && getUa().isEmpty()) setUa(live.getUa());
+        if (!live.getClick().isEmpty() && getClick().isEmpty()) setClick(live.getClick());
+        if (!live.getHeader().isEmpty() && getHeader().isEmpty()) setHeader(live.getHeader());
+        if (!live.getOrigin().isEmpty() && getOrigin().isEmpty()) setOrigin(live.getOrigin());
+        if (!live.getCatchup().isEmpty() && getCatchup().isEmpty()) setCatchup(Catchup.decide(getCatchup(), live.getCatchup()));
+        if (!live.getReferer().isEmpty() && getReferer().isEmpty()) setReferer(live.getReferer());
+    }
+
     public Map<String, String> getHeaders() {
+        M3uLine line = getM3uLine();
+        return line == null ? getDefaultHeaders() : line.headers().resolve(getDefaultHeaders(), line.headers().stream());
+    }
+
+    @Nullable
+    public Map<String, String> getManifestHeaders() {
+        M3uLine line = getM3uLine();
+        return line == null || !line.headers().hasScopedHeaders() ? null : line.headers().resolve(getDefaultHeaders(), line.headers().manifest());
+    }
+
+    private Map<String, String> getDefaultHeaders() {
         Map<String, String> headers = new HashMap<>(getHeader());
         if (!getUa().isEmpty()) headers.put(HttpHeaders.USER_AGENT, getUa());
         if (!getOrigin().isEmpty()) headers.put(HttpHeaders.ORIGIN, getOrigin());
@@ -445,6 +545,8 @@ public class Channel {
     }
 
     public Channel copy(Channel item) {
+        m3uKey = item.m3uKey;
+        legacyFavorite = item.legacyFavorite;
         setCatchup(item.getCatchup());
         timeshift = item.timeshift;
         setReferer(item.getReferer());
@@ -460,11 +562,11 @@ public class Channel {
         setName(item.getName());
         setShow(item.getShow());
         setUrls(item.getUrls());
+        m3uLines = item.m3uLines == null ? null : new HashMap<>(item.m3uLines);
         setDataList(item.getDataList());
-        setDrm(item.getDrm());
+        setDrm(item.drm);
         epg = item.getEpg();
         epgFromLive = item.epgFromLive;
-        xmlEpgApi = item.xmlEpgApi;
         auth = item.auth;
         setUa(item.getUa());
         return this;
@@ -476,6 +578,7 @@ public class Channel {
     }
 
     public Result result() {
+        if (hasInvalidM3uLicenseUrl()) return Result.error(ResUtil.getString(R.string.error_live_license_url));
         Result result = new Result();
         result.setTimeshift(timeshift);
         result.setDrm(getDrm());
@@ -484,7 +587,13 @@ public class Channel {
         result.setParse(getParse());
         result.setFormat(getFormat());
         result.setHeader(getHeaders());
+        result.setManifestHeaders(getManifestHeaders());
         return result;
+    }
+
+    private boolean hasInvalidM3uLicenseUrl() {
+        M3uLine line = getM3uLine();
+        return line != null && line.invalidLicenseUrl();
     }
 
     public Channel trans() {
@@ -493,10 +602,33 @@ public class Channel {
         return this;
     }
 
+    public boolean hasM3uKey() {
+        return m3uKey != null;
+    }
+
+    public String getSelectionKey() {
+        return hasM3uKey() ? m3uKey : getName();
+    }
+
+    public void setM3uKey(String key, boolean legacyFavorite) {
+        m3uKey = key;
+        this.legacyFavorite = legacyFavorite;
+    }
+
+    public boolean isFavorite(Predicate<String> exists) {
+        return exists.test(getSelectionKey()) || legacyFavorite && exists.test(getName());
+    }
+
+    @Nullable
+    public String getLegacyFavoriteKey() {
+        return legacyFavorite ? getName() : null;
+    }
+
     @Override
     public boolean equals(@Nullable Object obj) {
         if (this == obj) return true;
         if (!(obj instanceof Channel it)) return false;
+        if (hasM3uKey() || it.hasM3uKey()) return Objects.equals(m3uKey, it.m3uKey);
         String name1 = getName(), name2 = it.getName();
         String number1 = getNumber(), number2 = it.getNumber();
         if (!name1.isEmpty() && !name2.isEmpty()) return Objects.equals(name1, name2);
@@ -506,6 +638,7 @@ public class Channel {
 
     @Override
     public int hashCode() {
+        if (hasM3uKey()) return m3uKey.hashCode();
         String name = getName(), number = getNumber();
         if (!name.isEmpty()) return Objects.hash(name);
         if (!number.isEmpty()) return Objects.hash(number);

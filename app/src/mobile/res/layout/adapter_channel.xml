@@ -11,11 +11,7 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/number"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginEnd="12dp"
-        android:duplicateParentState="true"
-        android:fontFeatureSettings="tnum"
+        style="@style/LiveChannelNumber"
         android:textColor="@color/selector_text"
         android:textSize="14sp"
         tools:text="01" />
@@ -29,11 +25,7 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/name"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:duplicateParentState="true"
-        android:ellipsize="marquee"
-        android:singleLine="true"
+        style="@style/LiveListTitle"
         android:textColor="@color/selector_text"
         android:textSize="14sp"
         tools:text="CNN" />

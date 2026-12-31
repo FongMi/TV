@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/playback_dialog_inset"
+    android:paddingEnd="@dimen/playback_dialog_inset">
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/upload"
+        style="@style/MpvScriptItem.Row"
+        android:clickable="true"
+        android:gravity="start|center_vertical"
+        android:nextFocusDown="@id/download"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:text="@string/webdav_upload" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/download"
+        style="@style/MpvScriptItem.Row"
+        android:clickable="true"
+        android:gravity="start|center_vertical"
+        android:layout_marginTop="@dimen/dialog_list_spacing"
+        android:nextFocusDown="@id/delete"
+        android:nextFocusUp="@id/upload"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:text="@string/webdav_restore" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/delete"
+        style="@style/MpvScriptItem.Row"
+        android:clickable="true"
+        android:gravity="start|center_vertical"
+        android:layout_marginTop="@dimen/dialog_list_spacing"
+        android:nextFocusUp="@id/download"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:text="@string/webdav_delete" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

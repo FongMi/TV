@@ -1,7 +1,0 @@
-<resources>
-
-    <style name="SubtitleServiceRow">
-        <item name="android:background">@drawable/selector_item</item>
-    </style>
-
-</resources>

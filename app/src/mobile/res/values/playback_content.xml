@@ -1,17 +1,20 @@
 <resources>
 
-    <style name="PlaybackContentAction" parent="PlaybackDialogAction" />
+    <style name="PlaybackContentCurrentAction" parent="PlaybackDialogAction.Compact" />
 
-    <style name="PlaybackContentCurrentAction" parent="PlaybackContentAction" />
-
-    <style name="PlaybackContentTab" parent="PlaybackDialogTab" />
-
-    <style name="PlaybackContentItem">
+    <style name="PlaybackContentItem" parent="DialogRow">
         <item name="android:background">@drawable/shape_accent</item>
     </style>
 
     <style name="PlaybackContentText">
-        <item name="android:textColor">@color/selector_control</item>
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">24dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/selector_control_text</item>
     </style>
 
 </resources>

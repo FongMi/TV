@@ -1,47 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    style="@style/DialogColumn">
 
     <com.google.android.material.textview.MaterialTextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        style="@style/PlaybackOptionHeading"
         android:paddingHorizontal="@dimen/playback_dialog_inset"
-        android:paddingTop="8dp"
-        android:paddingBottom="4dp"
-        android:text="@string/player_motion"
-        android:textAppearance="?attr/textAppearanceBodyLarge" />
+        android:text="@string/player_motion" />
 
     <com.google.android.material.chip.ChipGroup
         android:id="@+id/motionGroup"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="@dimen/playback_dialog_inset"
-        app:chipSpacingVertical="0dp"
-        app:selectionRequired="true"
-        app:singleSelection="true">
+        style="@style/PlaybackOutputChoices"
+        android:paddingHorizontal="@dimen/playback_dialog_inset">
 
         <com.google.android.material.chip.Chip
             android:id="@+id/motionOff"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackFilterChip"
             android:enabled="false" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/motion60"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackFilterChip"
             android:enabled="false" />
 
         <com.google.android.material.chip.Chip
             android:id="@+id/motion120"
-            style="@style/Widget.Material3.Chip.Filter"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackFilterChip"
             android:enabled="false" />
 
     </com.google.android.material.chip.ChipGroup>

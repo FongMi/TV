@@ -1,0 +1,24 @@
+<resources>
+
+    <dimen name="dialog_list_spacing">16dp</dimen>
+    <dimen name="dialog_source_list_spacing">@dimen/dialog_list_spacing</dimen>
+    <dimen name="dialog_parse_list_spacing">@dimen/dialog_list_spacing</dimen>
+
+    <dimen name="fullscreen_control_icon_min_width">48dp</dimen>
+    <dimen name="fullscreen_control_icon_size">20dp</dimen>
+    <dimen name="fullscreen_reorder_size">24dp</dimen>
+
+    <dimen name="playback_skip_action_height">48dp</dimen>
+    <dimen name="dialog_action_header_top_inset">12dp</dimen>
+
+    <dimen name="service_dialog_first_field_spacing">12dp</dimen>
+    <dimen name="service_dialog_title_spacing">16dp</dimen>
+
+    <dimen name="playback_option_spacing">8dp</dimen>
+    <dimen name="vod_list_spacing">16dp</dimen>
+    <dimen name="vod_oval_margin">8dp</dimen>
+    <dimen name="file_list_spacing">16dp</dimen>
+    <dimen name="settings_list_spacing">16dp</dimen>
+    <dimen name="search_suggestion_margin">8dp</dimen>
+
+</resources>

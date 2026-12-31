@@ -39,6 +39,10 @@ public class ResponseInterceptor implements Interceptor {
         headers.addAll(items);
     }
 
+    public void removeAll(List<Header> items) {
+        headers.removeAll(items);
+    }
+
     public void clear() {
         headers.clear();
         redirectMap.clear();

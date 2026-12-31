@@ -70,10 +70,7 @@
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scroll"
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:overScrollMode="never">
+        style="@style/SettingsScrollView">
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
@@ -98,12 +95,7 @@
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/recordRecycler"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="-6dp"
-                    android:clipChildren="false"
-                    android:clipToPadding="false"
-                    android:overScrollMode="never"
+                    style="@style/SearchSuggestionsList"
                     tools:itemCount="6"
                     tools:listitem="@layout/adapter_search_record" />
 
@@ -120,12 +112,7 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/wordRecycler"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="-6dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:overScrollMode="never"
+                style="@style/SearchSuggestionsList"
                 tools:itemCount="10"
                 tools:listitem="@layout/adapter_search_word" />
 

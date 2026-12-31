@@ -16,12 +16,15 @@
             android:id="@+id/image"
             android:layout_width="90dp"
             android:layout_height="120dp"
-            android:background="@color/black_10"
-            app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
+            android:background="?attr/colorSurfaceContainerHigh"
+            app:shapeAppearanceOverlay="@style/VodShape.Grid.Large" />
 
         <include
             android:id="@+id/progress"
             layout="@layout/view_progress"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
             android:visibility="gone" />
 
         <FrameLayout
@@ -29,7 +32,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center"
-            android:background="@drawable/shape_control">
+            android:background="@drawable/shape_receive_play">
 
             <androidx.appcompat.widget.AppCompatImageView
                 android:layout_width="24dp"

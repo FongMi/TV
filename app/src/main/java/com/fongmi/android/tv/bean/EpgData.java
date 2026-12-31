@@ -7,13 +7,10 @@ import com.github.catvod.utils.Trans;
 import com.google.gson.annotations.SerializedName;
 
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.Objects;
-import java.util.function.Function;
 
 public class EpgData {
 
@@ -60,8 +57,8 @@ public class EpgData {
         this.selected = selected;
     }
 
-    public void setSelected(EpgData item) {
-        this.selected = item.equals(this);
+    public void setSelected(@Nullable EpgData item) {
+        setSelected(equals(item));
     }
 
     public long getStartTime() {
@@ -96,40 +93,29 @@ public class EpgData {
         return getStartTime() > System.currentTimeMillis();
     }
 
+    public boolean isOutsideCatchupRange(long catchupStart) {
+        return catchupStart > 0 && isValidRange() && getStartTime() < catchupStart;
+    }
+
     public String format() {
-        if (getTitle().isEmpty()) return "";
-        if (getStart().isEmpty() && getEnd().isEmpty()) return getTitle();
-        return getTime() + "  " + getTitle();
+        String title = getTitle();
+        if (title.isEmpty()) return title;
+        String range = getClockRange();
+        return range.isEmpty() ? title : range + "  " + title;
     }
 
-    public String getTime() {
-        return getTime(Formatters.EPG_DATE::format);
-    }
-
-    public String getTime(Function<LocalDate, String> dateLabel) {
+    public String getClockRange() {
         String start = getStart();
         String end = getEnd();
         if (start.isEmpty() && end.isEmpty()) return "";
-        return formatTime(start, true, dateLabel) + " ~ " + formatTime(end, !sameDate(start, end), dateLabel);
+        return formatClock(start) + " ~ " + formatClock(end);
     }
 
-    private static boolean sameDate(String start, String end) {
-        return start.length() >= 16 && end.length() >= 16 && start.regionMatches(0, end, 0, 10);
-    }
-
-    private static String formatTime(String time, boolean showDate, Function<LocalDate, String> dateLabel) {
+    private static String formatClock(String time) {
         if (time.isEmpty()) return time;
         if (time.equals("24:00:00")) return "24:00";
-        if (time.length() == 16 || time.length() == 19) {
-            try {
-                LocalDateTime value = LocalDateTime.parse(time, time.length() == 16 ? Formatters.EPG_FULL_SHORT : Formatters.EPG_FULL_LONG);
-                String clock = time.substring(11, 16);
-                return showDate ? dateLabel.apply(value.toLocalDate()) + " " + clock : clock;
-            } catch (DateTimeParseException e) {
-                return time;
-            }
-        }
         try {
+            if (time.length() == 16 || time.length() == 19) return Formatters.parseEpgDateTime(time).format(Formatters.TIME);
             return LocalTime.parse(time).format(Formatters.TIME);
         } catch (DateTimeParseException e) {
             return time;

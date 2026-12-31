@@ -8,32 +8,12 @@
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
         style="@style/SettingsListToolbar"
-        android:layout_width="match_parent"
-        android:gravity="center_vertical"
         app:buttonGravity="center_vertical"
-        app:menu="@menu/menu_translation_services"
-        app:title="@string/translation_service"
-        app:titleTextAppearance="@style/ToolbarTextAppearance">
+        app:menu="@menu/menu_translation_services">
 
         <com.google.android.material.tabs.TabLayout
             android:id="@+id/serviceTabs"
-            style="@style/TranslationServiceTabs"
-            android:layout_width="wrap_content"
-            android:layout_gravity="center"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="8dp"
-            android:background="@color/transparent"
-            android:focusable="false"
-            app:tabGravity="start"
-            app:tabIndicator="@drawable/shape_translation_service_tab"
-            app:tabIndicatorAnimationMode="linear"
-            app:tabIndicatorColor="@color/black_40"
-            app:tabIndicatorFullWidth="true"
-            app:tabIndicatorGravity="center"
-            app:tabMinWidth="48dp"
-            app:tabMode="scrollable"
-            app:tabRippleColor="@null"
-            app:tabTextColor="@color/white" />
+            style="@style/TranslationServiceTabs.Centered" />
 
     </com.google.android.material.appbar.MaterialToolbar>
 

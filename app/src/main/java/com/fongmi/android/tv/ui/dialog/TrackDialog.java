@@ -46,7 +46,7 @@ import com.fongmi.android.tv.utils.Util;
 import java.util.ArrayList;
 import java.util.List;
 
-public final class TrackDialog extends BaseBottomSheetDialog implements Player.Listener {
+public final class TrackDialog extends BaseListSheetDialog implements Player.Listener {
 
     private final TrackNameProvider provider;
     private DialogTrackBinding binding;
@@ -96,8 +96,13 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
     }
 
     @Override
+    protected boolean usesSideSheet() {
+        return PlaybackDialog.usesSideSheet(requireActivity());
+    }
+
+    @Override
     protected void initView() {
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
         PlaybackDialog.observe(this, this::bindPlayer);
     }
 
@@ -146,7 +151,6 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
     private void setRecyclerView(boolean focusTracks) {
         TrackAdapter adapter = new TrackAdapter(getTrack());
         binding.recycler.setItemAnimator(null);
-        binding.recycler.setHasFixedSize(true);
         binding.recycler.setAdapter(adapter);
         binding.recycler.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
         if (adapter.getItemCount() == 0) return;
@@ -175,7 +179,7 @@ public final class TrackDialog extends BaseBottomSheetDialog implements Player.L
 
     private void onChoose(View view) {
         if (!PlaybackDialog.isCurrentPlayer(this, player)) return;
-        FileChooser.from(launcher).show(new String[]{MimeTypes.APPLICATION_SUBRIP, MimeTypes.TEXT_SSA, MimeTypes.TEXT_VTT, MimeTypes.APPLICATION_TTML, "audio/*", "text/*", "application/octet-stream"});
+        FileChooser.from(launcher).show(new String[]{MimeTypes.APPLICATION_SUBRIP, MimeTypes.TEXT_SSA, MimeTypes.TEXT_VTT, MimeTypes.APPLICATION_TTML, "audio/*", "text/*", "application/xml", "application/octet-stream", ".xml"});
         player.pause();
     }
 

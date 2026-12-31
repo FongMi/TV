@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    style="@style/DialogColumn">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        style="@style/PlaybackDialogHeader.Row">
+
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/PlaybackDialogTitle"
+            android:text="@string/play_timer" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/list"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            style="@style/DialogColumn"
+            android:paddingStart="@dimen/playback_dialog_inset"
+            android:paddingEnd="@dimen/playback_dialog_inset"
+            android:paddingBottom="16dp">
+
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:baselineAligned="false"
+                android:minHeight="48dp"
+                android:orientation="horizontal">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/time1"
+                    style="@style/PlaybackTimerPreset"
+                    android:layout_marginEnd="@dimen/playback_dialog_spacing"
+                    android:text="@string/timer_5"
+                    tools:viewBindingType="android.view.View" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/time2"
+                    style="@style/PlaybackTimerPreset"
+                    android:layout_marginEnd="@dimen/playback_dialog_spacing"
+                    android:text="@string/timer_15"
+                    tools:viewBindingType="android.view.View" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/time3"
+                    style="@style/PlaybackTimerPreset"
+                    android:layout_marginEnd="@dimen/playback_dialog_spacing"
+                    android:text="@string/timer_30"
+                    tools:viewBindingType="android.view.View" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/time4"
+                    style="@style/PlaybackTimerPreset"
+                    android:text="@string/timer_60"
+                    tools:viewBindingType="android.view.View" />
+
+            </androidx.appcompat.widget.LinearLayoutCompat>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/episodeEnd"
+                style="@style/PlaybackDialogTab"
+                android:layout_width="match_parent"
+                android:layout_marginTop="@dimen/playback_dialog_spacing"
+                android:minHeight="@dimen/playback_skip_action_height"
+                android:text="@string/timer_episode_end"
+                tools:viewBindingType="android.view.View" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+    </androidx.core.widget.NestedScrollView>
+
+    <include
+        android:id="@+id/timer"
+        layout="@layout/view_playback_timer_running"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="@dimen/playback_dialog_inset"
+        android:layout_marginEnd="@dimen/playback_dialog_inset" />
+</androidx.appcompat.widget.LinearLayoutCompat>

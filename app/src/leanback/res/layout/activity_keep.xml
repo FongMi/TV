@@ -1,17 +1,43 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.fongmi.android.tv.ui.custom.ProgressLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/progressLayout"
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical">
 
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/recycler"
+    <com.google.android.material.appbar.MaterialToolbar
+        style="@style/SettingsListToolbar"
+        android:paddingBottom="0dp"
+        app:contentInsetEnd="0dp"
+        app:title="@string/home_keep"
+        app:titleTextAppearance="@style/TextAppearance.ToolbarTitle">
+
+        <com.fongmi.android.tv.ui.custom.SettingsToolbarAction
+            android:id="@+id/setting"
+            style="@style/SettingsListToolbarAction"
+            android:layout_gravity="end|center_vertical"
+            android:nextFocusDown="@id/recycler"
+            android:text="@string/home_setting" />
+
+    </com.google.android.material.appbar.MaterialToolbar>
+
+    <com.fongmi.android.tv.ui.custom.ProgressLayout
+        android:id="@+id/progressLayout"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:padding="24dp" />
+        android:layout_height="match_parent">
 
-</com.fongmi.android.tv.ui.custom.ProgressLayout>
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/recycler"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingStart="@dimen/vod_list_inset"
+            android:paddingTop="16dp"
+            android:paddingEnd="@dimen/vod_list_inset"
+            android:paddingBottom="24dp" />
+
+    </com.fongmi.android.tv.ui.custom.ProgressLayout>
+</androidx.appcompat.widget.LinearLayoutCompat>
 

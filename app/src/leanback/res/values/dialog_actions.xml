@@ -1,0 +1,116 @@
+<resources>
+
+    <style name="DialogTitleWithIcon" parent="DialogTitle">
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+    </style>
+
+    <style name="DialogCheckBox" parent="Widget.Material3.CompoundButton.CheckBox">
+        <item name="android:background">@drawable/shape_dialog_row_focus</item>
+        <item name="android:button">@null</item>
+        <item name="android:drawableEnd">?android:attr/listChoiceIndicatorMultiple</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:drawableTint">@color/selector_dialog_check_tint</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">8dp</item>
+        <item name="android:paddingBottom">8dp</item>
+        <item name="android:textAppearance">?attr/textAppearanceBodyLarge</item>
+        <item name="android:textColor">@color/selector_dialog_check_text</item>
+    </style>
+
+    <style name="DialogOutlineControl" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:foreground">@drawable/ripple_dialog_button</item>
+        <item name="android:textColor">@color/selector_dialog_choice_text</item>
+        <item name="backgroundTint">@color/selector_dialog_choice_background</item>
+        <item name="iconTint">@color/selector_dialog_choice_text</item>
+        <item name="rippleColor">@android:color/transparent</item>
+        <item name="strokeColor">@color/selector_dialog_button_stroke</item>
+        <item name="strokeWidth">@dimen/dialog_focus_stroke</item>
+    </style>
+
+    <style name="DialogOutlineButton" parent="DialogOutlineControl">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">@dimen/dialog_button_height</item>
+        <item name="android:focusableInTouchMode">true</item>
+        <item name="backgroundTint">@color/selector_dialog_footer_background</item>
+    </style>
+
+    <style name="DialogPrimaryButton" parent="DialogOutlineButton" />
+
+    <style name="AlertDialogPrimaryButton" parent="DialogPrimaryButton">
+        <item name="android:layout_marginStart">@dimen/dialog_button_spacing</item>
+    </style>
+
+    <style name="DialogSecondaryButton" parent="DialogOutlineButton" />
+
+    <style name="DialogSaveButton" parent="DialogPrimaryButton" />
+
+    <style name="DialogCommitButton" parent="DialogPrimaryButton" />
+
+    <style name="DialogAuxiliaryButton" parent="DialogOutlineButton" />
+
+    <style name="DialogDangerButton" parent="DialogOutlineButton">
+        <item name="android:textColor">@color/selector_dialog_error_text</item>
+        <item name="strokeColor">@color/selector_dialog_error_stroke</item>
+    </style>
+
+    <style name="DialogIconButton" parent="Widget.Material3.Button.IconButton">
+        <item name="android:layout_width">40dp</item>
+        <item name="android:layout_height">40dp</item>
+        <item name="android:focusableInTouchMode">true</item>
+        <item name="android:foreground">@drawable/ripple_dialog_button</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="backgroundTint">@color/selector_dialog_choice_background</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconTint">@color/selector_dialog_choice_text</item>
+        <item name="rippleColor">@android:color/transparent</item>
+        <item name="strokeColor">@color/selector_focus_stroke</item>
+        <item name="strokeWidth">@dimen/dialog_focus_stroke</item>
+        <item name="toggleCheckedStateOnClick">false</item>
+    </style>
+
+    <style name="DialogChoiceButton" parent="DialogOutlineButton">
+        <item name="backgroundTint">@color/selector_dialog_choice_background</item>
+        <item name="toggleCheckedStateOnClick">false</item>
+    </style>
+
+    <style name="DialogListButton" parent="DialogChoiceButton">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:minHeight">40dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="strokeColor">@color/selector_focus_stroke</item>
+    </style>
+
+    <style name="DialogListIconButton" parent="DialogIconButton">
+        <item name="android:layout_marginStart">12dp</item>
+        <item name="android:checkable">true</item>
+    </style>
+
+    <style name="DialogListItem">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">@color/selector_dialog_choice_text</item>
+        <item name="android:background">@drawable/shape_dialog_list</item>
+        <item name="android:focusable">true</item>
+        <item name="android:focusableInTouchMode">true</item>
+    </style>
+
+    <style name="DialogAuxiliaryButton.Spaced" parent="DialogAuxiliaryButton">
+        <item name="android:layout_marginEnd">@dimen/dialog_button_spacing</item>
+    </style>
+
+    <style name="DialogSaveButton.Spaced" parent="DialogSaveButton">
+        <item name="android:layout_marginStart">@dimen/dialog_button_spacing</item>
+    </style>
+
+</resources>

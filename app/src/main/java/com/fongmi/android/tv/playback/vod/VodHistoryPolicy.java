@@ -41,22 +41,26 @@ public class VodHistoryPolicy {
         return history;
     }
 
-    public void save(History history) {
-        save(history, false);
+    public void save(History history, boolean exit) {
+        save(history, exit, true);
     }
 
-    public void save(History history, boolean exit) {
+    public void save(History history, boolean exit, boolean merge) {
         if (history == null || !history.canSave() || Setting.isIncognito()) return;
+        savePlayback(history, exit, merge);
+    }
+
+    private void savePlayback(History history, boolean exit, boolean merge) {
         History copy = copyForSave(history);
         Task.executeSerial(() -> {
-            copy.merge().save();
+            copy.save(merge, exit);
             if (exit) RefreshEvent.history();
         });
     }
 
-    public void saveProgress(History history, boolean exit, long time, long position, long duration) {
+    public void saveProgress(History history, boolean exit, long time, long position, long duration, boolean merge) {
         applyProgress(history, time, position, duration);
-        save(history, exit);
+        save(history, exit, merge);
     }
 
     public void saveVisit(History history, boolean exit, long time) {
@@ -64,21 +68,13 @@ public class VodHistoryPolicy {
         history.setCreateTime(time);
         history.setPosition(C.TIME_UNSET);
         history.setDuration(C.TIME_UNSET);
-        History copy = copyForSave(history);
-        Task.executeSerial(() -> {
-            copy.save();
-            if (exit) RefreshEvent.history();
-        });
+        savePlayback(history, exit, false);
     }
 
     public void saveDiscVisit(History history, boolean exit, long time) {
         if (history == null || Setting.isIncognito()) return;
         history.setCreateTime(time);
-        History copy = copyForSave(history);
-        Task.executeSerial(() -> {
-            copy.save();
-            if (exit) RefreshEvent.history();
-        });
+        savePlayback(history, exit, false);
     }
 
     public void saveCurrent(History history) {
@@ -95,26 +91,21 @@ public class VodHistoryPolicy {
     }
 
     public void updateEpisode(History history, Flag flag, Episode episode) {
-        updateEpisode(history, flag, episode, false);
-    }
-
-    public void updateEpisode(History history, Flag flag, Episode episode, boolean matchId) {
         if (history == null || flag == null || episode == null) return;
-        boolean match = matchId ? episode.getUrl().equals(history.getEpisodeUrl()) : matchesEpisode(history, flag, episode);
-        if (!match) history.setPosition(C.TIME_UNSET);
-        if (!match) history.setDuration(C.TIME_UNSET);
+        if (!matchesEpisode(history, flag, episode)) {
+            history.setPosition(C.TIME_UNSET);
+            history.setDuration(C.TIME_UNSET);
+        }
         history.setVodFlag(flag.getFlag());
         history.setVodRemarks(episode.getName());
         history.setEpisodeUrl(episode.getUrl());
     }
 
     private boolean matchesEpisode(History history, Flag flag, Episode episode) {
+        if (!flag.getFlag().equals(history.getVodFlag())) return false;
         String previous = history.getEpisodeUrl();
         String current = episode.getUrl();
-        boolean previousResolved = SourceUrl.isResolved(previous);
-        boolean currentResolved = SourceUrl.isResolved(current);
-        if (!previousResolved && !currentResolved) return episode.matchesName(history.getEpisode());
-        return previousResolved && currentResolved && flag.getFlag().equals(history.getVodFlag()) && SourceUrl.same(previous, current);
+        return !current.isEmpty() && (current.equals(previous) || SourceUrl.same(previous, current));
     }
 
     public void updateProgress(History history, long time, long position, long duration) {

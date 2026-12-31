@@ -8,18 +8,12 @@
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/lock"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:scaleType="center"
+        style="@style/PlaybackControlIcon"
         android:src="@drawable/ic_control_lock_off" />
 
     <androidx.appcompat.widget.AppCompatImageView
         android:id="@+id/rotate"
-        android:layout_width="48dp"
-        android:layout_height="48dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        android:scaleType="center"
+        style="@style/PlaybackControlIcon"
         android:src="@drawable/ic_control_rotate" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

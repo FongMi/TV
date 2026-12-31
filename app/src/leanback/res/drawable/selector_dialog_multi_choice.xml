@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_selected="true">
+        <shape android:shape="rectangle">
+            <corners android:radius="@dimen/dialog_list_radius" />
+            <stroke
+                android:width="@dimen/dialog_focus_stroke"
+                android:color="@color/white" />
+        </shape>
+    </item>
+</selector>

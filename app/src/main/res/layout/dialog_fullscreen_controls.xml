@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/PlaybackDialogLayout">
+
+    <com.fongmi.android.tv.ui.custom.DialogHeaderRow
+        style="@style/PlaybackDialogHeader.Row.Actions">
+
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/PlaybackDialogTitle.Weighted"
+            android:layout_marginEnd="@dimen/playback_dialog_spacing"
+            android:text="@string/control_shortcuts" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/restore"
+            style="@style/PlaybackDialogAction"
+            android:text="@string/control_restore" />
+
+    </com.fongmi.android.tv.ui.custom.DialogHeaderRow>
+
+    <include
+        android:id="@+id/editor"
+        layout="@layout/view_fullscreen_control_editor"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

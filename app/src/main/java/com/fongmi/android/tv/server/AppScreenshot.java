@@ -9,11 +9,14 @@ import android.graphics.PorterDuff;
 import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.os.Build;
+import android.os.Handler;
 import android.view.PixelCopy;
+import android.view.Surface;
 import android.view.SurfaceView;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.Window;
 import android.view.WindowManager;
 
 import androidx.annotation.RequiresApi;
@@ -24,8 +27,12 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 
 public final class AppScreenshot {
+
+    private static final Executor COPY_EXECUTOR = Executors.newSingleThreadExecutor(task -> new Thread(task, "AppScreenshot"));
 
     private final Activity activity;
     private final View decor;
@@ -33,13 +40,15 @@ public final class AppScreenshot {
     private final int height;
     private final CompletableFuture<Bitmap> result;
     private final Runnable onFinished;
+    private final Executor copyExecutor;
     private final List<Frame> frames;
     private int nextFrame;
 
-    private AppScreenshot(Activity activity, CompletableFuture<Bitmap> result, Runnable onFinished) {
+    private AppScreenshot(Activity activity, CompletableFuture<Bitmap> result, Runnable onFinished, Executor copyExecutor) {
         this.activity = activity;
         this.result = result;
         this.onFinished = onFinished;
+        this.copyExecutor = copyExecutor;
         decor = activity.getWindow().getDecorView();
         width = decor.getWidth();
         height = decor.getHeight();
@@ -47,6 +56,10 @@ public final class AppScreenshot {
     }
 
     public static void capture(CompletableFuture<Bitmap> result, Runnable onFinished) {
+        capture(result, onFinished, COPY_EXECUTOR);
+    }
+
+    static void capture(CompletableFuture<Bitmap> result, Runnable onFinished, Executor copyExecutor) {
         if (result.isDone()) {
             onFinished.run();
             return;
@@ -54,7 +67,7 @@ public final class AppScreenshot {
         try {
             Activity activity = App.activity();
             if (activity == null) throw new IllegalStateException("Open TV before taking a screenshot");
-            new AppScreenshot(activity, result, onFinished).start();
+            new AppScreenshot(activity, result, onFinished, copyExecutor).start();
         } catch (RuntimeException e) {
             result.completeExceptionally(e);
             onFinished.run();
@@ -119,7 +132,21 @@ public final class AppScreenshot {
 
     private void copySurface(Frame frame, SurfaceView surface) {
         frame.bitmap = newBitmap(surface.getWidth(), surface.getHeight());
-        PixelCopy.request(surface, frame.bitmap, this::onSurfaceCopied, decor.getHandler());
+        Handler handler = decor.getHandler();
+        Surface source = surface.getHolder().getSurface();
+        copyExecutor.execute(() -> requestSurfaceCopy(source, frame.bitmap, handler));
+    }
+
+    private void requestSurfaceCopy(Surface surface, Bitmap bitmap, Handler handler) {
+        if (result.isDone()) {
+            App.post(this::copyFrames);
+            return;
+        }
+        try {
+            PixelCopy.request(surface, bitmap, this::onSurfaceCopied, handler);
+        } catch (RuntimeException e) {
+            App.post(() -> fail(e));
+        }
     }
 
     private void onSurfaceCopied(int status) {
@@ -130,11 +157,23 @@ public final class AppScreenshot {
     @RequiresApi(Build.VERSION_CODES.O)
     private void copyWindow() {
         Bitmap bitmap = newBitmap(width, height);
+        Window window = activity.getWindow();
+        Handler handler = decor.getHandler();
+        copyExecutor.execute(() -> requestWindowCopy(window, bitmap, handler));
+    }
+
+    @RequiresApi(Build.VERSION_CODES.O)
+    private void requestWindowCopy(Window window, Bitmap bitmap, Handler handler) {
+        if (result.isDone()) {
+            bitmap.recycle();
+            App.post(this::copyFrames);
+            return;
+        }
         try {
-            PixelCopy.request(activity.getWindow(), bitmap, status -> onWindowCopied(bitmap, status), decor.getHandler());
+            PixelCopy.request(window, bitmap, status -> onWindowCopied(bitmap, status), handler);
         } catch (RuntimeException e) {
             bitmap.recycle();
-            throw e;
+            App.post(() -> fail(e));
         }
     }
 

@@ -19,7 +19,6 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.view.MenuProvider;
 import androidx.fragment.app.FragmentManager;
-import androidx.fragment.app.FragmentTransaction;
 import androidx.lifecycle.Lifecycle;
 import androidx.viewbinding.ViewBinding;
 
@@ -42,16 +41,27 @@ import com.google.common.net.HttpHeaders;
 
 import java.io.IOException;
 import java.util.Map;
-import java.util.Optional;
 
 import okhttp3.Call;
 import okhttp3.Response;
 
 public class SearchFragment extends BaseFragment implements MenuProvider, WordAdapter.OnClickListener, RecordAdapter.OnClickListener {
 
+    private final CustomTextListener mKeywordListener = new CustomTextListener() {
+        @Override
+        public void afterTextChanged(Editable text) {
+            requireActivity().invalidateOptionsMenu();
+            getWord(text.toString());
+        }
+    };
+
     private FragmentSearchBinding mBinding;
     private RecordAdapter mRecordAdapter;
     private WordAdapter mWordAdapter;
+    private Call mWordCall;
+    private boolean mOpenResults;
+    private boolean mOpeningResults;
+    private boolean mShowKeyboard;
 
     public static SearchFragment newInstance(String keyword) {
         Bundle args = new Bundle();
@@ -62,11 +72,17 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
     }
 
     private String getKeyword() {
-        return getArguments().getString("keyword");
+        return requireArguments().getString("keyword", "");
     }
 
     private boolean empty() {
         return mBinding.keyword.getText().toString().trim().isEmpty();
+    }
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        mOpenResults = savedInstanceState == null;
     }
 
     @Override
@@ -87,8 +103,19 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
     @Override
     protected void initView() {
         setRecyclerView();
-        checkKeyword();
-        search();
+    }
+
+    @Override
+    public void onViewStateRestored(@Nullable Bundle savedInstanceState) {
+        super.onViewStateRestored(savedInstanceState);
+        if (mOpenResults) {
+            mOpenResults = false;
+            setKeyword(getKeyword());
+            if (empty()) Util.showKeyboard(mBinding.keyword);
+            else search();
+        }
+        getWord(mBinding.keyword.getText().toString());
+        mBinding.keyword.addTextChangedListener(mKeywordListener);
     }
 
     private void setRecyclerView() {
@@ -106,23 +133,11 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
             if (actionId == EditorInfo.IME_ACTION_SEARCH) search();
             return true;
         });
-        mBinding.keyword.addTextChangedListener(new CustomTextListener() {
-            @Override
-            public void afterTextChanged(Editable s) {
-                requireActivity().invalidateOptionsMenu();
-                getWord(s.toString());
-            }
-        });
         getParentFragmentManager().setFragmentResultListener("result", getViewLifecycleOwner(), (requestKey, bundle) -> {
-            if (bundle.getBoolean("edit", false)) Util.showKeyboard(mBinding.keyword);
+            if (!bundle.getBoolean("edit", false)) return;
+            if (isHidden()) mShowKeyboard = true;
+            else Util.showKeyboard(mBinding.keyword);
         });
-    }
-
-    private void checkKeyword() {
-        boolean visible = requireActivity().getSupportFragmentManager().findFragmentByTag(CollectFragment.class.getSimpleName()) != null;
-        if (TextUtils.isEmpty(getKeyword()) && !visible) Util.showKeyboard(mBinding.keyword);
-        setKeyword(getKeyword());
-        getWord(getKeyword());
     }
 
     private void setKeyword(String text) {
@@ -131,25 +146,19 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
     }
 
     private void search() {
-        if (empty()) return;
+        if (empty() || isHidden() || mOpeningResults) return;
+        FragmentManager fm = getParentFragmentManager();
+        String tag = CollectFragment.class.getSimpleName();
+        if (fm.isStateSaved() || fm.findFragmentByTag(tag) != null) return;
         String keyword = mBinding.keyword.getText().toString().trim();
-        App.post(() -> mRecordAdapter.add(keyword), 250);
+        mRecordAdapter.add(keyword);
         Util.hideKeyboard(mBinding.keyword);
-        collect(keyword);
-    }
-
-    private void collect(String keyword) {
-        FragmentManager fm = requireActivity().getSupportFragmentManager();
-        String collectTag = CollectFragment.class.getSimpleName();
-        if (fm.findFragmentByTag(collectTag) != null) return;
-        String searchTag = SearchFragment.class.getSimpleName();
-        FragmentTransaction ft = fm.beginTransaction().setTransition(TRANSIT_FRAGMENT_OPEN);
-        ft.add(R.id.container, CollectFragment.newInstance(keyword), collectTag);
-        Optional.ofNullable(fm.findFragmentByTag(searchTag)).ifPresent(ft::hide);
-        ft.setReorderingAllowed(true).addToBackStack(null).commit();
+        mOpeningResults = true;
+        fm.beginTransaction().setTransition(TRANSIT_FRAGMENT_OPEN).hide(this).add(R.id.container, CollectFragment.newInstance(keyword), tag).setReorderingAllowed(true).addToBackStack(null).commit();
     }
 
     private void getWord(String text) {
+        if (mWordCall != null) mWordCall.cancel();
         if (text.isEmpty()) getHot();
         else getSuggest(text);
     }
@@ -157,12 +166,14 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
     private void getHot() {
         mBinding.word.setText(R.string.search_hot);
         mWordAdapter.setItems(Word.objectFrom(Setting.getHot()).getData());
-        OkHttp.newCall("https://api.web.360kan.com/v1/rank?cat=1", Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")).enqueue(getCallback(true));
+        mWordCall = OkHttp.newCall("https://api.web.360kan.com/v1/rank?cat=1", Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general"));
+        mWordCall.enqueue(getCallback(true));
     }
 
     private void getSuggest(String text) {
         mBinding.word.setText(R.string.search_suggest);
-        OkHttp.newCall("https://suggest.video.iqiyi.com/?if=mobile&key=" + Uri.encode(text)).enqueue(getCallback(false));
+        mWordCall = OkHttp.newCall("https://suggest.video.iqiyi.com/?if=mobile&key=" + Uri.encode(text));
+        mWordCall.enqueue(getCallback(false));
     }
 
     private Callback getCallback(boolean hot) {
@@ -171,13 +182,14 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
                 String result = response.body().string();
                 if (TextUtils.isEmpty(result)) return;
-                App.post(() -> setWordAdapter(result, hot));
+                App.post(() -> setWordAdapter(call, result, hot));
             }
         };
     }
 
-    private void setWordAdapter(String result, boolean save) {
-        if (!save && mBinding.keyword.getText().toString().trim().isEmpty()) return;
+    private void setWordAdapter(Call call, String result, boolean save) {
+        if (mWordCall != call) return;
+        mWordCall = null;
         mWordAdapter.setItems(Word.objectFrom(result).getData());
         if (save) Setting.putHot(result);
     }
@@ -189,7 +201,7 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
 
     private void onSite() {
         Util.hideKeyboard(mBinding.keyword);
-        mBinding.keyword.post(() -> SiteDialog.create().search().show(this));
+        SiteDialog.create().search().show(this);
     }
 
     @Override
@@ -202,7 +214,6 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
     public void onDataChanged(int size) {
         mBinding.record.setVisibility(size == 0 ? View.GONE : View.VISIBLE);
         mBinding.recordRecycler.setVisibility(size == 0 ? View.GONE : View.VISIBLE);
-        mBinding.recordRecycler.postDelayed(() -> mBinding.recordRecycler.requestLayout(), 250);
     }
 
     @Override
@@ -225,13 +236,33 @@ public class SearchFragment extends BaseFragment implements MenuProvider, WordAd
 
     @Override
     public void onHiddenChanged(boolean hidden) {
-        if (hidden) requireActivity().removeMenuProvider(this);
-        else initMenu();
+        if (mBinding == null) return;
+        if (hidden) {
+            requireActivity().removeMenuProvider(this);
+        } else {
+            mOpeningResults = false;
+            initMenu();
+            if (mShowKeyboard) {
+                mShowKeyboard = false;
+                Util.showKeyboard(mBinding.keyword);
+            }
+        }
     }
 
     @Override
     public void onDestroyView() {
-        super.onDestroyView();
+        if (mWordCall != null) mWordCall.cancel();
+        mWordCall = null;
+        mOpeningResults = false;
+        mShowKeyboard = false;
         requireActivity().removeMenuProvider(this);
+        mBinding.keyword.removeTextChangedListener(mKeywordListener);
+        mBinding.keyword.setOnEditorActionListener(null);
+        mBinding.wordRecycler.setAdapter(null);
+        mBinding.recordRecycler.setAdapter(null);
+        mBinding = null;
+        mRecordAdapter = null;
+        mWordAdapter = null;
+        super.onDestroyView();
     }
 }

@@ -249,7 +249,16 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
             android:screenOrientation="sensorLandscape" />
 
+        <activity
+            android:name=".ui.activity.BackupActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
 
+        <activity
+            android:name=".ui.activity.SubtitleServicesActivity"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation"
+            android:screenOrientation="sensorLandscape" />
 
         <activity
             android:name=".ui.activity.SettingOutputActivity"
@@ -276,8 +285,6 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
-
-        <activity android:name=".ui.activity.SubtitleServicesActivity" />
 
     </application>
 </manifest>

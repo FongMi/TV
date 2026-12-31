@@ -4,6 +4,7 @@ import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
 
+import com.fongmi.android.tv.bean.Channel;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Result;
@@ -17,14 +18,14 @@ public final class BrowsePlayback {
     private final String mediaId;
     private final Result result;
     private final History history;
-    private final String channelName;
+    private final Channel channel;
     private final long resumePositionMs;
 
-    BrowsePlayback(String mediaId, Result result, @Nullable History history, @Nullable String channelName) {
+    BrowsePlayback(String mediaId, Result result, @Nullable History history, @Nullable Channel channel) {
         this.mediaId = mediaId;
         this.result = result;
         this.history = history;
-        this.channelName = channelName;
+        this.channel = channel;
         this.resumePositionMs = history != null && history.getPosition() > 0 ? history.getPosition() : C.TIME_UNSET;
     }
 
@@ -72,12 +73,12 @@ public final class BrowsePlayback {
     @Nullable
     public Boolean isKept() {
         if (history != null) return Keep.find(history.getCid(), history.getKey()) != null;
-        return channelName == null ? null : Keep.exist(channelName);
+        return channel == null ? null : Keep.isLiveFavorite(channel);
     }
 
     public boolean toggleKeep() {
         if (history != null) toggleVodKeep();
-        else if (channelName != null) toggleLiveKeep();
+        else if (channel != null) toggleLiveKeep();
         else return false;
         return true;
     }
@@ -99,14 +100,8 @@ public final class BrowsePlayback {
     }
 
     private void toggleLiveKeep() {
-        if (Keep.exist(channelName)) {
-            Keep.delete(channelName);
-        } else {
-            Keep keep = new Keep();
-            keep.setKey(channelName);
-            keep.setType(1);
-            keep.save();
-        }
+        if (Keep.isLiveFavorite(channel)) Keep.deleteLiveFavorite(channel);
+        else Keep.saveLiveFavorite(channel);
     }
 
     public void activate(long startPositionMs) {

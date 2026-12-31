@@ -6,13 +6,11 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.AdapterRestoreBinding;
 import com.fongmi.android.tv.db.BackupManager;
-import com.fongmi.android.tv.utils.Formatters;
-import com.github.catvod.utils.Path;
 
 import java.io.File;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,9 +20,8 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
     private final List<File> mItems;
 
     public RestoreAdapter(OnClickListener listener) {
-        this.mItems = new ArrayList<>();
         this.listener = listener;
-        this.addAll();
+        this.mItems = new ArrayList<>(BackupManager.getFiles());
     }
 
     public interface OnClickListener {
@@ -34,18 +31,11 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
         void onDeleteClick(File item);
     }
 
-    private void addAll() {
-        mItems.addAll(BackupManager.getFiles());
-        notifyDataSetChanged();
-    }
-
-    public int remove(File item) {
+    public void remove(File item) {
         int position = mItems.indexOf(item);
-        if (position == -1) return -1;
-        Path.clear(item);
+        if (position == -1 || !BackupManager.delete(item)) return;
         mItems.remove(position);
         notifyItemRemoved(position);
-        return getItemCount();
     }
 
     @Override
@@ -62,9 +52,11 @@ public class RestoreAdapter extends RecyclerView.Adapter<RestoreAdapter.ViewHold
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         File item = mItems.get(position);
-        holder.binding.name.setText(item.getName());
-        holder.binding.time.setText(Formatters.TIME_SEC.format(Instant.ofEpochMilli(item.lastModified())));
-        holder.binding.delete.setOnClickListener(v -> listener.onDeleteClick(item));
+        holder.binding.name.setText(BackupManager.isManual(item) ? holder.itemView.getContext().getString(R.string.backup_manual) : item.getName());
+        holder.binding.time.setText(BackupManager.getTimestamp(item));
+        holder.binding.delete.setOnClickListener(v -> {
+            if (holder.getBindingAdapterPosition() != RecyclerView.NO_POSITION) listener.onDeleteClick(item);
+        });
         holder.binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
     }
 

@@ -25,6 +25,7 @@ public class CustomVerticalGridView extends VerticalGridView {
     private boolean pressDown;
     private boolean pressUp;
     private boolean moveTop;
+    private boolean hideHeaderOnScroll;
 
     public CustomVerticalGridView(@NonNull Context context) {
         this(context, null);
@@ -45,7 +46,7 @@ public class CustomVerticalGridView extends VerticalGridView {
         setOnChildViewHolderSelectedListener(new OnChildViewHolderSelectedListener() {
             @Override
             public void onChildViewHolderSelected(@NonNull RecyclerView parent, @Nullable ViewHolder child, int position, int subposition) {
-                if (pressDown && position == 1) hideHeader();
+                if (!hideHeaderOnScroll && pressDown && position == 1) hideHeader();
                 if (pressUp && position == 0) showHeader();
             }
         });
@@ -53,6 +54,10 @@ public class CustomVerticalGridView extends VerticalGridView {
 
     public void setHeader(FragmentActivity activity, int... layoutIds) {
         if (activity != null) views = Arrays.stream(layoutIds).mapToObj(id -> (View) activity.findViewById(id)).filter(Objects::nonNull).toList();
+    }
+
+    public void setHideHeaderOnScroll(boolean hideHeaderOnScroll) {
+        this.hideHeaderOnScroll = hideHeaderOnScroll;
     }
 
     public void setMoveTop(boolean moveTop) {
@@ -70,6 +75,19 @@ public class CustomVerticalGridView extends VerticalGridView {
     public boolean isHeaderVisible() {
         if (views != null) for (View view : views) if (view.getId() == R.id.recycler && view.getVisibility() == View.VISIBLE) return true;
         return false;
+    }
+
+    @Override
+    public void onScrolled(int dx, int dy) {
+        super.onScrolled(dx, dy);
+        if (!hideHeaderOnScroll || !hasFocus()) return;
+        if (dy > 0 && isHeaderVisible()) hideHeader();
+        else if (dy < 0 && !isHeaderVisible() && isAtTop()) showHeader();
+    }
+
+    private boolean isAtTop() {
+        ViewHolder first = findViewHolderForAdapterPosition(0);
+        return first != null && getLayoutManager().getDecoratedTop(first.itemView) >= getPaddingTop();
     }
 
     @Override

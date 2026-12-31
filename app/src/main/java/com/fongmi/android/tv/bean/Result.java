@@ -69,6 +69,7 @@ public class Result implements Parcelable {
     private Map<String, String> header;
 
     private transient Auth.Context auth;
+    private transient Map<String, String> manifestHeaders;
     private transient SabrSource sabr;
     private transient String sabrUrl;
     private transient String youTubeVideoId;
@@ -225,6 +226,10 @@ public class Result implements Parcelable {
         this.types = types;
     }
 
+    public boolean hasHomeContent() {
+        return types != null || list != null;
+    }
+
     public List<Vod> getList() {
         return list == null ? Collections.emptyList() : list;
     }
@@ -309,6 +314,15 @@ public class Result implements Parcelable {
         return header == null ? new HashMap<>() : header;
     }
 
+    @Nullable
+    public Map<String, String> getManifestHeaders() {
+        return manifestHeaders;
+    }
+
+    public void setManifestHeaders(@Nullable Map<String, String> headers) {
+        manifestHeaders = headers;
+    }
+
     public Auth.Context getAuth() {
         Auth.Context smb = url == null ? null : url.getSmbAuth();
         return smb == null ? auth : smb;
@@ -334,6 +348,7 @@ public class Result implements Parcelable {
             youTubeDirectQuality = qualities.n(YOUTUBE_DIRECT_QUALITY);
         }
         header = null;
+        manifestHeaders = null;
         auth = null;
         click = null;
         format = null;

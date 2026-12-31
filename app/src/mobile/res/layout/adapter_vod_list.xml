@@ -4,7 +4,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="8dp"
+    android:layout_margin="@dimen/vod_item_margin"
     android:background="@drawable/shape_vod_list"
     android:foreground="@drawable/shape_vod"
     android:gravity="center_vertical"
@@ -16,7 +16,7 @@
         android:layout_width="40dp"
         android:layout_height="40dp"
         android:layout_marginEnd="12dp"
-        app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
+        app:shapeAppearanceOverlay="@style/VodShape.Grid.Large" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"

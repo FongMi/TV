@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogScrollView">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        style="@style/DialogColumn"
+        android:padding="@dimen/playback_dialog_inset">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/title"
+            style="@style/DialogTitle"
+            android:layout_width="match_parent"
+            android:layout_marginBottom="16dp" />
+
+        <com.fongmi.android.tv.ui.custom.PlaybackSettingTabs
+            android:id="@+id/direction"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="@dimen/playback_dialog_spacing"
+            app:checkedButton="@id/upload"
+            app:selectionRequired="true"
+            app:singleSelection="true">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/upload"
+                style="@style/PlaybackSettingTab"
+                android:text="@string/device_backup_upload" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/download"
+                style="@style/PlaybackSettingTab"
+                android:text="@string/device_backup_download" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/both"
+                style="@style/PlaybackSettingTab"
+                android:text="@string/device_backup_both" />
+
+        </com.fongmi.android.tv.ui.custom.PlaybackSettingTabs>
+
+        <com.google.android.material.checkbox.MaterialCheckBox
+            android:id="@+id/merge"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/device_backup_merge"
+            android:visibility="gone" />
+
+        <include
+            android:id="@+id/items"
+            layout="@layout/view_backup_items" />
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:id="@+id/statusLayout"
+            style="@style/DialogRow"
+            android:layout_marginTop="16dp"
+            android:visibility="gone">
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/progress"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:indeterminate="true"
+                android:visibility="gone"
+                app:indicatorSize="24dp" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/status"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:accessibilityLiveRegion="polite"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="14sp" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/sync"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="@dimen/playback_dialog_spacing"
+            android:enabled="false"
+            android:minHeight="48dp"
+            android:text="@string/menu_sync" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+</androidx.core.widget.NestedScrollView>

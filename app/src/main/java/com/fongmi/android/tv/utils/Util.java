@@ -34,6 +34,8 @@ import java.util.regex.Pattern;
 
 public class Util {
 
+    public static final String EPISODE_MEDIA_TAGS = "2160p|1080p|720p|480p|4k|h\\.?26[45]|x26[45]|mp4";
+
     private static final Pattern EPISODE = Pattern.compile("(?i)(?:ep|第|e|[\\-\\.\\s])\\s?(\\d{1,4})");
 
     public static void toggleFullscreen(Activity activity, boolean fullscreen) {
@@ -113,7 +115,7 @@ public class Util {
         try {
             text = text.replaceAll("\\[.*?\\]|\\(.*?\\)", "");
             text = text.replaceAll("\\b(19|20)\\d{2}\\b", "");
-            text = text.toLowerCase().replaceAll("2160p|1080p|720p|480p|4k|h26[45]|x26[45]|mp4", "");
+            text = text.toLowerCase(Locale.ROOT).replaceAll(EPISODE_MEDIA_TAGS, "");
             Matcher matcher = EPISODE.matcher(text);
             if (matcher.find()) return Integer.parseInt(matcher.group(1));
             String number = text.replaceAll("\\D+", "");
@@ -174,10 +176,6 @@ public class Util {
     public static boolean isFullscreen(Activity activity) {
         if (activity == null || activity.getWindow() == null) return false;
         return isLeanback() || (activity.getWindow().getAttributes().flags & WindowManager.LayoutParams.FLAG_FULLSCREEN) != 0;
-    }
-
-    public static boolean isFullscreenLand(Activity activity) {
-        return isFullscreen(activity) && !isLeanback() && ResUtil.isLand(activity);
     }
 
     public static String format(StringBuilder builder, Formatter formatter, long timeMs) {

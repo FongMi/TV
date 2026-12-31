@@ -22,7 +22,6 @@
 
     <!-- Detail -->
     <string name="detail_flag">線路</string>
-    <string name="detail_episode">選集</string>
     <string name="detail_quality">畫質</string>
     <string name="detail_content">簡介</string>
     <string name="detail_search">快搜「<xliff:g name="name">%s</xliff:g>」</string>
@@ -35,24 +34,25 @@
 
     <!-- Control -->
     <string name="seek_seconds">%+d 秒</string>
-    <string name="control_speed">倍速</string>
+    <string name="control_title">播放設定</string>
+    <string name="control_playback">控制</string>
+    <string name="control_scale">比例</string>
     <string name="pinch_zoom">縮放 %1$d%%</string>
     <string name="pinch_size">寬 %1$d%% · 高 %2$d%%</string>
-    <string name="control_track">軌道</string>
-    <string name="control_other">其它</string>
+    <string name="control_source">來源</string>
+    <string name="control_content">內容</string>
+    <string name="control_tools">工具</string>
+
+    <string name="info_title">播放資訊</string>
+    <string name="info_mono">單聲道</string>
+    <string name="info_stereo">立體聲</string>
+    <string name="info_surround">環繞音效</string>
+    <string name="info_surround_channels">%1$s 環繞音效</string>
 
     <!-- Dialog -->
     <string name="dialog_delete_record">刪除全部紀錄？</string>
     <string name="dialog_delete_keep">收藏紀錄將會全部刪除。</string>
     <string name="dialog_delete_history">觀看紀錄將會全部刪除。</string>
-
-    <!-- Timer -->
-    <string name="timer_5">5 分鐘</string>
-    <string name="timer_15">15 分鐘</string>
-    <string name="timer_30">30 分鐘</string>
-    <string name="timer_60">1 小時</string>
-    <string name="timer_delay">延長 5 分鐘</string>
-    <string name="timer_cancel">取消定時器</string>
 
     <!-- Hint -->
     <string name="shortcut"> 已於主螢幕新增捷徑。</string>
@@ -68,14 +68,9 @@
     <string name="dialog_action_delete_backup">刪除備份</string>
     <string name="dialog_action_site_search">搜尋</string>
     <string name="dialog_action_site_change">換源</string>
-    <string name="dialog_action_live_password">密碼保護</string>
-    <string name="dialog_action_live_boot">開機啟動</string>
     <string name="dialog_action_toggle_hint">%1$s：%2$s，長按套用全部</string>
     <string name="dialog_action_bulk_result">已批次設定%1$s：%2$s</string>
     <string name="dialog_action_scan">掃描 QR Code</string>
-    <string name="dialog_action_sync_two">同步模式：雙向</string>
-    <string name="dialog_action_sync_upload">同步模式：上傳</string>
-    <string name="dialog_action_sync_download">同步模式：下載</string>
 
 
 </resources>

@@ -1,82 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogColumn">
 
-    <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="24dp"
-        android:paddingBottom="16dp">
+    <com.fongmi.android.tv.ui.custom.DialogHeaderRow style="@style/DialogListHeader.Actions">
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/title"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/player_engine"
-            android:textColor="@color/white"
-            android:textSize="16sp" />
+            style="@style/DialogListTitle"
+            android:text="@string/player_engine" />
 
         <com.fongmi.android.tv.ui.custom.DialogActionView
             android:id="@+id/debug"
-            android:layout_width="40dp"
-            android:layout_height="wrap_content"
-            android:background="@drawable/selector_chip_round"
+            style="@style/DialogIconButton"
             android:contentDescription="@string/player_debug"
             android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_action_debug" />
+            app:icon="@drawable/ic_action_debug" />
 
-    </androidx.appcompat.widget.LinearLayoutCompat>
+    </com.fongmi.android.tv.ui.custom.DialogHeaderRow>
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:baselineAligned="false"
         android:orientation="horizontal"
         android:paddingStart="24dp"
         android:paddingEnd="24dp"
         android:paddingBottom="24dp">
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/exo"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/selector_chip_round"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:text="@string/play_exo"
-            android:textColor="@color/text"
-            android:textSize="14sp" />
+            style="@style/DialogChoiceButton"
+            android:layout_marginEnd="@dimen/dialog_button_spacing"
+            android:checkable="true"
+            android:text="@string/play_exo" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/mpv"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/selector_chip_round"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:text="@string/play_mpv"
-            android:textColor="@color/text"
-            android:textSize="14sp" />
+            style="@style/DialogChoiceButton"
+            android:layout_marginEnd="@dimen/dialog_button_spacing"
+            android:checkable="true"
+            android:text="@string/play_mpv" />
 
-        <com.google.android.material.textview.MaterialTextView
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/other"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/selector_chip_round"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:text="@string/play_other"
-            android:textColor="@color/text"
-            android:textSize="14sp" />
+            style="@style/DialogChoiceButton"
+            android:text="@string/play_other" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 </androidx.appcompat.widget.LinearLayoutCompat>

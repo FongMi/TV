@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/DialogColumn"
+    android:padding="@dimen/playback_dialog_inset">
+
+    <com.google.android.material.textview.MaterialTextView
+        style="@style/DialogTitle"
+        android:layout_width="match_parent"
+        android:layout_marginBottom="@dimen/service_dialog_title_spacing"
+        android:text="@string/webdav_sync_now" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/upload"
+        style="@style/DialogActionRow"
+        android:text="@string/webdav_upload" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/download"
+        style="@style/DialogActionRow"
+        android:layout_marginTop="@dimen/dialog_action_item_spacing"
+        android:text="@string/webdav_restore" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/delete"
+        style="@style/DialogActionRow"
+        android:layout_marginTop="@dimen/dialog_action_item_spacing"
+        android:text="@string/webdav_delete" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

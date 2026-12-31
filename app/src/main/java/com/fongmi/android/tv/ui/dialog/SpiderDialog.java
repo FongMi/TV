@@ -5,6 +5,7 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -25,6 +26,7 @@ import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.fragment.app.FragmentActivity;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.LifecycleEventObserver;
@@ -40,14 +42,13 @@ import com.bumptech.glide.request.target.Target;
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ViewQrcodeBinding;
+import com.fongmi.android.tv.ui.custom.DialogSelect;
 import com.fongmi.android.tv.utils.QRCode;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.Runtime;
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.textfield.MaterialAutoCompleteTextView;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.google.android.material.textview.MaterialTextView;
@@ -112,8 +113,8 @@ public final class SpiderDialog implements LifecycleEventObserver {
             activity = owner;
             JSONObject json = new JSONObject(options);
             MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity).setTitle(json.optString("title"));
-            bindContent(builder, json);
-            bindButtons(builder, json.has("buttons") ? json.getJSONArray("buttons") : null);
+            View content = bindContent(builder, json);
+            bindButtons(builder, content, json.has("buttons") ? json.getJSONArray("buttons") : null);
             dialog = builder.create();
             dialog.setCancelable(flag(json, "cancelable", true));
             dialog.setOnDismissListener(this::onDismiss);
@@ -126,12 +127,20 @@ public final class SpiderDialog implements LifecycleEventObserver {
 
     private void showDialog() {
         dialog.show();
-        for (Map.Entry<Integer, ButtonOptions> button : buttons.entrySet()) dialog.getButton(button.getKey()).setOnClickListener(view -> onButton(button.getKey(), button.getValue()));
+        DialogButtonFocus.bind(dialog);
+        if (message.isTextSelectable()) {
+            if (copy == null) copy = dialog.getButton(DialogInterface.BUTTON_NEUTRAL);
+            copy.setVisibility(message.getVisibility());
+            copy.setOnClickListener(this::copyMessage);
+        }
+        for (Map.Entry<Integer, ButtonOptions> button : buttons.entrySet()) getButton(button.getKey()).setOnClickListener(view -> onButton(button.getKey(), button.getValue()));
         setEnabled(true);
-        dialog.getWindow().getDecorView().post(this::focusInput);
+        View decor = dialog.getWindow().getDecorView();
+        if (Util.isLeanback()) OneShotPreDrawListener.add(decor, this::focusInitial);
+        else decor.post(this::focusInput);
     }
 
-    private void bindContent(MaterialAlertDialogBuilder builder, JSONObject options) throws JSONException {
+    private View bindContent(MaterialAlertDialogBuilder builder, JSONObject options) throws JSONException {
         LinearLayout content = createContent(builder.getContext());
         bindMessage(content, flag(options, "copyable", false));
         setMessage(options.optString("message"));
@@ -144,7 +153,7 @@ public final class SpiderDialog implements LifecycleEventObserver {
         bindInputs(content, options.has("inputs") ? options.getJSONArray("inputs") : null);
         ScrollView scroll = new ScrollView(content.getContext());
         scroll.addView(content);
-        builder.setView(scroll);
+        return scroll;
     }
 
     private static LinearLayout createContent(Context context) {
@@ -167,18 +176,11 @@ public final class SpiderDialog implements LifecycleEventObserver {
         message.setTextIsSelectable(copyable);
         message.setOnKeyListener(this::onFocusKey);
         content.addView(message, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        if (!copyable) return;
-        copy = new MaterialButton(content.getContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
-        copy.setText(android.R.string.copy);
-        copy.setOnClickListener(this::copyMessage);
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.gravity = Gravity.END;
-        content.addView(copy, params);
     }
 
     private boolean onFocusKey(View view, int keyCode, KeyEvent event) {
         if (event.getAction() != KeyEvent.ACTION_DOWN || !event.hasNoModifiers() || keyCode != KeyEvent.KEYCODE_DPAD_UP && keyCode != KeyEvent.KEYCODE_DPAD_DOWN) return false;
-        if (view instanceof MaterialAutoCompleteTextView select && select.isPopupShowing() || canMoveCursor(view, keyCode)) return false;
+        if (view instanceof DialogSelect select && select.isPopupShowing() || canMoveCursor(view, keyCode)) return false;
         int direction = keyCode == KeyEvent.KEYCODE_DPAD_UP ? View.FOCUS_UP : View.FOCUS_DOWN;
         ScrollView scroll = findScrollView(view);
         if (scroll != null && scroll.arrowScroll(direction)) return true;
@@ -297,9 +299,9 @@ public final class SpiderDialog implements LifecycleEventObserver {
         int min = inputLimit(field, multiple ? "minItems" : "minLength", 0);
         int max = inputLimit(field, multiple ? "maxItems" : "maxLength", Integer.MAX_VALUE);
         if (max < min) throw new IllegalArgumentException("Invalid dialog input limits");
-        List<Choice> choices = multiple || input instanceof MaterialAutoCompleteTextView ? readChoices(field.getJSONArray("options")) : List.of();
+        List<Choice> choices = multiple || input instanceof DialogSelect ? readChoices(field.getJSONArray("options")) : List.of();
         Input control = new Input(layout, input, flag(field, "required", false), min, max, choices, multiple, flag(field, "enabled", true));
-        if (input instanceof MaterialAutoCompleteTextView) bindSelect(control);
+        if (input instanceof DialogSelect select) bindSelect(select, control);
         if (multiple) bindMultiSelect(control);
         Object value = multiple ? new JSONArray() : "";
         if (field.has("value")) value = field.get("value");
@@ -328,9 +330,9 @@ public final class SpiderDialog implements LifecycleEventObserver {
         return input;
     }
 
-    private MaterialAutoCompleteTextView createSelect(TextInputLayout layout) {
+    private DialogSelect createSelect(TextInputLayout layout) {
         layout.setBoxBackgroundColor(MaterialColors.getColor(layout, com.google.android.material.R.attr.colorSurfaceContainerHigh));
-        MaterialAutoCompleteTextView input = new MaterialAutoCompleteTextView(layout.getContext());
+        DialogSelect input = new DialogSelect(layout.getContext(), null);
         input.setInputType(InputType.TYPE_NULL);
         input.setKeyListener(null);
         input.setDropDownBackgroundDrawable(null);
@@ -338,11 +340,10 @@ public final class SpiderDialog implements LifecycleEventObserver {
         return input;
     }
 
-    private void bindSelect(Input control) {
-        MaterialAutoCompleteTextView input = (MaterialAutoCompleteTextView) control.view;
-        ArrayAdapter<Choice> adapter = new ArrayAdapter<>(input.getContext(), android.R.layout.simple_list_item_1, control.choices);
-        input.setAdapter(adapter);
-        input.setOnItemClickListener((parent, view, position, id) -> control.selected = adapter.getItem(position).value);
+    private void bindSelect(DialogSelect input, Input control) {
+        if (Util.isLeanback()) input.setOptions(control.choices.stream().map(Choice::label).toArray(String[]::new));
+        else input.setAdapter(new ArrayAdapter<>(input.getContext(), android.R.layout.simple_list_item_1, control.choices));
+        input.setOnItemClickListener((parent, view, position, id) -> control.setChoice(input, control.choices.get(position)));
     }
 
     private void bindMultiSelect(Input input) {
@@ -369,6 +370,15 @@ public final class SpiderDialog implements LifecycleEventObserver {
                 if (!result.isDone() && action == null && input.enabled) input.view.requestFocus();
             });
             choices.show();
+            DialogButtonFocus.bind(choices);
+            if (Util.isLeanback()) {
+                var list = choices.getListView();
+                int inset = list.getResources().getDimensionPixelSize(R.dimen.playback_dialog_inset);
+                list.setPaddingRelative(inset, list.getPaddingTop(), inset, list.getPaddingBottom());
+                list.setDivider(new ColorDrawable(Color.TRANSPARENT));
+                list.setDividerHeight(PlaybackDialog.getActionSpacing(list));
+                list.setSelector(android.R.color.transparent);
+            }
         } catch (RuntimeException error) {
             result.completeExceptionally(error);
         }
@@ -427,15 +437,38 @@ public final class SpiderDialog implements LifecycleEventObserver {
         };
     }
 
-    private void bindButtons(MaterialAlertDialogBuilder builder, JSONArray buttons) throws JSONException {
-        if (buttons == null) {
+    private void bindButtons(MaterialAlertDialogBuilder builder, View content, JSONArray options) throws JSONException {
+        if (message.isTextSelectable()) bindCopy(builder, options);
+        if (options == null) {
+            builder.setView(content);
             addButton(builder, new ButtonOptions("ok", activity.getString(android.R.string.ok), true, inputs.keySet(), true), DialogInterface.BUTTON_POSITIVE);
             builder.setNegativeButton(android.R.string.cancel, (dialog, which) -> result.complete(null));
             return;
         }
-        if (buttons.length() < 1 || buttons.length() > BUTTONS.length) throw new IllegalArgumentException("Dialog requires 1 to 3 buttons");
+        if (options.length() < 1 || options.length() > BUTTONS.length) throw new IllegalArgumentException("Dialog requires 1 to 3 buttons");
+        if (options.length() == BUTTONS.length) {
+            bindActionRow(builder, content, options);
+            return;
+        }
+        builder.setView(content);
         Set<String> ids = new HashSet<>();
-        for (int i = 0; i < buttons.length(); i++) addButton(builder, readButton(buttons.getJSONObject(i), ids), BUTTONS[i]);
+        for (int i = 0; i < options.length(); i++) addButton(builder, readButton(options.getJSONObject(i), ids), BUTTONS[i]);
+    }
+
+    private void bindCopy(MaterialAlertDialogBuilder builder, JSONArray options) {
+        if (options == null || options.length() < BUTTONS.length) {
+            builder.setNeutralButton(android.R.string.copy, null);
+            return;
+        }
+        LinearLayout content = (LinearLayout) message.getParent();
+        copy = (Button) LayoutInflater.from(content.getContext()).inflate(R.layout.view_dialog_copy, content, false);
+        content.addView(copy, content.indexOfChild(message) + 1);
+    }
+
+    private void bindActionRow(MaterialAlertDialogBuilder builder, View content, JSONArray options) throws JSONException {
+        Set<String> ids = new HashSet<>();
+        for (int i = 0; i < BUTTONS.length; i++) buttons.put(BUTTONS[i], readButton(options.getJSONObject(i), ids));
+        ServiceDialogActions.attach(builder, content, buttons.get(DialogInterface.BUTTON_NEUTRAL).label, buttons.get(DialogInterface.BUTTON_NEGATIVE).label, buttons.get(DialogInterface.BUTTON_POSITIVE).label);
     }
 
     private ButtonOptions readButton(JSONObject button, Set<String> ids) throws JSONException {
@@ -452,8 +485,17 @@ public final class SpiderDialog implements LifecycleEventObserver {
         switch (which) {
             case DialogInterface.BUTTON_POSITIVE -> builder.setPositiveButton(button.label, null);
             case DialogInterface.BUTTON_NEGATIVE -> builder.setNegativeButton(button.label, null);
-            case DialogInterface.BUTTON_NEUTRAL -> builder.setNeutralButton(button.label, null);
         }
+    }
+
+    private Button getButton(int which) {
+        if (dialog.findViewById(R.id.serviceActions) == null) return dialog.getButton(which);
+        return switch (which) {
+            case DialogInterface.BUTTON_POSITIVE -> (Button) ServiceDialogActions.find(dialog, android.R.id.button1);
+            case DialogInterface.BUTTON_NEGATIVE -> (Button) ServiceDialogActions.find(dialog, android.R.id.button2);
+            case DialogInterface.BUTTON_NEUTRAL -> (Button) ServiceDialogActions.find(dialog, android.R.id.button3);
+            default -> null;
+        };
     }
 
     private Set<String> validateNames(JSONArray names) throws JSONException {
@@ -508,35 +550,55 @@ public final class SpiderDialog implements LifecycleEventObserver {
 
     private void setBusy(boolean busy, int selected) {
         setEnabled(!busy);
-        Button button = dialog.getButton(selected);
+        Button button = getButton(selected);
         button.setText(busy ? activity.getString(R.string.dialog_processing) : buttons.get(selected).label);
-        if (!busy) focusButton(selected);
+        button.requestLayout();
+        if (!busy && !focusAction(selected)) focusInput();
     }
 
     private void setEnabled(boolean enabled) {
         if (!enabled) closePicker();
         for (int which : BUTTONS) {
-            Button button = dialog.getButton(which);
+            Button button = getButton(which);
             ButtonOptions options = buttons.get(which);
-            if (button != null) button.setEnabled(enabled && (options == null || options.enabled));
+            if (button != null && button != copy) DialogActions.setActionEnabled(button, enabled && (options == null || options.enabled));
         }
         for (Input input : inputs.values()) input.setEnabled(enabled && input.enabled);
-        if (copy != null) copy.setEnabled(enabled);
+        if (copy != null) DialogActions.setActionEnabled(copy, enabled);
     }
 
-    private void focusInput() {
-        for (Input input : inputs.values()) {
-            if (input.enabled && input.view.requestFocus()) return;
-        }
+    private void focusInitial() {
+        if (focusInput()) return;
+        ScrollView scroll = findScrollView(message);
+        if (scroll != null && scroll.canScrollVertically(1) && !fitPreview(scroll)) return;
+        focusAction(DialogInterface.BUTTON_NEGATIVE);
     }
 
-    private void focusButton(int selected) {
-        if (dialog.getButton(selected).isEnabled() && dialog.getButton(selected).requestFocus()) return;
-        for (int which : BUTTONS) {
-            Button button = dialog.getButton(which);
-            if (button != null && button.isEnabled() && button.requestFocus()) return;
-        }
-        focusInput();
+    private boolean fitPreview(ScrollView scroll) {
+        ImageView preview = qrcode.isShown() ? qrcode : image;
+        if (!preview.isShown() || preview.getBottom() != scroll.getChildAt(0).getHeight()) return false;
+        int height = scroll.getHeight() - preview.getTop();
+        if (height * 2 < preview.getHeight()) return false;
+        ViewGroup.LayoutParams params = preview.getLayoutParams();
+        params.height = height;
+        preview.setLayoutParams(params);
+        return true;
+    }
+
+    private boolean focusInput() {
+        for (Input input : inputs.values()) if (input.enabled && input.view.requestFocus()) return true;
+        return false;
+    }
+
+    private boolean focusButton(int which) {
+        Button button = getButton(which);
+        return button != null && button.isShown() && button.isEnabled() && button.requestFocus();
+    }
+
+    private boolean focusAction(int selected) {
+        if (focusButton(selected)) return true;
+        for (int which : BUTTONS) if (which != selected && focusButton(which)) return true;
+        return false;
     }
 
     private void completeAction(CompletableFuture<String> current, int which, ButtonOptions button, String update, Throwable error) {
@@ -711,7 +773,7 @@ public final class SpiderDialog implements LifecycleEventObserver {
 
         private Object value() {
             if (multiple) return new JSONArray(checked);
-            return view instanceof MaterialAutoCompleteTextView ? selected : view.getText().toString();
+            return view instanceof DialogSelect ? selected : view.getText().toString();
         }
 
         private Choice getChoice(String value) {
@@ -739,16 +801,15 @@ public final class SpiderDialog implements LifecycleEventObserver {
         }
 
         private void setValue(Object value) throws JSONException {
-            if (multiple) {
-                setChecked(readChecked(value));
-            } else if (view instanceof MaterialAutoCompleteTextView select) {
-                Choice choice = getChoice((String) value);
-                select.setText(choice == null ? "" : choice.label, false);
-                selected = (String) value;
-            } else {
-                view.setText((String) value);
-            }
+            if (multiple) setChecked(readChecked(value));
+            else if (view instanceof DialogSelect select) setChoice(select, getChoice((String) value));
+            else view.setText((String) value);
             layout.setError(null);
+        }
+
+        private void setChoice(DialogSelect input, @Nullable Choice choice) {
+            selected = choice == null ? "" : choice.value;
+            input.setChoice(choice == null ? -1 : choices.indexOf(choice), choice == null ? "" : choice.label);
         }
 
         private void setChecked(List<String> values) {
@@ -758,7 +819,7 @@ public final class SpiderDialog implements LifecycleEventObserver {
         }
 
         private void setEnabled(boolean enabled) {
-            if (!enabled && view instanceof MaterialAutoCompleteTextView select) select.dismissDropDown();
+            if (!enabled && view instanceof DialogSelect select) select.dismissDropDown();
             layout.setEnabled(enabled);
         }
 

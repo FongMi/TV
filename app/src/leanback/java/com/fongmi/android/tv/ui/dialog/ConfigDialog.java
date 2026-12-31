@@ -1,14 +1,18 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.app.Dialog;
 import android.content.Intent;
 import android.net.Uri;
-import android.text.TextUtils;
+import android.os.Bundle;
 import android.view.View;
 import android.view.inputmethod.EditorInfo;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -30,38 +34,88 @@ import org.greenrobot.eventbus.ThreadMode;
 
 public class ConfigDialog extends BaseAlertDialog {
 
+    private static final String TAG = "config";
+    private static final String TYPE = "type";
+    private static final String EDIT = "edit";
+    private static final String ORIGINAL = "original";
+    private static final String APPEND = "append";
+    private static final String DRAFT_NAME = "draft_name";
+    private static final String DRAFT_URL = "draft_url";
+
     private DialogConfigBinding binding;
     private boolean append = true;
-    private boolean edit;
-    private String url;
-    private int type;
+    private String original;
 
     public static ConfigDialog create() {
-        return new ConfigDialog();
+        ConfigDialog dialog = new ConfigDialog();
+        dialog.setArguments(new Bundle());
+        return dialog;
     }
 
     public ConfigDialog vod() {
-        type = 0;
+        requireArguments().putInt(TYPE, 0);
         return this;
     }
 
     public ConfigDialog live() {
-        type = 1;
+        requireArguments().putInt(TYPE, 1);
         return this;
     }
 
     public ConfigDialog wall() {
-        type = 2;
+        requireArguments().putInt(TYPE, 2);
         return this;
     }
 
     public ConfigDialog edit() {
-        edit = true;
+        requireArguments().putBoolean(EDIT, true);
         return this;
     }
 
     public void show(FragmentActivity activity) {
-        show(activity.getSupportFragmentManager(), null);
+        FragmentManager manager = activity.getSupportFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null) showNow(manager, TAG);
+    }
+
+    @Override
+    public void onCreate(@Nullable Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        if (getArguments() == null) {
+            setShowsDialog(false);
+            dismissAllowingStateLoss();
+            return;
+        }
+        original = savedInstanceState == null ? getUrl() : savedInstanceState.getString(ORIGINAL);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(ORIGINAL, original);
+        outState.putBoolean(APPEND, append);
+        if (binding == null) return;
+        outState.putString(DRAFT_NAME, binding.name.getText().toString());
+        outState.putString(DRAFT_URL, binding.text.getText().toString());
+    }
+
+    private int getType() {
+        return requireArguments().getInt(TYPE);
+    }
+
+    private boolean isEditing() {
+        return requireArguments().getBoolean(EDIT);
+    }
+
+    @NonNull
+    @Override
+    public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        Dialog dialog = super.onCreateDialog(savedInstanceState);
+        if (savedInstanceState != null) {
+            binding.name.setText(savedInstanceState.getString(DRAFT_NAME, ""));
+            binding.text.setText(savedInstanceState.getString(DRAFT_URL, original));
+            append = savedInstanceState.getBoolean(APPEND, true);
+        }
+        return dialog;
     }
 
     @Override
@@ -76,17 +130,16 @@ public class ConfigDialog extends BaseAlertDialog {
 
     @Override
     protected void initView() {
-        binding.text.setText(url = getUrl());
-        binding.text.setSelection(TextUtils.isEmpty(url) ? 0 : url.length());
-        binding.positive.setText(edit ? R.string.dialog_edit : R.string.dialog_positive);
+        binding.text.setText(original);
+        binding.button1.setText(isEditing() ? R.string.dialog_edit : R.string.dialog_positive);
     }
 
     @Override
     protected void initEvent() {
         binding.phone.setOnClickListener(view -> LocalConnectDialog.show(requireActivity(), "settings"));
         binding.choose.setOnClickListener(this::onChoose);
-        binding.positive.setOnClickListener(this::onPositive);
-        binding.negative.setOnClickListener(this::onNegative);
+        binding.button1.setOnClickListener(this::onPositive);
+        binding.button2.setOnClickListener(this::onNegative);
         binding.text.addTextChangedListener(new CustomTextListener() {
             @Override
             public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -94,13 +147,13 @@ public class ConfigDialog extends BaseAlertDialog {
             }
         });
         binding.text.setOnEditorActionListener((textView, actionId, event) -> {
-            if (actionId == EditorInfo.IME_ACTION_DONE) binding.positive.performClick();
+            if (actionId == EditorInfo.IME_ACTION_DONE) binding.button1.performClick();
             return true;
         });
     }
 
     private String getUrl() {
-        return switch (type) {
+        return switch (getType()) {
             case 0 -> VodConfig.getUrl();
             case 1 -> LiveConfig.getUrl();
             case 2 -> WallConfig.getUrl();
@@ -132,8 +185,9 @@ public class ConfigDialog extends BaseAlertDialog {
     private void onPositive(View view) {
         String name = binding.name.getText().toString().trim();
         String text = binding.text.getText().toString().trim();
-        if (edit) Config.find(url, type).url(text).update();
-        if (text.isEmpty()) Config.delete(url, type);
+        int type = getType();
+        if (isEditing()) Config.find(original, type).url(text).update();
+        if (text.isEmpty()) Config.delete(original, type);
         if (name.isEmpty()) ((ConfigListener) requireActivity()).setConfig(Config.find(text, type));
         else ((ConfigListener) requireActivity()).setConfig(Config.find(text, name, type));
         dismiss();
@@ -148,27 +202,32 @@ public class ConfigDialog extends BaseAlertDialog {
         if (event.type() != ServerEvent.Type.SETTING) return;
         binding.name.setText(event.name());
         binding.text.setText(event.text());
-        binding.text.setSelection(binding.text.getText().length());
     }
 
     @Override
     public void onStart() {
         super.onStart();
         setWidth(0.55f);
-        EventBus.getDefault().register(this);
+        if (getShowsDialog()) EventBus.getDefault().register(this);
     }
 
     @Override
     public void onStop() {
         super.onStop();
-        EventBus.getDefault().unregister(this);
+        if (getShowsDialog()) EventBus.getDefault().unregister(this);
+    }
+
+    @Override
+    public void onDestroyView() {
+        binding = null;
+        super.onDestroyView();
     }
 
     private final ActivityResultLauncher<Intent> launcher = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> FileChooser.getFileUri(result, this::setConfig));
 
     private void setConfig(Uri uri) {
-        if (!isAdded()) return;
-        ((ConfigListener) requireActivity()).setConfig(Config.find(UrlUtil.toLocalUrl(uri), type));
+        if (!isAdded() || !getShowsDialog()) return;
+        ((ConfigListener) requireActivity()).setConfig(Config.find(UrlUtil.toLocalUrl(uri), getType()));
         dismiss();
     }
 }

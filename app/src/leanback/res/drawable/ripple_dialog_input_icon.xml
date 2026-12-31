@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <item android:drawable="@drawable/shape_dialog_focus" />
+
+    <item>
+        <drawable
+            class="com.fongmi.android.tv.ui.custom.PressRippleDrawable"
+            android:color="@color/white_20"
+            android:effectColor="@color/white_20">
+
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@color/selector_ripple_pressed" />
+                </shape>
+            </item>
+
+            <item android:id="@android:id/mask">
+                <shape android:shape="oval">
+                    <solid android:color="@color/white" />
+                </shape>
+            </item>
+
+        </drawable>
+    </item>
+
+</layer-list>

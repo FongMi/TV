@@ -1,0 +1,6 @@
+<resources>
+
+    <item name="epg_item_background" type="drawable">@drawable/shape_live</item>
+    <item name="epg_text" type="color">@color/selector_text</item>
+
+</resources>

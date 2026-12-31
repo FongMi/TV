@@ -2,8 +2,10 @@ package com.fongmi.android.tv.ui.adapter;
 
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.media3.common.MediaMetadata;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.fongmi.android.tv.bean.Episode;
@@ -21,16 +23,20 @@ public class EpisodeAdapter extends RecyclerView.Adapter<BaseEpisodeHolder> {
 
     private final OnClickListener listener;
     private final List<Episode> mItems;
+    private final EpisodeLabels labels = new EpisodeLabels();
     private final int viewType;
+    private List<String> pageLabels;
 
     public EpisodeAdapter(OnClickListener listener, int viewType) {
-        this(listener, viewType, new ArrayList<>());
+        this(listener, viewType, new ArrayList<>(), null);
     }
 
-    public EpisodeAdapter(OnClickListener listener, int viewType, ArrayList<Episode> items) {
+    public EpisodeAdapter(OnClickListener listener, int viewType, ArrayList<Episode> items, List<String> pageLabels) {
         this.listener = listener;
         this.viewType = viewType;
         this.mItems = items;
+        this.pageLabels = pageLabels;
+        if (pageLabels == null) labels.update(mItems);
     }
 
     public interface OnClickListener {
@@ -41,7 +47,21 @@ public class EpisodeAdapter extends RecyclerView.Adapter<BaseEpisodeHolder> {
     public void addAll(List<Episode> items) {
         mItems.clear();
         mItems.addAll(items);
+        pageLabels = null;
+        labels.update(mItems);
         notifyDataSetChanged();
+    }
+
+    public boolean hasCompactNames() {
+        return labels.hasCompactNames();
+    }
+
+    public String getLabel(int position) {
+        return pageLabels == null ? labels.get(mItems.get(position)) : pageLabels.get(position);
+    }
+
+    public void bindPlaybackTitle(TextView title, TextView subtitle, MediaMetadata metadata, boolean push) {
+        labels.bindPlaybackTitle(title, subtitle, metadata, mItems, push);
     }
 
     public int getPosition() {
@@ -90,16 +110,14 @@ public class EpisodeAdapter extends RecyclerView.Adapter<BaseEpisodeHolder> {
 
     @Override
     public void onBindViewHolder(@NonNull BaseEpisodeHolder holder, int position) {
-        holder.initView(mItems.get(position));
+        holder.initView(mItems.get(position), getLabel(position));
     }
 
     @NonNull
     @Override
     public BaseEpisodeHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        if (viewType == ViewType.HORI) {
-            return new EpisodeHoriHolder(AdapterEpisodeHoriBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
-        } else {
-            return new EpisodeGridHolder(AdapterEpisodeGridBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false), listener);
-        }
+        LayoutInflater inflater = LayoutInflater.from(parent.getContext());
+        if (viewType == ViewType.HORI) return new EpisodeHoriHolder(AdapterEpisodeHoriBinding.inflate(inflater, parent, false), listener);
+        return new EpisodeGridHolder(AdapterEpisodeGridBinding.inflate(inflater, parent, false), listener);
     }
 }

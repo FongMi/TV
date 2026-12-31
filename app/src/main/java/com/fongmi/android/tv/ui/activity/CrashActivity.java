@@ -3,13 +3,13 @@ package com.fongmi.android.tv.ui.activity;
 import android.os.Bundle;
 import android.text.TextUtils;
 
-import androidx.appcompat.app.AlertDialog;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.ActivityCrashBinding;
 import com.fongmi.android.tv.ui.base.BaseActivity;
 import com.github.catvod.utils.Prefers;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.Objects;
 
@@ -55,7 +55,7 @@ public class CrashActivity extends BaseActivity {
     }
 
     private void showError() {
-        new AlertDialog.Builder(this)
+        new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.crash_details_title)
                 .setMessage(CustomActivityOnCrash.getAllErrorDetailsFromIntent(this, getIntent()))
                 .setPositiveButton(R.string.crash_details_close, null)

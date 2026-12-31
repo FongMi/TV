@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogColumn"
+    android:paddingHorizontal="@dimen/playback_dialog_inset"
+    android:visibility="gone">
+
+    <com.google.android.material.textview.MaterialTextView
+        style="@style/PlaybackOptionHeading"
+        android:text="@string/player_mpv_anime4k" />
+
+    <com.google.android.material.chip.ChipGroup
+        android:id="@+id/anime4kGroup"
+        style="@style/PlaybackOutputChoices"
+        app:checkedChip="@id/anime4kOff">
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/anime4kOff"
+            style="@style/PlaybackFilterChip"
+            android:text="@string/setting_off" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/anime4kFast"
+            style="@style/PlaybackFilterChip"
+            android:text="@string/player_mpv_anime4k_fast" />
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/anime4kHq"
+            style="@style/PlaybackFilterChip"
+            android:text="@string/player_mpv_anime4k_hq" />
+
+    </com.google.android.material.chip.ChipGroup>
+
+</androidx.appcompat.widget.LinearLayoutCompat>

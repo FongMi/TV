@@ -27,6 +27,9 @@ public interface VodPlaybackHost {
 
     String getVodMark();
 
+    default void clearVodMark() {
+    }
+
     String getVodPlayId();
 
     void clearVodPlayId();
@@ -75,6 +78,26 @@ public interface VodPlaybackHost {
 
     void prepareSource(Vod item);
 
+    default void showSourceEpisodeSelection(String message) {
+        showDetailMessage(message);
+    }
+
+    default void showSourceSwitchFailure(String message) {
+        resetPlaybackForError(message, false);
+    }
+
+    default boolean isSourcePlaybackReady() {
+        return false;
+    }
+
+    default boolean canSeekSourceResume(long position) {
+        return false;
+    }
+
+    default void seekSourceResume(long position) {
+        seekPlayback(position);
+    }
+
     void stopPlaybackForRefresh();
 
     default void stopPlaybackForEpisodeTransition() {
@@ -92,10 +115,18 @@ public interface VodPlaybackHost {
 
     void seekPlayback(long position);
 
+    void onEpisodeEndTimerChanged(boolean armed);
+
+    void finishAtEpisodeEnd();
+
     default void setPlaybackEnding(long endingMs) {
     }
 
     default boolean isPlaybackEndingManaged() {
+        return false;
+    }
+
+    default boolean isSeekPreviewActive() {
         return false;
     }
 
@@ -155,10 +186,6 @@ public interface VodPlaybackHost {
     void onDetailFallbackScheduled();
 
     void onDetailFallbackCancelled();
-
-    void onSearchStarted(String keyword);
-
-    void onSearchResult();
 
     void showDetailMessage(String msg);
 

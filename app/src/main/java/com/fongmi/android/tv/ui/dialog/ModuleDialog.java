@@ -1,5 +1,8 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import static androidx.appcompat.R.attr.colorError;
+import static androidx.appcompat.R.attr.colorPrimary;
+
 import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.Rect;
@@ -22,8 +25,8 @@ import com.fongmi.android.tv.databinding.DialogModuleTitleBinding;
 import com.fongmi.android.tv.model.ModuleViewModel;
 import com.fongmi.android.tv.ui.activity.RestartActivity;
 import com.fongmi.android.tv.utils.Util;
-import com.github.bassaer.library.MDColor;
 import com.github.catvod.utils.RuntimeModule;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.Arrays;
@@ -70,6 +73,7 @@ public class ModuleDialog extends BaseAlertDialog {
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
         model = ModuleViewModel.get(requireActivity(), module);
+        model.refresh();
         MaterialAlertDialogBuilder builder = builder();
         builder.setCustomTitle(getTitle(builder.getContext())).setView(getBinding().getRoot());
         return Util.isLeanback() ? builder : builder.setPositiveButton(R.string.module_test, null).setNegativeButton(R.string.module_remove, (dialog, which) -> model.remove());
@@ -189,7 +193,8 @@ public class ModuleDialog extends BaseAlertDialog {
         boolean passed = health.phase() == ModuleViewModel.HealthPhase.PASSED;
         binding.health.setVisibility(installed && (passed || health.phase() == ModuleViewModel.HealthPhase.FAILED) ? View.VISIBLE : View.INVISIBLE);
         binding.health.setImageResource(passed ? R.drawable.ic_action_check : R.drawable.ic_module_info);
-        binding.health.setImageTintList(ColorStateList.valueOf(passed ? MDColor.GREEN_700 : MDColor.RED_600));
+        int color = passed ? colorPrimary : colorError;
+        binding.health.setImageTintList(ColorStateList.valueOf(MaterialColors.getColor(binding.health, color)));
         binding.health.setContentDescription(getString(model.getHealthText(health)));
     }
 
@@ -203,13 +208,13 @@ public class ModuleDialog extends BaseAlertDialog {
         button.setVisibility(remove ? View.VISIBLE : View.GONE);
         action.setVisibility(showAction ? View.VISIBLE : View.GONE);
         action.setText(getActionText(download, installed, restart));
-        action.setEnabled(download || state.canTest() || state.canRestart());
+        DialogActions.setActionEnabled(action, download || state.canTest() || state.canRestart());
         if (Util.isLeanback()) {
-            boolean cancel = showAction && !remove;
-            getCancel().setVisibility(cancel ? View.VISIBLE : View.GONE);
-            ((View) action.getParent()).setVisibility(showAction || remove ? View.VISIBLE : View.GONE);
-            binding.getRoot().setFocusable(!action.isEnabled() && !remove && !cancel);
-            if (focused != null && (!focused.isShown() || !focused.isEnabled() || !focused.isFocusable())) focusAction(action, button);
+            boolean hasActions = showAction || remove;
+            getCancel().setVisibility(hasActions ? View.VISIBLE : View.GONE);
+            ((View) action.getParent()).setVisibility(hasActions ? View.VISIBLE : View.GONE);
+            binding.getRoot().setFocusable(!action.isEnabled() && !hasActions);
+            if (focused != null && (!focused.isShown() || !focused.isEnabled() || !focused.isFocusable())) focusAction(action);
         }
     }
 
@@ -218,9 +223,8 @@ public class ModuleDialog extends BaseAlertDialog {
         return restart ? R.string.module_restart_action : R.string.module_test;
     }
 
-    private void focusAction(View action, View remove) {
+    private void focusAction(View action) {
         if (action.isEnabled()) action.requestFocus();
-        else if (remove.getVisibility() == View.VISIBLE) remove.requestFocus();
         else if (getCancel().getVisibility() == View.VISIBLE) getCancel().requestFocus();
         else binding.getRoot().requestFocus();
     }
@@ -228,9 +232,12 @@ public class ModuleDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
-        if (!Util.isLeanback()) getAction().setOnClickListener(this::onAction);
+        if (!Util.isLeanback()) {
+            AlertDialog dialog = (AlertDialog) requireDialog();
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(this::onAction);
+        }
         render(model.getState().getValue());
-        if (Util.isLeanback()) focusAction(getAction(), getRemove());
+        if (Util.isLeanback()) focusAction(getAction());
     }
 
     @Override

@@ -1,0 +1,11 @@
+<resources>
+
+    <item name="epg_text" type="color">@color/selector_item_text</item>
+
+    <dimen name="live_item_margin">4dp</dimen>
+    <dimen name="epg_date_width">144dp</dimen>
+    <dimen name="epg_item_margin">0dp</dimen>
+    <dimen name="epg_item_text_size">16sp</dimen>
+    <dimen name="epg_program_height">50dp</dimen>
+
+</resources>

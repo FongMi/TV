@@ -4,12 +4,18 @@ import android.view.View;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
 
+import androidx.annotation.IdRes;
+import androidx.core.view.OneShotPreDrawListener;
+import androidx.recyclerview.widget.RecyclerView;
+
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.chip.ChipGroup;
 
-final class PlaybackDialogFocus {
+import java.util.List;
+
+public final class PlaybackDialogFocus {
 
     private PlaybackDialogFocus() {
     }
@@ -23,8 +29,34 @@ final class PlaybackDialogFocus {
         if (Util.isLeanback()) root.post(target::requestFocus);
     }
 
+    static void selectRow(RecyclerView recycler, int position) {
+        selectRow(recycler, position, View.NO_ID);
+    }
+
+    static void selectRow(RecyclerView recycler, int position, @IdRes int focusId) {
+        RecyclerView.LayoutManager layout = recycler.getLayoutManager();
+        RecyclerView.Adapter<?> adapter = recycler.getAdapter();
+        if (layout == null || adapter == null || position < 0 || position >= adapter.getItemCount()) return;
+        layout.scrollToPosition(position);
+        if (Util.isLeanback()) OneShotPreDrawListener.add(recycler, () -> focusRow(recycler, adapter, position, focusId));
+    }
+
+    private static void focusRow(RecyclerView recycler, RecyclerView.Adapter<?> adapter, int position, @IdRes int focusId) {
+        if (recycler.getAdapter() != adapter) return;
+        RecyclerView.ViewHolder holder = recycler.findViewHolderForAdapterPosition(position);
+        if (holder == null) return;
+        View target = focusId == View.NO_ID ? holder.itemView : holder.itemView.findViewById(focusId);
+        if (target != null) target.requestFocus();
+    }
+
     static void preferCheckedChips(View root) {
         if (Util.isLeanback()) new CheckedChipFocus(root).start();
+    }
+
+    public static int getSingleCheckedChipId(ChipGroup group) {
+        if (group.isSingleSelection()) return group.getCheckedChipId();
+        List<Integer> checked = group.getCheckedChipIds();
+        return checked.size() == 1 ? checked.get(0) : View.NO_ID;
     }
 
     private static final class CheckedChipFocus implements ViewTreeObserver.OnGlobalFocusChangeListener, View.OnAttachStateChangeListener {
@@ -55,7 +87,7 @@ final class PlaybackDialogFocus {
         public void onGlobalFocusChanged(View oldFocus, View newFocus) {
             ChipGroup group = findChipGroup(newFocus);
             if (group == null || group == findChipGroup(oldFocus)) return;
-            View checked = group.findViewById(group.getCheckedChipId());
+            View checked = group.findViewById(getSingleCheckedChipId(group));
             if (checked == null || checked == newFocus || !checked.isFocusable()) return;
             if (checked.isShown() && checked.isEnabled()) checked.requestFocus();
         }

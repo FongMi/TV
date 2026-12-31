@@ -20,7 +20,7 @@
             android:layout_width="48dp"
             android:layout_height="48dp"
             android:layout_margin="16dp"
-            app:shapeAppearanceOverlay="@style/Vod.Grid.Large" />
+            app:shapeAppearanceOverlay="@style/VodShape.Grid.Large" />
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
@@ -31,20 +31,15 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/name"
+                style="@style/VideoMetadata"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:singleLine="true"
-                android:textColor="@color/white"
-                android:textSize="16sp"
                 tools:text="蜘蛛人" />
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/remark"
+                style="@style/VideoMetadata"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:singleLine="true"
-                android:textColor="@color/white"
                 android:textSize="14sp"
                 tools:text="1080p" />
 

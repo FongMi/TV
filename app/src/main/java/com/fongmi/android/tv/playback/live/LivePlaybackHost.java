@@ -30,9 +30,9 @@ public interface LivePlaybackHost {
 
     ZoneId getZoneId();
 
-    void onCatchupRequested();
+    void hideProgramGuide();
 
-    void preparePlaybackForRefresh();
+    void preparePlaybackForRefresh(boolean retry);
 
     void stopPlaybackForRefresh();
 

@@ -4,6 +4,14 @@
         <attr name="android:minWidth" />
         <attr name="android:minHeight" />
         <attr name="maxWidth" format="dimension" />
-        <attr name="maxHeight" format="dimension" />
     </declare-styleable>
+    <declare-styleable name="FullscreenControlsView">
+        <attr name="controlLayout">
+            <enum name="vod" value="0" />
+            <enum name="live" value="1" />
+            <enum name="cast" value="2" />
+        </attr>
+    </declare-styleable>
+    <attr name="colorDialogAccent" format="color" />
+    <attr name="colorOnDialogAccent" format="color" />
 </resources>

@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
+    style="@style/DialogRow"
     android:background="@drawable/shape_accent"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
     android:paddingHorizontal="12dp"
     android:paddingVertical="8dp">
 
@@ -14,6 +12,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:importantForAccessibility="no"
+        app:tint="?attr/colorOnSurfaceVariant"
         tools:src="@drawable/ic_cast_tv" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
@@ -46,34 +45,12 @@
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
-    <androidx.appcompat.widget.LinearLayoutCompat
-        android:id="@+id/actions"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+    <com.fongmi.android.tv.ui.custom.DialogActionView
+        android:id="@+id/logs"
+        style="@style/DialogSurfaceIconButton"
         android:layout_marginStart="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
+        android:contentDescription="@string/device_view_logs"
+        app:icon="@drawable/ic_action_content"
         android:visibility="gone"
-        tools:visibility="visible">
-
-        <com.fongmi.android.tv.ui.custom.DialogActionView
-            android:id="@+id/web"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/device_open_web"
-            android:padding="2dp"
-            android:src="@drawable/ic_action_web" />
-
-        <com.fongmi.android.tv.ui.custom.DialogActionView
-            android:id="@+id/logs"
-            android:layout_width="24dp"
-            android:layout_height="24dp"
-            android:layout_marginStart="16dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/device_view_logs"
-            android:padding="2dp"
-            android:src="@drawable/ic_action_content" />
-
-    </androidx.appcompat.widget.LinearLayoutCompat>
+        tools:visibility="visible" />
 </androidx.appcompat.widget.LinearLayoutCompat>

@@ -1,13 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ripple xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt">
-
-    <aapt:attr name="android:color">
-        <selector>
-            <item android:color="@color/white_20" android:state_pressed="true" />
-            <item android:color="@android:color/transparent" android:state_focused="true" />
-            <item android:color="@color/white_20" />
-        </selector>
-    </aapt:attr>
-
-</ripple>
+<drawable xmlns:android="http://schemas.android.com/apk/res/android"
+    class="com.fongmi.android.tv.ui.custom.PressRippleDrawable"
+    android:color="@color/white_20"
+    android:effectColor="@color/white_20" />

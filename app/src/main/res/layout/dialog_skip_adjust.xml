@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogScrollView">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        style="@style/DialogColumn"
+        android:paddingStart="@dimen/playback_dialog_inset"
+        android:paddingTop="@dimen/dialog_action_header_top_inset"
+        android:paddingEnd="@dimen/playback_dialog_inset"
+        android:paddingBottom="16dp">
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            style="@style/DialogRow"
+            android:tag="bottom_sheet_header">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/title"
+                style="@style/PlaybackDialogTitle.Weighted" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/reset"
+                style="@style/PlaybackDialogAction"
+                android:nextFocusDown="@id/forwardFive"
+                android:text="@string/danmaku_reset" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/position"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="12dp"
+            android:accessibilityLiveRegion="polite"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:textAppearance="?attr/textAppearanceHeadlineMedium"
+            android:textColor="?attr/colorOnSurface" />
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/playback_skip_action_height"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/backFive"
+                style="@style/PlaybackSkipAdjustAction"
+                android:layout_marginEnd="@dimen/playback_dialog_spacing"
+                android:nextFocusDown="@id/preview"
+                android:nextFocusLeft="@id/backFive"
+                android:nextFocusRight="@id/backOne"
+                android:text="@string/play_skip_back_five" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/backOne"
+                style="@style/PlaybackSkipAdjustAction"
+                android:layout_marginEnd="@dimen/playback_dialog_spacing"
+                android:nextFocusDown="@id/preview"
+                android:nextFocusLeft="@id/backFive"
+                android:nextFocusRight="@id/forwardOne"
+                android:text="@string/play_skip_back_one" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/forwardOne"
+                style="@style/PlaybackSkipAdjustAction"
+                android:layout_marginEnd="@dimen/playback_dialog_spacing"
+                android:nextFocusDown="@id/cancel"
+                android:nextFocusLeft="@id/backOne"
+                android:nextFocusRight="@id/forwardFive"
+                android:text="@string/play_skip_forward_one" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/forwardFive"
+                style="@style/PlaybackSkipAdjustAction"
+                android:nextFocusDown="@id/save"
+                android:nextFocusLeft="@id/forwardOne"
+                android:nextFocusRight="@id/forwardFive"
+                android:nextFocusUp="@id/reset"
+                android:text="@string/play_skip_forward_five" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/playback_skip_action_height"
+            android:layout_marginTop="@dimen/playback_dialog_spacing"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/preview"
+                style="@style/PlaybackSkipSecondaryButton.Weighted"
+                android:nextFocusDown="@id/preview"
+                android:nextFocusLeft="@id/preview"
+                android:nextFocusRight="@id/cancel"
+                android:nextFocusUp="@id/backOne"
+                android:text="@string/play_skip_preview"
+                app:icon="@drawable/ic_control_play"
+                app:iconGravity="textStart"
+                app:iconPadding="4dp"
+                app:iconSize="18dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/cancel"
+                style="@style/PlaybackSkipSecondaryButton.Weighted"
+                android:nextFocusDown="@id/cancel"
+                android:nextFocusLeft="@id/preview"
+                android:nextFocusRight="@id/save"
+                android:nextFocusUp="@id/forwardOne"
+                android:text="@string/dialog_negative" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/save"
+                style="@style/PlaybackSkipSaveButton"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:minWidth="0dp"
+                android:nextFocusDown="@id/save"
+                android:nextFocusLeft="@id/cancel"
+                android:nextFocusRight="@id/save"
+                android:nextFocusUp="@id/forwardFive"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:tag="dialog_positive"
+                android:text="@string/play_skip_save" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+    </androidx.appcompat.widget.LinearLayoutCompat>
+</androidx.core.widget.NestedScrollView>

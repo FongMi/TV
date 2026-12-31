@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogScrollView">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        style="@style/DialogColumn"
+        android:paddingStart="@dimen/playback_dialog_inset"
+        android:paddingTop="@dimen/service_dialog_title_spacing"
+        android:paddingEnd="@dimen/playback_dialog_inset">
+
+        <com.google.android.material.textfield.TextInputLayout
+            android:id="@+id/urlInput"
+            style="@style/PlaybackDialogTextInput"
+            android:hint="@string/webdav_url">
+
+            <com.google.android.material.textfield.TextInputEditText
+                android:id="@+id/url"
+                style="@style/DialogCredentialInput"
+                android:importantForAutofill="no"
+                android:inputType="textUri" />
+
+        </com.google.android.material.textfield.TextInputLayout>
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            android:id="@+id/credentials"
+            style="@style/DialogColumn"
+            android:layout_marginTop="@dimen/playback_dialog_spacing"
+            android:visibility="gone">
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/usernameInput"
+                style="@style/PlaybackDialogTextInput"
+                android:hint="@string/webdav_username">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/username"
+                    style="@style/DialogCredentialInput"
+                    android:imeOptions="actionNext"
+                    android:importantForAutofill="no"
+                    android:inputType="textNoSuggestions"
+                    android:nextFocusDown="@id/password"
+                    android:nextFocusForward="@id/password"
+                    android:nextFocusUp="@id/url" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/passwordInput"
+                style="@style/PlaybackDialogTextInput.Spaced"
+                android:hint="@string/webdav_password"
+                android:saveEnabled="false"
+                app:endIconMode="password_toggle">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/password"
+                    style="@style/DialogCredentialInput"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="textPassword"
+                    android:nextFocusDown="@android:id/button1"
+                    android:nextFocusUp="@id/username" />
+
+            </com.google.android.material.textfield.TextInputLayout>
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/status"
+            style="@style/DialogStatusText"
+            android:layout_marginTop="12dp"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:visibility="gone" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+</androidx.core.widget.NestedScrollView>

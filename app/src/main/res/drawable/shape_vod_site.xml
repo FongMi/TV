@@ -7,7 +7,7 @@
         android:topLeftRadius="8dp"
         android:topRightRadius="8dp" />
 
-    <solid android:color="@color/bg_site" />
+    <solid android:color="@color/vod_site_background" />
 
     <padding
         android:bottom="4dp"

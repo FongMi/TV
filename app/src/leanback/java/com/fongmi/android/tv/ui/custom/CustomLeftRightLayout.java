@@ -12,7 +12,6 @@ import com.fongmi.android.tv.utils.KeyUtil;
 
 public class CustomLeftRightLayout extends LinearLayout {
 
-    private LeftListener leftListener;
     private RightListener rightListener;
 
     public CustomLeftRightLayout(@NonNull Context context) {
@@ -23,33 +22,15 @@ public class CustomLeftRightLayout extends LinearLayout {
         super(context, attrs);
     }
 
-    public void setLeftListener(LeftListener leftListener) {
-        this.leftListener = leftListener;
-    }
-
     public void setRightListener(RightListener rightListener) {
         this.rightListener = rightListener;
     }
 
-    private boolean hasEvent(KeyEvent event) {
-        return KeyUtil.isActionDown(event) && ((leftListener != null && KeyUtil.isLeftKey(event)) || (rightListener != null && KeyUtil.isRightKey(event)));
-    }
-
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        if (hasEvent(event)) return onKeyDown(event);
-        else return super.dispatchKeyEvent(event);
-    }
-
-    private boolean onKeyDown(KeyEvent event) {
-        if (leftListener != null && KeyUtil.isLeftKey(event)) leftListener.onLeft();
-        if (rightListener != null && KeyUtil.isRightKey(event)) rightListener.onRight();
+        if (rightListener == null || !KeyUtil.isActionDown(event) || !KeyUtil.isRightKey(event)) return super.dispatchKeyEvent(event);
+        rightListener.onRight();
         return true;
-    }
-
-    public interface LeftListener {
-
-        void onLeft();
     }
 
     public interface RightListener {

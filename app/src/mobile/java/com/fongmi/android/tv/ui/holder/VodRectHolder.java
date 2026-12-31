@@ -2,7 +2,6 @@ package com.fongmi.android.tv.ui.holder;
 
 import androidx.annotation.NonNull;
 
-import com.bumptech.glide.Glide;
 import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.AdapterVodRectBinding;
 import com.fongmi.android.tv.ui.adapter.VodAdapter;
@@ -20,10 +19,10 @@ public class VodRectHolder extends BaseVodHolder {
         this.listener = listener;
     }
 
-    public VodRectHolder size(int[] size) {
+    public void setSize(int[] size) {
         binding.image.getLayoutParams().height = size[1];
         binding.getRoot().getLayoutParams().width = size[0];
-        return this;
+        binding.image.requestLayout();
     }
 
     @Override
@@ -43,6 +42,6 @@ public class VodRectHolder extends BaseVodHolder {
 
     @Override
     public void unbind() {
-        Glide.with(binding.image).clear(binding.image);
+        ImgUtil.clear(binding.image);
     }
 }

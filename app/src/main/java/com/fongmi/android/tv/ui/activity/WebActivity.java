@@ -4,6 +4,7 @@ import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
@@ -231,10 +232,13 @@ public final class WebActivity extends BaseActivity implements BrowserWebView.Br
 
     @Override
     public void onShowFileChooser(ValueCallback<Uri[]> callback, WebChromeClient.FileChooserParams params) {
-        completeFileChooser(null);
+        if (fileCallback != null) {
+            callback.onReceiveValue(null);
+            return;
+        }
         fileCallback = callback;
         try {
-            FileChooser.from(fileLauncher).show(params.getAcceptTypes());
+            FileChooser.from(fileLauncher).show(params.getAcceptTypes(), params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE);
         } catch (RuntimeException e) {
             completeFileChooser(null);
             Notify.show(Notify.getError(R.string.error_file_open, e));
@@ -242,7 +246,8 @@ public final class WebActivity extends BaseActivity implements BrowserWebView.Br
     }
 
     private void onFileChooserResult(ActivityResult result) {
-        Uri[] uris = WebChromeClient.FileChooserParams.parseResult(result.getResultCode(), result.getData());
+        if (fileCallback == null) return;
+        Uri[] uris = getSelectedFiles(result);
         if (uris != null) {
             for (Uri uri : uris) {
                 if (FileChooser.isFileSource(uri)) continue;
@@ -252,6 +257,16 @@ public final class WebActivity extends BaseActivity implements BrowserWebView.Br
             }
         }
         completeFileChooser(uris);
+    }
+
+    private static Uri[] getSelectedFiles(ActivityResult result) {
+        Intent data = result.getData();
+        if (result.getResultCode() != RESULT_OK || data == null) return null;
+        ClipData clip = data.getClipData();
+        if (clip == null) return data.getData() == null ? null : new Uri[]{data.getData()};
+        Uri[] uris = new Uri[clip.getItemCount()];
+        for (int i = 0; i < uris.length; i++) uris[i] = clip.getItemAt(i).getUri();
+        return uris;
     }
 
     private void completeFileChooser(Uri[] uris) {

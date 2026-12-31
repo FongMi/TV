@@ -1,10 +1,12 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import android.content.Context;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.R;
@@ -15,60 +17,50 @@ import com.fongmi.android.tv.impl.LiveListener;
 import com.fongmi.android.tv.ui.adapter.LiveAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.Notify;
-import com.fongmi.android.tv.utils.ResUtil;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.List;
 
-public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickListener {
+public class LiveDialog extends SettingsSheet implements LiveAdapter.OnClickListener {
 
     private DialogLiveBinding binding;
-    private LiveListener listener;
     private LiveAdapter adapter;
-
-    public static void show(FragmentActivity activity) {
-        new LiveDialog().show(activity.getSupportFragmentManager(), null);
-    }
 
     public static void show(Fragment fragment) {
         new LiveDialog().show(fragment.getChildFragmentManager(), null);
     }
 
-    private boolean isFull() {
-        return getParentFragment() == null;
+    @Override
+    protected int getSideSheetWidth(View host) {
+        return ListSheetWidth.getRowWidth(binding.recycler, adapter, super.getSideSheetWidth(host));
     }
 
     @Override
-    public void onAttach(@NonNull Context context) {
-        super.onAttach(context);
-        listener = isFull() ? (LiveListener) context : (LiveListener) getParentFragment();
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogLiveBinding.inflate(inflater, container, false);
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogLiveBinding.inflate(getLayoutInflater());
+    protected boolean limitsHeightToHalf() {
+        return true;
     }
 
     @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setView(getBinding().getRoot());
+    protected boolean fillsMaxHeight() {
+        return false;
     }
 
     @Override
     protected void initView() {
         adapter = new LiveAdapter(this);
-        adapter.setAction(!isFull());
         binding.recycler.setAdapter(adapter);
         binding.recycler.setItemAnimator(null);
-        binding.recycler.setHasFixedSize(true);
-        if (isFull()) binding.recycler.setMaxHeight(ResUtil.dp2px(264));
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 8));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_source_list_spacing));
         binding.recycler.post(() -> binding.recycler.scrollToPosition(LiveConfig.getHomeIndex()));
     }
 
     @Override
     public void onItemClick(Live item) {
-        listener.setLive(item);
+        if (getParentFragment() instanceof LiveListener listener) listener.setLive(item);
         dismiss();
     }
 
@@ -110,6 +102,5 @@ public class LiveDialog extends BaseAlertDialog implements LiveAdapter.OnClickLi
     public void onStart() {
         super.onStart();
         if (adapter.getItemCount() == 0) dismiss();
-        else setLandscapeWidth(0.5f);
     }
 }

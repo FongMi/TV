@@ -23,7 +23,7 @@
 
         <androidx.media3.ui.PlayerView
             android:id="@+id/player"
-            style="@style/Player.Vod"
+            style="@style/PlayerView.Vod"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             app:surface_type="surface_view" />
@@ -64,15 +64,11 @@
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/remark"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/VideoMetadata"
         android:layout_below="@+id/name"
         android:layout_alignStart="@+id/name"
         android:layout_marginTop="6dp"
         android:layout_marginEnd="24dp"
-        android:singleLine="true"
-        android:textColor="@color/white"
-        android:textSize="16sp"
         tools:text="更新到第二季" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
@@ -87,57 +83,38 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/site"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/VideoMetadata"
             android:layout_marginEnd="12dp"
-            android:singleLine="true"
-            android:textColor="@color/white"
-            android:textSize="16sp"
             tools:text="站源：泥巴" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/year"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/VideoMetadata"
             android:layout_marginEnd="12dp"
-            android:singleLine="true"
-            android:textColor="@color/white"
-            android:textSize="16sp"
             tools:text="年份：2022" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/area"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/VideoMetadata"
             android:layout_marginEnd="12dp"
-            android:singleLine="true"
-            android:textColor="@color/white"
-            android:textSize="16sp"
             tools:text="地區：台灣" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/type"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:singleLine="true"
-            android:textColor="@color/white"
-            android:textSize="16sp"
+            style="@style/VideoMetadata"
             tools:text="類型：科幻" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/director"
+        style="@style/VideoMetadata"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
         android:layout_below="@+id/row1"
         android:layout_alignStart="@+id/name"
         android:layout_marginTop="6dp"
         android:layout_marginEnd="24dp"
         android:nextFocusDown="@id/actor"
-        android:singleLine="true"
-        android:textColor="@color/white"
-        android:textSize="16sp"
         tools:text="導演：FongMi" />
 
     <com.google.android.material.textview.MaterialTextView
@@ -165,56 +142,29 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/content"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/VideoOption.Action"
             android:layout_marginEnd="16dp"
-            android:background="@drawable/selector_item"
-            android:drawablePadding="6dp"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:gravity="center"
             android:nextFocusUp="@id/actor"
             android:nextFocusDown="@id/flag"
-            android:singleLine="true"
             android:text="@string/detail_desc"
-            android:textColor="@color/white"
-            android:textSize="16sp"
             app:drawableStartCompat="@drawable/ic_detail_desc" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/keep"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            style="@style/VideoOption.Action"
             android:layout_marginEnd="16dp"
-            android:background="@drawable/selector_item"
-            android:drawablePadding="6dp"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:gravity="center"
             android:nextFocusUp="@id/actor"
             android:nextFocusDown="@id/flag"
-            android:singleLine="true"
             android:text="@string/keep"
-            android:textColor="@color/white"
-            android:textSize="16sp"
             app:drawableStartCompat="@drawable/ic_detail_keep_off" />
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/change"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/selector_item"
-            android:drawablePadding="6dp"
-            android:focusable="true"
-            android:focusableInTouchMode="true"
-            android:gravity="center"
+            style="@style/VideoOption.Action"
             android:nextFocusRight="@id/change"
             android:nextFocusUp="@id/actor"
             android:nextFocusDown="@id/flag"
-            android:singleLine="true"
             android:text="@string/play_change"
-            android:textColor="@color/white"
-            android:textSize="16sp"
             app:drawableStartCompat="@drawable/ic_detail_change" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
@@ -234,49 +184,21 @@
 
             <androidx.leanback.widget.HorizontalGridView
                 android:id="@+id/flag"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:visibility="gone"
+                style="@style/PlaybackOptionGrid"
                 tools:visibility="visible" />
 
             <androidx.leanback.widget.HorizontalGridView
                 android:id="@+id/quality"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:visibility="gone"
+                style="@style/PlaybackOptionGrid"
                 tools:visibility="visible" />
 
             <androidx.leanback.widget.HorizontalGridView
                 android:id="@+id/episode"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:visibility="gone" />
+                style="@style/PlaybackOptionGrid" />
 
             <androidx.leanback.widget.HorizontalGridView
                 android:id="@+id/array"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:visibility="gone" />
+                style="@style/PlaybackOptionGrid" />
 
             <androidx.leanback.widget.VerticalGridView
                 android:id="@+id/episodeGrid"
@@ -287,33 +209,22 @@
                 android:clipToPadding="true"
                 android:paddingStart="24dp"
                 android:paddingEnd="24dp"
+                android:horizontalSpacing="@dimen/playback_option_spacing"
+                android:verticalSpacing="@dimen/episode_grid_row_spacing"
                 android:visibility="gone"
                 app:focusOutEnd="true"
                 app:focusOutFront="true"
                 app:focusOutSideEnd="false"
-                app:focusOutSideStart="false" />
+                app:focusOutSideStart="false"
+                app:numberOfColumns="@integer/episode_grid_columns" />
 
             <androidx.leanback.widget.HorizontalGridView
                 android:id="@+id/part"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:visibility="gone" />
+                style="@style/PlaybackOptionGrid" />
 
             <androidx.leanback.widget.HorizontalGridView
                 android:id="@+id/quick"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:visibility="gone" />
+                style="@style/PlaybackOptionGrid" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
     </androidx.core.widget.NestedScrollView>

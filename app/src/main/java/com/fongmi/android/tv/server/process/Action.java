@@ -3,34 +3,24 @@ package com.fongmi.android.tv.server.process;
 import android.text.TextUtils;
 
 import com.fongmi.android.tv.App;
-import com.fongmi.android.tv.Constant;
-import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Device;
 import com.fongmi.android.tv.bean.History;
-import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.event.CastEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.event.ServerEvent;
-import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.server.Nano;
 import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.server.impl.Process;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.utils.FileUtil;
-import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.SubtitleFile;
-import com.github.catvod.net.OkHttp;
 import com.github.catvod.utils.Path;
 
-import java.io.IOException;
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import fi.iki.elonen.NanoHTTPD.IHTTPSession;
 import fi.iki.elonen.NanoHTTPD.Response;
-import okhttp3.FormBody;
 
 public class Action implements Process {
 
@@ -43,13 +33,8 @@ public class Action implements Process {
     public Response doResponse(IHTTPSession session, String url, Map<String, String> files) {
         Map<String, String> params = session.getParms();
         String param = params.get("do");
-        if ("sync".equals(param)) return onSync(params);
+        if (TextUtils.isEmpty(param)) return Nano.ok();
         if ("refresh".equals(param)) return onRefresh(params);
-        if (!TextUtils.isEmpty(param)) doJob(param, params);
-        return Nano.ok();
-    }
-
-    private void doJob(String param, Map<String, String> params) {
         switch (param) {
             case "file" -> onFile(params);
             case "push" -> onPush(params);
@@ -57,7 +42,11 @@ public class Action implements Process {
             case "search" -> onSearch(params);
             case "setting" -> onSetting(params);
             case "control" -> onControl(params);
+            default -> {
+                return Nano.error(Response.Status.BAD_REQUEST, "Unknown action");
+            }
         }
+        return Nano.ok();
     }
 
     private void onFile(Map<String, String> params) {
@@ -133,109 +122,4 @@ public class Action implements Process {
         CastEvent.post(Config.find(config), device, history);
     }
 
-    private Response onSync(Map<String, String> params) {
-        try {
-            String type = params.get("type");
-            boolean force = Objects.equals(params.get("force"), "true");
-            String mode = Objects.requireNonNullElse(params.get("mode"), "0");
-            if (params.get("device") != null && (mode.equals("0") || mode.equals("2"))) sendSync(params, type, force);
-            if (mode.equals("0") || mode.equals("1")) receiveSync(params, type, force);
-            return Nano.ok();
-        } catch (Exception e) {
-            App.post(() -> Notify.show(e.getMessage()));
-            return Nano.error(e.getMessage());
-        }
-    }
-
-    private void sendSync(Map<String, String> params, String type, boolean force) throws IOException {
-        Device device = Device.objectFrom(params.get("device"));
-        if ("history".equals(type)) sendHistory(device, params, force);
-        else if ("keep".equals(type)) sendKeep(device, force);
-    }
-
-    private void receiveSync(Map<String, String> params, String type, boolean force) {
-        if ("history".equals(type)) syncHistory(params, force);
-        else if ("keep".equals(type)) syncKeep(params, force);
-    }
-
-    private void post(Device device, String type, FormBody.Builder body, boolean force) throws IOException {
-        String url = device.getIp() + "/action?do=sync&mode=0&type=" + type + (force ? "&force=true" : "");
-        try (okhttp3.Response response = OkHttp.newCall(OkHttp.client(Constant.TIMEOUT_SYNC), url, body.build()).execute()) {
-            if (!response.isSuccessful()) throw new IOException("HTTP " + response.code());
-            if (response.body() == null || !response.body().string().equals("OK")) throw new IOException("Invalid sync response");
-        }
-    }
-
-    private void sendHistory(Device device, Map<String, String> params, boolean force) throws IOException {
-        Config config = Config.find(Config.objectFrom(params.get("config")));
-        if (config.getUrl() == null) config = Config.vod();
-        FormBody.Builder body = new FormBody.Builder();
-        body.add("config", config.toString());
-        body.add("targets", App.gson().toJson(History.get(config.getId())));
-        post(device, "history", body, force);
-    }
-
-    private void sendKeep(Device device, boolean force) throws IOException {
-        FormBody.Builder body = new FormBody.Builder();
-        body.add("targets", App.gson().toJson(Keep.getVod()));
-        body.add("configs", App.gson().toJson(Config.findUrls()));
-        post(device, "keep", body, force);
-    }
-
-    public void syncHistory(Map<String, String> params, boolean force) {
-        Config config = Config.find(Config.objectFrom(params.get("config")));
-        List<History> targets = History.arrayFrom(params.get("targets"));
-        if (config.getUrl() == null) return;
-        if (config.getUrl().equals(VodConfig.getUrl())) {
-            if (force) History.delete(config.getId());
-            History.sync(targets);
-            RefreshEvent.history();
-        } else {
-            VodConfig.load(config, getCallback(targets, force, config.getId()));
-        }
-    }
-
-    private Callback getCallback(List<History> targets, boolean force, int cid) {
-        return new Callback() {
-            @Override
-            public void success() {
-                if (force) History.delete(cid);
-                History.sync(targets);
-                RefreshEvent.history();
-            }
-
-            @Override
-            public void error(String msg) {
-                Notify.show(msg);
-            }
-        };
-    }
-
-    private void syncKeep(Map<String, String> params, boolean force) {
-        List<Keep> targets = Keep.arrayFrom(params.get("targets"));
-        List<Config> configs = Config.arrayFrom(params.get("configs"));
-        if (TextUtils.isEmpty(VodConfig.getUrl()) && !configs.isEmpty()) {
-            VodConfig.load(Config.find(configs.get(0)), getCallback(configs, targets, force));
-        } else {
-            if (force) Keep.deleteAll();
-            Keep.sync(configs, targets);
-            RefreshEvent.keep();
-        }
-    }
-
-    private Callback getCallback(List<Config> configs, List<Keep> targets, boolean force) {
-        return new Callback() {
-            @Override
-            public void success() {
-                if (force) Keep.deleteAll();
-                Keep.sync(configs, targets);
-                RefreshEvent.keep();
-            }
-
-            @Override
-            public void error(String msg) {
-                Notify.show(msg);
-            }
-        };
-    }
 }

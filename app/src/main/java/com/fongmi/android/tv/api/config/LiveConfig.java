@@ -12,7 +12,6 @@ import com.fongmi.android.tv.bean.Group;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Rule;
-import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.setting.LiveSetting;
@@ -198,27 +197,18 @@ public class LiveConfig extends BaseConfig {
     }
 
     public void applyKeepsToGroups(List<Group> items) {
-        Set<String> key = Keep.getLive().stream().map(Keep::getKey).collect(Collectors.toSet());
+        Set<String> keys = Keep.getLive().stream().map(Keep::getKey).collect(Collectors.toSet());
         items.stream().filter(group -> !group.isKeep())
                 .flatMap(group -> group.getChannel().stream())
-                .filter(channel -> key.contains(channel.getName()))
+                .filter(channel -> channel.isFavorite(keys::contains))
                 .forEach(channel -> items.get(0).add(channel));
     }
 
     public int[] findKeepPosition(List<Group> items) {
-        String[] splits = getHome().getKeep().split(AppDatabase.SYMBOL);
-        if (splits.length < 3) return new int[]{1, 0};
-        for (int i = 0; i < items.size(); i++) {
-            Group group = items.get(i);
-            if (group.getName().equals(splits[0])) {
-                int j = group.find(splits[1]);
-                if (j != -1) {
-                    group.getChannel().get(j).setIndex(splits[2]);
-                    return new int[]{i, j};
-                }
-            }
-        }
-        return new int[]{1, 0};
+        Live.KeepPosition position = getHome().findKeepPosition(items);
+        if (position == null || position.line().isEmpty()) return new int[]{1, 0};
+        items.get(position.groupIndex()).getChannel().get(position.channelIndex()).setIndex(position.line());
+        return new int[]{position.groupIndex(), position.channelIndex()};
     }
 
     public int[] findByChannelNumber(String number, List<Group> items) {

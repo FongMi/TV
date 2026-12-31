@@ -4,10 +4,11 @@ import android.content.Context;
 import android.util.AttributeSet;
 
 import androidx.annotation.Nullable;
-import androidx.appcompat.widget.AppCompatImageView;
 import androidx.appcompat.widget.TooltipCompat;
 
-public final class DialogActionView extends AppCompatImageView {
+import com.google.android.material.button.MaterialButton;
+
+public final class DialogActionView extends MaterialButton {
 
     public DialogActionView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);

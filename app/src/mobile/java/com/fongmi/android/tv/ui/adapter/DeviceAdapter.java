@@ -58,11 +58,9 @@ public class DeviceAdapter extends BaseDiffAdapter<Device, DeviceAdapter.ViewHol
         binding.type.setImageResource(getIcon(item));
         binding.getRoot().setOnClickListener(v -> listener.onItemClick(item));
         binding.getRoot().setOnLongClickListener(v -> listener.onLongClick(item));
-        binding.actions.setVisibility(listener instanceof OnConnectListener ? View.VISIBLE : View.GONE);
+        binding.logs.setVisibility(listener instanceof OnConnectListener ? View.VISIBLE : View.GONE);
         if (listener instanceof OnConnectListener connection) {
-            binding.web.setOnClickListener(v -> listener.onItemClick(item));
             binding.logs.setOnClickListener(v -> connection.onLogsClick(item));
-            binding.web.setContentDescription(binding.web.getContext().getString(R.string.device_open_web) + ": " + item.getDisplayName());
             binding.logs.setContentDescription(binding.logs.getContext().getString(R.string.device_view_logs) + ": " + item.getDisplayName());
         }
     }

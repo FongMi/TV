@@ -1,0 +1,5 @@
+<resources>
+
+    <integer name="episode_grid_columns">2</integer>
+
+</resources>

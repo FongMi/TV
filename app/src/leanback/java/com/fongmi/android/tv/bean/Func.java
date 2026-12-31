@@ -9,14 +9,24 @@ import com.fongmi.android.tv.utils.ResUtil;
 public class Func implements Diffable<Func> {
 
     private final int resId;
+    private final String badge;
     private int drawable;
 
     public static Func create(int resId) {
         return new Func(resId);
     }
 
+    public static Func create(int resId, int count) {
+        return new Func(resId, count);
+    }
+
     public Func(int resId) {
+        this(resId, 0);
+    }
+
+    private Func(int resId, int count) {
         this.resId = resId;
+        this.badge = count > 99 ? "99+" : count > 0 ? String.valueOf(count) : "";
         this.setDrawable();
     }
 
@@ -30,6 +40,10 @@ public class Func implements Diffable<Func> {
 
     public String getText() {
         return ResUtil.getString(resId);
+    }
+
+    public String getBadge() {
+        return badge;
     }
 
     public void setDrawable() {
@@ -55,6 +69,6 @@ public class Func implements Diffable<Func> {
 
     @Override
     public boolean isSameContent(Func other) {
-        return equals(other);
+        return equals(other) && badge.equals(other.badge);
     }
 }

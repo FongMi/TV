@@ -1,0 +1,15 @@
+<resources>
+
+    <dimen name="epg_date_width">96dp</dimen>
+    <dimen name="epg_item_margin">4dp</dimen>
+    <dimen name="epg_item_text_size">14sp</dimen>
+    <dimen name="epg_program_height">48dp</dimen>
+    <dimen name="epg_time_gap">6dp</dimen>
+
+    <style name="Widget.EpgSideSheet.Modal" parent="Widget.Material3.SideSheet.Modal">
+        <item name="android:background">@drawable/shape_live_list</item>
+        <item name="backgroundTint">@null</item>
+        <item name="shapeAppearance">@null</item>
+    </style>
+
+</resources>

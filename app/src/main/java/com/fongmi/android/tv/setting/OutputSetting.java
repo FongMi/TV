@@ -8,6 +8,16 @@ public class OutputSetting {
     public static final int RENDER_SURFACE = 0;
     public static final int RENDER_TEXTURE = 1;
 
+    public enum Anime4kMode {
+        OFF("off"), FAST("fast"), HQ("hq");
+
+        public final String value;
+
+        Anime4kMode(String value) {
+            this.value = value;
+        }
+    }
+
     public static int getRender() {
         return Math.clamp(Prefers.getInt("output_render", RENDER_SURFACE), RENDER_SURFACE, RENDER_TEXTURE);
     }
@@ -39,11 +49,11 @@ public class OutputSetting {
     }
 
     public static int getMotion() {
-        return Math.clamp(Prefers.getInt("output_motion"), 0, 2);
+        return isMpvVulkan() ? Math.clamp(Prefers.getInt("output_motion"), 0, 2) : 0;
     }
 
     public static void putMotion(int motion) {
-        Prefers.put("output_motion", Math.clamp(motion, 0, 2));
+        Prefers.put("output_motion", isMpvVulkan() ? Math.clamp(motion, 0, 2) : 0);
     }
 
     public static int getMotionFps() {
@@ -72,6 +82,7 @@ public class OutputSetting {
 
     public static void putMpvVulkan(boolean vulkan) {
         Prefers.put("output_mpv_vulkan", vulkan);
+        if (!vulkan) putMotion(0);
     }
 
     public static boolean isPreferAAC() {

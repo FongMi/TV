@@ -11,7 +11,7 @@ public class DeviceConnectDialog extends DeviceDialog implements DeviceAdapter.O
 
     public static void show(FragmentActivity activity) {
         if (activity.getSupportFragmentManager().isStateSaved() || activity.getSupportFragmentManager().findFragmentByTag(DeviceConnectDialog.class.getSimpleName()) != null) return;
-        new DeviceConnectDialog().show(activity.getSupportFragmentManager(), DeviceConnectDialog.class.getSimpleName());
+        new DeviceConnectDialog().showNow(activity.getSupportFragmentManager(), DeviceConnectDialog.class.getSimpleName());
     }
 
     @Override

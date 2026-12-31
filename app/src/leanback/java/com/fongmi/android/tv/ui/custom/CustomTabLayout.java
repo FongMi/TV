@@ -8,6 +8,7 @@ import android.view.ViewParent;
 
 import androidx.appcompat.widget.LinearLayoutCompat;
 
+import com.fongmi.android.tv.ui.dialog.PlaybackDialogFocus;
 import com.google.android.material.button.MaterialButtonToggleGroup;
 import com.google.android.material.chip.ChipGroup;
 
@@ -23,7 +24,7 @@ public final class CustomTabLayout extends LinearLayoutCompat {
         if (direction != FOCUS_UP && direction != FOCUS_DOWN) return next;
         ViewGroup group = findCheckedGroup(next);
         if (group == null) return next;
-        int checkedId = group instanceof MaterialButtonToggleGroup tabs ? tabs.getCheckedButtonId() : ((ChipGroup) group).getCheckedChipId();
+        int checkedId = group instanceof MaterialButtonToggleGroup tabs ? tabs.getCheckedButtonId() : PlaybackDialogFocus.getSingleCheckedChipId((ChipGroup) group);
         View target = findRedirectTarget(group, checkedId, focused, next);
         return target == null ? next : target;
     }

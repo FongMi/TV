@@ -39,7 +39,7 @@ public final class PlaybackSettingTabs extends MaterialButtonToggleGroup {
         int preferredWidth = measureTabs();
         int width = resolveSize(preferredWidth, widthMeasureSpec);
         int count = tabs.size();
-        firstRowCount = preferredWidth <= width ? count : (count + 1) / 2;
+        firstRowCount = count <= 2 || preferredWidth <= width ? count : (count + 1) / 2;
         firstRowHeight = measureRow(0, firstRowCount, width);
         secondRowHeight = measureRow(firstRowCount, count, width);
         setMeasuredDimension(width, resolveSize(firstRowHeight + secondRowHeight, heightMeasureSpec));
@@ -71,7 +71,7 @@ public final class PlaybackSettingTabs extends MaterialButtonToggleGroup {
             preferredWidth += tabWidth;
             widest = Math.max(widest, tabWidth);
         }
-        boolean equalWidths = firstRowCount < tabs.size() && widest <= width / (end - start);
+        boolean equalWidths = end - start == 2 && widest <= width / 2;
         int height = 0;
         int unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
         for (int i = start; i < end; i++) {

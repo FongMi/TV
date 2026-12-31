@@ -41,7 +41,7 @@ public class KeyUtil {
     }
 
     public static boolean isMenuKey(KeyEvent event) {
-        return isActionUp(event) && !event.isCanceled() && event.getKeyCode() == KeyEvent.KEYCODE_MENU;
+        return isActionUp(event) && event.getKeyCode() == KeyEvent.KEYCODE_MENU;
     }
 
     public static boolean isMediaPlayPause(KeyEvent event) {

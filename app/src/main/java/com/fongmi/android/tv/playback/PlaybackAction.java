@@ -30,7 +30,7 @@ public final class PlaybackAction {
 
     public static boolean startSpeedPress(PlayerManager player, TextView view) {
         if (!player.startSpeedPress(SpeedSetting.getLongPress())) return false;
-        if (view != null) setSpeedHint(view, player.getSpeed());
+        if (view != null) setHint(view, formatSpeedHint(player.getSpeed()));
         return true;
     }
 
@@ -40,27 +40,40 @@ public final class PlaybackAction {
     }
 
     public static void showSpeedHint(TextView view, float speed) {
+        if (view != null) showHint(view, formatSpeedHint(speed));
+    }
+
+    public static void showScaleHint(TextView view, int scale) {
+        String value = ResUtil.getStringArray(R.array.select_scale)[scale];
+        showHint(view, ResUtil.getString(R.string.control_action_value_hint, ResUtil.getString(R.string.control_scale), value));
+    }
+
+    public static void showHint(TextView view, CharSequence text) {
         if (view == null) return;
-        setSpeedHint(view, speed);
-        view.animate().alpha(0.0f).setStartDelay(900).setDuration(180).withEndAction(() -> clearSpeedHint(view)).start();
+        setHint(view, text);
+        view.animate().alpha(0.0f).setStartDelay(900).setDuration(180).withEndAction(() -> clearHint(view)).start();
     }
 
     public static void hideSpeedHint(TextView view) {
         if (view == null) return;
         view.animate().cancel();
-        clearSpeedHint(view);
+        clearHint(view);
     }
 
-    private static void clearSpeedHint(TextView view) {
+    private static void clearHint(TextView view) {
         view.setVisibility(View.GONE);
         view.setText("");
     }
 
-    private static void setSpeedHint(TextView view, float speed) {
+    private static void setHint(TextView view, CharSequence text) {
         view.animate().cancel();
         view.setAlpha(1.0f);
         view.setVisibility(View.VISIBLE);
-        view.setText(ResUtil.getString(R.string.play_speed_hint, SpeedSetting.format(speed)));
+        view.setText(text);
+    }
+
+    private static String formatSpeedHint(float speed) {
+        return ResUtil.getString(R.string.play_speed_hint, SpeedSetting.format(speed));
     }
 
     public static void setTracks(PlayerManager player, View text, View audio, View video) {

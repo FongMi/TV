@@ -9,17 +9,16 @@ import android.view.MenuItem;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.widget.Toolbar;
-import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.Product;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.History;
+import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.databinding.ActivityHistoryBinding;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.ui.adapter.HistoryAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
-import com.fongmi.android.tv.ui.dialog.SyncDialog;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -54,9 +53,15 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
 
     private void setRecyclerView() {
         mBinding.recycler.setHasFixedSize(true);
-        mBinding.recycler.setLayoutManager(new GridLayoutManager(this, Product.getColumn(this)));
         mBinding.recycler.setAdapter(mAdapter = new HistoryAdapter(this));
-        mAdapter.setSize(Product.getSpec(this));
+        mBinding.recycler.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            if (right - left != oldRight - oldLeft) view.post(this::updateGrid);
+        });
+        updateGrid();
+    }
+
+    private void updateGrid() {
+        Product.updateGrid(mBinding.recycler, Style.rect(), mAdapter::setSize);
     }
 
     private void getHistory() {
@@ -64,10 +69,6 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
             mBinding.progressLayout.showContent(true, mAdapter.getItemCount());
             if (hasChange) mBinding.recycler.scrollToPosition(0);
         });
-    }
-
-    private void onSync() {
-        SyncDialog.create().history().show(this);
     }
 
     private void onDelete() {
@@ -90,7 +91,8 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
 
     @Override
     public void onItemDelete(History item) {
-        mAdapter.remove(item.delete(), () -> {
+        item.remove();
+        mAdapter.setItems(History.get(), () -> {
             if (mAdapter.getItemCount() == 0) mAdapter.setDelete(false);
         });
     }
@@ -111,7 +113,6 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
     public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         if (item.getItemId() == android.R.id.home) onBackInvoked();
         else if (item.getItemId() == R.id.delete) onDelete();
-        else if (item.getItemId() == R.id.sync) onSync();
         return super.onOptionsItemSelected(item);
     }
 

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/DialogColumn">
+
+    <FrameLayout style="@style/PlaybackDialogHeader">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/title"
+            style="@style/PlaybackDialogTitle.FullWidth"
+            android:text="@string/subtitle_source_title" />
+
+    </FrameLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scroll"
+        style="@style/DialogScrollView"
+        android:fillViewport="true">
+
+        <androidx.appcompat.widget.LinearLayoutCompat
+            style="@style/PlaybackDialogBody.Column">
+
+            <androidx.appcompat.widget.LinearLayoutCompat
+                android:id="@+id/services"
+                style="@style/PlaybackDialogChoiceContent" />
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/empty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="@dimen/playback_dialog_inset"
+                android:layout_marginTop="@dimen/playback_dialog_spacing"
+                android:text="@string/subtitle_service_no_ready"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:visibility="gone" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+    </androidx.core.widget.NestedScrollView>
+
+</androidx.appcompat.widget.LinearLayoutCompat>

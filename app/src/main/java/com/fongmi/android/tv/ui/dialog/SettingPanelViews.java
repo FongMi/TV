@@ -26,7 +26,7 @@ final class SettingPanelViews {
     }
 
     static void applyEnabled(View view, boolean enabled) {
-        view.setAlpha(enabled ? 1.0f : 0.38f);
+        if (!(view instanceof MaterialButton)) view.setAlpha(enabled ? 1.0f : 0.38f);
         setEnabled(view, enabled);
     }
 

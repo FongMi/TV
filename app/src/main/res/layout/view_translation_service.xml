@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:overScrollMode="never">
+    style="@style/DialogScrollView">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
+        style="@style/DialogColumn"
         android:paddingTop="@dimen/service_dialog_title_spacing">
 
         <FrameLayout
@@ -22,18 +18,12 @@
 
             <com.google.android.material.textview.MaterialTextView
                 android:id="@+id/translationEnabledLabel"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical"
-                android:importantForAccessibility="no"
-                android:paddingEnd="64dp"
+                style="@style/PlaybackDialogSwitchLabel"
                 android:text="@string/translation_enable"
-                android:textAppearance="?attr/textAppearanceBodyLarge"
                 android:textColor="?attr/colorOnSurface" />
 
             <FrameLayout
-                style="@style/PlaybackDialogSwitchContainer"
-                android:layout_gravity="end|center_vertical">
+                style="@style/PlaybackDialogSwitchContainer.End">
 
                 <com.google.android.material.materialswitch.MaterialSwitch
                     android:id="@+id/translationEnabled"
@@ -47,56 +37,41 @@
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:id="@+id/translationCredentials"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/DialogColumn"
             android:layout_marginStart="@dimen/playback_dialog_inset"
             android:layout_marginTop="@dimen/service_dialog_first_field_spacing"
-            android:layout_marginEnd="@dimen/playback_dialog_inset"
-            android:orientation="vertical">
+            android:layout_marginEnd="@dimen/playback_dialog_inset">
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/translationKeyInput"
                 style="@style/PlaybackDialogTextInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
                 android:hint="@string/translation_api_key"
                 app:endIconMode="password_toggle">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/translationKey"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    style="@style/DialogCredentialInput"
                     android:importantForAutofill="no"
-                    android:inputType="textPassword"
-                    android:saveEnabled="false"
-                    android:singleLine="true" />
+                    android:inputType="textPassword" />
 
             </com.google.android.material.textfield.TextInputLayout>
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/translationAccountInput"
-                style="@style/PlaybackDialogTextInput"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="@dimen/playback_dialog_spacing"
+                style="@style/PlaybackDialogTextInput.Spaced"
                 android:hint="@string/translation_cloudflare_account"
                 android:visibility="gone">
 
                 <com.google.android.material.textfield.TextInputEditText
                     android:id="@+id/translationAccount"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:inputType="textUri"
-                    android:saveEnabled="false"
-                    android:singleLine="true" />
+                    style="@style/DialogCredentialInput"
+                    android:inputType="textUri" />
 
             </com.google.android.material.textfield.TextInputLayout>
 
             <androidx.appcompat.widget.LinearLayoutCompat
                 android:id="@+id/chatgptAccount"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
+                style="@style/DialogColumn"
                 android:visibility="gone">
 
                 <com.google.android.material.textview.MaterialTextView
@@ -118,17 +93,13 @@
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/chatgptManageUsage"
                         style="@style/PlaybackDialogTab"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
                         android:layout_marginEnd="@dimen/playback_dialog_spacing"
                         android:text="@string/chatgpt_usage"
                         android:visibility="gone" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/chatgptAction"
-                        style="@style/PlaybackDialogTab"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" />
+                        style="@style/PlaybackDialogTab" />
 
                 </com.google.android.flexbox.FlexboxLayout>
 
@@ -148,7 +119,7 @@
             android:visibility="gone"
             app:materialThemeOverlay="@style/ThemeOverlay.TranslationServiceModel">
 
-            <com.google.android.material.textfield.MaterialAutoCompleteTextView
+            <com.fongmi.android.tv.ui.custom.DialogSelect
                 android:id="@+id/translationModelValue"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -162,11 +133,8 @@
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/translationCustomModelInput"
-            style="@style/PlaybackDialogTextInput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/PlaybackDialogTextInput.Spaced"
             android:layout_marginStart="@dimen/playback_dialog_inset"
-            android:layout_marginTop="@dimen/playback_dialog_spacing"
             android:layout_marginEnd="@dimen/playback_dialog_inset"
             android:hint="@string/translation_custom_model"
             android:visibility="gone">
@@ -183,14 +151,11 @@
 
         <com.google.android.material.textview.MaterialTextView
             android:id="@+id/translationTestResult"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            style="@style/DialogStatusText"
             android:layout_marginStart="@dimen/playback_dialog_inset"
             android:layout_marginTop="12dp"
             android:layout_marginEnd="@dimen/playback_dialog_inset"
-            android:accessibilityLiveRegion="polite"
             android:textAppearance="?attr/textAppearanceBodyMedium"
-            android:textColor="?attr/colorOnSurfaceVariant"
             android:visibility="gone" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>

@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -17,10 +16,7 @@
 
         <androidx.media3.ui.PlayerView
             android:id="@+id/player"
-            style="@style/Player.Live"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            app:surface_type="surface_view" />
+            style="@style/PlayerView.Live" />
 
         <include
             android:id="@+id/widget"
@@ -73,16 +69,6 @@
             android:padding="12dp"
             tools:itemCount="5"
             tools:listitem="@layout/adapter_channel" />
-
-        <com.fongmi.android.tv.ui.custom.CustomLiveListView
-            android:id="@+id/epgData"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:clipChildren="false"
-            android:clipToPadding="false"
-            android:padding="12dp"
-            tools:itemCount="5"
-            tools:listitem="@layout/adapter_epg_data" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 </FrameLayout>

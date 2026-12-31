@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.os.Bundle;
 
 import androidx.core.view.OneShotPreDrawListener;
-import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
@@ -26,15 +25,12 @@ public final class SubtitleServicesActivity extends BaseActivity {
 
     @Override
     protected ViewBinding getBinding() {
-        binding = ViewSubtitleServicesBinding.inflate(getLayoutInflater());
-        binding.getRoot().setFitsSystemWindows(true);
-        return binding;
+        return binding = ViewSubtitleServicesBinding.inflate(getLayoutInflater());
     }
 
     @Override
     protected void initView(Bundle savedInstanceState) {
         adapter = TranslationServiceAdapter.subtitleSources(this::openService);
-        binding.services.setLayoutManager(new LinearLayoutManager(this));
         binding.services.setAdapter(adapter);
         OneShotPreDrawListener.add(binding.services, this::focusFirstService);
     }

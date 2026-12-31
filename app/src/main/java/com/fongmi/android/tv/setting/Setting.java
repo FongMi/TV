@@ -7,11 +7,9 @@ import com.github.catvod.utils.Prefers;
 public class Setting {
 
     private static final int MIN_WALL = 0;
-    private static final int MAX_WALL = 4;
+    private static final int MAX_WALL = 8;
     private static final int MIN_WALL_TYPE = 0;
     private static final int MAX_WALL_TYPE = 2;
-    private static final int MIN_SITE_MODE = 0;
-    private static final int MAX_SITE_MODE = 1;
     private static final int MIN_SYNC_MODE = 0;
     private static final int MAX_SYNC_MODE = 2;
 
@@ -59,6 +57,12 @@ public class Setting {
         Prefers.put("wall", Math.clamp(wall, MIN_WALL, MAX_WALL));
     }
 
+    public static void nextWall() {
+        int wall = getWall();
+        putWall(wall == MAX_WALL ? 1 : wall + 1);
+        putWallType(0);
+    }
+
     public static int getWallType() {
         return Math.clamp(Prefers.getInt("wall_type", 0), MIN_WALL_TYPE, MAX_WALL_TYPE);
     }
@@ -84,25 +88,28 @@ public class Setting {
     }
 
     public static int getDynamicColor() {
-        int color = getThemeColor();
+        return getDynamicColor(getThemeColor());
+    }
+
+    public static int getDynamicColor(int color) {
         if (color == -1) return 0;
         return color != 0 ? color : getWallColor();
     }
 
-    public static int getSiteMode() {
-        return Math.clamp(Prefers.getInt("site_mode"), MIN_SITE_MODE, MAX_SITE_MODE);
-    }
-
-    public static void putSiteMode(int mode) {
-        Prefers.put("site_mode", Math.clamp(mode, MIN_SITE_MODE, MAX_SITE_MODE));
-    }
-
     public static int getSyncMode() {
-        return Math.clamp(Prefers.getInt("sync_mode"), MIN_SYNC_MODE, MAX_SYNC_MODE);
+        return Math.clamp(Prefers.getInt("sync_mode", 1), MIN_SYNC_MODE, MAX_SYNC_MODE);
     }
 
     public static void putSyncMode(int mode) {
         Prefers.put("sync_mode", Math.clamp(mode, MIN_SYNC_MODE, MAX_SYNC_MODE));
+    }
+
+    public static boolean isCompactEpisodeNames() {
+        return Prefers.getBoolean("compact_episode_names", false);
+    }
+
+    public static void putCompactEpisodeNames(boolean compact) {
+        Prefers.put("compact_episode_names", compact);
     }
 
     public static boolean isIncognito() {
@@ -111,6 +118,30 @@ public class Setting {
 
     public static void putIncognito(boolean incognito) {
         Prefers.put("incognito", incognito);
+    }
+
+    public static boolean isKeepRecent() {
+        return Prefers.getBoolean("keep_recent");
+    }
+
+    public static void putKeepRecent(boolean recent) {
+        Prefers.put("keep_recent", recent);
+    }
+
+    public static boolean isKeepNotify() {
+        return Prefers.getBoolean("keep_notify");
+    }
+
+    public static void putKeepNotify(boolean notify) {
+        Prefers.put("keep_notify", notify);
+    }
+
+    public static long getKeepNotice() {
+        return Prefers.getLong("keep_notice");
+    }
+
+    public static void putKeepNotice(long time) {
+        Prefers.put("keep_notice", time);
     }
 
     public static boolean getUpdate() {

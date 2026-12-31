@@ -11,6 +11,7 @@ import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.utils.Trans;
 import com.google.gson.annotations.SerializedName;
 
+import java.util.Locale;
 import java.util.Objects;
 
 public class Episode implements Parcelable, Diffable<Episode> {
@@ -25,6 +26,7 @@ public class Episode implements Parcelable, Diffable<Episode> {
     private int index;
     private int number;
     private boolean selected;
+    private transient boolean generatedName;
 
     private Episode(String name, String desc, String url) {
         this.number = Util.getNumber(name);
@@ -42,6 +44,13 @@ public class Episode implements Parcelable, Diffable<Episode> {
         this.url = in.readString();
         this.number = in.readInt();
         this.selected = in.readByte() != 0;
+        this.generatedName = in.readByte() != 0;
+    }
+
+    static Episode create(int number, String url) {
+        Episode item = create(String.format(Locale.getDefault(), "%02d", number), url);
+        item.generatedName = true;
+        return item;
     }
 
     public static Episode create(String name, String url) {
@@ -58,6 +67,10 @@ public class Episode implements Parcelable, Diffable<Episode> {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    boolean hasGeneratedName() {
+        return generatedName;
     }
 
     public String getDesc() {
@@ -90,14 +103,6 @@ public class Episode implements Parcelable, Diffable<Episode> {
 
     public void deselect() {
         setSelected(false);
-    }
-
-    public int getScore(String name, int number) {
-        if (getName().equalsIgnoreCase(name)) return 100;
-        if (number != -1 && getNumber() == number) return 80;
-        if (number == -1 && name.length() >= 2 && getName().toLowerCase().contains(name.toLowerCase())) return 70;
-        if (number == -1 && getName().length() >= 2 && name.toLowerCase().contains(getName().toLowerCase())) return 60;
-        return 0;
     }
 
     public boolean matchesName(Episode other) {
@@ -136,6 +141,7 @@ public class Episode implements Parcelable, Diffable<Episode> {
         dest.writeString(this.url);
         dest.writeInt(this.number);
         dest.writeByte(this.selected ? (byte) 1 : (byte) 0);
+        dest.writeByte(this.generatedName ? (byte) 1 : (byte) 0);
     }
 
     @Override
@@ -146,13 +152,6 @@ public class Episode implements Parcelable, Diffable<Episode> {
     @Override
     public boolean isSameContent(Episode other) {
         return getUrl().equals(other.getUrl()) && getDesc().equals(other.getDesc());
-    }
-
-    public record Rule(Episode episode, int score) {
-
-        public boolean find() {
-            return score > 0;
-        }
     }
 
     public static final Creator<Episode> CREATOR = new Creator<>() {

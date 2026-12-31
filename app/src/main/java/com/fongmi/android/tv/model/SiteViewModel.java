@@ -16,11 +16,11 @@ import com.fongmi.android.tv.utils.Notify;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 
 public class SiteViewModel extends ViewModel {
 
     private final MutableLiveData<Result> result;
-    private final MutableLiveData<Result> search;
     private final MutableLiveData<Result> action;
 
     private final ViewModelTaskRunner<TaskType> tasks;
@@ -29,7 +29,6 @@ public class SiteViewModel extends ViewModel {
 
     public SiteViewModel() {
         result = new MutableLiveData<>();
-        search = new MutableLiveData<>();
         action = new MutableLiveData<>();
         tasks = new ViewModelTaskRunner<>(TaskType.class, App::post);
         searches = new ViewModelSearchRunner(App::post);
@@ -39,19 +38,12 @@ public class SiteViewModel extends ViewModel {
         return result;
     }
 
-    public LiveData<Result> getSearch() {
-        return search;
+    public void clearResult() {
+        result.setValue(null);
     }
 
     public LiveData<Result> getAction() {
         return action;
-    }
-
-    public SiteViewModel init() {
-        search.setValue(null);
-        result.setValue(null);
-        action.setValue(null);
-        return this;
     }
 
     public void homeContent() {
@@ -68,11 +60,11 @@ public class SiteViewModel extends ViewModel {
     }
 
     private void onHomeContent(String siteKey, Result value, boolean notifyCategories) {
-        boolean success = value.getCode() == 0;
-        if (!loadingHome && !success) return;
+        boolean hasContent = value.hasHomeContent();
+        if (!loadingHome && !hasContent) return;
         loadingHome = false;
         result.setValue(value);
-        if (notifyCategories && success) RefreshEvent.homeContentLoaded(siteKey, value);
+        if (notifyCategories && hasContent) RefreshEvent.homeContentLoaded(siteKey, value);
     }
 
     private void handleHomeError(Throwable error) {
@@ -97,8 +89,12 @@ public class SiteViewModel extends ViewModel {
         execute(TaskType.RESULT, result, new SearchTask(site, keyword, quick, page));
     }
 
-    public void searchContent(List<Site> sites, String keyword, boolean quick) {
-        searches.start(sites, site -> new SearchTask(site, keyword, quick, "1"), search::setValue);
+    protected void searchContent(List<Site> sites, String keyword, Consumer<Result> onResult) {
+        searches.start(sites, site -> new SearchTask(site, keyword, false, "1"), onResult);
+    }
+
+    public void searchSources(List<Site> sites, String keyword, Consumer<Result> onResult, Runnable onComplete) {
+        searches.start(sites, site -> new SearchTask(site, keyword, true, "1"), onResult, onComplete);
     }
 
     private void execute(TaskType type, MutableLiveData<Result> liveData, Callable<Result> callable) {

@@ -8,15 +8,14 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.utils.KeyUtil;
-import com.google.android.material.textview.MaterialTextView;
 
-public class CustomUpDownView extends MaterialTextView {
+public class CustomUpDownView extends PlaybackControlView {
 
     private UpListener upListener;
     private DownListener downListener;
 
     public CustomUpDownView(@NonNull Context context) {
-        super(context);
+        this(context, null);
     }
 
     public CustomUpDownView(@NonNull Context context, @Nullable AttributeSet attrs) {

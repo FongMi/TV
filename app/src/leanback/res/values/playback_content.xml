@@ -1,0 +1,29 @@
+<resources>
+
+    <style name="PlaybackContentCurrentAction" parent="PlaybackDialogAction.Compact">
+        <item name="android:focusableInTouchMode">true</item>
+    </style>
+
+    <style name="PlaybackContentItem" parent="DialogListItem">
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+    </style>
+
+    <style name="PlaybackContentText">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:duplicateParentState">true</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:minHeight">24dp</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/selector_dialog_choice_text</item>
+    </style>
+
+    <style name="PlaybackContentItem.Text" parent="PlaybackContentItem">
+        <item name="android:ellipsize">marquee</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+
+</resources>

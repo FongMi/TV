@@ -2,18 +2,24 @@ package com.fongmi.android.tv.bean;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.PrimaryKey;
 
-import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.KeepNotification;
+import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.api.SiteApi;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.db.AppDatabase;
+import com.fongmi.android.tv.db.BackupSync;
+import com.fongmi.android.tv.db.WebDavSync;
+import com.fongmi.android.tv.db.dao.KeepDao;
 import com.fongmi.android.tv.impl.Diffable;
+import com.fongmi.android.tv.setting.Setting;
+import com.fongmi.android.tv.utils.ResUtil;
 import com.google.gson.annotations.SerializedName;
-import com.google.gson.reflect.TypeToken;
 
-import java.lang.reflect.Type;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
@@ -36,12 +42,9 @@ public class Keep implements Diffable<Keep> {
     private int type;
     @SerializedName("cid")
     private int cid;
-
-    public static List<Keep> arrayFrom(String str) {
-        Type listType = TypeToken.getParameterized(List.class, Keep.class).getType();
-        List<Keep> items = App.gson().fromJson(str, listType);
-        return items == null ? Collections.emptyList() : items;
-    }
+    @ColumnInfo(defaultValue = "0")
+    private transient boolean skipCheck;
+    private transient KeepUpdate update;
 
     public static Keep find(String key) {
         return find(VodConfig.getCid(), key);
@@ -55,12 +58,32 @@ public class Keep implements Diffable<Keep> {
         return AppDatabase.get().getKeepDao().find(key) != null;
     }
 
-    public static void deleteAll() {
-        AppDatabase.get().getKeepDao().delete();
+    public static boolean isLiveFavorite(Channel channel) {
+        return channel.isFavorite(Keep::exist);
     }
 
-    public static void delete(int cid) {
-        AppDatabase.get().getKeepDao().delete(cid);
+    public static void saveLiveFavorite(Channel channel) {
+        Keep keep = new Keep();
+        keep.setKey(channel.getSelectionKey());
+        keep.setType(1);
+        keep.save();
+    }
+
+    public static void deleteLiveFavorite(Channel channel) {
+        delete(channel.getSelectionKey());
+        String legacy = channel.getLegacyFavoriteKey();
+        if (legacy != null) delete(legacy);
+    }
+
+    public static void deleteAll() {
+        AppDatabase db = AppDatabase.get();
+        boolean removed = db.runInTransaction(() -> {
+            boolean recorded = RecordDeletion.rememberKeep(db, db.getKeepDao().getVod());
+            db.getKeepDao().delete();
+            return recorded;
+        });
+        if (removed) WebDavSync.onLocalChange(BackupSync.KEEP);
+        KeepNotification.cancelIfRead();
     }
 
     public static void delete(String key) {
@@ -71,23 +94,52 @@ public class Keep implements Diffable<Keep> {
         return AppDatabase.get().getKeepDao().getVod();
     }
 
+    public static List<Keep> getFavorites() {
+        List<Keep> items = AppDatabase.get().getKeepDao().getFavorites();
+        if (Setting.isKeepRecent()) items.sort(Comparator.comparingLong(Keep::getUpdateTime).reversed());
+        return items;
+    }
+
+    public static KeepDao.Unread getUnread() {
+        return Setting.isKeepNotify() ? AppDatabase.get().getKeepDao().getUnread() : new KeepDao.Unread(0, 0);
+    }
+
+    public static List<Keep> getCheckList(int cid) {
+        return getCheckList(cid, false);
+    }
+
+    public static List<Keep> getCheckList(int cid, boolean manual) {
+        KeepDao dao = AppDatabase.get().getKeepDao();
+        List<Keep> items = manual ? dao.getVod(cid) : dao.getFavorites(cid);
+        long now = System.currentTimeMillis();
+        return items.stream().filter(item -> item.canCheck() && (manual || item.shouldCheck(now))).toList();
+    }
+
+    public boolean shouldCheck(long now) {
+        return update == null ? !skipCheck : update.shouldCheck(now);
+    }
+
     public static List<Keep> getLive() {
         return AppDatabase.get().getKeepDao().getLive();
     }
 
-    public static void sync(List<Config> configs, List<Keep> targets) {
-        targets.forEach(target -> configs.stream()
-                .filter(config -> target.getCid() == config.getId()).findFirst()
-                .ifPresent(config -> target.save(Config.find(config).getId())));
-    }
-
     public static void replace(String oldKey, String newKey) {
         if (oldKey.equals(newKey)) return;
-        Keep keep = find(oldKey);
-        if (keep == null) return;
-        keep.delete();
+        AppDatabase db = AppDatabase.get();
+        if (db.runInTransaction(() -> replace(db, oldKey, newKey))) WebDavSync.onLocalChange(BackupSync.KEEP);
+    }
+
+    private static boolean replace(AppDatabase db, String oldKey, String newKey) {
+        KeepDao dao = db.getKeepDao();
+        Keep keep = dao.find(VodConfig.getCid(), oldKey);
+        if (keep == null) return false;
+        long oldTime = keep.getCreateTime();
+        RecordDeletion.rememberKeep(db, List.of(keep));
         keep.setKey(newKey);
-        keep.save();
+        keep.saveVod(db);
+        dao.moveUpdate(oldKey, oldTime, newKey, keep.getCreateTime());
+        dao.delete(keep.getCid(), oldKey);
+        return true;
     }
 
     @NonNull
@@ -147,6 +199,31 @@ public class Keep implements Diffable<Keep> {
         this.cid = cid;
     }
 
+    public boolean isSkipCheck() {
+        return skipCheck;
+    }
+
+    public void setSkipCheck(boolean skipCheck) {
+        this.skipCheck = skipCheck;
+    }
+
+    public KeepUpdate getUpdate() {
+        return update;
+    }
+
+    public void setUpdate(KeepUpdate update) {
+        this.update = update;
+    }
+
+    public long getUpdateTime() {
+        return update == null ? 0 : update.time();
+    }
+
+    public String getUpdateLabel() {
+        if (update == null) return "";
+        return update.unread() ? ResUtil.getString(R.string.keep_new, update.getLabel()) : update.getLabel();
+    }
+
     public String getSiteKey() {
         return getKey().split(AppDatabase.SYMBOL)[0];
     }
@@ -155,18 +232,48 @@ public class Keep implements Diffable<Keep> {
         return getKey().split(AppDatabase.SYMBOL)[1];
     }
 
-    public void save(int cid) {
+    public boolean canCheck() {
+        String[] parts = getKey().split(AppDatabase.SYMBOL);
+        if (parts.length != 3 || parts[0].isEmpty() || parts[1].isEmpty()) return false;
+        return parts[2].equals(String.valueOf(cid)) && !SiteApi.LOCAL.equals(parts[0]) && !SiteApi.PUSH.equals(parts[0]);
+    }
+
+    public Keep cid(int cid) {
         setKey(getSiteKey().concat(AppDatabase.SYMBOL).concat(getVodId()).concat(AppDatabase.SYMBOL) + cid);
         setCid(cid);
-        save();
+        return this;
     }
 
     public void save() {
-        AppDatabase.get().getKeepDao().insertOrUpdate(this);
+        AppDatabase db = AppDatabase.get();
+        if (type != 0) {
+            db.getKeepDao().insertOrUpdate(this);
+            return;
+        }
+        db.runInTransaction(() -> saveVod(db));
+        WebDavSync.onLocalChange(BackupSync.KEEP);
+    }
+
+    private void saveVod(AppDatabase db) {
+        RecordDeletion deletion = RecordDeletion.find(db, BackupSync.KEEP, cid, key);
+        if (deletion != null) {
+            if (createTime <= deletion.getTime()) createTime = deletion.getTime() + 1;
+            db.getRecordDeletionDao().delete(deletion);
+        }
+        db.getKeepDao().insertOrUpdate(this);
     }
 
     public Keep delete() {
-        AppDatabase.get().getKeepDao().delete(getCid(), getKey());
+        AppDatabase db = AppDatabase.get();
+        boolean removed = db.runInTransaction(() -> {
+            Keep current = db.getKeepDao().find(cid, key);
+            if (current == null) return false;
+            boolean recorded = RecordDeletion.rememberKeep(db, List.of(current));
+            db.getKeepDao().delete(cid, key);
+            return recorded;
+        });
+        if (removed) WebDavSync.onLocalChange(BackupSync.KEEP);
+        KeepNotification.cancelIfRead();
         return this;
     }
 
@@ -189,6 +296,7 @@ public class Keep implements Diffable<Keep> {
 
     @Override
     public boolean isSameContent(Keep other) {
-        return getVodName().equals(other.getVodName()) && getVodPic().equals(other.getVodPic()) && getCreateTime() == other.getCreateTime();
+        if (getCreateTime() != other.getCreateTime() || !Objects.equals(getVodName(), other.getVodName()) || !Objects.equals(getVodPic(), other.getVodPic())) return false;
+        return update == null ? other.update == null : update.isSameUpdate(other.update);
     }
 }

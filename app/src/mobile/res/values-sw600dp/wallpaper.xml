@@ -1,0 +1,12 @@
+<resources>
+
+    <item name="wallpaper_1" type="drawable">@drawable/wallpaper_1_tv</item>
+    <item name="wallpaper_2" type="drawable">@drawable/wallpaper_2_tv</item>
+    <item name="wallpaper_3" type="drawable">@drawable/wallpaper_3_tv</item>
+    <item name="wallpaper_4" type="drawable">@drawable/wallpaper_4_tv</item>
+    <item name="wallpaper_5" type="drawable">@drawable/wallpaper_5_tv</item>
+    <item name="wallpaper_6" type="drawable">@drawable/wallpaper_6_tv</item>
+    <item name="wallpaper_7" type="drawable">@drawable/wallpaper_7_tv</item>
+    <item name="wallpaper_8" type="drawable">@drawable/wallpaper_8_tv</item>
+
+</resources>

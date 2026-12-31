@@ -18,7 +18,7 @@ import com.fongmi.android.tv.setting.SubtitleServiceSetting.Service;
 
 import java.util.List;
 
-public final class SubtitleSourcesDialog extends BaseBottomSheetDialog {
+public final class SubtitleSourcesDialog extends PlaybackSheetDialog {
 
     static final String RESULT = "subtitle_source_selected";
 
@@ -53,7 +53,17 @@ public final class SubtitleSourcesDialog extends BaseBottomSheetDialog {
 
     @Override
     protected boolean usesSideSheet() {
-        return PlaybackDialog.usesSideSheet(requireActivity());
+        return PlaybackDialog.usesSubtitleSideSheet(requireActivity());
+    }
+
+    @Override
+    protected boolean allowsSheetDragging() {
+        return false;
+    }
+
+    @Override
+    protected int getSideSheetWidth(View host) {
+        return ListSheetWidth.get(host, binding.services);
     }
 
     @Override

@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/DialogRow"
+    android:background="@drawable/selector_control_editor_sort"
+    android:focusable="false"
+    android:importantForAccessibility="no"
+    android:minHeight="48dp">
+
+    <androidx.appcompat.widget.AppCompatImageButton
+        android:id="@+id/reorder"
+        android:layout_width="@dimen/fullscreen_reorder_size"
+        android:layout_height="@dimen/fullscreen_reorder_size"
+        android:layout_marginEnd="12dp"
+        android:background="@drawable/selector_control_editor_sort"
+        android:clickable="false"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:padding="0dp"
+        android:scaleType="center"
+        android:src="@drawable/ic_control_drag"
+        app:tint="?attr/colorOnSurfaceVariant" />
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/label"
+        style="@style/PlaybackSettingLabel"
+        android:layout_marginEnd="@dimen/playback_dialog_spacing"
+        android:importantForAccessibility="no" />
+
+    <FrameLayout style="@style/PlaybackDialogSwitchContainer">
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/toggle"
+            style="@style/PlaybackDialogSwitch" />
+
+    </FrameLayout>
+
+</androidx.appcompat.widget.LinearLayoutCompat>

@@ -22,7 +22,7 @@ public class CustomKeyboard implements KeyboardAdapter.OnClickListener {
     private void initView() {
         binding.keyboard.setItemAnimator(null);
         binding.keyboard.setHasFixedSize(false);
-        binding.keyboard.addItemDecoration(new SpaceItemDecoration(7, 8));
+        binding.keyboard.addItemDecoration(new SpaceItemDecoration(binding.keyboard, R.dimen.search_keyboard_spacing));
         binding.keyboard.setAdapter(adapter = new KeyboardAdapter(this));
     }
 
@@ -42,7 +42,7 @@ public class CustomKeyboard implements KeyboardAdapter.OnClickListener {
         int cursor = binding.keyword.getSelectionStart();
         if (resId == R.drawable.ic_setting_home) callback.showDialog();
         else if (resId == R.drawable.ic_keyboard_remote) callback.onRemote();
-        else if (resId == R.drawable.ic_keyboard_search) callback.onSearch();
+        else if (resId == R.drawable.ic_action_search) callback.onSearch();
         else if (resId == R.drawable.ic_keyboard_left) onMoveLeft(cursor);
         else if (resId == R.drawable.ic_keyboard_right) onMoveRight(cursor);
         else if (resId == R.drawable.ic_keyboard_back) onBackspace(sb, cursor);

@@ -1,15 +1,16 @@
 package com.fongmi.android.tv.ui.custom;
 
-import android.app.Activity;
 import android.content.Context;
 import android.media.AudioManager;
 import android.view.MotionEvent;
+import android.view.View;
 import android.view.WindowManager;
 
 import androidx.annotation.NonNull;
 import androidx.media3.ui.PlayerView;
 
 import com.fongmi.android.tv.setting.LiveSetting;
+import com.fongmi.android.tv.ui.activity.PlaybackActivity;
 import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 
@@ -19,7 +20,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> {
 
     private enum ScrollAction {PENDING, NONE, SEEK, BRIGHTNESS, VOLUME, CANCELED}
     private final AudioManager manager;
-    private final Activity activity;
+    private final PlaybackActivity activity;
     private final PlayerView videoView;
     private ScrollAction scrollAction = ScrollAction.PENDING;
     private boolean doubleTap;
@@ -30,11 +31,11 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> {
     private float initialBrightness;
     private float initialVolume;
 
-    public static TouchInput create(Activity activity, PlayerView videoView, Listener listener) {
+    public static TouchInput create(PlaybackActivity activity, PlayerView videoView, Listener listener) {
         return new TouchInput(activity, videoView, listener);
     }
 
-    private TouchInput(Activity activity, PlayerView videoView, Listener listener) {
+    private TouchInput(PlaybackActivity activity, PlayerView videoView, Listener listener) {
         super(activity, listener);
         this.manager = (AudioManager) activity.getSystemService(Context.AUDIO_SERVICE);
         this.videoView = videoView;
@@ -50,7 +51,9 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> {
             multiTouch = false;
             doubleTap = false;
         }
-        if (action == MotionEvent.ACTION_POINTER_DOWN) multiTouch = true;
+        if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            multiTouch = true;
+        }
         boolean handled = super.onTouchEvent(e);
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) finishGesture(action == MotionEvent.ACTION_UP);
         return handled;
@@ -58,7 +61,9 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> {
 
     public void setLock(boolean locked) {
         this.locked = locked;
-        if (locked) cancelSeekTaps();
+        if (locked) {
+            cancelSeekTaps();
+        }
     }
 
     public void cancelSeek() {
@@ -76,12 +81,16 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> {
         return e.getPointerCount() > 1;
     }
 
+    private int getPlaybackWidth() {
+        return videoView.getParent() instanceof View pane ? pane.getWidth() : videoView.getWidth();
+    }
+
     private boolean isEdgeTouch(MotionEvent e) {
         return ResUtil.isEdge(activity, e, ResUtil.dp2px(24));
     }
 
     private boolean isOuterQuarter(MotionEvent e) {
-        int quarter = ResUtil.getScreenWidth(activity) / 4;
+        int quarter = getPlaybackWidth() / 4;
         return e.getX() <= quarter || e.getX() >= quarter * 3;
     }
 
@@ -168,7 +177,7 @@ public final class TouchInput extends BaseInput<TouchInput.Listener> {
         if ((float) Math.sqrt(distanceX * distanceX + distanceY * distanceY) < ResUtil.dp2px(20)) return ScrollAction.PENDING;
         if (distanceX >= distanceY) return ScrollAction.SEEK;
         if (!isOuterQuarter(event)) return ScrollAction.NONE;
-        return event.getX() > ResUtil.getScreenWidth(activity) / 2 ? ScrollAction.VOLUME : ScrollAction.BRIGHTNESS;
+        return event.getX() > getPlaybackWidth() / 2 ? ScrollAction.VOLUME : ScrollAction.BRIGHTNESS;
     }
 
     private void animateVerticalFling(MotionEvent e1, MotionEvent e2) {

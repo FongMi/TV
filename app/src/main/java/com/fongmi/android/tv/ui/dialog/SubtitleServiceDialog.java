@@ -67,7 +67,7 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
 
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
-        MaterialAlertDialogBuilder builder = builder();
+        MaterialAlertDialogBuilder builder = saveBuilder();
         binding = ViewSubtitleServiceBinding.inflate(LayoutInflater.from(builder.getContext()));
         builder.setTitle(getService().label);
         return ServiceDialogActions.attach(builder, binding.getRoot(), supportsPhoneInput() ? R.string.phone_input : 0);
@@ -136,11 +136,11 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     }
 
     private boolean moveTvKeyFocus(AlertDialog dialog, int key, KeyEvent event) {
-        if (event.getAction() != KeyEvent.ACTION_DOWN || !binding.serviceKeyInput.hasFocus()) return false;
+        if (event.getAction() != KeyEvent.ACTION_DOWN || !event.hasNoModifiers() || !binding.serviceKeyInput.hasFocus()) return false;
         if (key != KeyEvent.KEYCODE_DPAD_UP && key != KeyEvent.KEYCODE_DPAD_DOWN) return false;
         WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(binding.getRoot());
         if (insets != null && insets.isVisible(WindowInsetsCompat.Type.ime())) return false;
-        View target = key == KeyEvent.KEYCODE_DPAD_UP ? binding.serviceEnabled : ServiceDialogActions.find(dialog, android.R.id.button1);
+        View target = key == KeyEvent.KEYCODE_DPAD_UP ? binding.serviceEnabled : ServiceDialogActions.find(dialog, android.R.id.button3);
         return target.requestFocus();
     }
 

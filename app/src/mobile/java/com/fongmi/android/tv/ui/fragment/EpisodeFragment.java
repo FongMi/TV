@@ -30,10 +30,11 @@ public class EpisodeFragment extends BaseFragment implements EpisodeAdapter.OnCl
         return getArguments().getParcelableArrayList("items");
     }
 
-    public static EpisodeFragment newInstance(int spanCount, List<Episode> items) {
+    public static EpisodeFragment newInstance(int spanCount, List<Episode> items, List<String> labels) {
         Bundle args = new Bundle();
         args.putInt("spanCount", spanCount);
         args.putParcelableArrayList("items", new ArrayList<>(items));
+        args.putStringArrayList("labels", new ArrayList<>(labels));
         EpisodeFragment fragment = new EpisodeFragment();
         fragment.setArguments(args);
         return fragment;
@@ -54,8 +55,15 @@ public class EpisodeFragment extends BaseFragment implements EpisodeAdapter.OnCl
         mBinding.recycler.setHasFixedSize(true);
         mBinding.recycler.setItemAnimator(null);
         mBinding.recycler.setLayoutManager(new GridLayoutManager(getContext(), getSpanCount()));
-        mBinding.recycler.setAdapter(adapter = new EpisodeAdapter(this, ViewType.GRID, getItems()));
+        mBinding.recycler.setAdapter(adapter = new EpisodeAdapter(this, ViewType.GRID, getItems(), getArguments().getStringArrayList("labels")));
         mBinding.recycler.scrollToPosition(adapter.getPosition());
+    }
+
+    @Override
+    public void onDestroyView() {
+        mBinding.recycler.setAdapter(null);
+        mBinding = null;
+        super.onDestroyView();
     }
 
     @Override

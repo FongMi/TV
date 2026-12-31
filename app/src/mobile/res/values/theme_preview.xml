@@ -1,0 +1,7 @@
+<resources>
+
+    <string name="theme_preview">Preview</string>
+    <string name="theme_preview_primary">Primary</string>
+    <string name="theme_preview_selected">Selected</string>
+
+</resources>

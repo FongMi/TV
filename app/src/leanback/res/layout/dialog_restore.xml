@@ -1,12 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<com.fongmi.android.tv.ui.custom.CustomRecyclerView xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/recycler"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:clipChildren="false"
-    android:clipToPadding="false"
-    android:overScrollMode="never"
-    android:padding="24dp"
-    app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-    app:maxHeight="352dp" />
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="@dimen/playback_dialog_inset"
+    android:paddingTop="@dimen/dialog_action_header_top_inset"
+    android:paddingEnd="@dimen/playback_dialog_inset"
+    android:paddingBottom="@dimen/playback_dialog_inset">
+
+    <com.fongmi.android.tv.ui.custom.DialogHeaderRow style="@style/DialogRow">
+
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/DialogListTitle"
+            android:text="@string/restore_select" />
+
+        <com.fongmi.android.tv.ui.custom.DialogActionView
+            android:id="@+id/chooseFile"
+            style="@style/DialogIconButton"
+            android:contentDescription="@string/restore_choose_file"
+            android:focusable="true"
+            app:icon="@drawable/ic_action_choose" />
+
+    </com.fongmi.android.tv.ui.custom.DialogHeaderRow>
+
+    <com.fongmi.android.tv.ui.custom.DialogRecyclerView
+        android:id="@+id/recycler"
+        style="@style/BaseDialogRecyclerView"
+        android:layout_height="0dp"
+        android:layout_marginTop="16dp"
+        android:layout_weight="1" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

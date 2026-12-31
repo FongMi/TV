@@ -4,9 +4,9 @@
     android:id="@+id/text"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
-    android:background="@drawable/selector_item_round"
+    android:background="@drawable/shape_category_option"
     android:focusable="true"
     android:focusableInTouchMode="true"
-    android:textColor="@color/text"
+    android:textColor="@color/selector_item_text"
     android:textSize="16sp"
     tools:text="全部" />

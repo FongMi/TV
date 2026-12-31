@@ -2,13 +2,14 @@ package com.fongmi.android.tv.ui.adapter;
 
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Parse;
-import com.fongmi.android.tv.databinding.AdapterParseBinding;
 
 import java.util.List;
 
@@ -32,6 +33,10 @@ public class ParseAdapter extends RecyclerView.Adapter<ParseAdapter.ViewHolder> 
         return 0;
     }
 
+    public String getLabel(int position) {
+        return mItems.get(position).getName();
+    }
+
     @Override
     public int getItemCount() {
         return mItems.size();
@@ -40,24 +45,27 @@ public class ParseAdapter extends RecyclerView.Adapter<ParseAdapter.ViewHolder> 
     @NonNull
     @Override
     public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        return new ViewHolder(AdapterParseBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false));
+        boolean vertical = parent instanceof RecyclerView list && list.getLayoutManager().canScrollVertically();
+        int layout = vertical ? R.layout.adapter_parse_list : R.layout.adapter_parse;
+        TextView text = (TextView) LayoutInflater.from(parent.getContext()).inflate(layout, parent, false);
+        return new ViewHolder(text);
     }
 
     @Override
     public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
         Parse item = mItems.get(position);
-        holder.binding.text.setText(item.getName());
-        holder.binding.text.setSelected(item.isSelected());
-        holder.binding.text.setOnClickListener(v -> listener.onItemClick(item));
+        holder.text.setText(getLabel(position));
+        holder.text.setSelected(item.isSelected());
+        holder.text.setOnClickListener(v -> listener.onItemClick(item));
     }
 
     public class ViewHolder extends RecyclerView.ViewHolder {
 
-        private final AdapterParseBinding binding;
+        private final TextView text;
 
-        ViewHolder(@NonNull AdapterParseBinding binding) {
-            super(binding.getRoot());
-            this.binding = binding;
+        ViewHolder(@NonNull TextView text) {
+            super(text);
+            this.text = text;
         }
     }
 }

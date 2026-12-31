@@ -1,0 +1,6 @@
+<resources>
+
+    <item name="dialog_accent" type="color">@android:color/system_accent1_200</item>
+    <item name="dialog_on_accent" type="color">@android:color/system_accent1_800</item>
+
+</resources>

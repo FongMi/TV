@@ -2,7 +2,7 @@
 <shape xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
 
-    <solid android:color="@color/bg_remark" />
+    <solid android:color="@color/vod_remark_background" />
 
     <padding
         android:bottom="4dp"

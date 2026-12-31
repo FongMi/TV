@@ -7,7 +7,7 @@
     <string name="epg_today">今天</string>
     <string name="epg_tomorrow">明天</string>
     <string name="epg_yesterday">昨天</string>
-    <string name="epg_day_before_yesterday">前天</string>
+    <string name="epg_outside_catchup_range">超出设置的回看范围</string>
     <string name="live_pass">密码</string>
     <string name="live_refresh">刷新</string>
     <string name="live_line">线路 <xliff:g name="name">%s</xliff:g></string>
@@ -27,12 +27,32 @@
     <string name="keep">收藏</string>
     <string name="keep_add">已加入收藏</string>
     <string name="keep_del">已取消收藏</string>
+    <string name="keep_recent">最近更新</string>
+    <string name="keep_added">收藏时间</string>
+    <string name="keep_check">检查更新</string>
+    <string name="keep_notifications">追剧更新通知</string>
+    <string name="keep_new">新 · %1$s</string>
+    <string name="keep_updates">收藏有更新</string>
+    <string name="keep_updates_more">%1$s 等 %2$d 部有更新</string>
+    <string name="keep_no_updates">暂无新集数</string>
+    <string name="keep_no_sources">当前配置没有可检查的收藏</string>
+    <string name="keep_checked">已检查 %1$d 部，%2$d 部暂时无法检查</string>
+    <string name="keep_updated">%1$d 部收藏有更新</string>
 
     <!-- Play -->
     <string name="play">播放</string>
     <string name="pause">暂停</string>
     <string name="play_op">片头</string>
     <string name="play_ed">片尾</string>
+    <string name="play_op_adjust">片头微调</string>
+    <string name="play_ed_adjust">片尾微调</string>
+    <string name="play_skip_back_five">−5 秒</string>
+    <string name="play_skip_back_one">−1 秒</string>
+    <string name="play_skip_forward_one">+1 秒</string>
+    <string name="play_skip_forward_five">+5 秒</string>
+    <string name="play_skip_preview">试播</string>
+    <string name="play_skip_save">保存</string>
+    <string name="play_skip_adjust_unavailable">当前播放位置无法微调</string>
     <string name="play_exo">EXO</string>
     <string name="play_mpv">MPV</string>
     <string name="play_other">其它</string>
@@ -55,6 +75,13 @@
     <string name="play_scale">原始</string>
     <string name="play_config">配置</string>
     <string name="play_change">换源</string>
+    <string name="episode_names_compact">精简名称</string>
+    <string name="episode_names_original">原始名称</string>
+    <string name="episode_names_state">当前显示%1$s</string>
+    <string name="play_source_select_episode">请选择剧集。原来源：%1$s</string>
+    <string name="play_source_select_episode_manual">请手动选集</string>
+    <string name="play_source_failed">换源失败</string>
+    <string name="play_source_position">%1$s，进度 %2$s</string>
     <string name="play_invert">反转</string>
     <string name="play_across">跨类</string>
     <string name="play_reverse">倒序</string>
@@ -234,6 +261,7 @@
     <string name="danmaku_color_default">原色</string>
     <string name="danmaku_color_colorful">彩色</string>
     <string name="danmaku_color_gradient">渐变</string>
+    <string name="danmaku_color_boxed">彩框</string>
     <string name="danmaku_color_override_hint">弹幕原始颜色将被忽略</string>
     <string name="danmaku_auto">自动</string>
     <string name="danmaku_duration">滚动时间</string>
@@ -352,6 +380,7 @@
     <string name="player_aac_track">AAC优先</string>
     <string name="player_adblock">智能去广</string>
     <string name="player_tunnel">隧道模式</string>
+    <string name="player_deinterlace">去除交错</string>
     <string name="player_buffer">缓冲时间</string>
     <string name="player_output_setting">输出设置</string>
     <string name="player_preload_setting">预载设置</string>
@@ -530,8 +559,12 @@
     <string name="decoder_mode_hardware_detail">仅使用硬件 MediaCodec 解码</string>
     <string name="decoder_mode_software">软解</string>
     <string name="decoder_mode_software_detail">仅使用软件 MediaCodec 解码</string>
-    <string name="decoder_mode_ffmpeg">软件</string>
+    <string name="decoder_mode_ffmpeg">FFmpeg 软解</string>
     <string name="decoder_mode_ffmpeg_detail">使用 FFmpeg 软件解码</string>
+    <string name="decoder_preferred">指定解码器</string>
+    <string name="decoder_preferred_detail">选择当前格式的系统解码器</string>
+    <string name="decoder_preferred_unavailable">当前轨道没有可选的解码器。</string>
+    <string name="decoder_preferred_name_unavailable">当前轨道无法使用 %1$s</string>
     <string name="decoder_mode_unavailable">当前播放引擎没有可切换的解码模式。</string>
 
     <string name="dialog_action_search_subtitles">搜索字幕</string>
@@ -539,6 +572,8 @@
     <string name="dialog_action_search_danmaku">搜索弹幕</string>
     <string name="dialog_action_load_danmaku">加载弹幕</string>
     <string name="dialog_action_search_settings">搜索设置</string>
+    <string name="dialog_action_live_password">密码保护</string>
+    <string name="dialog_action_live_boot">开机启动</string>
 
     <string name="mpv_script_buttons">脚本</string>
     <string name="exo_command_buttons">指令</string>
@@ -578,14 +613,11 @@
     <string name="mpv_script_hide">隐藏按钮</string>
     <string name="mpv_script_show">显示按钮</string>
     <string name="mpv_script_hidden">已隐藏</string>
-    <string name="mpv_script_move_earlier">往前移</string>
-    <string name="mpv_script_move_later">往后移</string>
     <string name="mpv_script_loading">载入中</string>
     <string name="mpv_script_loaded">已载入</string>
 
     <string name="phone_input">远程输入</string>
     <string name="log_action">日志</string>
-    <string name="device_open_web">操作</string>
     <string name="device_view_logs">日志</string>
     <string name="device_rename">命名设备</string>
     <string name="device_identity_invalid">此设备没有有效的标识码</string>
@@ -595,13 +627,10 @@
     <string name="device_empty">未找到设备，请确认设备都在同一网络。</string>
     <string name="device_network_denied">需要本地网络权限才能搜索或连接设备。请在应用设置中允许，再点刷新。</string>
     <string name="device_cast_pending">正在投屏到 %1$s…</string>
-    <string name="device_sync_pending">正在向 %1$s 发送同步…</string>
     <string name="device_connect">设备连接</string>
     <string name="device_searching">正在搜索设备…</string>
     <string name="device_dlna_searching">正在搜索投屏设备，可点击刷新。</string>
     <string name="device_cast_title">投屏到设备</string>
-    <string name="device_sync_history_title">同步历史</string>
-    <string name="device_sync_keep_title">同步收藏</string>
     <string name="error_mpv_runtime">MPV 无法使用，改用 ExoPlayer：%1$s</string>
     <string name="transfer_paused">已暂停</string>
     <string name="transfer_resume">继续</string>

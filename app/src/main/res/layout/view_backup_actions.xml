@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="@dimen/settings_list_inset"
+        android:paddingBottom="16dp">
+
+        <include
+            android:id="@+id/first"
+            layout="@layout/view_backup_menu_item" />
+
+        <include
+            android:id="@+id/second"
+            layout="@layout/view_backup_menu_item" />
+
+        <include
+            android:id="@+id/third"
+            layout="@layout/view_backup_menu_item" />
+
+        <include
+            android:id="@+id/automatic"
+            layout="@layout/view_backup_menu_item" />
+
+    </LinearLayout>
+
+</androidx.core.widget.NestedScrollView>

@@ -1,26 +1,31 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogContentBinding;
 import com.fongmi.android.tv.ui.custom.CustomMovement;
-import com.github.bassaer.library.MDColor;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.color.MaterialColors;
 
-public class ContentDialog extends BaseAlertDialog {
+public class ContentDialog extends BaseSideSheetDialog {
 
     private DialogContentBinding binding;
-    private CharSequence content;
 
     public static ContentDialog create() {
-        return new ContentDialog();
+        ContentDialog dialog = new ContentDialog();
+        dialog.setArguments(new Bundle());
+        return dialog;
     }
 
     public ContentDialog content(CharSequence content) {
-        this.content = content;
+        requireArguments().putCharSequence("content", content);
         return this;
     }
 
@@ -29,19 +34,15 @@ public class ContentDialog extends BaseAlertDialog {
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogContentBinding.inflate(getLayoutInflater());
-    }
-
-    @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setView(getBinding().getRoot());
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogContentBinding.inflate(inflater, container, false);
     }
 
     @Override
     protected void initView() {
-        binding.text.setText(content, TextView.BufferType.SPANNABLE);
-        binding.text.setLinkTextColor(MDColor.YELLOW_500);
+        Bundle arguments = getArguments();
+        binding.text.setText(arguments == null ? null : arguments.getCharSequence("content"), TextView.BufferType.SPANNABLE);
+        binding.text.setLinkTextColor(MaterialColors.getColor(binding.text, com.google.android.material.R.attr.colorTertiary));
         CustomMovement.bind(binding.text);
     }
 }

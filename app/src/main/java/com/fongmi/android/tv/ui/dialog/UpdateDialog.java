@@ -49,8 +49,7 @@ public class UpdateDialog extends BaseAlertDialog {
 
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
-        MaterialAlertDialogBuilder builder = builder().setTitle(requireArguments().getString("title"))
-                .setView(getBinding().getRoot()).setCancelable(false);
+        MaterialAlertDialogBuilder builder = builder().setTitle(requireArguments().getString("title")).setView(getBinding().getRoot()).setCancelable(false);
         if (!Util.isLeanback()) builder.setPositiveButton(R.string.update_confirm, null).setNegativeButton(R.string.dialog_negative, null);
         return builder;
     }
@@ -91,20 +90,23 @@ public class UpdateDialog extends BaseAlertDialog {
     public void setState(boolean downloading, int progress, boolean ready) {
         if (binding == null || !(getDialog() instanceof AlertDialog dialog)) return;
         boolean verifying = downloading && (progress < 0 || progress >= 100);
-        String text = getActionText(downloading, verifying, progress, ready);
+        boolean paused = Updater.get().isPaused();
+        String text = getActionText(downloading, verifying, progress, ready, paused);
         TextView confirm = getAction(dialog, android.R.id.button1);
         TextView cancel = getAction(dialog, android.R.id.button2);
         confirm.setText(text);
+        confirm.requestLayout();
+        confirm.setActivated(!downloading && !paused);
         confirm.setContentDescription(downloading && !verifying ? text + " · " + getString(R.string.pause) : text);
         cancel.setText(downloading ? R.string.update_background : R.string.dialog_negative);
+        cancel.requestLayout();
         if (Util.isLeanback() && verifying && confirm.hasFocus()) cancel.requestFocus();
-        confirm.setEnabled(!verifying);
+        DialogActions.setActionEnabled(confirm, !verifying);
     }
 
-    private String getActionText(boolean downloading, boolean verifying, int progress, boolean ready) {
-        String text = getString(ready ? R.string.update_install : R.string.update_confirm);
-        if (Updater.get().isPaused()) text = getString(R.string.transfer_resume);
-        if (downloading) text = verifying ? getString(R.string.update_verifying) : NumberFormat.getPercentInstance().format(progress / 100.0);
-        return text;
+    private String getActionText(boolean downloading, boolean verifying, int progress, boolean ready, boolean paused) {
+        if (downloading) return verifying ? getString(R.string.update_verifying) : NumberFormat.getPercentInstance().format(progress / 100.0);
+        if (paused) return getString(R.string.transfer_resume);
+        return getString(ready ? R.string.update_install : R.string.update_confirm);
     }
 }

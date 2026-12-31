@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/PlaybackDialogSwitchRow"
+    android:visibility="gone">
+
+    <com.google.android.material.textview.MaterialTextView
+        style="@style/PlaybackDialogSwitchLabel"
+        android:text="@string/player_deinterlace" />
+
+    <FrameLayout
+        style="@style/PlaybackDialogSwitchContainer.End">
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/deinterlaceToggle"
+            style="@style/PlaybackDialogSwitch"
+            android:contentDescription="@string/player_deinterlace" />
+
+    </FrameLayout>
+
+</FrameLayout>

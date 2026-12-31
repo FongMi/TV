@@ -1,0 +1,19 @@
+<resources>
+
+    <string name="control_shortcuts">控制列</string>
+    <string name="control_customize">編輯</string>
+    <string name="control_restore">重設</string>
+    <string name="control_mode_shortcuts">使用圖示</string>
+    <string name="control_action_on_hint">%1$s已開啟</string>
+    <string name="control_action_off_hint">%1$s已關閉</string>
+    <string name="control_move_up">上移</string>
+    <string name="control_move_down">下移</string>
+    <string name="control_reorder">排序 %1$s</string>
+    <string name="control_reordering">排序中</string>
+    <string name="control_scale">畫面比例</string>
+    <string name="control_live_source">來源</string>
+    <string name="control_live_line">線路</string>
+
+    <string name="detail_episode">選集</string>
+
+</resources>

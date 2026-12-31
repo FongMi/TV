@@ -15,6 +15,8 @@ import com.fongmi.android.tv.impl.UaListener;
 import com.fongmi.android.tv.setting.PlayerSetting;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.activity.HomeActivity;
+import com.fongmi.android.tv.ui.activity.HomePage;
+import com.fongmi.android.tv.ui.activity.HomePage;
 import com.fongmi.android.tv.ui.base.BaseFragment;
 import com.fongmi.android.tv.ui.dialog.BufferDialog;
 import com.fongmi.android.tv.ui.dialog.UaDialog;
@@ -25,7 +27,6 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
 
     private FragmentSettingPlayerBinding mBinding;
     private String[] background;
-    private String[] engine;
 
     public static SettingPlayerFragment newInstance() {
         return new SettingPlayerFragment();
@@ -37,7 +38,8 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
     }
 
     @Override
-    protected void initView() {
+    public void onResume() {
+        super.onResume();
         setVisible();
         mBinding.adblockText.setText(Setting.getSwitch(Setting.isAdblock()));
         mBinding.bufferText.setText(String.valueOf(PlayerSetting.getBuffer()));
@@ -84,11 +86,11 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
     }
 
     private void onPreload(View view) {
-        ((HomeActivity) requireActivity()).change(4);
+        ((HomeActivity) requireActivity()).change(HomePage.PRELOAD);
     }
 
     private void onOutput(View view) {
-        ((HomeActivity) requireActivity()).change(5);
+        ((HomeActivity) requireActivity()).change(HomePage.OUTPUT);
     }
 
     private void onUa(View view) {
@@ -101,7 +103,8 @@ public class SettingPlayerFragment extends BaseFragment implements UaListener, B
     }
 
     @Override
-    public void onHiddenChanged(boolean hidden) {
-        if (!hidden) initView();
+    public void onDestroyView() {
+        mBinding = null;
+        super.onDestroyView();
     }
 }

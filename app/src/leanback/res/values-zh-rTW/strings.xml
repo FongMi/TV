@@ -13,11 +13,15 @@
     <!-- Collect -->
     <string name="collect_result">「<xliff:g name="name">%s</xliff:g>」的搜尋結果</string>
 
+    <string name="dialog_action_delete_config">刪除配置紀錄<xliff:g name="name">%s</xliff:g></string>
+    <string name="dialog_action_delete_backup">刪除備份<xliff:g name="name">%s</xliff:g></string>
     <string name="dialog_action_site_searchable">設定可搜尋站源</string>
     <string name="dialog_action_site_changeable">設定可換源站源</string>
     <string name="dialog_action_select_all">全選</string>
     <string name="dialog_action_clear_all">取消全選</string>
     <string name="dialog_action_grid">切換為網格</string>
     <string name="dialog_action_list">切換為列表</string>
+    <string name="keep_clock_notice">%1$s更新至%2$s</string>
+    <string name="keep_clock_episode">第 %1$d 集</string>
 
 </resources>

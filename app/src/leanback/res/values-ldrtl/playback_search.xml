@@ -1,6 +1,0 @@
-<resources>
-
-    <dimen name="playback_search_start_left_radius">0dp</dimen>
-    <dimen name="playback_search_start_right_radius">22dp</dimen>
-
-</resources>

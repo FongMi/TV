@@ -17,7 +17,6 @@ import com.fongmi.android.tv.bean.Group;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Live;
 import com.fongmi.android.tv.bean.Result;
-import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.google.common.collect.ImmutableList;
 
@@ -54,7 +53,7 @@ class LiveBrowse {
 
     @NonNull
     static ImmutableList<MediaItem> getFavorites() {
-        Set<String> names = new HashSet<>();
+        Set<String> seen = new HashSet<>();
         Set<String> keeps = new HashSet<>();
         Keep.getLive().forEach(keep -> keeps.add(keep.getKey()));
         ImmutableList.Builder<MediaItem> items = ImmutableList.builder();
@@ -64,7 +63,7 @@ class LiveBrowse {
             List<Channel> channels = group.getChannel();
             for (int i = 0; i < channels.size(); i++) {
                 Channel channel = channels.get(i);
-                if (keeps.contains(channel.getName()) && names.add(channel.getName())) items.add(channelItem(live, group.getName(), channel, i));
+                if (channel.isFavorite(keeps::contains) && seen.add(channel.getSelectionKey())) items.add(channelItem(live, group.getName(), channel, i));
             }
         }
         return items.build();
@@ -98,10 +97,14 @@ class LiveBrowse {
     }
 
     private static MediaItem channelItem(Live live, String groupName, Channel channel, int index) {
-        String id = LIVE_CH + groupName + '|' + index;
+        String id = channelId(groupName, channel, index);
         String title = channel.getNumber() + " " + channel.getShow();
         return new MediaItem.Builder().setMediaId(id)
                 .setMediaMetadata(metadata(live, channel).buildUpon().setTitle(title).setDisplayTitle(title).build()).build();
+    }
+
+    private static String channelId(String groupName, Channel channel, int index) {
+        return LIVE_CH + groupName + '|' + (channel.hasM3uKey() ? channel.getSelectionKey() : Integer.toString(index));
     }
 
     @Nullable
@@ -129,14 +132,19 @@ class LiveBrowse {
         Live live = liveHome();
         Group group = findGroup(live, mediaId.substring(LIVE_CH.length(), separator));
         if (group == null) return null;
-        int index;
-        try {
-            index = Integer.parseInt(mediaId.substring(separator + 1));
-        } catch (NumberFormatException e) {
-            return null;
-        }
+        String key = mediaId.substring(separator + 1);
+        int index = findIndex(group, key);
         List<Channel> channels = group.getChannel();
         return index < 0 || index >= channels.size() ? null : new LiveEntry(live, group, channels.get(index), index);
+    }
+
+    private static int findIndex(Group group, String key) {
+        if (key.startsWith(Channel.M3U_KEY_PREFIX)) return group.find(key);
+        try {
+            return Integer.parseInt(key);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
     }
 
     @Nullable
@@ -147,7 +155,7 @@ class LiveBrowse {
     @Nullable
     static MediaItem navigate(@NonNull String mediaId, int delta) throws Exception {
         if (mediaId.startsWith(LIVE_CH)) return navigateChannel(mediaId, delta);
-        String liveId = ensureLoaded();
+        String liveId = findSavedChannelId();
         if (liveId != null) return navigateChannel(liveId, delta);
         return null;
     }
@@ -158,24 +166,32 @@ class LiveBrowse {
         if (current == null) return null;
         List<Channel> channels = current.group.getChannel();
         int target = BrowseTree.wrapIndex(current.index, delta, channels.size());
-        String id = LIVE_CH + current.group.getName() + '|' + target;
-        return resolveChannel(new LiveEntry(current.live, current.group, channels.get(target), target), id);
+        Channel channel = channels.get(target);
+        String id = channelId(current.group.getName(), channel, target);
+        return resolveChannel(new LiveEntry(current.live, current.group, channel, target), id);
     }
 
     @Nullable
-    private static String ensureLoaded() {
+    private static String findSavedChannelId() {
         Live live = liveHome();
-        String keep = live.getKeep();
-        if (TextUtils.isEmpty(keep)) return null;
-        String[] splits = keep.split(AppDatabase.SYMBOL);
-        if (splits.length < 2) return null;
-        String groupName = splits[0];
-        String channelName = splits[1];
-        Group group = findGroup(live, groupName);
-        if (group == null) return null;
+        Live.KeepPosition position = live.findKeepPosition(live.getGroups());
+        if (position == null) return null;
+        Group group = live.getGroups().get(position.groupIndex());
+        if (group.isHidden()) return null;
         List<Channel> channels = group.getChannel();
-        for (int i = 0; i < channels.size(); i++) if (channels.get(i).getName().equals(channelName)) return LIVE_CH + groupName + '|' + i;
-        return null;
+        int index = position.channelIndex();
+        Channel channel = channels.get(index);
+        if (!channel.hasM3uKey()) index = findFirstNamedChannel(channels, index);
+        return channelId(group.getName(), channel, index);
+    }
+
+    private static int findFirstNamedChannel(List<Channel> channels, int index) {
+        String name = channels.get(index).getName();
+        for (int i = 0; i < index; i++) {
+            Channel channel = channels.get(i);
+            if (!channel.hasM3uKey() && channel.getName().equals(name)) return i;
+        }
+        return index;
     }
 
     @Nullable
@@ -184,7 +200,7 @@ class LiveBrowse {
         if (TextUtils.isEmpty(channel.getCurrent())) return null;
         Result result = LiveApi.getUrl(channel);
         if (TextUtils.isEmpty(result.getRealUrl())) return null;
-        return BrowseTree.stream(new BrowsePlayback(mediaId, result, null, channel.getName()), channel.getShow(), null, channel.getLogo()).buildUpon().setMediaMetadata(metadata(entry.live, channel)).build();
+        return BrowseTree.stream(new BrowsePlayback(mediaId, result, null, channel), channel.getShow(), null, channel.getLogo()).buildUpon().setMediaMetadata(metadata(entry.live, channel)).build();
     }
 
     private static Live liveHome() {

@@ -25,6 +25,7 @@ public class SubtitleSetting {
     public static final float MAX_BITMAP_BRIGHTNESS = 2.0f;
     public static final float MIN_POSITION = -100.0f;
     public static final float MAX_POSITION = 100.0f;
+    public static final float POSITION_STEP = 0.5f;
     public static final float MIN_OPACITY = 0.0f;
     public static final float MAX_OPACITY = 1.0f;
     public static final float MIN_EDGE_WIDTH = 0.0f;
@@ -33,6 +34,7 @@ public class SubtitleSetting {
     public static final float MAX_SHADOW = 8.0f;
     public static final float MIN_SECONDARY_POSITION = 0.0f;
     public static final float MAX_SECONDARY_POSITION = 200.0f;
+    public static final float SECONDARY_POSITION_STEP = 1.0f;
     public static final int SUBTITLE_COLOR_WHITE = Color.WHITE;
     public static final int SUBTITLE_COLOR_YELLOW = 0xFFFFFF00;
     public static final int SUBTITLE_COLOR_CYAN = 0xFF00E5FF;

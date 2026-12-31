@@ -23,7 +23,7 @@ public class DeviceNameDialog extends BaseAlertDialog {
         args.putString("device", device.toString());
         DeviceNameDialog dialog = new DeviceNameDialog();
         dialog.setArguments(args);
-        dialog.show(parent.getChildFragmentManager(), DeviceNameDialog.class.getSimpleName());
+        dialog.showNow(parent.getChildFragmentManager(), DeviceNameDialog.class.getSimpleName());
     }
 
     @Override
@@ -33,7 +33,7 @@ public class DeviceNameDialog extends BaseAlertDialog {
 
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setTitle(R.string.device_rename).setView(getBinding().getRoot()).setPositiveButton(R.string.dialog_positive, this::onPositive).setNegativeButton(R.string.dialog_negative, null);
+        return saveBuilder().setTitle(R.string.device_rename).setView(getBinding().getRoot()).setPositiveButton(R.string.dialog_positive, this::onPositive).setNegativeButton(R.string.dialog_negative, null);
     }
 
     @Override

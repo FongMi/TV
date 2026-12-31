@@ -1,15 +1,21 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogDohBinding;
 import com.fongmi.android.tv.ui.adapter.DohAdapter;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.github.catvod.bean.Doh;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
-public class DohDialog extends BaseAlertDialog implements DohAdapter.OnClickListener {
+public class DohDialog extends BaseSideSheetDialog implements DohAdapter.OnClickListener {
 
     private DialogDohBinding binding;
     private DohAdapter adapter;
@@ -29,13 +35,13 @@ public class DohDialog extends BaseAlertDialog implements DohAdapter.OnClickList
     }
 
     @Override
-    protected ViewBinding getBinding() {
-        return binding = DialogDohBinding.inflate(getLayoutInflater());
+    protected ViewBinding getBinding(@NonNull LayoutInflater inflater, @Nullable ViewGroup container) {
+        return binding = DialogDohBinding.inflate(inflater, container, false);
     }
 
     @Override
-    protected MaterialAlertDialogBuilder getBuilder() {
-        return builder().setView(getBinding().getRoot());
+    protected int getWidth(View host) {
+        return ListSheetWidth.get(host, binding.recycler, adapter::getLabel);
     }
 
     @Override
@@ -43,21 +49,14 @@ public class DohDialog extends BaseAlertDialog implements DohAdapter.OnClickList
         adapter = new DohAdapter(this);
         adapter.setSelect(index);
         binding.recycler.setAdapter(adapter);
-        binding.recycler.setHasFixedSize(true);
-        binding.recycler.addItemDecoration(new SpaceItemDecoration(1, 16));
-        binding.recycler.post(() -> binding.recycler.scrollToPosition(adapter.getSelect()));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
+        PlaybackDialogFocus.selectRow(binding.recycler, adapter.getSelect());
     }
 
     @Override
     public void onItemClick(Doh item) {
         ((Listener) requireActivity()).setDoh(item);
         dismiss();
-    }
-
-    @Override
-    public void onStart() {
-        super.onStart();
-        setWidth(0.4f);
     }
 
     public interface Listener {

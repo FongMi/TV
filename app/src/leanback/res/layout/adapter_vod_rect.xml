@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
@@ -10,61 +9,38 @@
 
     <com.google.android.material.imageview.ShapeableImageView
         android:id="@+id/image"
-        android:layout_width="match_parent"
-        android:layout_height="80dp"
-        android:background="@color/black_20"
-        app:shapeAppearanceOverlay="@style/Vod.Grid" />
+        style="@style/VodCardImage" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/year"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/shape_vod_year"
-        android:singleLine="true"
-        android:textColor="@color/white"
-        android:textSize="14sp"
+        style="@style/VodCardBadge.Year"
         android:visibility="gone"
         tools:text="2022"
         tools:visibility="visible" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/site"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/shape_vod_site"
-        android:singleLine="true"
-        android:textColor="@color/white"
-        android:textSize="14sp"
+        style="@style/VodCardBadge.Site"
         android:visibility="gone"
         tools:text="泥巴"
         tools:visibility="visible" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/remark"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        style="@style/VodCardBadge.Remark"
         android:layout_above="@+id/name"
-        android:background="@drawable/shape_vod_remark"
         android:ellipsize="marquee"
-        android:singleLine="true"
-        android:textColor="@color/white"
-        android:textSize="14sp"
         tools:text="1080p" />
 
     <com.google.android.material.textview.MaterialTextView
         android:id="@+id/name"
+        style="@style/VodPosterTitle"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
         android:layout_below="@+id/image"
         android:layout_alignStart="@+id/image"
         android:layout_alignEnd="@+id/image"
         android:background="@drawable/shape_vod_name"
-        android:ellipsize="marquee"
-        android:gravity="center"
         android:padding="6dp"
-        android:singleLine="true"
-        android:textColor="@color/white"
-        android:textSize="16sp"
         tools:text="蜘蛛人" />
 
 </RelativeLayout>

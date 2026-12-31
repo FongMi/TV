@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -7,53 +8,40 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.fragment.app.Fragment;
-import androidx.fragment.app.FragmentActivity;
+import androidx.fragment.app.FragmentManager;
 import androidx.viewbinding.ViewBinding;
 
-import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Parse;
-import com.fongmi.android.tv.databinding.ActivityVideoBinding;
 import com.fongmi.android.tv.databinding.DialogControlBinding;
-import com.fongmi.android.tv.player.PlayerManager;
-import com.fongmi.android.tv.setting.SpeedSetting;
+import com.fongmi.android.tv.setting.FullscreenControlLayout.Entry;
 import com.fongmi.android.tv.ui.activity.PlaybackActivity;
+import com.fongmi.android.tv.ui.activity.VideoActivity;
 import com.fongmi.android.tv.ui.adapter.ParseAdapter;
+import com.fongmi.android.tv.ui.custom.FullscreenControlsView;
+import com.fongmi.android.tv.ui.custom.FullscreenControlsView.Action;
+import com.fongmi.android.tv.ui.custom.PlaybackControlView;
 import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
-import com.fongmi.android.tv.utils.SliderUtil;
-import com.fongmi.android.tv.utils.Timer;
-import com.google.android.material.slider.Slider;
+import com.google.android.material.button.MaterialButton;
 
-public class ControlDialog extends BaseBottomSheetDialog implements ParseAdapter.OnClickListener {
+import java.util.ArrayList;
+import java.util.List;
 
+public final class ControlDialog extends PlaybackSheetDialog implements ParseAdapter.OnClickListener {
+
+    private static final String TAG = "vod_controls";
+    private final List<Option> options = new ArrayList<>();
+    private final List<MaterialButton> shortcuts = new ArrayList<>();
     private DialogControlBinding binding;
-    private ActivityVideoBinding parent;
-    private PlayerManager player;
-    private boolean parse;
+    private FullscreenControlsView controls;
 
-    public static ControlDialog create() {
-        return new ControlDialog();
+    public static void show(PlaybackActivity activity) {
+        FragmentManager manager = activity.getSupportFragmentManager();
+        if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null) new ControlDialog().showNow(manager, TAG);
     }
 
-    public ControlDialog parent(ActivityVideoBinding parent) {
-        this.parent = parent;
-        return this;
-    }
-
-    public ControlDialog parse(boolean parse) {
-        this.parse = parse;
-        return this;
-    }
-
-    public ControlDialog player(PlayerManager player) {
-        this.player = player;
-        return this;
-    }
-
-    public ControlDialog show(FragmentActivity activity) {
-        for (Fragment f : activity.getSupportFragmentManager().getFragments()) if (f instanceof ControlDialog) return this;
-        show(activity.getSupportFragmentManager(), null);
-        return this;
+    public static void refresh(PlaybackActivity activity) {
+        if (activity.getSupportFragmentManager().findFragmentByTag(TAG) instanceof ControlDialog dialog && dialog.binding != null) dialog.updateOptions();
     }
 
     @Override
@@ -62,106 +50,182 @@ public class ControlDialog extends BaseBottomSheetDialog implements ParseAdapter
     }
 
     @Override
+    protected boolean usesSideSheet() {
+        return PlaybackDialog.usesSideSheet(requireActivity());
+    }
+
+    @Override
+    protected boolean updatesSheetPresentation() {
+        return true;
+    }
+
+    @Override
+    protected boolean limitsHeightToHalf() {
+        return true;
+    }
+
+    @Override
     protected void initView() {
-        binding.ending.setText(parent.control.action.ending.getText());
-        binding.opening.setText(parent.control.action.opening.getText());
-        binding.repeat.setSelected(parent.control.action.repeat.isSelected());
-        binding.timer.setSelected(Timer.get().isRunning(((PlaybackActivity) requireActivity()).getPlaybackControlId()));
-        SpeedSetting.setup(binding.speed);
-        setMediaOptionVisible();
-        setTrackVisible();
-        setPlayer();
-        setParse();
+        controls = activity().getFullscreenControls();
+        bindOptions();
+        activity().getPlaybackPlayerState().observe(getViewLifecycleOwner(), player -> updateOptions());
     }
 
     @Override
     protected void initEvent() {
-        binding.timer.setOnClickListener(this::onTimer);
-        binding.speed.addOnChangeListener(this::setSpeed);
-        binding.text.setOnClickListener(v -> dismiss(parent.control.action.text));
-        binding.audio.setOnClickListener(v -> dismiss(parent.control.action.audio));
-        binding.video.setOnClickListener(v -> dismiss(parent.control.action.video));
-        binding.player.setOnClickListener(v -> dismiss(parent.control.action.player));
-        binding.danmaku.setOnClickListener(v -> dismiss(parent.control.action.danmaku));
-        binding.edition.setOnClickListener(v -> dismiss(parent.control.action.edition));
-        binding.chapter.setOnClickListener(v -> dismiss(parent.control.action.chapter));
-        binding.repeat.setOnClickListener(v -> active(binding.repeat, parent.control.action.repeat));
-        binding.ending.setOnClickListener(v -> click(binding.ending, parent.control.action.ending));
-        binding.opening.setOnClickListener(v -> click(binding.opening, parent.control.action.opening));
-        binding.player.setOnLongClickListener(v -> longClick(binding.player, parent.control.action.player));
-        binding.ending.setOnLongClickListener(v -> longClick(binding.ending, parent.control.action.ending));
-        binding.opening.setOnLongClickListener(v -> longClick(binding.opening, parent.control.action.opening));
+        binding.controlBar.setOnClickListener(this::onControlBar);
     }
 
-    private void onTimer(View view) {
-        TimerDialog.create().show(getActivity());
-        dismiss();
+    @Override
+    public void onDestroyView() {
+        controls = null;
+        options.clear();
+        shortcuts.clear();
+        binding = null;
+        super.onDestroyView();
     }
 
-    private void setSpeed(@NonNull Slider slider, float value, boolean fromUser) {
-        if (fromUser) player.setSpeed(value);
+    private PlaybackActivity activity() {
+        return (PlaybackActivity) requireActivity();
     }
 
-    private void setParse() {
-        setParseVisible(parse);
+    private void onControlBar(View view) {
+        FullscreenControlsView target = controls;
+        dismissAndRun(() -> FullscreenControlDialog.show(target));
+    }
+
+    private void bindOptions() {
+        addOptions(binding.playbackOptions, Action.SCALE, Action.SPEED);
+        addOptions(binding.contentOptions, Action.TEXT, Action.AUDIO, Action.VIDEO);
+        if (activity() instanceof VideoActivity) bindVodOptions();
+        else bindLiveOptions();
+        addOptions(binding.toolOptions, Action.TIMER);
+    }
+
+    private void bindVodOptions() {
+        addOptions(binding.playbackOptions, Action.OPENING, Action.ENDING, Action.REPLAY, Action.REPEAT);
+        if (usesSideSheet()) addOption(binding.playbackOptions, Action.EPISODES);
+        bindVodSourceOptions();
+    }
+
+    private void bindLiveOptions() {
+        addOptions(binding.sourceOptions, Action.CONFIG, Action.HOME, Action.LINE);
+        addOptions(binding.toolOptions, Action.INVERT, Action.ACROSS, Action.CHANGE);
+    }
+
+    private void bindVodSourceOptions() {
+        addOptions(binding.sourceOptions, Action.SWITCH_SOURCE, Action.RESET);
+        bindParse();
+        binding.parseOptions.bringToFront();
+    }
+
+    private void bindParse() {
         binding.parse.setHasFixedSize(true);
         binding.parse.setItemAnimator(null);
-        binding.parse.addItemDecoration(new SpaceItemDecoration(8));
+        binding.parse.addItemDecoration(new SpaceItemDecoration(binding.parse, R.dimen.dialog_parse_list_spacing));
         binding.parse.setAdapter(new ParseAdapter(this));
     }
 
-    private void active(View view, TextView target) {
-        target.performClick();
-        view.setSelected(target.isSelected());
+    private void addOptions(ViewGroup group, Action... actions) {
+        for (Action action : actions) addOption(group, action);
     }
 
-    private void click(TextView view, TextView target) {
-        target.performClick();
-        view.setText(target.getText());
+    private void addOption(ViewGroup group, Action action) {
+        MaterialButton button = createOption(group);
+        View target = controls.getButton(action);
+        button.setCheckable(action.isToggle() || action == Action.TIMER);
+        button.setOnClickListener(view -> onOptionClick(action, target));
+        button.setOnLongClickListener(view -> target.isLongClickable() && onOptionLongClick(target));
+        options.add(new Option(action, target, button));
     }
 
-    private boolean longClick(TextView view, TextView target) {
+    private MaterialButton createOption(ViewGroup group) {
+        MaterialButton button = (MaterialButton) getLayoutInflater().inflate(R.layout.item_control_option, group, false);
+        group.addView(button);
+        return button;
+    }
+
+    private void onOptionClick(Action action, View target) {
+        if (target.getVisibility() != View.VISIBLE) return;
+        switch (action) {
+            case SCALE -> performOptionClick(target);
+            case OPENING, ENDING -> {
+                VideoActivity video = (VideoActivity) activity();
+                dismissAndRun(() -> video.showSkipAdjustment(action == Action.OPENING));
+            }
+            case REPEAT, LINE, INVERT, ACROSS, CHANGE -> {
+                if (action == Action.LINE && LivePlaybackListDialog.canShowLines(activity())) {
+                    dismissAndRun(() -> performOptionClick(target));
+                } else {
+                    performOptionClick(target);
+                    updateOptions();
+                }
+            }
+            default -> dismissAndRun(() -> performOptionClick(target));
+        }
+    }
+
+    private void performOptionClick(View target) {
+        ((PlaybackControlView) target).performOptionClick();
+    }
+
+    private boolean onOptionLongClick(View target) {
+        if (target.getVisibility() != View.VISIBLE) return false;
         target.performLongClick();
-        view.setText(target.getText());
+        updateOptions();
         return true;
     }
 
-    private void dismiss(View view) {
-        App.post(view::performClick, 200);
+    private void updateOptions() {
+        for (Option option : options) updateOption(option);
+        if (activity() instanceof VideoActivity) binding.parseOptions.setVisibility(controls.getButton(Action.PARSE).getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+        updateGroup(binding.playbackTitle, binding.playbackOptions);
+        updateGroup(binding.contentTitle, binding.contentOptions);
+        updateGroup(binding.sourceTitle, binding.sourceOptions);
+        updateGroup(binding.toolTitle, binding.toolOptions);
+    }
+
+    private void updateOption(Option option) {
+        MaterialButton button = option.button();
+        Action action = option.action();
+        View target = option.target();
+        button.setVisibility(target.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+        if (button.isCheckable()) button.setChecked(target.isSelected());
+        button.setText(getOptionText(action, target));
+        button.setLongClickable(target.isLongClickable());
+    }
+
+    private CharSequence getOptionText(Action action, View target) {
+        return switch (action) {
+            case HOME, LINE -> {
+                CharSequence text = ((TextView) target).getText();
+                yield TextUtils.isEmpty(text) ? getText(action.label) : text;
+            }
+            default -> getText(action.label);
+        };
+    }
+
+    private void updateGroup(View title, ViewGroup group) {
+        boolean visible = false;
+        for (int i = 0; i < group.getChildCount(); i++) visible |= group.getChildAt(i).getVisibility() == View.VISIBLE;
+        title.setVisibility(visible ? View.VISIBLE : View.GONE);
+        group.setVisibility(title.getVisibility());
+    }
+
+    private void dismissAndRun(Runnable action) {
+        PlaybackActivity activity = activity();
+        if (activity.isFinishing() || activity.getSupportFragmentManager().isStateSaved()) return;
         dismiss();
-    }
-
-    public void setPlayer() {
-        SliderUtil.setValue(binding.speed, player.getSpeed());
-        binding.player.setVisibility(parent.control.action.player.getVisibility());
-        binding.danmaku.setVisibility(parent.control.action.danmaku.getVisibility());
-    }
-
-    public void setParseVisible(boolean visible) {
-        binding.parse.setVisibility(visible ? View.VISIBLE : View.GONE);
-        binding.parseText.setVisibility(visible ? View.VISIBLE : View.GONE);
-    }
-
-    public void setTrackVisible() {
-        binding.text.setVisibility(parent.control.action.text.getVisibility());
-        binding.audio.setVisibility(parent.control.action.audio.getVisibility());
-        binding.video.setVisibility(parent.control.action.video.getVisibility());
-        binding.track.setVisibility(binding.text.getVisibility() == View.GONE && binding.audio.getVisibility() == View.GONE && binding.video.getVisibility() == View.GONE ? View.GONE : View.VISIBLE);
-    }
-
-    public void setMediaOptionVisible() {
-        binding.edition.setVisibility(parent.control.action.edition.getVisibility());
-        binding.chapter.setVisibility(parent.control.action.chapter.getVisibility());
+        action.run();
     }
 
     @Override
     public void onItemClick(Parse item) {
-        ((Listener) requireActivity()).onParse(item);
+        if (!(activity() instanceof VideoActivity video)) return;
+        video.onParse(item);
         binding.parse.getAdapter().notifyItemRangeChanged(0, binding.parse.getAdapter().getItemCount());
     }
 
-    public interface Listener {
-
-        void onParse(Parse item);
+    private record Option(Action action, View target, MaterialButton button) {
     }
 }

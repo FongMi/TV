@@ -1,12 +1,16 @@
 package com.fongmi.android.tv.model;
 
+import android.util.Log;
+
 import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 import androidx.lifecycle.ViewModel;
 import androidx.media3.common.C;
 
+import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.Constant;
 import com.fongmi.android.tv.api.LiveApi;
+import com.fongmi.android.tv.api.loader.EpgLoader;
 import com.fongmi.android.tv.bean.Channel;
 import com.fongmi.android.tv.bean.Epg;
 import com.fongmi.android.tv.bean.Live;
@@ -25,6 +29,8 @@ import java.util.function.Consumer;
 
 public class LiveViewModel extends ViewModel implements LiveDataSource {
 
+    private static final String TAG = LiveViewModel.class.getSimpleName();
+
     private final MutableLiveData<PlaybackResult<LivePlayRequest>> playback;
     private final MutableLiveData<String> error;
     private final MutableLiveData<Boolean> xml;
@@ -33,6 +39,7 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     private final ViewModelTaskRunner<TaskType> tasks;
     private final LivePlaybackState playbackState;
+    private EpgLoader epgLoader;
     private volatile ZoneId zoneId;
 
     public LiveViewModel() {
@@ -75,6 +82,7 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     }
 
     public void parse(Live item) {
+        cancelEpg();
         error.setValue(null);
         execute(TaskType.LIVE, () -> {
             LiveApi.parse(item);
@@ -90,7 +98,45 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     }
 
     public void getEpg(Channel item) {
-        execute(TaskType.EPG, () -> LiveApi.getEpg(item, zoneId), epg::postValue, error -> epg.postValue(new Epg()));
+        ZoneId zone = zoneId;
+        if (epgLoader != null && epgLoader.matches(item, zone)) {
+            epg.setValue(epgLoader.getGuide());
+            return;
+        }
+        cancelEpg();
+        EpgLoader loader = new EpgLoader(item, zone);
+        epgLoader = loader;
+        Epg cached = loader.getGuide();
+        loadEpg(loader);
+        epg.setValue(cached);
+    }
+
+    private void loadEpg(EpgLoader loader) {
+        Runnable publish = () -> publishEpg(loader);
+        execute(TaskType.EPG, () -> {
+            loader.load(() -> App.post(publish, 0));
+            return loader;
+        }, result -> App.post(() -> finishEpg(result)), error -> onEpgError(loader, error));
+    }
+
+    private void onEpgError(EpgLoader loader, Throwable error) {
+        Log.w(TAG, "EPG loading failed", error);
+        App.post(() -> finishEpg(loader));
+    }
+
+    public void cancelEpg() {
+        if (epgLoader == null) return;
+        epgLoader.cancel();
+        epgLoader = null;
+        tasks.cancel(TaskType.EPG);
+    }
+
+    private void publishEpg(EpgLoader loader) {
+        if (epgLoader == loader) epg.setValue(loader.getGuide());
+    }
+
+    private void finishEpg(EpgLoader loader) {
+        if (epgLoader == loader) epgLoader = null;
     }
 
     @Override
@@ -134,6 +180,7 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
 
     @Override
     protected void onCleared() {
+        cancelEpg();
         tasks.cancelAll();
         playbackState.reset();
     }
@@ -141,7 +188,7 @@ public class LiveViewModel extends ViewModel implements LiveDataSource {
     private enum TaskType {
 
         LIVE(Constant.TIMEOUT_LIVE),
-        EPG(Constant.TIMEOUT_EPG),
+        EPG(0),
         XML(Constant.TIMEOUT_XML),
         URL(Constant.TIMEOUT_PARSE_LIVE);
 

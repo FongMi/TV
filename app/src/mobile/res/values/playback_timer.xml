@@ -1,0 +1,5 @@
+<resources>
+
+    <item name="view_playback_timer_side_running" type="layout">@layout/view_playback_timer_running</item>
+
+</resources>

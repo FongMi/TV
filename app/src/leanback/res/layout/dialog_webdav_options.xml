@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingTop="@dimen/dialog_action_header_top_inset">
+
+    <include
+        android:id="@+id/header"
+        layout="@layout/view_webdav_options_title" />
+
+    <FrameLayout
+        android:id="@+id/pages"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:theme="@style/ThemeOverlay.DialogActions" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

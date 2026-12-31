@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:foreground="?attr/selectableItemBackground"
+    android:importantForAccessibility="no"
+    android:minHeight="48dp"
+    android:paddingStart="16dp">
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/text"
+        style="@style/PlaybackDialogSwitchLabel"
+        android:text="@string/keep_notifications"
+        android:textColor="?attr/colorOnSurface" />
+
+    <FrameLayout
+        style="@style/PlaybackDialogSwitchContainer.End">
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/notifications"
+            style="@style/PlaybackDialogSwitch"
+            android:contentDescription="@string/keep_notifications"
+            android:saveEnabled="false" />
+
+    </FrameLayout>
+
+</FrameLayout>

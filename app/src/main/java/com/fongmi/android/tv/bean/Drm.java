@@ -26,6 +26,10 @@ public class Drm {
     @SerializedName("header")
     @JsonAdapter(HeaderAdapter.class)
     private Map<String, String> header;
+    @SerializedName("requestTemplate")
+    private String requestTemplate;
+    @SerializedName("responseFormat")
+    private String responseFormat;
 
     private Drm(String key, String type, Map<String, String> header, boolean forceKey) {
         this.key = key;
@@ -36,6 +40,12 @@ public class Drm {
 
     public static Drm create(String key, String type, Map<String, String> header, boolean forceKey) {
         return new Drm(key, type, header, forceKey);
+    }
+
+    public Drm setLicenseFormat(String requestTemplate, String responseFormat) {
+        this.requestTemplate = requestTemplate;
+        this.responseFormat = responseFormat;
+        return this;
     }
 
     public String getKey() {
@@ -54,11 +64,27 @@ public class Drm {
         return header == null ? new HashMap<>() : header;
     }
 
+    public String getRequestTemplate() {
+        return requestTemplate == null ? "" : requestTemplate;
+    }
+
+    public String getResponseFormat() {
+        return responseFormat == null ? "" : responseFormat;
+    }
+
+    public boolean hasLicenseFormat() {
+        return !getRequestTemplate().isEmpty() && !getRequestTemplate().equals("R{SSM}") || !getResponseFormat().isEmpty() && !getResponseFormat().equals("R");
+    }
+
     public UUID getUUID() {
-        String type = getType().toLowerCase(Locale.ROOT);
-        if (type.contains("playready")) return C.PLAYREADY_UUID;
-        if (type.contains("widevine")) return C.WIDEVINE_UUID;
-        if (type.contains("clearkey")) return C.CLEARKEY_UUID;
+        return getUUID(getType());
+    }
+
+    public static UUID getUUID(String type) {
+        String scheme = type == null ? "" : type.toLowerCase(Locale.ROOT);
+        if (scheme.contains("playready")) return C.PLAYREADY_UUID;
+        if (scheme.contains("widevine")) return C.WIDEVINE_UUID;
+        if (scheme.contains("clearkey")) return C.CLEARKEY_UUID;
         return C.UUID_NIL;
     }
 

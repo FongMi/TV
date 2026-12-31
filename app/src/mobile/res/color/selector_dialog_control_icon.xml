@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.38" android:color="?attr/colorOnSurface" android:state_enabled="false" />
+    <item android:color="?attr/colorOnContainerUnchecked" android:state_checkable="true" android:state_checked="false" />
+    <item android:color="?attr/colorOnContainer" android:state_checkable="true" />
+    <item android:color="?attr/colorOnSurfaceVariant" />
+</selector>

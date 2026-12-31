@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+
+    <corners android:radius="@dimen/dialog_list_radius" />
+
+    <solid android:color="@color/selector_dialog_choice_background" />
+
+    <padding
+        android:bottom="8dp"
+        android:left="12dp"
+        android:right="12dp"
+        android:top="8dp" />
+
+    <stroke
+        android:width="@dimen/dialog_focus_stroke"
+        android:color="@color/selector_focus_stroke" />
+
+</shape>

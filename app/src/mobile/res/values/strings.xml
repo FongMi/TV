@@ -22,7 +22,6 @@
 
     <!-- Detail -->
     <string name="detail_flag">Flag</string>
-    <string name="detail_episode">Episode</string>
     <string name="detail_quality">Quality</string>
     <string name="detail_content">Summary</string>
     <string name="detail_search">Searching <xliff:g name="name">%s</xliff:g></string>
@@ -35,24 +34,27 @@
 
     <!-- Control -->
     <string name="seek_seconds">%+d s</string>
-    <string name="control_speed">Speed</string>
+    <string name="control_title">Playback settings</string>
+    <string name="control_playback">Controls</string>
+    <string name="control_scale">Ratio</string>
     <string name="pinch_zoom">Zoom %1$d%%</string>
     <string name="pinch_size">W %1$d%% · H %2$d%%</string>
-    <string name="control_track">Track</string>
-    <string name="control_other">Other</string>
+    <string name="control_source">Sources</string>
+    <string name="control_content">Content</string>
+    <string name="control_tools">Tools</string>
+
+    <string name="info_title">Playback info</string>
+    <string name="info_resolution" translatable="false">%1$d × %2$d</string>
+    <string name="info_bitrate" translatable="false">%1$.2f Mbps</string>
+    <string name="info_mono">Mono</string>
+    <string name="info_stereo">Stereo</string>
+    <string name="info_surround">Surround sound</string>
+    <string name="info_surround_channels">%1$s surround sound</string>
 
     <!-- Dialog -->
     <string name="dialog_delete_record">Delete all records?</string>
     <string name="dialog_delete_keep">All keep records will be removed.</string>
     <string name="dialog_delete_history">All history records will be removed.</string>
-
-    <!-- Timer -->
-    <string name="timer_5">5 minutes</string>
-    <string name="timer_15">15 minutes</string>
-    <string name="timer_30">30 minutes</string>
-    <string name="timer_60">1 hour</string>
-    <string name="timer_delay">Add 5 minutes</string>
-    <string name="timer_cancel">Cancel timer</string>
 
     <!-- Hint -->
     <string name="shortcut">Shortcut has been added.</string>
@@ -68,14 +70,9 @@
     <string name="dialog_action_delete_backup">Delete backup</string>
     <string name="dialog_action_site_search">Search</string>
     <string name="dialog_action_site_change">Source switching</string>
-    <string name="dialog_action_live_password">Password protection</string>
-    <string name="dialog_action_live_boot">Start on boot</string>
     <string name="dialog_action_toggle_hint">%1$s: %2$s. Long press to apply to all.</string>
     <string name="dialog_action_bulk_result">Bulk setting applied — %1$s: %2$s</string>
     <string name="dialog_action_scan">Scan QR code</string>
-    <string name="dialog_action_sync_two">Sync mode: two-way</string>
-    <string name="dialog_action_sync_upload">Sync mode: upload</string>
-    <string name="dialog_action_sync_download">Sync mode: download</string>
 
 
 </resources>

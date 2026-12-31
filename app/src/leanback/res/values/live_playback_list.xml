@@ -1,0 +1,5 @@
+<resources>
+
+    <item name="adapter_live_playback_choice" type="layout">@layout/adapter_playback_choice</item>
+
+</resources>

@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/timer"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:visibility="gone">
+
+    <androidx.appcompat.widget.LinearLayoutCompat
+        style="@style/DialogColumn"
+        android:paddingBottom="24dp">
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/tick"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:fontFeatureSettings="tnum"
+            android:gravity="center"
+            android:minHeight="120dp"
+            android:padding="16dp"
+            android:textAppearance="?attr/textAppearanceDisplayLarge"
+            android:textColor="?attr/colorPrimary"
+            tools:text="5:00" />
+
+        <com.google.android.material.textview.MaterialTextView
+            android:id="@+id/episodeEndStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/shape_playback_timer_surface"
+            android:gravity="center"
+            android:minHeight="120dp"
+            android:padding="16dp"
+            android:text="@string/timer_episode_end"
+            android:textAppearance="?attr/textAppearanceTitleLarge"
+            android:textColor="?attr/colorOnSurface"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/delay"
+            style="@style/PlaybackTimerExtendButton"
+            android:layout_width="match_parent"
+            android:layout_marginBottom="@dimen/playback_dialog_spacing"
+            android:minHeight="@dimen/playback_skip_action_height"
+            android:text="@string/timer_delay" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/reset"
+            style="@style/DialogSecondaryButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/timer_cancel" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+</androidx.core.widget.NestedScrollView>

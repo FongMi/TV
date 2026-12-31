@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<drawable xmlns:android="http://schemas.android.com/apk/res/android"
+    class="com.fongmi.android.tv.ui.custom.PressRippleDrawable"
+    android:color="@color/white_20"
+    android:effectColor="@color/white_20">
+
+    <item
+        android:gravity="fill_horizontal|center_vertical"
+        android:height="30dp"
+        android:left="2dp"
+        android:right="2dp">
+        <shape>
+            <solid android:color="@color/selector_ripple_pressed" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+
+    <item
+        android:id="@android:id/mask"
+        android:drawable="@drawable/shape_translation_service_tab"
+        android:gravity="fill_horizontal|center_vertical" />
+
+</drawable>

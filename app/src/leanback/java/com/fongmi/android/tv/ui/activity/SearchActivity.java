@@ -11,6 +11,7 @@ import android.view.View;
 import android.view.inputmethod.EditorInfo;
 
 import androidx.annotation.NonNull;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewbinding.ViewBinding;
 
@@ -44,6 +45,7 @@ import okhttp3.Response;
 public class SearchActivity extends BaseActivity implements WordAdapter.OnClickListener, RecordAdapter.OnClickListener, CustomKeyboard.Callback {
 
     private ActivitySearchBinding mBinding;
+    private Call mWordCall;
     private RecordAdapter mRecordAdapter;
     private WordAdapter mWordAdapter;
 
@@ -75,8 +77,8 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     protected void initView(Bundle savedInstanceState) {
         CustomKeyboard.init(this, mBinding);
         setRecyclerView();
-        checkKeyword();
-        onSearch();
+        setKeyword(getKeyword());
+        if (savedInstanceState == null) onSearch();
     }
 
     @Override
@@ -88,7 +90,7 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.keyword.addTextChangedListener(new CustomTextListener() {
             @Override
             public void afterTextChanged(Editable s) {
-                getWord(s.toString());
+                if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) getWord(s.toString());
             }
         });
         mBinding.mic.setOnClickListener(v -> mBinding.mic.start());
@@ -111,17 +113,13 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
         mBinding.recordRecycler.setAdapter(mRecordAdapter = new RecordAdapter(this));
     }
 
-    private void checkKeyword() {
-        setKeyword(getKeyword());
-        getWord(getKeyword());
-    }
-
     private void setKeyword(String text) {
         mBinding.keyword.setText(text);
         mBinding.keyword.setSelection(text.length());
     }
 
     private void getWord(String text) {
+        cancelWordRequest();
         if (text.isEmpty()) getHot();
         else getSuggest(text);
     }
@@ -129,12 +127,14 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     private void getHot() {
         mBinding.word.setText(R.string.search_hot);
         mWordAdapter.setItems(Word.objectFrom(Setting.getHot()).getData());
-        OkHttp.newCall("https://api.web.360kan.com/v1/rank?cat=1", Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general")).enqueue(getCallback(true));
+        mWordCall = OkHttp.newCall("https://api.web.360kan.com/v1/rank?cat=1", Map.of(HttpHeaders.REFERER, "https://www.360kan.com/rank/general"));
+        mWordCall.enqueue(getCallback(true));
     }
 
     private void getSuggest(String text) {
         mBinding.word.setText(R.string.search_suggest);
-        OkHttp.newCall("https://suggest.video.iqiyi.com/?if=mobile&key=" + Uri.encode(ZhuToPin.get(text))).enqueue(getCallback(false));
+        mWordCall = OkHttp.newCall("https://suggest.video.iqiyi.com/?if=mobile&key=" + Uri.encode(ZhuToPin.get(text)));
+        mWordCall.enqueue(getCallback(false));
     }
 
     private Callback getCallback(boolean hot) {
@@ -143,13 +143,19 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
             public void onResponse(@NonNull Call call, @NonNull Response response) throws IOException {
                 String result = response.body().string();
                 if (TextUtils.isEmpty(result)) return;
-                App.post(() -> setAdapter(result, hot));
+                App.post(() -> setAdapter(call, result, hot));
             }
         };
     }
 
-    private void setAdapter(String result, boolean save) {
-        if (!save && empty()) return;
+    private void cancelWordRequest() {
+        if (mWordCall != null) mWordCall.cancel();
+        mWordCall = null;
+    }
+
+    private void setAdapter(Call call, String result, boolean save) {
+        if (mWordCall != call) return;
+        mWordCall = null;
         if (save) Setting.putHot(result);
         mWordAdapter.setItems(Word.objectFrom(result).getData());
     }
@@ -170,7 +176,9 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     public void onSearch() {
         if (empty()) return;
         String keyword = mBinding.keyword.getText().toString().trim();
-        App.post(() -> mRecordAdapter.add(keyword), 250);
+        mBinding.mic.setFocusable(false);
+        mBinding.keyword.requestFocus();
+        mRecordAdapter.add(keyword);
         Util.hideKeyboard(mBinding.keyword);
         CollectActivity.start(this, keyword);
     }
@@ -300,6 +308,18 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     }
 
     @Override
+    protected void onStart() {
+        super.onStart();
+        getWord(mBinding.keyword.getText().toString());
+    }
+
+    @Override
+    protected void onStop() {
+        cancelWordRequest();
+        super.onStop();
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         mBinding.mic.setFocusable(false);
@@ -308,8 +328,8 @@ public class SearchActivity extends BaseActivity implements WordAdapter.OnClickL
     @Override
     protected void onResume() {
         super.onResume();
-        mBinding.mic.setFocusable(true);
         mBinding.keyword.requestFocus();
+        mBinding.mic.setFocusable(true);
     }
 
     @Override

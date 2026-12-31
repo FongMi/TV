@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/DialogColumn"
+    android:paddingHorizontal="@dimen/playback_dialog_inset"
+    android:paddingTop="@dimen/service_dialog_title_spacing">
+
+    <FrameLayout
+        android:id="@+id/folderRow"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="16dp"
+        android:focusable="false"
+        android:importantForAccessibility="no"
+        android:minHeight="48dp">
+
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/PlaybackDialogSwitchLabel"
+            android:text="@string/backup_include_config_folder" />
+
+        <FrameLayout
+            style="@style/PlaybackDialogSwitchContainer.End">
+
+            <com.google.android.material.materialswitch.MaterialSwitch
+                android:id="@+id/folder"
+                style="@style/PlaybackDialogSwitch"
+                android:contentDescription="@string/backup_include_config_folder"
+                android:focusable="true"
+                android:nextFocusDown="@android:id/button1" />
+
+        </FrameLayout>
+
+    </FrameLayout>
+
+</LinearLayout>

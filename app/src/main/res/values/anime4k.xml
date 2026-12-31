@@ -1,0 +1,7 @@
+<resources>
+
+    <string name="player_mpv_anime4k" translatable="false">Anime4K</string>
+    <string name="player_mpv_anime4k_fast">Fast</string>
+    <string name="player_mpv_anime4k_hq">High Quality</string>
+
+</resources>

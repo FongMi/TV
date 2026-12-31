@@ -8,10 +8,8 @@
 
     <com.google.android.material.appbar.MaterialToolbar
         android:id="@+id/toolbar"
-        android:layout_width="match_parent"
-        android:layout_height="?attr/actionBarSize"
-        app:menu="@menu/menu_search"
-        app:navigationIconTint="@android:color/white">
+        style="@style/PageToolbar"
+        app:menu="@menu/menu_search">
 
         <com.google.android.material.textfield.TextInputEditText
             android:id="@+id/keyword"
@@ -24,18 +22,17 @@
             android:inputType="textCapWords|textAutoCorrect|textAutoComplete"
             android:maxLength="255"
             android:singleLine="true"
-            android:textAppearance="@style/ToolbarTextAppearance"
+            android:textAppearance="@style/TextAppearance.ToolbarTitle"
             android:textColor="@color/white"
             android:textColorHint="@color/white"
             android:textCursorDrawable="@drawable/shape_cursor" />
 
     </com.google.android.material.appbar.MaterialToolbar>
 
-    <androidx.core.widget.NestedScrollView
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true"
-        android:overScrollMode="never">
+    <com.fongmi.android.tv.ui.custom.ContentScrollView
+        style="@style/SettingsScrollView"
+        android:layout_gravity="center_horizontal"
+        android:maxWidth="840dp">
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
@@ -55,16 +52,10 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/recordRecycler"
-                android:layout_width="match_parent"
+                style="@style/ContentRecyclerView"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="-8dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
                 android:nestedScrollingEnabled="false"
                 android:overScrollMode="never"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp"
                 tools:itemCount="5"
                 tools:listitem="@layout/adapter_search_record" />
 
@@ -81,19 +72,12 @@
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/wordRecycler"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:layout_marginTop="-8dp"
-                android:clipChildren="false"
-                android:clipToPadding="false"
+                style="@style/ContentRecyclerView"
                 android:nestedScrollingEnabled="false"
                 android:overScrollMode="never"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingBottom="8dp"
                 tools:itemCount="5"
                 tools:listitem="@layout/adapter_search_word" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
-    </androidx.core.widget.NestedScrollView>
+    </com.fongmi.android.tv.ui.custom.ContentScrollView>
 </androidx.appcompat.widget.LinearLayoutCompat>

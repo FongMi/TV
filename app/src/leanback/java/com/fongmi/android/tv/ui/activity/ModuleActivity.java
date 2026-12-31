@@ -39,6 +39,7 @@ public class ModuleActivity extends BaseActivity {
         for (int i = 0; i < items.length; i++) bind(items[i], models[i]);
         mBinding.mpv.getRoot().setNextFocusUpId(mBinding.check.getId());
         mBinding.check.requestFocus();
+        checkModules();
     }
 
     @Override
@@ -48,6 +49,10 @@ public class ModuleActivity extends BaseActivity {
 
     private void onCheck(View view) {
         if (ModuleUtil.isBusy(models)) return;
+        checkModules();
+    }
+
+    private void checkModules() {
         for (ModuleViewModel model : models) model.check();
     }
 
