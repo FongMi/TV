@@ -87,6 +87,7 @@ public class Backup {
         backup.setHistory(db.getHistoryDao().findAll());
         backup.setTracks(TrackBackup.snapshot(db, backup.getConfig(), backup.getHistory(), 0));
         backup.setDeletions(db.getRecordDeletionDao().findAll());
+        BackupSync.compactHistory(backup);
         return backup;
     }
 
@@ -171,6 +172,7 @@ public class Backup {
         db.getKeepDao().insertOrUpdate(getKeep());
         if (keepUpdates != null && !keepUpdates.isEmpty()) db.getKeepDao().saveUpdates(keepUpdates);
         db.getConfigDao().insertOrUpdate(getConfig());
+        BackupSync.compactHistory(this);
         db.getHistoryDao().insertOrUpdate(getHistory());
         db.getRecordDeletionDao().insertOrUpdate(getDeletions());
         TrackBackup.restore(db, retained.stream().map(track -> track.source(installed.getOrDefault(track.source(), track.source()))).toList(), false);

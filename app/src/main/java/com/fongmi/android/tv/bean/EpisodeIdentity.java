@@ -4,10 +4,12 @@ import androidx.annotation.Nullable;
 
 import com.fongmi.android.tv.utils.SourceUrl;
 import com.fongmi.android.tv.utils.Util;
+import com.github.catvod.utils.Trans;
 
 import java.text.Normalizer;
 import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -16,14 +18,23 @@ import java.util.regex.Pattern;
 
 public record EpisodeIdentity(int season, int number, @Nullable String part, @Nullable LocalDate date) {
 
-    private static final String ORDINAL = "(?:\\d{1,4}|[一二三四五六七八九十]{1,3})";
+    private static final String ORDINAL = Util.EPISODE_ORDINAL;
+    private static final String QUALITY = "(?:" + Util.EPISODE_MEDIA_TAGS + "|60\\s*(?:fps|帧|幀))";
     private static final String SEASON = "(?:s(?:eason)?\\s*(\\d{1,4})\\s*|第\\s*(" + ORDINAL + ")\\s*季\\s*)";
+    private static final Pattern SPACE = Pattern.compile("\\s+");
     private static final Pattern EXACT_SEASON = Pattern.compile(SEASON);
+    private static final Pattern FILE_SEASON = Pattern.compile("(?<![a-z])(?:s(?:eason)?\\s*(\\d{1,3})(?!\\d)|第\\s*(" + ORDINAL + ")\\s*季)");
     private static final Pattern EPISODE = Pattern.compile("(?:" + SEASON + "[._ -]*)?(?:(?:e(?:p(?:isode)?)?\\.?\\s*)(\\d{1,4})|第\\s*(\\d{1,4})\\s*[集話话])");
     private static final Pattern SEASON_EPISODE = Pattern.compile("(\\d{1,4})x(\\d{1,4})");
     private static final Pattern REPEATED_EPISODE = Pattern.compile("\\s*[-–—]\\s*第\\s*(\\d{1,4})\\s*[集話话]");
+    private static final Pattern EPISODE_INDEX = Pattern.compile("^(\\d{1,4})\\s*[-–—]\\s*(?=第\\s*(\\d{1,4})\\s*[集話话])");
     private static final Pattern PERIOD = Pattern.compile("(?:" + SEASON + "[._ -]*)?第\\s*(" + ORDINAL + ")\\s*期\\s*(?:([上中下])|\\(\\s*([上中下])\\s*\\))?");
-    private static final Pattern PERIOD_DATE = Pattern.compile("^(?:🎥\\s*)?((?:\\d{4}[-.]?\\d{2}[-.]?\\d{2}|\\d{2}[-.]\\d{2}[-.]\\d{2}))\\s*期?\\s*[-._]?\\s*(?=第)");
+    private static final Pattern DATE = Pattern.compile("\\d{4}[-.]?\\d{2}[-.]?\\d{2}|\\d{2}[-.]\\d{2}[-.]\\d{2}");
+    private static final Pattern TRAILING_DATE = Pattern.compile("[\\s._\\[(-]((?:19|20)\\d{2}[-.]?\\d{2}[-.]?\\d{2})[\\])]?$");
+    private static final String DATE_PREFIX = "(?:🎥\\s*)?(" + DATE.pattern() + ")\\s*期?\\s*[-._]?\\s*";
+    private static final Pattern PERIOD_DATE = Pattern.compile(DATE_PREFIX + "(?=第)");
+    private static final Pattern SAVED_PERIOD_DATE = Pattern.compile(DATE_PREFIX + "(?:" + QUALITY + "[ ._-]+)?(?=第)");
+    private static final Pattern PERIOD_EXTRA = Pattern.compile("衍生|直播|超前营业|(?<![a-z])plus(?![a-z])");
     private static final Pattern PERIOD_DESCRIPTION_CONFLICT = Pattern.compile("第\\s*" + ORDINAL + "\\s*[期集話话季]"
             + "|^[上中下](?:$|[集期部篇半\\s:._-])|^\\([上中下]\\)|^\\[[上中下]\\]|^" + ORDINAL + "\\s*[-~–—至到/]");
     private static final Pattern SEASON_LINE = Pattern.compile("第\\s*[^ ]+\\s*季|\\b(?:season|s\\s*\\d+\\b)|\\d+\\s*季");
@@ -31,15 +42,18 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
             + "\\s*(?:id\\s*:?\\s*\\d+|\\(\\s*(?:(?:19|20)\\d{2}|(?:全\\s*)?\\d{1,4}\\s*集)\\s*\\))?$");
     private static final Pattern TITLE_SEPARATOR = Pattern.compile("^[\\s._·–—-]+");
     private static final Pattern FILE_EXTENSION = Pattern.compile("\\.(?:mp4|mkv|mov|avi|rmvb|wmv|m4v|ts|m2ts|webm|flv)$");
+    private static final Pattern FILE_COPY = Pattern.compile("(?:\\s*\\([1-9]\\d?\\)|(?<=\\d)v[2-9])(?=" + FILE_EXTENSION.pattern() + ")");
+    private static final Pattern NUMBERED_CLIP = Pattern.compile("\\d{1,4}!+" + FILE_EXTENSION.pattern());
     private static final Pattern NUMBER_ONLY = Pattern.compile("\\d{1,3}");
+    private static final Pattern LANGUAGE = Pattern.compile("([国粤台日英双]语|[港台日韩]版)版?");
     private static final String RELEASE_EPISODE = "s\\d{1,4}e(\\d{1,4})";
+    private static final Pattern NUMERIC_TITLE = Pattern.compile("^\\d-\\d-\\d[ ._:-]+(?:[a-z]+[ ._:-]+)+(?=" + RELEASE_EPISODE + "(?!\\d))");
     private static final Pattern RELEASE_EPISODES = Pattern.compile("(?<![a-z0-9])" + RELEASE_EPISODE + "(?:e\\d{1,4})*+(?![a-z0-9])");
     private static final String RELEASE_TAG = "web[-.]?dl|webrip|bluray|uhdtv|hdtv|h\\.?26[45]|x26[45]|2160p|1080p|720p|4k|hevc|avc"
             + "|(?:aac|ddp?|e?ac3|flac)(?:[257]\\.[01])?|[257]\\.[01]|\\d{1,2}audios|hifi|atmos|dv|dovi|hdr10\\+?|hdr|vivid|sdr|(?:8|10)bit|(?:24|25|30|50|60|120)fps"
             + "|nf|netflix|amzn|dsnp|atvp|hmax|maxplus|gagaoolala";
     private static final Pattern RELEASE_NAME = Pattern.compile("(?:.*[\\s._-])?(" + RELEASE_EPISODE + ")(?:" + REPEATED_EPISODE.pattern() + ")?(?:[. _-]+(?:19|20)\\d{2})?"
             + "(?:[. _-]+(?:" + RELEASE_TAG + "))+(?:-(?!(?:e|ep|part|cd|disc|disk|v)\\d)[a-z0-9]+)?");
-    private static final String CHINESE_DIGITS = "零一二三四五六七八九";
 
     private static final Pattern VERSION = Pattern.compile("國語|国语|粵語|粤语|台語|台语|日語|日语|英語|英语|配音|雙語|双语|未刪減|未删减|加長|加长|上半|下半|版"
             + "|加更|純享|纯享|花絮|彩蛋|直拍|特輯|特辑|超前企劃|超前企划"
@@ -50,7 +64,7 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
             + "|^\\d{1,4}x\\d{1,4}(?=$|[ ._-])|(?:^|[ ._-])(?:part|cd|disc|disk|e(?:p)?|tc|ts|camrip)\\s*\\d*(?=$|[ ._-]|中字)|第\\s*" + ORDINAL + "\\s*[集話话期季部])");
     private static final Pattern MOVIE_TITLE_NUMBER = Pattern.compile("^(.+?\\D)[\\s._·-]*([1-9]\\d?)$");
     private static final Pattern MOVIE_FILE_NUMBER = Pattern.compile("^[\\s._·-]*([1-9]\\d?)(?!\\d)");
-    private static final String QUALITY = "(?:" + Util.EPISODE_MEDIA_TAGS + "|60\\s*(?:fps|帧|幀))";
+    private static final Pattern SPLIT_FILE = Pattern.compile("(?<![a-z])(?:cd|disc|disk|part)\\s*\\d+|\\d[集话期]?\\s*[-~–—至到/]\\s*(?!" + QUALITY + ")(?:ep?|第)?\\d++(?!\\s+\\d)");
     private static final String SEPARATOR = "[\\s._/·-]";
     private static final String QUALITY_LIST = "\\s*" + QUALITY + "(?:" + SEPARATOR + "++" + QUALITY + ")*\\s*";
     private static final String BRACKETED_QUALITY = "(?:\\[" + QUALITY_LIST + "\\]|\\(" + QUALITY_LIST + "\\)|〖" + QUALITY_LIST + "〗)";
@@ -59,6 +73,10 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
     private static final Pattern FULL_VIDEO_LABEL = Pattern.compile("(?:立即播放|在线播放|線上播放|正片|全片|電影|电影|(?:hd|sd|fhd|uhd|bd|高清|超清|標清|标清|藍光|蓝光|" + QUALITY + ")(?:\\s*(?:中字|中文字幕))?|中字|中文字幕)");
     private static final int NO_SEASON = -1;
     private static final int UNCERTAIN_SEASON = -2;
+    private static final int SAME_PERIOD = 1;
+    private static final int SAME_STEM = 2;
+    private static final int SAME_FILE = 3;
+    private static final int EXACT_FILE = 4;
 
     @Nullable
     public static EpisodeIdentity from(String name, String line, String title) {
@@ -88,6 +106,306 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
             }
         }
         return match == null ? find(flags, name, "", title) : match;
+    }
+
+    @Nullable
+    public static Match findSaved(List<Flag> flags, History history) {
+        return findResume(flags, history.getVodRemarks(), history.getVodFlag(), history.getVodName(), history.getEpisodeUrl());
+    }
+
+    @Nullable
+    public static Match findResume(List<Flag> flags, String name, String line, String title) {
+        return findResume(flags, name, line, title, "");
+    }
+
+    @Nullable
+    private static Match findResume(List<Flag> flags, String remarks, @Nullable String flag, String vodName, String id) {
+        Flag preferred = null;
+        for (Flag item : flags) {
+            if (!item.getFlag().equals(flag)) continue;
+            Episode episode = item.findById(id);
+            if (episode != null) return new Match(item, episode);
+            preferred = item;
+            break;
+        }
+        if (SourceUrl.isResolved(id)) return null;
+        String original = savedLabel(remarks);
+        String name = Util.removeSize(original).trim();
+        if (name.isEmpty()) return null;
+        String line = savedLabel(flag);
+        String title = savedLabel(vodName);
+        if (preferred != null && flags.get(0) != preferred) {
+            flags = new ArrayList<>(flags);
+            flags.remove(preferred);
+            flags.add(0, preferred);
+        }
+        Match match = findFile(flags, original, name, seasonOfLine(line, title), title);
+        if (match != null && isFileMatch(name, match.episode)) return match;
+        EpisodeIdentity identity = savedIdentity(name, line, title);
+        if (identity == null) return null;
+        return match != null ? match : identity.findNumber(flags, preferred, language(name, line), title);
+    }
+
+    private static boolean isFileMatch(String name, Episode episode) {
+        if (FILE_EXTENSION.matcher(name).find()) return true;
+        return !FULL_VIDEO_LABEL.matcher(name).matches() && FILE_EXTENSION.matcher(savedLabel(episode.getName())).find();
+    }
+
+    @Nullable
+    private static Match findFile(List<Flag> flags, String original, String name, int season, String title) {
+        String stem = fileStem(name);
+        String lastWord = stem.substring(stem.lastIndexOf(' ') + 1);
+        String period = periodFilename(stem);
+        Match result = null;
+        int best = 0;
+        for (Flag flag : flags) {
+            if (season != NO_SEASON && !compatibleSeason(season, seasonOfLine(savedLabel(flag.getShow()), title))) continue;
+            Episode selected = null;
+            int rank = 0;
+            for (Episode episode : flag.getEpisodes()) {
+                if (!canResumeByName(episode)) continue;
+                String label = savedLabel(episode.getName());
+                int score = EXACT_FILE;
+                if (!original.equals(label)) {
+                    if (rank == EXACT_FILE || best == SAME_FILE) continue;
+                    if (!label.contains(lastWord) && (period.isEmpty() || !label.contains("期"))) continue;
+                    score = fileRank(label, name, stem, period);
+                }
+                if (score <= best || score < rank) continue;
+                selected = score == rank ? null : episode;
+                rank = score;
+                if (rank == EXACT_FILE && selected == null) break;
+            }
+            if (selected == null) continue;
+            result = new Match(flag, selected);
+            if (rank == EXACT_FILE) return result;
+            best = rank;
+        }
+        return result;
+    }
+
+    private static int fileRank(String label, String name, String stem, String period) {
+        String file = Util.removeSize(label).trim();
+        if (name.equals(file)) return SAME_FILE;
+        String current = fileStem(file);
+        if (!stem.isEmpty() && stem.equals(current)) return SAME_STEM;
+        return !period.isEmpty() && period.equals(periodFilename(current)) ? SAME_PERIOD : 0;
+    }
+
+    private static String periodFilename(String stem) {
+        if (!stem.contains("期")) return "";
+        Matcher period = PERIOD.matcher(stem);
+        if (!period.find() || period.start() == 0 && period.end() == stem.length()) return "";
+        int number = ordinal(period.group(3));
+        if (number <= 0) return "";
+        String prefix = stem.substring(0, period.start(3));
+        Matcher date = DATE.matcher(prefix);
+        if (date.find()) {
+            if (parseDate(date.group()) == null) return "";
+            prefix = date.replaceFirst(dateDigits(date.group()));
+        }
+        return prefix + number + stem.substring(period.end(3));
+    }
+
+    public static boolean canResumeByName(Episode episode) {
+        if (episode.hasGeneratedName() || episode.getUrl().isEmpty() || SourceUrl.isResolved(episode.getUrl())) return false;
+        return episode.getDesc().isEmpty() || isMainEpisodeLabel(withoutLanguage(savedLabel(episode.getDesc())));
+    }
+
+    private int conflictKey(String name) {
+        boolean period = date == null && "".equals(part);
+        if (!period && season != NO_SEASON) return NO_SEASON;
+        Matcher matcher = (period ? DATE : FILE_SEASON).matcher(name);
+        if (!matcher.find()) return NO_SEASON;
+        return period ? Integer.parseInt(dateDigits(matcher.group())) : seasonNumber(matcher);
+    }
+
+    private boolean matchesNumber(@Nullable EpisodeIdentity candidate) {
+        return candidate != null && number == candidate.number && Objects.toString(part, "").equals(Objects.toString(candidate.part, "")) && compatibleDate(candidate);
+    }
+
+    private record Candidate(Episode episode, String name) {}
+
+    @Nullable
+    private Match findNumber(List<Flag> flags, @Nullable Flag preferred, String language, String title) {
+        for (Flag flag : flags) {
+            List<Candidate> candidates = new ArrayList<>();
+            int first = NO_SEASON;
+            int count = 0;
+            for (Episode episode : flag.getEpisodes()) {
+                int cached = episode.getNumber();
+                if (cached > 0 && cached != number) continue;
+                if (!canResumeByName(episode)) continue;
+                String name = Util.removeSize(savedLabel(episode.getName())).trim();
+                if (cached == number) count++;
+                if (flag == preferred && cached == number) {
+                    int key = conflictKey(name);
+                    if (key != NO_SEASON && first != NO_SEASON && first != key) return null;
+                    if (key != NO_SEASON) first = key;
+                }
+                candidates.add(new Candidate(episode, name));
+            }
+            if (candidates.isEmpty()) continue;
+            Episode episode = selectNumber(candidates, savedLabel(flag.getShow()), title, language, count == 1);
+            if (episode != null) return new Match(flag, episode);
+        }
+        return null;
+    }
+
+    @Nullable
+    private Episode selectNumber(List<Candidate> candidates, String line, String title, String language, boolean unique) {
+        List<Candidate> matches = new ArrayList<>();
+        boolean knownSeason = false;
+        for (Candidate file : candidates) {
+            int cached = file.episode.getNumber();
+            EpisodeIdentity candidate = savedIdentity(file.name, line, title, cached, unique && cached == number && part != null);
+            if (!matchesNumber(candidate)) continue;
+            if (season != NO_SEASON && candidate.season != NO_SEASON) {
+                if (!knownSeason) matches.clear();
+                knownSeason = true;
+                if (season != candidate.season) continue;
+            } else if (knownSeason) {
+                continue;
+            }
+            matches.add(file);
+        }
+        if (matches.size() > 1 && !language.isEmpty()) matches.removeIf(file -> !language.equals(language(file.name, line)));
+        if (matches.size() == 1) return matches.get(0).episode;
+        if (matches.isEmpty() || part != null || date != null) return null;
+        return selectOriginal(matches, title);
+    }
+
+    @Nullable
+    private static Episode selectOriginal(List<Candidate> matches, String title) {
+        String base = null;
+        Episode original = null;
+        for (int i = 0; i < matches.size(); i++) {
+            Candidate file = matches.get(i);
+            if (matches.size() == 2 && isNumber(fileStem(file.name))) {
+                Candidate other = matches.get(1 - i);
+                if (isTitledEpisode(other.name, title)) return other.episode;
+            }
+            String name = FILE_COPY.matcher(file.name).replaceFirst("");
+            if (base != null && !base.equals(name)) return null;
+            base = name;
+            if (!name.equals(file.name)) continue;
+            if (original != null) return null;
+            original = file.episode;
+        }
+        return original;
+    }
+
+    private static boolean isTitledEpisode(String name, String title) {
+        String suffix = stripTitle(name, title);
+        return !suffix.equals(name) && EPISODE.matcher(suffix).lookingAt() && !FILE_SEASON.matcher(suffix).find() && !DATE.matcher(suffix).find() && !LANGUAGE.matcher(suffix).find();
+    }
+
+    private static boolean compatibleSeason(int season, int current) {
+        return season == NO_SEASON || current == NO_SEASON || season == current;
+    }
+
+    @Nullable
+    static EpisodeIdentity fromHistory(History history) {
+        return savedIdentity(Util.removeSize(savedLabel(history.getVodRemarks())).trim(), savedLabel(history.getVodFlag()), savedLabel(history.getVodName()));
+    }
+
+    @Nullable
+    private static EpisodeIdentity savedIdentity(String name, String line, String title) {
+        return savedIdentity(name, line, title, -1, false);
+    }
+
+    @Nullable
+    private static EpisodeIdentity savedIdentity(String name, String line, String title, int number, boolean uniquePeriod) {
+        if (NUMBERED_CLIP.matcher(name).matches()) return null;
+        String file = filenameLabel(withoutLanguage(name));
+        if (!isMainEpisodeLabel(file) || !isMainEpisodeLabel(withoutLanguage(line))) return null;
+        int season = seasonOfLine(line, title);
+        if (season == UNCERTAIN_SEASON) return null;
+        String label = stripQualityLabels(file);
+        if (isNumber(label)) return create(null, label, season, null, null);
+        EpisodeIdentity identity = parseFile(file, label, title, season, true);
+        if (identity != null) return identity;
+        Matcher fileSeason = FILE_SEASON.matcher(label);
+        while (fileSeason.find()) {
+            int current = seasonNumber(fileSeason);
+            if (!compatibleSeason(season, current)) return null;
+            season = current;
+        }
+        Matcher period = PERIOD.matcher(label);
+        if (period.find()) return savedPeriod(label, season, period, uniquePeriod);
+        return savedEpisode(label, season, number);
+    }
+
+    @Nullable
+    private static EpisodeIdentity savedPeriod(String label, int season, Matcher period, boolean unique) {
+        if (PERIOD_EXTRA.matcher(label).find()) return null;
+        if ((period.group(4) != null || period.group(5) != null) && label.startsWith("_", period.end())) label = label.substring(0, period.end()) + ":" + label.substring(period.end() + 1);
+        Matcher prefix = SAVED_PERIOD_DATE.matcher(label);
+        if (prefix.find()) return parseDatedPeriod(label, season, true, prefix);
+        if (!unique || period.end() != label.length()) return null;
+        Matcher marker = DATE.matcher(label);
+        LocalDate date = null;
+        if (marker.find()) {
+            date = parseDate(marker.group());
+            if (date == null || marker.find()) return null;
+            label = marker.replaceFirst(" ");
+        }
+        return SPLIT_FILE.matcher(label).find() ? null : parsePeriod(period, season, date);
+    }
+
+    @Nullable
+    private static EpisodeIdentity savedEpisode(String label, int season, int number) {
+        Matcher prefix = PERIOD_DATE.matcher(label);
+        LocalDate date = null;
+        if (prefix.find()) {
+            if (!EPISODE.matcher(label.substring(prefix.end())).matches()) return null;
+            date = parseDate(prefix.group(1));
+            if (date == null) return null;
+            label = prefix.replaceFirst(" ");
+        } else {
+            Matcher tail = TRAILING_DATE.matcher(label);
+            if (tail.find()) {
+                date = parseDate(tail.group(1));
+                if (date == null) return null;
+                label = label.substring(0, tail.start()).trim();
+            }
+        }
+        Matcher index = EPISODE_INDEX.matcher(label);
+        if (index.find()) {
+            if (ordinal(index.group(1)) != ordinal(index.group(2))) return null;
+            label = label.substring(index.end());
+        }
+        if (isSplitFile(label)) return null;
+        if (number <= 0) number = Util.getNumber(label);
+        return number > 0 ? new EpisodeIdentity(season, number, null, date) : null;
+    }
+
+    private static boolean isSplitFile(String label) {
+        Matcher split = SPLIT_FILE.matcher(label);
+        if (!split.find()) return false;
+        Matcher title = NUMERIC_TITLE.matcher(label);
+        if (title.find() && !split.find(title.end())) return false;
+        Matcher episode = EPISODE.matcher(label);
+        if (!episode.find() || split.start() < episode.start()) return true;
+        String number = episode.group(3) == null ? episode.group(4) : episode.group(3);
+        return !repeatsNumber(label.substring(episode.end()), number);
+    }
+
+    private static int seasonNumber(Matcher matcher) {
+        return ordinal(matcher.group(1) == null ? matcher.group(2) : matcher.group(1));
+    }
+
+    private static String withoutLanguage(String label) {
+        return LANGUAGE.matcher(label).replaceAll("").trim();
+    }
+
+    private static String language(String name, String line) {
+        Matcher matcher = LANGUAGE.matcher(name + " " + line);
+        return matcher.find() ? matcher.group(1) : "";
+    }
+
+    private static String savedLabel(@Nullable String name) {
+        return name == null ? "" : Trans.t2s(false, normalize(name)).replace('髮', '发');
     }
 
     public static boolean matchesLabel(String label, Match match, String title) {
@@ -185,9 +503,9 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
     private static int seasonOfLine(String line) {
         String label = stripQualityLabels(line);
         Matcher matcher = EXACT_SEASON.matcher(label);
-        if (matcher.matches()) return ordinal(matcher.group(1) == null ? matcher.group(2) : matcher.group(1));
+        if (matcher.matches()) return seasonNumber(matcher);
         matcher = TRAILING_SEASON.matcher(label);
-        if (matcher.find() && !SEASON_LINE.matcher(label.substring(0, matcher.start())).find()) return ordinal(matcher.group(1) == null ? matcher.group(2) : matcher.group(1));
+        if (matcher.find() && !SEASON_LINE.matcher(label.substring(0, matcher.start())).find()) return seasonNumber(matcher);
         return SEASON_LINE.matcher(line).find() ? UNCERTAIN_SEASON : NO_SEASON;
     }
 
@@ -206,7 +524,7 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
     }
 
     private static boolean isMainEpisodeLabel(String label) {
-        return !VERSION.matcher(label).find() && !isExtra(label);
+        return !VERSION.matcher(label).find() && !EXTRA.matcher(label).find();
     }
 
     private boolean hasReleaseNumber(String label, int season) {
@@ -216,7 +534,8 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
     }
 
     private static String normalize(String value) {
-        return Normalizer.normalize(value, Normalizer.Form.NFKC).replace("\u200e", "").replace("\u200f", "").trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
+        String name = Normalizer.normalize(value, Normalizer.Form.NFKC).replace("\u200e", "").replace("\u200f", "").trim();
+        return SPACE.matcher(name).replaceAll(" ").toLowerCase(Locale.ROOT);
     }
 
     static String episodeLabel(String label) {
@@ -224,7 +543,11 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
     }
 
     private static String filenameLabel(String name) {
-        return FILE_EXTENSION.matcher(normalize(name)).replaceFirst("").trim();
+        return fileStem(normalize(name));
+    }
+
+    private static String fileStem(String name) {
+        return FILE_EXTENSION.matcher(name).replaceFirst("").trim();
     }
 
     private static String stripQualityLabels(String label) {
@@ -254,9 +577,14 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
         int season = seasonOfLine(line, title);
         if (season == UNCERTAIN_SEASON) return null;
         String file = filenameLabel(name);
-        if (isExtra(file)) return null;
+        if (EXTRA.matcher(file).find()) return null;
         String label = stripQualityLabels(file);
         if (season > 0 && isNumber(label) && seasonOfLine(line) == season) return create(null, label, season, null, null);
+        return parseFile(file, label, title, season, entireName);
+    }
+
+    @Nullable
+    private static EpisodeIdentity parseFile(String file, String label, String title, int season, boolean entireName) {
         EpisodeIdentity episode = parseLabel(label, season, entireName);
         if (episode != null) return episode;
         String suffix = stripTitle(label, title);
@@ -316,17 +644,25 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
         return repeated.matches() && ordinal(number) == ordinal(repeated.group(1));
     }
 
+    private static String dateDigits(String date) {
+        String digits = date.replace("-", "").replace(".", "");
+        return digits.length() == 6 ? "20" + digits : digits;
+    }
+
     @Nullable
     private static EpisodeIdentity parseDatedPeriod(String label, int lineSeason, boolean entireName, Matcher prefix) {
         String suffix = label.substring(prefix.end());
         Matcher period = PERIOD.matcher(suffix);
         if (!matchesPeriod(period, suffix, entireName)) return null;
+        LocalDate date = parseDate(prefix.group(1));
+        return date == null ? null : parsePeriod(period, lineSeason, date);
+    }
+
+    @Nullable
+    private static LocalDate parseDate(String value) {
         try {
-            String digits = prefix.group(1).replace("-", "").replace(".", "");
-            int yearEnd = digits.length() - 4;
-            int year = ordinal(digits.substring(0, yearEnd)) + (yearEnd == 2 ? 2000 : 0);
-            LocalDate date = LocalDate.of(year, ordinal(digits.substring(yearEnd, yearEnd + 2)), ordinal(digits.substring(yearEnd + 2)));
-            return parsePeriod(period, lineSeason, date);
+            String digits = dateDigits(value);
+            return LocalDate.of(ordinal(digits.substring(0, 4)), ordinal(digits.substring(4, 6)), ordinal(digits.substring(6)));
         } catch (DateTimeException e) {
             return null;
         }
@@ -348,12 +684,6 @@ public record EpisodeIdentity(int season, int number, @Nullable String part, @Nu
     }
 
     private static int ordinal(String value) {
-        if (Character.isDigit(value.charAt(0))) return Integer.parseInt(value);
-        if (value.length() == 1 && value.charAt(0) != '十') return CHINESE_DIGITS.indexOf(value.charAt(0));
-        int ten = value.indexOf('十');
-        if (ten < 0 || ten > 1 || value.length() - ten > 2 || ten != value.lastIndexOf('十')) return UNCERTAIN_SEASON;
-        int tens = ten == 0 ? 1 : CHINESE_DIGITS.indexOf(value.charAt(0));
-        int units = ten == value.length() - 1 ? 0 : CHINESE_DIGITS.indexOf(value.charAt(ten + 1));
-        return 10 * tens + units;
+        return Util.parseOrdinal(value, UNCERTAIN_SEASON);
     }
 }

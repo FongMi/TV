@@ -70,6 +70,10 @@ public class RecordDeletion {
         return db.getRecordDeletionDao().find(cid, item, recordKey(key, cid));
     }
 
+    public static RecordDeletion replacedHistory(String source, History previous, History latest) {
+        return new RecordDeletion(source, BackupSync.HISTORY, recordKey(previous.getKey(), previous.getCid()), latest.getCreateTime());
+    }
+
     public static boolean rememberHistory(AppDatabase db, int cid, List<History> records) {
         if (records.isEmpty()) return false;
         Config config = db.getConfigDao().findById(cid);

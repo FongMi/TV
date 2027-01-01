@@ -29,7 +29,6 @@ public class VodPlaybackState {
     private Result quality;
     private History history;
     private VodSourceResume sourceResume;
-    private boolean keepSourceHistory;
     private Vod detail;
     private String detailKey;
     private String detailId;
@@ -59,7 +58,6 @@ public class VodPlaybackState {
         quality = Result.empty();
         history = null;
         sourceResume = null;
-        keepSourceHistory = false;
         detail = null;
         detailKey = "";
         detailId = "";
@@ -226,16 +224,8 @@ public class VodPlaybackState {
         this.sourceResume = sourceResume;
     }
 
-    void keepSourceHistory() {
-        keepSourceHistory = true;
-    }
-
-    boolean shouldMergeHistory() {
-        return !keepSourceHistory;
-    }
-
     boolean isOpeningDetail() {
-        return detail == null && !keepSourceHistory && getActiveRequest() == null;
+        return detail == null && sourceResume == null && getActiveRequest() == null;
     }
 
     boolean isDetailRequested(String key, String id) {

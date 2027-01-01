@@ -105,7 +105,27 @@ public final class BackupSync {
         if (cid != 0) references.add(cid);
         boolean replace = includes(items, CONFIG);
         backup.setConfig(configs.stream().filter(config -> replace || references.contains(config.getId())).map(config -> descriptor(config, replace)).toList());
+        compactHistory(backup);
         return backup;
+    }
+
+    public static void compactHistory(Backup backup) {
+        List<History> history = backup.getHistory();
+        if (history.size() < 2) return;
+        Map<History, History> replaced = History.replacements(history);
+        if (replaced.isEmpty()) return;
+        Map<Integer, String> sources = new HashMap<>();
+        for (Config config : backup.getConfig()) sources.put(config.getId(), config.getUrl());
+        Map<RecordDeletion.Identity, RecordDeletion> deletions = new LinkedHashMap<>();
+        for (RecordDeletion deletion : backup.getDeletions()) deletions.put(deletion.identity(), deletion);
+        replaced.forEach((previous, latest) -> {
+            String source = sources.get(previous.getCid());
+            if (source == null) return;
+            RecordDeletion deletion = RecordDeletion.replacedHistory(source, previous, latest);
+            if (deletion.valid()) deletions.merge(deletion.identity(), deletion, BackupSync::latestDeletion);
+        });
+        backup.setHistory(history.stream().filter(item -> !replaced.containsKey(item)).toList());
+        backup.setDeletions(new ArrayList<>(deletions.values()));
     }
 
     private static List<History> snapshotHistory(AppDatabase db, Set<Integer> vodIds, int cid) {
@@ -253,6 +273,7 @@ public final class BackupSync {
             backup.collectKeepUpdates();
         }
         backup.setDeletions(new ArrayList<>(deletions.values()));
+        compactHistory(backup);
         return backup;
     }
 
@@ -549,7 +570,14 @@ public final class BackupSync {
         if (merge) mergeRecords(db, records, ids);
         else replaceRecords(db, records, ids, items, cid);
         for (RecordDeletion deletion : backup.getDeletions()) if (includesDeletion(deletion, items, source)) applyDeletion(db, deletion);
+        if (!records.history().isEmpty()) compactHistory(db, records.history());
         if (replaceConfigs) replaceConfigList(db, selected, new HashSet<>(ids.values()));
+    }
+
+    private static void compactHistory(AppDatabase db, List<History> history) {
+        Set<Integer> configs = new HashSet<>();
+        for (History item : history) configs.add(item.getCid());
+        for (int cid : configs) History.replacements(db.getHistoryDao().find(cid)).forEach((previous, latest) -> previous.replaceWith(db, latest));
     }
 
     private static Records selectRecords(AppDatabase db, Backup backup, int items, String source, boolean merge) {
