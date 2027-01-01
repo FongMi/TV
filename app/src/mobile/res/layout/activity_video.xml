@@ -190,6 +190,15 @@
                             android:textSize="16sp" />
 
                         <androidx.appcompat.widget.AppCompatImageButton
+                            android:id="@+id/more"
+                            style="@style/VideoEpisodeAction"
+                            android:layout_marginStart="2dp"
+                            android:contentDescription="@string/detail_episode"
+                            android:src="@drawable/ic_action_more"
+                            android:visibility="gone"
+                            tools:visibility="visible" />
+
+                        <androidx.appcompat.widget.AppCompatImageButton
                             android:id="@+id/reverse"
                             style="@style/VideoEpisodeAction"
                             android:layout_marginStart="2dp"
@@ -204,19 +213,6 @@
                             android:contentDescription="@string/episode_names_compact"
                             android:src="@drawable/ic_action_episode_names_original"
                             android:visibility="gone" />
-
-                        <View
-                            android:layout_width="0dp"
-                            android:layout_height="0dp"
-                            android:layout_weight="1" />
-
-                        <androidx.appcompat.widget.AppCompatImageButton
-                            android:id="@+id/more"
-                            style="@style/VideoEpisodeAction"
-                            android:contentDescription="@string/detail_episode"
-                            android:src="@drawable/ic_action_more"
-                            android:visibility="gone"
-                            tools:visibility="visible" />
 
                     </androidx.appcompat.widget.LinearLayoutCompat>
 

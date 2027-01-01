@@ -334,7 +334,7 @@ public final class FullscreenControlsView extends LinearLayoutCompat implements 
 
     public enum Action {
         EDIT_CONTROLS(R.id.edit_controls, R.string.control_customize, R.drawable.ic_setting_sort),
-        EPISODES(R.id.episodes, R.string.detail_episode, R.drawable.ic_action_content),
+        EPISODES(R.id.episodes, R.string.detail_episode, R.drawable.ic_action_more),
         PARSE(R.id.parse, R.string.parse, R.drawable.ic_control_parse),
         PLAYER(R.id.player, R.string.player_engine, R.drawable.ic_control_player),
         DECODER(R.id.decoder, R.string.decoder_action, R.drawable.ic_control_decoder),
