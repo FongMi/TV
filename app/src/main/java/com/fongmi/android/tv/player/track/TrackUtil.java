@@ -12,6 +12,7 @@ import androidx.media3.common.Tracks;
 import com.fongmi.android.tv.bean.Track;
 import com.fongmi.android.tv.setting.OutputSetting;
 
+import java.util.Collections;
 import java.util.Objects;
 import java.util.StringJoiner;
 
@@ -125,7 +126,16 @@ public class TrackUtil {
     @Nullable
     public static TrackSelectionOverride findRestorationOverride(Tracks tracks, Track track) {
         if (track.isSecondary()) return null;
-        return TrackSelectionRestorer.resolvePrimaryOverride(tracks, track.getType(), track.isSelected(), findSelection(tracks, track));
+        int type = track.getType();
+        boolean selected = track.isSelected();
+        TrackSelectionOverride selection = TrackSelectionRestorer.resolvePrimaryOverride(tracks, type, selected, findSelection(tracks, track));
+        return selection == null && type == C.TRACK_TYPE_VIDEO && !selected ? findDisabledVideoOverride(tracks) : selection;
+    }
+
+    @Nullable
+    private static TrackSelectionOverride findDisabledVideoOverride(Tracks tracks) {
+        for (Tracks.Group group : tracks.getGroups()) if (group.getType() == C.TRACK_TYPE_VIDEO) return new TrackSelectionOverride(group.getMediaTrackGroup(), Collections.emptyList());
+        return null;
     }
 
     public static TrackSelectionRestorer.Selection toTrackRestoration(Track track) {

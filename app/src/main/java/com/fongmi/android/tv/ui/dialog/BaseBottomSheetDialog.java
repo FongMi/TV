@@ -1,7 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Dialog;
-import android.content.Context;
 import android.content.res.Configuration;
 import android.os.Build;
 import android.os.Bundle;
@@ -35,7 +34,7 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
             onBackInvoked();
         }
     };
-    private final PlaybackSheetAppearance appearance = new PlaybackSheetAppearance(this, this::updatesSheetPresentation, this::usesSideSheet);
+    private final DialogAppearance appearance = new DialogAppearance(this);
     private DialogHostLayout hostLayout;
     private View insetContent;
     private int keyboardHeight;
@@ -59,11 +58,11 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(Bundle savedInstanceState) {
-        Context context = appearance.context(requireContext(), followsPlaybackTheme());
+        appearance.captureNightMode(followsPlaybackTheme());
         boolean fullscreen = Util.isFullscreen(getActivity());
-        if (usesSideSheet()) return BaseSideSheetDialog.createDialog(context, fullscreen, 0);
+        if (usesSideSheet()) return BaseSideSheetDialog.createDialog(requireContext(), fullscreen, 0);
         usesFullscreenInsets = fullscreen && Util.isMobile() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
-        BottomSheetDialog dialog = createBottomSheet(context, savedInstanceState);
+        BottomSheetDialog dialog = createBottomSheet(savedInstanceState);
         Window window = dialog.getWindow();
         if (window == null) return dialog;
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
@@ -75,11 +74,15 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
         return false;
     }
 
+    protected boolean canAdaptSheet() {
+        return true;
+    }
+
     protected boolean updatesSheetPresentation() {
         return false;
     }
 
-    final void refreshSheetAppearance() {
+    protected void updatePresentation() {
         appearance.schedule();
     }
 
@@ -90,18 +93,18 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
     @Override
     public void onResume() {
         super.onResume();
-        appearance.schedule();
+        updatePresentation();
     }
 
     @Override
     public void onConfigurationChanged(@NonNull Configuration config) {
         super.onConfigurationChanged(config);
-        appearance.schedule();
+        updatePresentation();
     }
 
-    private BottomSheetDialog createBottomSheet(Context context, Bundle savedInstanceState) {
+    private BottomSheetDialog createBottomSheet(Bundle savedInstanceState) {
         int theme = usesFullscreenInsets ? R.style.ThemeOverlay_FullscreenBottomSheetDialog : getTheme();
-        if (Util.isMobile()) return new MobileBottomSheetDialog(context, theme);
+        if (Util.isMobile()) return new MobileBottomSheetDialog(requireContext(), theme);
         return (BottomSheetDialog) super.onCreateDialog(savedInstanceState);
     }
 
@@ -123,7 +126,6 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
     public void onStart() {
         super.onStart();
         Dialog dialog = getDialog();
-        DialogButtonFocus.bind(dialog);
         if (dialog instanceof SideSheetDialog sideSheet) watchSideSheetWidth(sideSheet);
         else if (dialog instanceof BottomSheetDialog bottomSheet) setSheet(bottomSheet);
     }

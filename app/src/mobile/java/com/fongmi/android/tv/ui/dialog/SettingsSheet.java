@@ -35,28 +35,19 @@ abstract class SettingsSheet extends BaseBottomSheetDialog {
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        updatePresentation();
-    }
-
-    @Override
-    public void onConfigurationChanged(@NonNull Configuration config) {
-        super.onConfigurationChanged(config);
-        updatePresentation();
-    }
-
-    @Override
     public void onStop() {
         getChildFragmentManager().unregisterFragmentLifecycleCallbacks(childLifecycle);
         super.onStop();
     }
 
+    @Override
     protected boolean canAdaptSheet() {
         return getChildFragmentManager().getFragments().isEmpty();
     }
 
+    @Override
     protected final void updatePresentation() {
+        super.updatePresentation();
         View view = getView();
         if (view != null) view.post(this::adaptSheet);
     }

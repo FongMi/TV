@@ -38,6 +38,7 @@ import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import com.fongmi.android.tv.ui.custom.PlayerSeekView;
 import androidx.media3.ui.PlayerView;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.transition.ChangeBounds;
 import androidx.transition.TransitionManager;
@@ -471,12 +472,17 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
         mBinding.control.heading.setVisibility(isFullscreen() ? View.VISIBLE : View.INVISIBLE);
         layoutVideoPane(expanded, wideDetails);
         layoutMetadata(wideDetails);
+        layoutQuickGrid();
         mBinding.swipeLayout.setVisibility(expanded ? View.GONE : View.VISIBLE);
+    }
+
+    private boolean usesTabletDetails() {
+        return mWideWindow && !mFold.hasFold() && ResUtil.isPad(this) && mBinding.getRoot().getWidth() >= ResUtil.dp2px(this, 600);
     }
 
     private boolean usesWideDetails() {
         View root = mBinding.getRoot();
-        return mWideWindow && root.getWidth() >= ResUtil.dp2px(this, 840) && root.getWidth() > root.getHeight();
+        return usesTabletDetails() || (mWideWindow && root.getWidth() >= ResUtil.dp2px(this, 840) && root.getWidth() > root.getHeight());
     }
 
     private void layoutVideoPane(boolean expanded, boolean wideDetails) {
@@ -496,8 +502,9 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
 
     private int getWideVideoWidth(int margin) {
         View root = mBinding.getRoot();
+        int width = usesTabletDetails() ? ResUtil.dp2px(this, 400) : root.getWidth() * 3 / 5 - margin;
         int availableHeight = root.getHeight() - mBinding.statusBar.getLayoutParams().height - margin;
-        return Math.max(1, Math.min(root.getWidth() * 3 / 5 - margin, availableHeight * 8 / 9));
+        return Math.max(1, Math.min(width, availableHeight * 8 / 9));
     }
 
     private void layoutMetadata(boolean wideDetails) {
@@ -516,6 +523,11 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, T
     private void updateMetadataPanel() {
         boolean visible = mBinding.metadata.getParent() == mBinding.metadataPanel && mBinding.progressLayout.isContent();
         mBinding.metadataPanel.setVisibility(visible ? View.VISIBLE : View.GONE);
+    }
+
+    private void layoutQuickGrid() {
+        GridLayoutManager layout = (GridLayoutManager) mBinding.quick.getLayoutManager();
+        layout.setSpanCount(usesTabletDetails() ? 4 : 2);
     }
 
     private int getInlineHeight() {

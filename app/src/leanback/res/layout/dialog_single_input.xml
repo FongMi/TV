@@ -9,7 +9,7 @@
         android:layout_marginBottom="@dimen/dialog_underlined_input_action_spacing"
         android:hint="@string/player_ua"
         android:importantForAutofill="no"
-        android:nextFocusDown="@android:id/button3"
+        android:nextFocusDown="@android:id/button1"
         android:inputType="text"
         android:textSize="16sp">
 

@@ -15,6 +15,12 @@ public abstract class TrackDao extends BaseDao<Track> {
     @Query("SELECT * FROM Track WHERE `key` = :key")
     public abstract List<Track> find(String key);
 
+    @Query("SELECT * FROM Track WHERE `key` = :key AND `type` = :type AND `role` = :role LIMIT 1")
+    public abstract Track find(String key, int type, int role);
+
+    @Query("SELECT * FROM Track ORDER BY `key`, `type`, `role`")
+    public abstract List<Track> findAll();
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     public abstract Long insert(Track item);
 

@@ -365,9 +365,9 @@
     <!-- Backup & Restore -->
     <string name="restore_select">選擇備份</string>
     <string name="restore_success">還原成功</string>
+    <string name="restore_missing_files">%1$d 個本機配置檔遺失或無法讀取。</string>
     <string name="restore_fail">還原失敗</string>
     <string name="backup_success">備份成功</string>
-    <string name="backup_fail">備份失敗</string>
 
     <!-- Player -->
     <string name="player">播放核心</string>

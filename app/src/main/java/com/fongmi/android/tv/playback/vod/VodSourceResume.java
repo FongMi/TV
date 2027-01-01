@@ -6,6 +6,7 @@ import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.EpisodeIdentity;
 import com.fongmi.android.tv.bean.EpisodeIdentity.Match;
 import com.fongmi.android.tv.bean.Flag;
+import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Vod;
 
 import java.text.Normalizer;
@@ -16,13 +17,14 @@ final class VodSourceResume {
 
     final String episodeName;
     final long position;
-    private final long duration;
+    private final List<History.Progress> progress;
     private final String title;
     private final String year;
-    private final EpisodeIdentity identity;
+    private final String line;
     private final boolean standalone;
     private final boolean movie;
     private VodPlayRequest request;
+    private Match manualSelection;
     private Vod requestedSource;
     private ManualSource unmatchedSource;
     private String originalSite;
@@ -30,19 +32,25 @@ final class VodSourceResume {
     private boolean switchingSources;
     private boolean manualSource;
     private boolean choosingEpisode;
-    private boolean manualEpisodeSelection;
+    private boolean waitingForDuration;
+
+    VodSourceResume(Vod item, History.Resume saved) {
+        this(item.getName(), item.getYear(), saved.episode().getName(), saved.progress(), item.getFlags(), saved.flag(), saved.episode(), EpisodeIdentity.isMovieType(item.getTypeName()));
+    }
 
     VodSourceResume(String title, String year, String episodeName, long position, long duration, List<Flag> flags, @Nullable Flag flag, @Nullable Episode episode, boolean movie) {
+        this(title, year, episodeName, List.of(new History.Progress(position, duration)), flags, flag, episode, movie);
+    }
+
+    private VodSourceResume(String title, String year, String episodeName, List<History.Progress> progress, List<Flag> flags, @Nullable Flag flag, @Nullable Episode episode, boolean movie) {
         this.title = normalize(title);
         this.year = year;
         this.movie = movie;
-        this.episodeName = episodeName;
-        this.position = position;
-        this.duration = duration;
-        EpisodeIdentity candidate = flag == null || episode == null ? null : EpisodeIdentity.from(episode.getName(), flag.getShow(), title);
-        Match match = candidate == null ? null : candidate.find(flags, title);
-        this.identity = match != null && match.flag() == flag && match.episode() == episode ? candidate : null;
-        this.standalone = candidate == null && flag != null && episode != null && EpisodeIdentity.isStandalone(flag, episode, title, movie) && hasSingleEpisodeLines(flags, title);
+        this.episodeName = episode == null ? episodeName : episode.getName();
+        this.progress = progress;
+        this.position = progress.get(0).position();
+        this.line = flag != null && episode != null && EpisodeIdentity.canResumeByName(episode) ? flag.getShow() : null;
+        this.standalone = line != null && EpisodeIdentity.isStandalone(flag, episode, title, movie) && hasSingleEpisodeLines(flags, title);
     }
 
     @Nullable
@@ -52,14 +60,29 @@ final class VodSourceResume {
 
     @Nullable
     Match match(String title, String year, List<Flag> flags, String playId, boolean movie) {
-        if (!matchesProgram(title, year)) return null;
-        Match match = standalone ? EpisodeIdentity.findStandalone(flags, title, movie) : identity == null ? null : identity.find(flags, title);
+        if (line == null || !matchesProgram(title, year)) return null;
+        Match match = standalone ? EpisodeIdentity.findStandalone(flags, title, movie) : EpisodeIdentity.findResume(flags, episodeName, line, title);
         if (match == null || playId.isEmpty() || playId.equals(match.episode().getUrl()) || EpisodeIdentity.matchesLabel(playId, match, title)) return match;
         return null;
     }
 
     private boolean matchesProgram(String title, String year) {
         return !this.title.isEmpty() && this.title.equals(normalize(title)) && (this.year.isEmpty() || year.isEmpty() || this.year.equals(year));
+    }
+
+    static List<Flag> selectedEpisode(Flag flag, Episode episode) {
+        Flag selected = new Flag(flag.getShow());
+        selected.getEpisodes().add(episode);
+        return List.of(selected);
+    }
+
+    private boolean matchesSelection(Match selection) {
+        return match(title, year, selectedEpisode(selection.flag(), selection.episode()), "") != null;
+    }
+
+    private boolean canResumeManualSelection(Match selection) {
+        if (!manualSource || line == null) return false;
+        return EpisodeIdentity.from(episodeName, line, title) == null || EpisodeIdentity.from(selection.episode().getName(), selection.flag().getShow(), title) == null;
     }
 
     private boolean hasSingleEpisodeLines(List<Flag> flags, String title) {
@@ -117,22 +140,23 @@ final class VodSourceResume {
         switchingSources = false;
         manualSource = false;
         choosingEpisode = false;
-        manualEpisodeSelection = false;
+        waitingForDuration = false;
     }
 
     void chooseEpisode() {
         request = null;
         choosingEpisode = true;
-        manualEpisodeSelection = true;
     }
 
     boolean isChoosingEpisode() {
         return choosingEpisode;
     }
 
-    void bind(VodPlayRequest request) {
+    void bind(VodPlayRequest request, Flag flag, Episode episode) {
         this.request = request;
+        manualSelection = choosingEpisode || manualSource ? new Match(flag, episode) : null;
         choosingEpisode = false;
+        waitingForDuration = false;
     }
 
     boolean matches(VodPlayRequest request) {
@@ -140,12 +164,22 @@ final class VodSourceResume {
     }
 
     boolean hasPosition() {
-        return position > 0 && position < duration;
+        return position > 0 && position < progress.get(0).duration();
     }
 
-    boolean canResume(long newDuration) {
-        if (!hasPosition() || position >= newDuration) return false;
-        return !manualEpisodeSelection || manualSource && Math.abs(duration - newDuration) <= Math.min(3_000, duration / 200);
+    void waitForDuration() {
+        waitingForDuration = true;
+    }
+
+    boolean isWaitingForDuration(VodPlayRequest request) {
+        return waitingForDuration && matches(request);
+    }
+
+    long positionFor(long duration) {
+        if (!hasPosition()) return 0;
+        if (manualSelection != null && !matchesSelection(manualSelection) && !canResumeManualSelection(manualSelection)) return 0;
+        for (History.Progress item : progress) if (History.hasSimilarDuration(item.duration(), duration)) return item.position() < duration ? item.position() : 0;
+        return 0;
     }
 
     private static String normalize(String value) {

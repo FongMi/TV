@@ -17,7 +17,7 @@
         android:hint="@string/dialog_config_hint"
         android:importantForAutofill="no"
         android:inputType="text"
-        android:nextFocusDown="@id/phone"
+        android:nextFocusDown="@android:id/button1"
         android:textSize="16sp">
 
         <requestFocus />

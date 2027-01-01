@@ -6,19 +6,18 @@
     <string name="device_backup_download">取回</string>
     <string name="device_backup_both">雙向</string>
     <string name="device_backup_merge">合併</string>
-    <string name="device_backup_current_source">只同步目前點播來源</string>
+    <string name="device_backup_current_source">限目前點播來源</string>
     <string name="device_backup_config">配置</string>
     <string name="device_backup_history">最近觀看</string>
     <string name="device_backup_keep">我的收藏</string>
     <string name="device_backup_settings">設定</string>
-    <string name="device_backup_folders_preparing">正在尋找配置資料夾…</string>
     <string name="device_backup_overwrite">覆蓋</string>
-    <string name="device_backup_overwrite_remote">覆蓋 %1$s 的資料？</string>
-    <string name="device_backup_overwrite_local">用 %1$s 的備份覆蓋本機資料？</string>
+    <string name="device_backup_overwrite_remote">覆蓋 %1$s 的所選資料？</string>
+    <string name="device_backup_overwrite_local">用 %1$s 的備份覆蓋本機所選資料？</string>
     <string name="device_backup_merge_remote">將本機資料合併到 %1$s？</string>
     <string name="device_backup_merge_local">將 %1$s 的資料合併到本機？</string>
     <string name="device_backup_merge_both">與 %1$s 雙向合併？</string>
-    <string name="device_backup_receive_request">%1$s 要求覆蓋本機資料。</string>
+    <string name="device_backup_receive_request">%1$s 要求覆蓋本機所選資料。</string>
     <string name="device_backup_send_request">%1$s 要求取回本機資料。</string>
     <string name="device_backup_receive_merge">%1$s 要求合併資料到本機。</string>
     <string name="device_backup_receive_both">%1$s 要求雙向合併。</string>
@@ -26,10 +25,13 @@
     <string name="device_backup_allow">允許</string>
     <string name="device_backup_progress">同步中…</string>
     <string name="device_backup_done">同步完成</string>
-    <string name="device_backup_missing">同步完成。接收裝置有 %1$d 個本地檔案遺失或無法讀取。</string>
-    <string name="device_backup_failed">無法完成同步。</string>
-    <string name="device_backup_busy">這台裝置正在同步。</string>
-    <string name="device_backup_declined">裝置拒絕同步，或確認已逾時。</string>
-    <string name="device_backup_unsupported">請更新另一台裝置上的 App 以使用此同步功能。</string>
+    <string name="device_backup_missing">接收端有 %1$d 個檔案遺失或無法讀取</string>
+    <string name="device_backup_missing_approval">未收到對方的同步確認</string>
+    <string name="device_backup_remote_error">對方回報：%1$s</string>
+    <string name="device_backup_http_error">對方無法處理同步（HTTP %1$d）</string>
+    <string name="device_backup_unconfirmed">未收到完成確認，對方可能已套用資料</string>
+    <string name="device_backup_busy">對方正在同步</string>
+    <string name="device_backup_declined">對方拒絕同步或確認逾時</string>
+    <string name="device_backup_unsupported">對方 App 版本不支援同步</string>
 
 </resources>

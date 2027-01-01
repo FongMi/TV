@@ -38,7 +38,7 @@ public final class BrowsePlayback {
         BrowsePlayback playback = from(item);
         if (playback == null || playback.history == null || bookmark == null || !playback.history.getKey().equals(bookmark.getKey())) return item;
         History history = playback.history.copy();
-        boolean same = history.getVodFlag().equals(bookmark.getVodFlag()) && history.getEpisodeUrl().equals(bookmark.getEpisodeUrl());
+        boolean same = VodBrowse.matchesBookmark(history, bookmark);
         history.setPosition(same ? bookmark.getPosition() : C.TIME_UNSET);
         history.setDuration(same ? bookmark.getDuration() : C.TIME_UNSET);
         return item.buildUpon().setTag(new BrowsePlayback(playback.mediaId, playback.result, history, null)).build();

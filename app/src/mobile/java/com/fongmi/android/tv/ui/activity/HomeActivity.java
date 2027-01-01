@@ -6,9 +6,9 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.provider.MediaStore;
 import android.text.TextUtils;
+import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.RelativeLayout;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.pm.ShortcutInfoCompat;
@@ -48,13 +48,14 @@ import com.fongmi.android.tv.server.Server;
 import com.fongmi.android.tv.service.PlaybackService;
 import com.fongmi.android.tv.service.PlaybackServiceConnection;
 import com.fongmi.android.tv.ui.base.BaseActivity;
+import com.fongmi.android.tv.ui.custom.ThemeTextView;
 import com.fongmi.android.tv.ui.dialog.ReceiveDialog;
 import com.fongmi.android.tv.ui.fragment.VodFragment;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
-import com.fongmi.android.tv.utils.ResUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.github.catvod.net.OkHttp;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.navigation.NavigationBarView;
 
 import org.greenrobot.eventbus.Subscribe;
@@ -120,9 +121,7 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         mCastState = provider.get(CastState.class);
         provider.get(SiteViewModel.class).getAction().observe(this, result -> WebActivity.handleAction(this, result));
         mBinding.navigation.setOnItemSelectedListener(this);
-        mBinding.rail.setOnItemSelectedListener(this);
         if (getSupportFragmentManager().getPrimaryNavigationFragment() == null) change(HomePage.VOD);
-        mBinding.getRoot().addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> layoutNavigation(right - left, bottom - top));
         Updater.get().start(this, false);
         checkPermission();
     }
@@ -217,45 +216,31 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
         });
     }
 
+    @Override
+    protected void onThemeChanged() {
+        updateNavigationColors();
+        for (Fragment fragment : getSupportFragmentManager().getFragments()) if (fragment instanceof VodFragment vod) vod.updateColors();
+    }
+
+    private void updateNavigationColors() {
+        mBinding.navigation.setItemIconTintList(getColorStateList(R.color.selector_navigation_icon));
+        mBinding.navigation.setItemActiveIndicatorColor(MaterialColors.getColorStateListOrNull(this, com.google.android.material.R.attr.colorSecondaryContainer));
+    }
+
     private void restoreNavigation() {
         if (navigationWasVisible) setNavigation();
         Fragment current = getSupportFragmentManager().getPrimaryNavigationFragment();
         if (current == null || current instanceof VodFragment) return;
         mBinding.navigation.getMenu().findItem(R.id.setting).setChecked(true);
-        mBinding.rail.getMenu().findItem(R.id.setting).setChecked(true);
     }
 
     private void setNavigation() {
         boolean live = LiveConfig.hasUrl();
-        setNavigation(mBinding.navigation, live);
-        setNavigation(mBinding.rail, live);
-    }
-
-    private void setNavigation(NavigationBarView navigation, boolean live) {
-        navigation.getMenu().findItem(R.id.vod).setVisible(true);
-        navigation.getMenu().findItem(R.id.setting).setVisible(true);
-        navigation.getMenu().findItem(R.id.live).setVisible(live);
-        if (live) navigation.findViewById(R.id.live).setOnLongClickListener(this::addShortcut);
-    }
-
-    private NavigationBarView getNavigation() {
-        return isVisible(mBinding.rail) ? mBinding.rail : mBinding.navigation;
-    }
-
-    private void layoutNavigation(int width, int height) {
-        View root = mBinding.getRoot();
-        int availableWidth = width - root.getPaddingLeft() - root.getPaddingRight();
-        int availableHeight = height - root.getPaddingTop() - root.getPaddingBottom();
-        boolean side = availableWidth >= ResUtil.dp2px(this, 840) && availableHeight >= ResUtil.dp2px(this, 480);
-        if (side == isVisible(mBinding.rail)) return;
-        int selected = getNavigation().getSelectedItemId();
-        mBinding.rail.setVisibility(side ? View.VISIBLE : View.GONE);
-        mBinding.navigation.setVisibility(side ? View.GONE : View.VISIBLE);
-        if (selected != 0) getNavigation().getMenu().findItem(selected).setChecked(true);
-        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mBinding.container.getLayoutParams();
-        params.addRule(RelativeLayout.END_OF, side ? R.id.rail : 0);
-        params.addRule(RelativeLayout.ABOVE, side ? 0 : R.id.navigation);
-        mBinding.container.setLayoutParams(params);
+        Menu menu = mBinding.navigation.getMenu();
+        menu.findItem(R.id.vod).setVisible(true);
+        menu.findItem(R.id.setting).setVisible(true);
+        menu.findItem(R.id.live).setVisible(live);
+        if (live) mBinding.navigation.findViewById(R.id.live).setOnLongClickListener(this::addShortcut);
     }
 
     private boolean openLive() {
@@ -271,8 +256,8 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     }
 
     public void change(HomePage page) {
-        if (page == HomePage.VOD) getNavigation().setSelectedItemId(R.id.vod);
-        else if (page == HomePage.SETTING) getNavigation().setSelectedItemId(R.id.setting);
+        if (page == HomePage.VOD) mBinding.navigation.setSelectedItemId(R.id.vod);
+        else if (page == HomePage.SETTING) mBinding.navigation.setSelectedItemId(R.id.setting);
         else page.show(getSupportFragmentManager());
     }
 
@@ -303,7 +288,9 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onRefreshEvent(RefreshEvent event) {
-        if (event.getType() == RefreshEvent.Type.THEME) recreate();
+        if (event.getType() != RefreshEvent.Type.THEME || !applyThemeColor()) return;
+        onThemeChanged();
+        ThemeTextView.updateColors(mBinding.container);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
@@ -348,13 +335,13 @@ public class HomeActivity extends BaseActivity implements NavigationBarView.OnIt
     @Override
     protected void onSaveInstanceState(@NonNull Bundle outState) {
         outState.putBoolean(STATE_ACTION_HANDLED, pendingAction == null);
-        outState.putBoolean(STATE_NAVIGATION_VISIBLE, getNavigation().getMenu().findItem(R.id.vod).isVisible());
+        outState.putBoolean(STATE_NAVIGATION_VISIBLE, mBinding.navigation.getMenu().findItem(R.id.vod).isVisible());
         super.onSaveInstanceState(outState);
     }
 
     @Override
     protected void onBackInvoked() {
-        if (!getNavigation().getMenu().findItem(R.id.vod).isVisible()) {
+        if (!mBinding.navigation.getMenu().findItem(R.id.vod).isVisible()) {
             setNavigation();
             return;
         }

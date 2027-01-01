@@ -1,0 +1,14 @@
+<resources>
+
+    <declare-styleable name="FileConfirmButton">
+        <attr name="android:textColor" />
+        <attr name="backgroundTint" />
+        <attr name="rippleColor" />
+    </declare-styleable>
+
+    <declare-styleable name="NightModeTextView">
+        <attr name="android:background" />
+        <attr name="android:textColor" />
+    </declare-styleable>
+
+</resources>

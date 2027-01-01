@@ -29,8 +29,7 @@ public class Episode implements Parcelable, Diffable<Episode> {
     private transient boolean generatedName;
 
     private Episode(String name, String desc, String url) {
-        this.number = Util.getNumber(name);
-        this.name = name;
+        setName(name);
         this.desc = desc;
         this.url = url;
     }
@@ -67,6 +66,7 @@ public class Episode implements Parcelable, Diffable<Episode> {
 
     public void setName(String name) {
         this.name = name;
+        this.number = Util.getNumber(name);
     }
 
     boolean hasGeneratedName() {

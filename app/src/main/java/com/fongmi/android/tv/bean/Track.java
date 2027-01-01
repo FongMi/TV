@@ -2,12 +2,18 @@ package com.fongmi.android.tv.bean;
 
 import android.text.TextUtils;
 
+import androidx.media3.common.C;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
 import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
 import com.fongmi.android.tv.db.AppDatabase;
+import com.fongmi.android.tv.db.BackupSync;
+import com.fongmi.android.tv.db.WebDavSync;
+import com.fongmi.android.tv.db.dao.TrackDao;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
@@ -29,6 +35,8 @@ public class Track {
     private String language;
     private String mimeType;
     private boolean selected;
+    @ColumnInfo(defaultValue = "0")
+    private long updateTime;
 
     public Track(int type, String name, String format) {
         this.type = type;
@@ -39,17 +47,35 @@ public class Track {
     }
 
     public static List<Track> find(String key) {
-        return TextUtils.isEmpty(key) ? Collections.emptyList() : AppDatabase.get().getTrackDao().find(key);
+        if (TextUtils.isEmpty(key)) return Collections.emptyList();
+        AppDatabase db = AppDatabase.get();
+        TrackDao dao = db.getTrackDao();
+        List<Track> tracks = dao.find(key);
+        String detached = TrackBackup.detachedKey(db, key);
+        if (detached == null) return tracks;
+        List<Track> retained = dao.find(detached);
+        if (retained.isEmpty()) return tracks;
+        List<Track> available = new ArrayList<>(tracks);
+        for (Track item : retained) if (tracks.stream().noneMatch(track -> track.type == item.type && track.role == item.role)) available.add(item.key(key));
+        return available;
     }
 
     public static void delete(String key) {
         if (TextUtils.isEmpty(key)) return;
-        AppDatabase.get().getTrackDao().delete(key);
+        delete(AppDatabase.get(), key);
+        WebDavSync.onLocalChange(BackupSync.HISTORY);
     }
 
-    public static void delete(String key, int type, int role) {
-        if (TextUtils.isEmpty(key)) return;
-        AppDatabase.get().getTrackDao().delete(key, type, role);
+    static void delete(AppDatabase db, String key) {
+        String detached = TrackBackup.detachedKey(db, key);
+        if (detached != null) db.getTrackDao().delete(detached);
+        db.getTrackDao().delete(key);
+    }
+
+    public static void clearSecondary(String key) {
+        Track track = new Track(C.TRACK_TYPE_TEXT, null, null);
+        track.setRole(ROLE_SECONDARY);
+        track.key(key).save();
     }
 
     public int getId() {
@@ -140,6 +166,14 @@ public class Track {
         this.selected = selected;
     }
 
+    public long getUpdateTime() {
+        return updateTime;
+    }
+
+    public void setUpdateTime(long updateTime) {
+        this.updateTime = updateTime;
+    }
+
     public Track key(String key) {
         setKey(key);
         return this;
@@ -156,7 +190,21 @@ public class Track {
 
     public Track save() {
         if (TextUtils.isEmpty(getKey())) return this;
-        AppDatabase.get().getTrackDao().insert(this);
+        AppDatabase db = AppDatabase.get();
+        db.runInTransaction(() -> save(db));
+        if (TrackBackup.supported(type, role)) WebDavSync.onLocalChange(BackupSync.HISTORY);
         return this;
+    }
+
+    private void save(AppDatabase db) {
+        TrackDao dao = db.getTrackDao();
+        String detached = TrackBackup.detachedKey(db, key);
+        if (isSecondary()) {
+            Track previous = dao.find(key, type, role);
+            if (previous == null && detached != null) previous = dao.find(detached, type, role);
+            updateTime = Math.max(System.currentTimeMillis(), previous == null ? 0 : previous.updateTime + 1);
+        }
+        dao.insert(this);
+        if (detached != null) dao.delete(detached, type, role);
     }
 }

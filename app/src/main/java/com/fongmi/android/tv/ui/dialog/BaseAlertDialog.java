@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.ui.dialog;
 
 import android.app.Dialog;
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.View;
 import android.view.Window;
@@ -16,6 +17,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 public abstract class BaseAlertDialog extends DialogFragment {
 
+    private final DialogAppearance appearance = new DialogAppearance(this);
     private final DialogHostLayout hostLayout = new DialogHostLayout(this::applyDialogWidth);
     private float widthFactor;
 
@@ -26,6 +28,7 @@ public abstract class BaseAlertDialog extends DialogFragment {
     @NonNull
     @Override
     public Dialog onCreateDialog(@Nullable Bundle savedInstanceState) {
+        appearance.captureNightMode(false);
         Dialog dialog = getBuilder().create();
         initView();
         initEvent();
@@ -38,6 +41,10 @@ public abstract class BaseAlertDialog extends DialogFragment {
 
     protected MaterialAlertDialogBuilder saveBuilder() {
         return new MaterialAlertDialogBuilder(requireActivity(), R.style.ThemeOverlay_DialogSave);
+    }
+
+    protected final boolean isRebuildingDialog() {
+        return appearance.isRebuilding();
     }
 
     protected void initView() {
@@ -63,9 +70,21 @@ public abstract class BaseAlertDialog extends DialogFragment {
     }
 
     @Override
-    public void onStart() {
-        super.onStart();
-        DialogButtonFocus.bind(getDialog());
+    public void onResume() {
+        super.onResume();
+        appearance.schedule();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        appearance.schedule();
+    }
+
+    @Override
+    public void onDestroyView() {
+        appearance.cancel();
+        super.onDestroyView();
     }
 
     @Override

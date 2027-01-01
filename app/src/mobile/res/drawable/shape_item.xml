@@ -5,11 +5,6 @@
         <shape android:shape="rectangle">
             <solid android:color="@color/selector_item_background" />
             <corners android:radius="4dp" />
-            <padding
-                android:bottom="8dp"
-                android:left="12dp"
-                android:right="12dp"
-                android:top="8dp" />
         </shape>
     </item>
     <item android:id="@android:id/mask">

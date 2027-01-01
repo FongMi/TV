@@ -42,20 +42,17 @@ import com.fongmi.android.tv.ui.dialog.RestoreConfirmation;
 import com.fongmi.android.tv.ui.dialog.RestoreDialog;
 import com.fongmi.android.tv.ui.dialog.WebDavOptionsDialog;
 import com.fongmi.android.tv.utils.FileChooser;
-import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.Notify;
 import com.fongmi.android.tv.utils.PermissionUtil;
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.tabs.TabLayout;
 
-import java.io.File;
 import java.util.List;
 
 public final class BackupFragment extends BaseFragment {
 
     private static final String FOCUSED_ACTION = "focusedAction";
 
-    private final ActivityResultLauncher<Intent> restoreFile = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onRestoreFile);
     private final ActivityResultLauncher<Intent> exportFile = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), this::onExportFile);
 
     private FragmentBackupBinding binding;
@@ -75,8 +72,7 @@ public final class BackupFragment extends BaseFragment {
 
     @Override
     protected void initEvent() {
-        getChildFragmentManager().setFragmentResultListener(BackupOptionsDialog.RESULT, getViewLifecycleOwner(), (key, result) -> requestBackup(result.getBoolean(BackupOptionsDialog.FOLDERS)));
-        RestoreConfirmation.listen(getChildFragmentManager(), getViewLifecycleOwner(), this::restoreBackup, () -> FileChooser.from(restoreFile).showExtension(BackupManager.BACKUP_EXTENSION));
+        RestoreConfirmation.listen(getChildFragmentManager(), getViewLifecycleOwner(), this::onRestored);
     }
 
     @Override
@@ -174,18 +170,6 @@ public final class BackupFragment extends BaseFragment {
         }
     }
 
-    private void requestBackup(boolean includeFolders) {
-        PermissionUtil.requestFile(this, granted -> saveBackup(granted, includeFolders));
-    }
-
-    private void saveBackup(boolean granted, boolean includeFolders) {
-        if (!granted) {
-            Notify.show(R.string.backup_fail);
-            return;
-        }
-        BackupManager.backup(includeFolders, notifyResult(R.string.backup_success, R.string.backup_fail));
-    }
-
     private void onExport() {
         String filename = BackupManager.getExportName();
         if (filename == null) {
@@ -237,30 +221,9 @@ public final class BackupFragment extends BaseFragment {
         };
     }
 
-    private void onRestoreFile(ActivityResult result) {
-        if (result.getResultCode() != RESULT_OK || result.getData() == null) return;
-        Uri uri = result.getData().getData();
-        if (FileChooser.isFileSource(uri)) RestoreConfirmation.confirmRestore(requireContext(), FileUtil.getDisplayName(uri), () -> BackupManager.restore(uri, restoreCallback()));
-        else Notify.show(R.string.restore_fail);
-    }
-
-    private void restoreBackup(File file) {
-        BackupManager.restore(file, restoreCallback());
-    }
-
-    private Callback restoreCallback() {
-        return new Callback() {
-            @Override
-            public void success() {
-                Notify.show(R.string.restore_success);
-                reloadConfig();
-            }
-
-            @Override
-            public void error() {
-                Notify.show(R.string.restore_fail);
-            }
-        };
+    private void onRestored() {
+        if (pages != null) pages.refreshAutoBackup();
+        reloadConfig();
     }
 
     private void reloadConfig() {
@@ -310,6 +273,10 @@ public final class BackupFragment extends BaseFragment {
     private final class Pages extends PagerAdapter {
 
         private final List<ViewBackupActionsBinding> content = List.of(createBackupPage(), createSyncPage());
+
+        private void refreshAutoBackup() {
+            content.get(0).automatic.value.setText(Setting.getSwitch(BackupManager.isAutoBackup()));
+        }
 
         private void focusAction(int position, @IdRes int id) {
             ViewBackupActionsBinding page = content.get(position);

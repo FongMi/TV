@@ -15,7 +15,7 @@
         android:background="@color/black_10"
         app:shapeAppearanceOverlay="@style/VodShape.Grid.Large" />
 
-    <com.google.android.material.textview.MaterialTextView
+    <com.fongmi.android.tv.ui.custom.NightModeTextView
         android:id="@+id/site"
         style="@style/VodSiteBadge"
         android:ellipsize="end"

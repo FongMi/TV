@@ -11,7 +11,7 @@
         android:hint="@string/player_mpv_conf"
         android:imeOptions="actionDone"
         android:importantForAutofill="no"
-        android:nextFocusDown="@android:id/button3"
+        android:nextFocusDown="@android:id/button1"
         android:inputType="textMultiLine|textNoSuggestions"
         android:minLines="5"
         android:maxLines="5"

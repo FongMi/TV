@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -14,14 +13,13 @@ import com.fongmi.android.tv.databinding.DialogBackupOptionsBinding;
 
 public final class BackupOptionsDialog extends BaseBottomSheetDialog {
 
-    public static final String RESULT = "backup-options";
-    public static final String FOLDERS = "folders";
+    private static final String TAG = "backup-options";
 
     private DialogBackupOptionsBinding binding;
 
     public static void show(FragmentManager manager) {
-        if (manager.isStateSaved() || manager.findFragmentByTag(RESULT) != null) return;
-        new BackupOptionsDialog().showNow(manager, RESULT);
+        if (manager.isStateSaved() || manager.findFragmentByTag(TAG) != null) return;
+        new BackupOptionsDialog().showNow(manager, TAG);
     }
 
     @Override
@@ -30,16 +28,15 @@ public final class BackupOptionsDialog extends BaseBottomSheetDialog {
     }
 
     @Override
-    protected void initView() {
-        binding.folderRow.setOnClickListener(view -> binding.folder.performClick());
-        binding.backup.setOnClickListener(this::onBackup);
+    protected boolean canAdaptSheet() {
+        return binding.progressPanel.getRoot().getVisibility() != View.VISIBLE && super.canAdaptSheet();
     }
 
-    private void onBackup(View view) {
-        FragmentManager manager = getParentFragmentManager();
-        Bundle result = new Bundle();
-        result.putBoolean(FOLDERS, binding.folder.isChecked());
-        dismiss();
-        manager.setFragmentResult(RESULT, result);
+    @Override
+    protected void initView() {
+        binding.folderRow.setOnClickListener(view -> binding.folder.performClick());
+        BackupProgressPanel progress = new BackupProgressPanel(binding.progressPanel);
+        progress.bindOptions(this, binding.optionsPage, binding.backup, this::updatePresentation);
+        binding.backup.setOnClickListener(new BackupOptionsForm(this, binding, progress)::backup);
     }
 }

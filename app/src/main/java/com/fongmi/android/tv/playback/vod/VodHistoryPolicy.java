@@ -2,6 +2,7 @@ package com.fongmi.android.tv.playback.vod;
 
 import android.text.TextUtils;
 
+import androidx.annotation.Nullable;
 import androidx.media3.common.C;
 
 import com.fongmi.android.tv.api.config.VodConfig;
@@ -16,20 +17,28 @@ import com.github.catvod.utils.Task;
 
 public class VodHistoryPolicy {
 
-    public History findOrCreate(String key, String mark, Vod item, History history) {
+    record Selection(History history, @Nullable History.Resume resume) {}
+
+    Selection findOrCreate(String key, String mark, Vod item, History history, boolean opening) {
+        History.Resume resume = null;
         if (history == null) {
             history = History.find(key);
+            if (history == null) {
+                history = create(key, item);
+                resume = history.findEpisode(item.getFlags());
+            } else if (opening && item.getName().equals(history.getVodName())) {
+                resume = history.findSavedResume(item.getFlags());
+            }
         } else if (!key.equals(history.getKey())) {
             history.setKey(key);
             history.setCid(VodConfig.getCid());
         }
-        history = history == null ? create(key, item) : history;
         if (!TextUtils.isEmpty(mark)) history.setVodRemarks(mark);
         if (Setting.isIncognito()) history.delete();
         item.checkName(history.getVodName());
         history.setVodName(item.getName());
         history.setVodPic(item.getPic());
-        return history;
+        return new Selection(history, resume);
     }
 
     private History create(String key, Vod item) {
@@ -37,7 +46,6 @@ public class VodHistoryPolicy {
         history.setKey(key);
         history.setCid(VodConfig.getCid());
         history.setVodName(item.getName());
-        history.findEpisode(item.getFlags());
         return history;
     }
 
@@ -96,9 +104,7 @@ public class VodHistoryPolicy {
             history.setPosition(C.TIME_UNSET);
             history.setDuration(C.TIME_UNSET);
         }
-        history.setVodFlag(flag.getFlag());
-        history.setVodRemarks(episode.getName());
-        history.setEpisodeUrl(episode.getUrl());
+        history.selectEpisode(flag, episode);
     }
 
     private boolean matchesEpisode(History history, Flag flag, Episode episode) {

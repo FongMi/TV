@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
 
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -68,21 +69,34 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     @Override
     protected MaterialAlertDialogBuilder getBuilder() {
         MaterialAlertDialogBuilder builder = saveBuilder();
+        ViewSubtitleServiceBinding previous = binding;
         binding = ViewSubtitleServiceBinding.inflate(LayoutInflater.from(builder.getContext()));
+        bindService(previous);
         builder.setTitle(getService().label);
         return ServiceDialogActions.attach(builder, binding.getRoot(), supportsPhoneInput() ? R.string.phone_input : 0);
     }
 
-    @Override
-    protected void initView() {
+    private void bindService(@Nullable ViewSubtitleServiceBinding previous) {
         Service service = getService();
-        var option = SubtitleServiceSetting.getOption(service);
-        binding.serviceEnabled.setChecked(option.enabled());
         binding.serviceKeyInput.setVisibility(service.needsToken ? View.VISIBLE : View.GONE);
         if (service == Service.ASSRT) binding.serviceKeyInput.setHint(R.string.subtitle_search_token_hint);
+        if (previous != null) {
+            binding.serviceEnabled.setChecked(previous.serviceEnabled.isChecked());
+            copyKeyDraft(previous.serviceKey, binding.serviceKey);
+            return;
+        }
+        var option = SubtitleServiceSetting.getOption(service);
+        binding.serviceEnabled.setChecked(option.enabled());
         displayedToken = option.token();
         binding.serviceKey.setText(displayedToken);
         binding.serviceKey.setSelection(displayedToken.length());
+    }
+
+    private static void copyKeyDraft(EditText source, EditText target) {
+        target.setText(source.getText().toString());
+        int start = source.getSelectionStart();
+        int end = source.getSelectionEnd();
+        if (start >= 0 && end >= 0) target.setSelection(start, end);
     }
 
     @Override
@@ -107,6 +121,7 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
+        DialogButtonFocus.bind(getDialog());
         AlertDialog dialog = (AlertDialog) requireDialog();
         ServiceDialogActions.bind(dialog, view -> saveAndDismiss());
         Window window = dialog.getWindow();
@@ -184,8 +199,10 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
 
     @Override
     public void onDestroyView() {
-        binding = null;
-        displayedToken = null;
+        if (!isRebuildingDialog()) {
+            binding = null;
+            displayedToken = null;
+        }
         super.onDestroyView();
     }
 }

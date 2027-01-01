@@ -5,6 +5,7 @@ import android.content.SharedPreferences;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.db.BackupSync;
+import com.github.catvod.utils.Prefers;
 
 import java.util.Map;
 import java.util.Set;
@@ -16,13 +17,16 @@ public record WebDavSetting(String url, String username, String password, int it
     public static final long AUTH_REQUIRED = -2;
     public static final int RECORDS = BackupSync.HISTORY | BackupSync.KEEP;
 
-    private static final String URL = "url";
-    private static final String USERNAME = "username";
-    private static final String PASSWORD = "password";
-    private static final String AUTO_UPLOAD = "auto_upload";
-    private static final String AUTO_DOWNLOAD = "auto_download";
-    private static final String ITEMS = "items";
-    private static final String FOLDERS = "folders";
+    static final String PREFIX = "webdav_";
+
+    private static final String URL = PREFIX + "url";
+    private static final String USERNAME = PREFIX + "username";
+    private static final String PASSWORD = PREFIX + "password";
+    private static final String AUTO_UPLOAD = PREFIX + "auto_upload";
+    private static final String AUTO_DOWNLOAD = PREFIX + "auto_download";
+    private static final String ITEMS = PREFIX + "items";
+    private static final String FOLDERS = PREFIX + "folders";
+    private static final Set<String> SETTINGS = Set.of(URL, USERNAME, PASSWORD, AUTO_UPLOAD, AUTO_DOWNLOAD, ITEMS, FOLDERS);
     private static final String PENDING_UPLOAD = "pending_upload";
     private static final String DOWNLOAD_ETAG = "download_etag_";
     private static final String CONFIG_PATHS = "config_paths";
@@ -40,7 +44,7 @@ public record WebDavSetting(String url, String username, String password, int it
     }
 
     public static WebDavSetting get() {
-        SharedPreferences preferences = preferences();
+        SharedPreferences preferences = Prefers.getPrefers();
         int items = preferences.getInt(ITEMS, RECORDS);
         boolean folders = BackupSync.includes(items, BackupSync.CONFIG) && preferences.getBoolean(FOLDERS, false);
         return new WebDavSetting(preferences.getString(URL, ""), preferences.getString(USERNAME, ""), preferences.getString(PASSWORD, ""), items, folders,
@@ -70,40 +74,70 @@ public record WebDavSetting(String url, String username, String password, int it
     public static synchronized void reset() {
         revision++;
         preferences().edit().clear().apply();
+        SharedPreferences.Editor editor = Prefers.getPrefers().edit();
+        SETTINGS.forEach(editor::remove);
+        editor.apply();
+    }
+
+    public static boolean isPreference(String key) {
+        return key != null && SETTINGS.contains(key);
+    }
+
+    public static synchronized boolean restore(Map<String, ?> values) {
+        if (SETTINGS.stream().noneMatch(values::containsKey)) return false;
+        WebDavSetting previous = get();
+        int items = values.get(ITEMS) instanceof Number number && BackupSync.valid(number.intValue()) ? number.intValue() : previous.items();
+        WebDavSetting setting = previous.restoreConnection(values).options(items,
+                BackupSync.includes(items, BackupSync.CONFIG) && (values.get(FOLDERS) instanceof Boolean value ? value : previous.folders()),
+                values.get(AUTO_UPLOAD) instanceof Boolean value ? value : previous.autoUpload(),
+                values.get(AUTO_DOWNLOAD) instanceof Boolean value ? value : previous.autoDownload());
+        if (setting.equals(previous)) return false;
+        revision++;
+        setting.save(previous);
+        return true;
+    }
+
+    private WebDavSetting restoreConnection(Map<String, ?> values) {
+        if (values.get(URL) instanceof String url && values.get(USERNAME) instanceof String username && values.get(PASSWORD) instanceof String password) return connection(url, username, password);
+        return this;
     }
 
     private void save(WebDavSetting previous) {
         boolean sameConnection = sameConnection(previous);
-        boolean pending = autoUpload && (hasPendingUpload() || !previous.autoUpload() || !sameConnection || items != previous.items() || folders != previous.folders());
-        SharedPreferences.Editor editor = preferences().edit().putString(URL, url).putString(USERNAME, username).putString(PASSWORD, password)
-                .putInt(ITEMS, items).putBoolean(FOLDERS, folders)
-                .putBoolean(AUTO_UPLOAD, autoUpload).putBoolean(AUTO_DOWNLOAD, autoDownload).putBoolean(PENDING_UPLOAD, pending);
+        int pending = autoUpload ? items : 0;
+        if (autoUpload && previous.autoUpload() && sameConnection) {
+            int changed = items & ~previous.items();
+            if (folders != previous.folders()) changed |= BackupSync.CONFIG;
+            pending &= pendingUploadItems() | changed;
+        }
+        SharedPreferences.Editor editor = preferences().edit().putInt(PENDING_UPLOAD, pending);
         if (!sameConnection) {
             editor.remove(LAST_RESULT);
             for (int item : new int[]{BackupSync.CONFIG, BackupSync.SETTINGS, BackupSync.HISTORY, BackupSync.KEEP}) editor.remove(UPLOAD_HASH + item);
         }
         if (!sameConnection || autoDownload != previous.autoDownload() || downloadItems() != previous.downloadItems()) clearDownloadEtags(editor, RECORDS);
         editor.apply();
+        Prefers.getPrefers().edit().putString(URL, url).putString(USERNAME, username).putString(PASSWORD, password)
+                .putInt(ITEMS, items).putBoolean(FOLDERS, folders)
+                .putBoolean(AUTO_UPLOAD, autoUpload).putBoolean(AUTO_DOWNLOAD, autoDownload).apply();
     }
 
     public boolean sameConnection(WebDavSetting other) {
         return url.equals(other.url()) && username.equals(other.username()) && password.equals(other.password());
     }
 
-    public static boolean hasPendingUpload() {
-        return preferences().getBoolean(PENDING_UPLOAD, false);
+    public static int pendingUploadItems() {
+        Object pending = preferences().getAll().get(PENDING_UPLOAD);
+        if (pending instanceof Integer items) return items;
+        return Boolean.TRUE.equals(pending) ? get().items() : 0;
     }
 
-    public static void putPendingUpload(boolean pending) {
-        preferences().edit().putBoolean(PENDING_UPLOAD, pending).apply();
+    public static void putPendingUploadItems(int items) {
+        preferences().edit().putInt(PENDING_UPLOAD, items).apply();
     }
 
     public static String getDownloadEtag(int item) {
         return preferences().getString(DOWNLOAD_ETAG + item, null);
-    }
-
-    public static void putDownloadEtag(int item, String etag) {
-        preferences().edit().putString(DOWNLOAD_ETAG + item, etag).apply();
     }
 
     public static void clearDownloadEtags(int items) {
@@ -133,10 +167,6 @@ public record WebDavSetting(String url, String username, String password, int it
 
     public static String getConfigPaths() {
         return preferences().getString(configPathsKey(), "{}");
-    }
-
-    public static void putConfigPaths(String paths) {
-        preferences().edit().putString(configPathsKey(), paths).apply();
     }
 
     public static String getUploadHash(int item) {

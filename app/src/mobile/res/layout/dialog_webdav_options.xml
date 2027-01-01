@@ -13,7 +13,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="@dimen/playback_dialog_spacing"
-        android:layout_weight="1" />
+        android:layout_weight="1"
+        android:theme="@style/ThemeOverlay.WebDavOptions" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"

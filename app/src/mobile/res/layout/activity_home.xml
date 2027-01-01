@@ -5,20 +5,6 @@
     android:layout_height="match_parent"
     android:fitsSystemWindows="true">
 
-    <com.google.android.material.navigationrail.NavigationRailView
-        android:id="@+id/rail"
-        android:layout_width="88dp"
-        android:layout_height="match_parent"
-        android:layout_alignParentStart="true"
-        android:background="@color/transparent"
-        android:saveEnabled="false"
-        android:visibility="gone"
-        app:elevation="0dp"
-        app:itemIconTint="@color/selector_navigation_icon"
-        app:labelVisibilityMode="unlabeled"
-        app:menu="@menu/menu_nav"
-        app:menuGravity="center" />
-
     <androidx.fragment.app.FragmentContainerView
         android:id="@+id/container"
         android:layout_width="match_parent"

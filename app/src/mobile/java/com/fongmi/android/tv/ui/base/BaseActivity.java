@@ -2,9 +2,14 @@ package com.fongmi.android.tv.ui.base;
 
 import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
 
+import android.content.Context;
+import android.content.res.AssetManager;
+import android.content.res.Configuration;
+import android.content.res.Resources;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.ContextThemeWrapper;
 import android.view.DisplayCutout;
 import android.view.View;
 import android.view.ViewGroup;
@@ -12,10 +17,13 @@ import android.view.ViewGroup;
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
 import androidx.activity.SystemBarStyle;
+import androidx.annotation.NonNull;
+import androidx.annotation.RequiresApi;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.fragment.app.FragmentActivity;
 import androidx.viewbinding.ViewBinding;
 
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.ui.custom.CustomWallView;
 import com.fongmi.android.tv.utils.ResUtil;
@@ -28,18 +36,84 @@ import org.greenrobot.eventbus.ThreadMode;
 
 public abstract class BaseActivity extends AppCompatActivity {
 
+    private Resources.Theme dayTheme;
+    private Resources.Theme nightTheme;
+    private int themeColor;
+    private int nightMode;
+
     protected abstract ViewBinding getBinding();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         enableEdgeToEdge();
-        enableDynamicColor();
+        nightMode = ResUtil.getNightMode(this);
+        applyThemeColor();
         super.onCreate(savedInstanceState);
         setContentView(getBinding().getRoot());
         EventBus.getDefault().register(this);
         initView(savedInstanceState);
         setBackCallback();
         initEvent();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        int mode = ResUtil.getNightMode(this);
+        if (nightMode == mode) return;
+        nightMode = mode;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) getTheme().applyStyle(R.style.Theme_App, true);
+        else if (themeColor != 0) applyDynamicColor();
+        else getTheme().rebase();
+        onThemeChanged();
+    }
+
+    protected final boolean applyThemeColor() {
+        int color = Setting.getDynamicColor();
+        if (color == themeColor || !DynamicColors.isDynamicColorAvailable()) return false;
+        themeColor = color;
+        dayTheme = null;
+        nightTheme = null;
+        if (color == 0) setTheme(null);
+        else applyDynamicColor();
+        return true;
+    }
+
+    public static Context createThemeContext(Context base, int color) {
+        Context context = new ContextThemeWrapper(base, R.style.Theme_App);
+        if (color == 0) return context;
+        DynamicColorsOptions options = new DynamicColorsOptions.Builder().setContentBasedSource(color).build();
+        return DynamicColors.wrapContextIfAvailable(context, options);
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private void applyDynamicColor() {
+        Resources.Theme theme = getDynamicTheme();
+        if (theme == null) {
+            theme = createThemeContext(getBaseContext(), themeColor).getTheme();
+            if (nightMode == Configuration.UI_MODE_NIGHT_YES) nightTheme = theme;
+            else dayTheme = theme;
+        }
+        theme.rebase();
+        setTheme(theme);
+    }
+
+    private Resources.Theme getDynamicTheme() {
+        return nightMode == Configuration.UI_MODE_NIGHT_YES ? nightTheme : dayTheme;
+    }
+
+    protected void onThemeChanged() {
+    }
+
+    @Override
+    public Resources getResources() {
+        Resources.Theme theme = getDynamicTheme();
+        return theme == null ? super.getResources() : theme.getResources();
+    }
+
+    @Override
+    public AssetManager getAssets() {
+        return getResources().getAssets();
     }
 
     @Override
@@ -106,11 +180,6 @@ public abstract class BaseActivity extends AppCompatActivity {
             getWindow().setStatusBarContrastEnforced(false);
             getWindow().setNavigationBarContrastEnforced(false);
         }
-    }
-
-    private void enableDynamicColor() {
-        int color = Setting.getDynamicColor();
-        if (color != 0) DynamicColors.applyToActivityIfAvailable(this, new DynamicColorsOptions.Builder().setContentBasedSource(color).build());
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)

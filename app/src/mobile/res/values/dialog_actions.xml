@@ -31,6 +31,14 @@
 
     <style name="WebDavConfirmationCancelButton" parent="PlaybackDialogTab" />
 
+    <style name="ThemeOverlay.WebDavOptions" parent="">
+        <item name="checkboxStyle">@style/WebDavOptionCheckBox</item>
+    </style>
+
+    <style name="WebDavOptionCheckBox" parent="Widget.Material3.CompoundButton.CheckBox">
+        <item name="rippleColor">?attr/colorControlHighlight</item>
+    </style>
+
     <style name="DialogDangerButton" parent="PlaybackDialogAction">
         <item name="android:textColor">?attr/colorOnErrorContainer</item>
         <item name="backgroundTint">?attr/colorErrorContainer</item>

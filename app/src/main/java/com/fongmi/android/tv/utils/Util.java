@@ -27,6 +27,7 @@ import com.fongmi.android.tv.R;
 import com.github.catvod.utils.Shell;
 
 import java.net.NetworkInterface;
+import java.text.Normalizer;
 import java.util.Formatter;
 import java.util.Locale;
 import java.util.regex.Matcher;
@@ -35,8 +36,21 @@ import java.util.regex.Pattern;
 public class Util {
 
     public static final String EPISODE_MEDIA_TAGS = "2160p|1080p|720p|480p|4k|h\\.?26[45]|x26[45]|mp4";
+    public static final String EPISODE_ORDINAL = "(?:\\d{1,4}|[一二三四五六七八九十]{1,3})";
 
-    private static final Pattern EPISODE = Pattern.compile("(?i)(?:ep|第|e|[\\-\\.\\s])\\s?(\\d{1,4})");
+    private static final String FILE_SIZE = "\\d+(?:[.,]\\d+)?\\s*(?:[kmgt]i?b|b)";
+    private static final Pattern SIZE_TAG = Pattern.compile("(?:\\[\\s*" + FILE_SIZE + "\\s*\\]|【\\s*" + FILE_SIZE + "\\s*】|\\(\\s*" + FILE_SIZE + "\\s*\\)|（\\s*" + FILE_SIZE + "\\s*）|(?<!\\S)" + FILE_SIZE + "(?!\\S))\\s*", Pattern.CASE_INSENSITIVE);
+    private static final String CHINESE_DIGITS = "零一二三四五六七八九";
+    private static final String RESOLUTION = "(?:2160|1080|720|480)(?:p|(?=[中日英韩韓国國粤粵繁简簡]))";
+    private static final Pattern EPISODE = Pattern.compile("(?i)第\\s*(" + EPISODE_ORDINAL + ")\\s*[集話话期]|(?<![a-z])e(?:p(?:isode)?)?[. _-]*(?!" + RESOLUTION + ")(\\d{1,4})(?!\\d)");
+    private static final Pattern EPISODE_METADATA = Pattern.compile("(?i)\\[(?!\\d{1,3}(?:v\\d{1,2})?\\])[^\\]]*\\]|\\([^)]*\\)|【[^】]*】"
+            + "|(?<!\\d)\\d{1,2}年\\s*[a-z]\\s*[班組组]"
+            + "|(?<![a-z])v\\d{1,2}(?=[\\]. ]|$)|(?<![a-z])s(?:eason)?\\s*\\d{1,4}|\\d{1,4}(?:\\s*[-~–—至到/]\\s*\\d{1,4})?\\s*[季部]"
+            + "|更新?至?\\s*\\d{1,4}|字幕[._-]\\d{1,4}(?=\\.|$)|(?<!\\S)\\d\\s+(?=(?:[国國粤粵][语語])?\\d{2,3}(?:[._ ]|$))"
+            + "|(?<!\\d)(?:19|20)\\d{2}(?!\\d)|(?<!\\d)" + FILE_SIZE + "(?![a-z])|(?<!\\d)" + RESOLUTION + "|" + EPISODE_MEDIA_TAGS
+            + "|(?:aac|ddp?|e?ac3|flac|dts)(?:[. -]?[257]\\.[01])?|hdr10|\\d{1,3}[ -]?(?:fps|帧|幀|bit|audios?)");
+    private static final Pattern EPISODE_NUMBER = Pattern.compile("(?<!\\d)\\d{1,4}(?!\\d)");
+    private static final Pattern EPISODE_TOKEN = Pattern.compile("(?i)(?<!\\S)\\d{1,4}(?=[繁简簡]?(?:\\s|[\\s._-]*(?:\\.[a-z]{2,5})?$))");
 
     public static void toggleFullscreen(Activity activity, boolean fullscreen) {
         if (fullscreen) hideSystemUI(activity);
@@ -111,18 +125,40 @@ public class Util {
         }
     }
 
+    public static String removeSize(String text) {
+        return SIZE_TAG.matcher(text).replaceAll(" ");
+    }
+
     public static int getNumber(String text) {
-        try {
-            text = text.replaceAll("\\[.*?\\]|\\(.*?\\)", "");
-            text = text.replaceAll("\\b(19|20)\\d{2}\\b", "");
-            text = text.toLowerCase(Locale.ROOT).replaceAll(EPISODE_MEDIA_TAGS, "");
-            Matcher matcher = EPISODE.matcher(text);
-            if (matcher.find()) return Integer.parseInt(matcher.group(1));
-            String number = text.replaceAll("\\D+", "");
-            return number.isEmpty() ? -1 : Integer.parseInt(number);
-        } catch (Exception e) {
-            return -1;
+        if (text == null || text.isEmpty()) return -1;
+        String label = Normalizer.normalize(text, Normalizer.Form.NFKC);
+        Matcher episode = EPISODE.matcher(label);
+        int number = -1;
+        while (episode.find()) {
+            String ordinal = episode.group(1);
+            int current = ordinal == null ? Integer.parseInt(episode.group(2)) : parseOrdinal(ordinal, -1);
+            if (current < 0 || number >= 0 && number != current) return -1;
+            number = current;
         }
+        if (number >= 0) return number;
+        String name = EPISODE_METADATA.matcher(label).replaceAll(" ");
+        Matcher digits = EPISODE_NUMBER.matcher(name);
+        if (!digits.find()) return -1;
+        number = Integer.parseInt(digits.group());
+        if (!digits.find()) return number;
+        Matcher token = EPISODE_TOKEN.matcher(name);
+        if (!token.find() || digits.find(token.end())) return -1;
+        return Integer.parseInt(token.group());
+    }
+
+    public static int parseOrdinal(String value, int fallback) {
+        if (Character.isDigit(value.charAt(0))) return Integer.parseInt(value);
+        if (value.length() == 1 && value.charAt(0) != '十') return CHINESE_DIGITS.indexOf(value.charAt(0));
+        int ten = value.indexOf('十');
+        if (ten < 0 || ten > 1 || value.length() - ten > 2 || ten != value.lastIndexOf('十')) return fallback;
+        int tens = ten == 0 ? 1 : CHINESE_DIGITS.indexOf(value.charAt(0));
+        int units = ten == value.length() - 1 ? 0 : CHINESE_DIGITS.indexOf(value.charAt(ten + 1));
+        return 10 * tens + units;
     }
 
     public static String clean(String text) {

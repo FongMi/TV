@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.view.KeyEvent;
 import android.view.View;
 
 import androidx.appcompat.content.res.AppCompatResources;
@@ -11,6 +12,19 @@ import com.google.android.material.button.MaterialButton;
 final class DialogActions {
 
     private DialogActions() {
+    }
+
+    static boolean moveFocusAlongLayout(View root, View focused, KeyEvent event) {
+        if (focused == null || event.getAction() != KeyEvent.ACTION_DOWN || !event.hasNoModifiers()) return false;
+        int id = switch (event.getKeyCode()) {
+            case KeyEvent.KEYCODE_DPAD_UP -> focused.getNextFocusUpId();
+            case KeyEvent.KEYCODE_DPAD_DOWN -> focused.getNextFocusDownId();
+            case KeyEvent.KEYCODE_DPAD_LEFT -> focused.getNextFocusLeftId();
+            case KeyEvent.KEYCODE_DPAD_RIGHT -> focused.getNextFocusRightId();
+            default -> View.NO_ID;
+        };
+        View target = root.findViewById(id);
+        return target != null && target.isShown() && target.isEnabled() && target.requestFocus();
     }
 
     static void markDestructive(MaterialButton button) {

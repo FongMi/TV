@@ -1,9 +1,9 @@
 package com.fongmi.android.tv.db;
 
-import android.content.SharedPreferences;
 import android.util.Base64;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.api.config.LiveConfig;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.api.config.WallConfig;
@@ -13,18 +13,17 @@ import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.KeepUpdate;
 import com.fongmi.android.tv.bean.RecordDeletion;
+import com.fongmi.android.tv.bean.TrackBackup;
 import com.fongmi.android.tv.db.dao.KeepDao;
 import com.fongmi.android.tv.event.ConfigEvent;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.setting.Setting;
 import com.fongmi.android.tv.setting.WebDavSetting;
-import com.github.catvod.utils.Path;
-import com.github.catvod.utils.Prefers;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.google.gson.JsonPrimitive;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -37,6 +36,7 @@ import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.function.BooleanSupplier;
 import java.util.function.IntFunction;
+import java.util.stream.Stream;
 
 import okio.ByteString;
 
@@ -46,17 +46,6 @@ public final class BackupSync {
     public static final int HISTORY = 2;
     public static final int KEEP = 4;
     public static final int SETTINGS = 8;
-
-    private static final Map<String, Class<?>> SETTINGS_TYPES = Map.ofEntries(
-            Map.entry("theme_color", Integer.class), Map.entry("size", Integer.class),
-            Map.entry("scale", Integer.class), Map.entry("subtitle_style", Integer.class), Map.entry("subtitle_scale", Float.class),
-            Map.entry("subtitle_position", Float.class), Map.entry("subtitle_foreground_color", Integer.class),
-            Map.entry("subtitle_background_color", Integer.class), Map.entry("subtitle_edge_type", Integer.class),
-            Map.entry("subtitle_edge_color", Integer.class), Map.entry("subtitle_foreground_opacity", Float.class),
-            Map.entry("subtitle_background_opacity", Float.class), Map.entry("subtitle_edge_opacity", Float.class),
-            Map.entry("subtitle_edge_width", Float.class), Map.entry("subtitle_shadow", Float.class),
-            Map.entry("danmaku_show", Boolean.class), Map.entry("danmaku_text_scale", Float.class),
-            Map.entry("danmaku_transparency", Float.class), Map.entry("danmaku_text_bold", Boolean.class));
 
     public static boolean valid(int items) {
         return items > 0 && (items & ~(CONFIG | HISTORY | KEEP | SETTINGS)) == 0;
@@ -68,10 +57,6 @@ public final class BackupSync {
 
     public static boolean recordsOnly(int items) {
         return (items & (CONFIG | SETTINGS)) == 0;
-    }
-
-    static boolean isSyncSetting(String key) {
-        return key != null && SETTINGS_TYPES.containsKey(key);
     }
 
     public static String sourceKey(Config config) {
@@ -86,13 +71,15 @@ public final class BackupSync {
         return includes(items, deletion.getItem()) && (source.isEmpty() || deletion.getItem() != HISTORY || source.equals(sourceKey(deletion.getSource())));
     }
 
-    public static String create(int items, String source) throws IOException {
+    public static synchronized String create(int items, String source) throws IOException {
         AppDatabase db = AppDatabase.get();
+        SettingsRestoreJournal.recover(db);
         return pack(db.runInTransaction(() -> snapshot(db, items, source, false)));
     }
 
-    static Backup snapshot(int items, boolean withUpdates) {
+    static synchronized Backup snapshot(int items, boolean withUpdates) {
         AppDatabase db = AppDatabase.get();
+        SettingsRestoreJournal.recover(db);
         return db.runInTransaction(() -> snapshot(db, items, "", withUpdates));
     }
 
@@ -106,15 +93,39 @@ public final class BackupSync {
         int cid = historySourceId(configs, source);
         Set<Integer> vodIds = new HashSet<>();
         for (Config config : configs) if (config.getType() == 0) vodIds.add(config.getId());
-        if (includes(items, HISTORY)) backup.setHistory(snapshotHistory(db, vodIds, cid));
+        if (includes(items, HISTORY)) {
+            backup.setHistory(snapshotHistory(db, vodIds, cid));
+            backup.setTracks(TrackBackup.snapshot(db, configs, backup.getHistory(), cid));
+        }
         if (includes(items, KEEP)) snapshotKeep(db.getKeepDao(), backup, vodIds, withUpdates);
         if (includes(items, HISTORY) || includes(items, KEEP)) backup.setDeletions(db.getRecordDeletionDao().findAll().stream().filter(deletion -> includesDeletion(deletion, items, source)).toList());
-        if (includes(items, SETTINGS)) backup.setPrefers(exportSettings());
+        if (includes(items, SETTINGS)) backup.captureSettings();
         Set<Integer> references = referencedConfigs(backup.getHistory(), backup.getKeep());
+        addTrackSources(references, configs, backup.getTracks());
         if (cid != 0) references.add(cid);
         boolean replace = includes(items, CONFIG);
         backup.setConfig(configs.stream().filter(config -> replace || references.contains(config.getId())).map(config -> descriptor(config, replace)).toList());
+        compactHistory(backup);
         return backup;
+    }
+
+    public static void compactHistory(Backup backup) {
+        List<History> history = backup.getHistory();
+        if (history.size() < 2) return;
+        Map<History, History> replaced = History.replacements(history);
+        if (replaced.isEmpty()) return;
+        Map<Integer, String> sources = new HashMap<>();
+        for (Config config : backup.getConfig()) sources.put(config.getId(), config.getUrl());
+        Map<RecordDeletion.Identity, RecordDeletion> deletions = new LinkedHashMap<>();
+        for (RecordDeletion deletion : backup.getDeletions()) deletions.put(deletion.identity(), deletion);
+        replaced.forEach((previous, latest) -> {
+            String source = sources.get(previous.getCid());
+            if (source == null) return;
+            RecordDeletion deletion = RecordDeletion.replacedHistory(source, previous, latest);
+            if (deletion.valid()) deletions.merge(deletion.identity(), deletion, BackupSync::latestDeletion);
+        });
+        backup.setHistory(history.stream().filter(item -> !replaced.containsKey(item)).toList());
+        backup.setDeletions(new ArrayList<>(deletions.values()));
     }
 
     private static List<History> snapshotHistory(AppDatabase db, Set<Integer> vodIds, int cid) {
@@ -150,6 +161,7 @@ public final class BackupSync {
         Backup backup = read(Base64.decode(snapshot, Base64.DEFAULT), items);
         int cid = historySourceId(backup.getConfig(), source);
         if (cid != 0 && backup.getHistory().stream().anyMatch(history -> history.getCid() != cid)) throw new IllegalArgumentException("Invalid history source");
+        if (cid != 0 && backup.getTracks().stream().anyMatch(track -> !source.equals(sourceKey(track.source())))) throw new InvalidData(Field.TRACKS);
         if (backup.getDeletions().stream().anyMatch(deletion -> !includesDeletion(deletion, items, source))) throw new IllegalArgumentException("Invalid deletion source");
         return backup;
     }
@@ -172,10 +184,10 @@ public final class BackupSync {
         if (!valid(items) || !hasArray(data, Field.CONFIG)) throw new InvalidData(Field.CONFIG);
         if (includes(items, HISTORY) && !hasArray(data, Field.HISTORY)) throw new InvalidData(Field.HISTORY);
         if (includes(items, KEEP) && !hasArray(data, Field.FAVORITES)) throw new InvalidData(Field.FAVORITES);
-        if (includes(items, SETTINGS) && (!data.has("prefers") || !data.get("prefers").isJsonObject())) throw new IllegalArgumentException("prefers");
+        if (includes(items, SETTINGS) && data.has("prefers") && !data.get("prefers").isJsonNull() && !data.get("prefers").isJsonObject()) throw new IllegalArgumentException("prefers");
         Backup backup = Backup.parse(json);
         validateRecords(backup, items);
-        if (includes(items, SETTINGS)) importSettings(backup.getPrefers());
+        if (includes(items, SETTINGS)) backup.prepareSettingsRestore();
         if (attachKeepUpdates && data.has("keepUpdates")) backup.attachKeepUpdates();
         return backup;
     }
@@ -193,7 +205,10 @@ public final class BackupSync {
             if (!urls.add(config.getType() + ":" + config.getUrl())) throw new InvalidData(Field.CONFIG);
             if (config.getType() == 0) vodIds.add(config.getId());
         }
-        if (includes(items, HISTORY)) validateHistory(backup.getHistory(), vodIds);
+        if (includes(items, HISTORY)) {
+            validateHistory(backup.getHistory(), vodIds);
+            if (!TrackBackup.valid(backup.getTracks())) throw new InvalidData(Field.TRACKS);
+        }
         if (includes(items, KEEP)) validateKeep(backup.getKeep(), vodIds);
         Set<RecordDeletion.Identity> deleted = new HashSet<>();
         for (RecordDeletion deletion : backup.getDeletions()) if (deletion == null || !deletion.valid() || !includes(items, deletion.getItem()) || !deleted.add(deletion.identity())) throw new InvalidData(Field.DELETIONS);
@@ -210,7 +225,7 @@ public final class BackupSync {
     }
 
     enum Field {
-        CONFIG("config"), HISTORY("history"), FAVORITES("keep"), DELETIONS("deletions");
+        CONFIG("config"), HISTORY("history"), FAVORITES("keep"), DELETIONS("deletions"), TRACKS("tracks");
 
         private final String key;
 
@@ -251,13 +266,23 @@ public final class BackupSync {
         if (item == HISTORY) {
             history.values().removeIf(entry -> removed(deletions, sources.get(entry.getCid()), HISTORY, entry.getKey(), entry.getCid(), entry.getCreateTime()));
             backup.setHistory(new ArrayList<>(history.values()));
+            combineTracks(backup, local, remote);
         } else {
             keep.values().removeIf(entry -> removed(deletions, sources.get(entry.getCid()), KEEP, entry.getKey(), entry.getCid(), entry.getCreateTime()));
             backup.setKeep(new ArrayList<>(keep.values()));
             backup.collectKeepUpdates();
         }
         backup.setDeletions(new ArrayList<>(deletions.values()));
+        compactHistory(backup);
         return backup;
+    }
+
+    private static void combineTracks(Backup backup, Backup local, Backup remote) {
+        if (!local.hasTracks() && (remote == null || !remote.hasTracks())) return;
+        Map<TrackBackup.Identity, TrackBackup> tracks = new LinkedHashMap<>();
+        for (TrackBackup track : local.getTracks()) tracks.put(track.identity(), track);
+        if (remote != null) for (TrackBackup track : remote.getTracks()) tracks.merge(track.identity(), track, TrackBackup::latest);
+        backup.setTracks(new ArrayList<>(tracks.values()));
     }
 
     private static void collectDeletions(Backup backup, int item, Map<RecordDeletion.Identity, RecordDeletion> deletions) {
@@ -312,49 +337,74 @@ public final class BackupSync {
     }
 
     public static synchronized int overwrite(Backup backup, int items, String source) {
-        SharedPreferences.Editor settings = includes(items, SETTINGS) ? importSettings(backup.getPrefers()) : null;
-        int theme = settings == null ? 0 : Setting.getThemeColor();
-        AppDatabase db = AppDatabase.get();
-        db.runInTransaction(() -> applyRecords(db, backup, items, source, false));
-        WebDavSetting.clearDownloadEtags(items);
-        if (settings != null) settings.apply();
-        boolean themeChanged = settings != null && theme != Setting.getThemeColor();
-        App.post(() -> refresh(items, themeChanged));
-        return missingFiles(backup);
+        return overwrite(backup, items, source, BackupProgress.NONE);
     }
 
-    static synchronized void restoreWebDav(Map<Integer, Backup> backups, Map<String, String> installed, Map<String, String> previous, BooleanSupplier current, Runnable saved) {
-        if (backups.isEmpty()) return;
-        if (!current.getAsBoolean()) throw new CancellationException();
-        SharedPreferences.Editor settings = backups.containsKey(SETTINGS) ? importSettings(backups.get(SETTINGS).getPrefers()) : null;
-        int theme = settings == null ? 0 : Setting.getThemeColor();
+    public static synchronized int overwrite(Backup backup, int items, String source, BackupProgress progress) {
+        return overwrite(backup, items, source, null, Map.of(), progress);
+    }
+
+    static synchronized int overwrite(Backup backup, int items, String source, String installation, Map<String, String> installed, BackupProgress progress) {
         AppDatabase db = AppDatabase.get();
+        SettingsRestoreJournal.recover(db, installation);
+        boolean restoreSettings = includes(items, SETTINGS);
+        Backup.SettingsRestore settings = restoreSettings ? backup.prepareSettingsRestore() : null;
+        int theme = restoreSettings ? Setting.getThemeColor() : 0;
+        db.runInTransaction(() -> {
+            applyRecords(db, backup, items, source, false);
+            TrackBackup.copyMapped(db, installed);
+            SettingsRestoreJournal.stage(db, restoreSettings ? backup : null, installation);
+        });
+        SettingsRestoreJournal.finish(db, settings, () -> WebDavSetting.clearDownloadEtags(items));
+        boolean themeChanged = settings != null && theme != Setting.getThemeColor();
+        App.post(() -> refresh(items, themeChanged));
+        return missingFiles(backup, restoreSettings, progress);
+    }
+
+    static synchronized RestoreResult restoreWebDav(Map<Integer, Backup> backups, Map<String, String> installed, Map<String, String> previous, BooleanSupplier current, Runnable saved, String installation, BackupProgress progress) {
+        if (backups.isEmpty()) return new RestoreResult(false, 0);
+        AppDatabase db = AppDatabase.get();
+        SettingsRestoreJournal.recover(db, installation);
+        if (!current.getAsBoolean()) throw new CancellationException();
+        Backup settingsBackup = backups.get(SETTINGS);
+        int theme = settingsBackup == null ? 0 : Setting.getThemeColor();
         db.beginTransaction();
         boolean finished = false;
+        boolean webDavChanged;
         try {
             restorePaths(db, backups, previous, installed);
+            Backup.SettingsRestore settings = settingsBackup == null ? null : settingsBackup.prepareSettingsRestore();
             if (!installed.isEmpty()) restoreSources(db, backups.get(CONFIG), installed, previous);
             backups.forEach((item, backup) -> applyRecords(db, backup, item, "", recordsOnly(item)));
+            SettingsRestoreJournal.stage(db, settingsBackup, installation);
             synchronized (WebDavSetting.class) {
                 if (!current.getAsBoolean()) throw new CancellationException();
                 db.setTransactionSuccessful();
                 finished = true;
                 db.endTransaction();
-                if (settings != null) settings.apply();
-                saved.run();
+                webDavChanged = SettingsRestoreJournal.finish(db, settings, saved);
             }
         } finally {
             if (!finished) db.endTransaction();
         }
         int restored = backups.keySet().stream().reduce(0, (items, item) -> items | item);
-        boolean themeChanged = settings != null && theme != Setting.getThemeColor();
+        boolean themeChanged = settingsBackup != null && theme != Setting.getThemeColor();
         App.post(() -> refresh(restored, themeChanged));
+        return new RestoreResult(webDavChanged, missingFiles(backups.values().stream(), settingsBackup, progress));
+    }
+
+    record RestoreResult(boolean webDavSettingsChanged, int missingFiles) {
     }
 
     static void remap(Backup backup, IntFunction<Map<String, String>> paths) {
         for (Config config : backup.getConfig()) {
             String url = config.getUrl();
             config.setUrl(paths.apply(config.getType()).getOrDefault(url, url));
+        }
+        backup.remapConfigSettings(paths);
+        if (backup.hasTracks()) {
+            Map<String, String> vod = paths.apply(0);
+            backup.setTracks(backup.getTracks().stream().map(track -> track.source(vod.getOrDefault(track.source(), track.source()))).toList());
         }
         if (backup.getDeletions().isEmpty()) return;
         Map<String, String> vod = paths.apply(0);
@@ -399,6 +449,7 @@ public final class BackupSync {
             sources.put(origin, local);
             if (previous.containsKey(origin)) sources.put(previous.get(origin), local);
         });
+        TrackBackup.copyMapped(db, sources);
         sources.forEach((source, local) -> restoreSource(db, source, local));
         restoreDeletions(db, sources, Set.of(HISTORY, KEEP));
     }
@@ -468,26 +519,40 @@ public final class BackupSync {
     }
 
     public static synchronized int merge(Backup backup, int items, String source) {
+        return merge(backup, items, source, BackupProgress.NONE);
+    }
+
+    public static synchronized int merge(Backup backup, int items, String source, BackupProgress progress) {
         AppDatabase db = AppDatabase.get();
+        SettingsRestoreJournal.recover(db);
         db.runInTransaction(() -> applyRecords(db, backup, items, source, true));
         App.post(() -> refresh(items, false));
-        return missingFiles(backup);
+        return missingFiles(backup, false, progress);
     }
 
     public static synchronized String exchange(Backup backup, int items, String source, int limit) throws IOException {
         AppDatabase db = AppDatabase.get();
+        SettingsRestoreJournal.recover(db);
         String snapshot = db.runInTransaction(() -> {
             applyRecords(db, backup, items, source, true);
             String result = pack(snapshot(db, items, source, false));
-            if (result.length() > limit) throw new IOException("Backup too large");
+            if (result.length() > limit) throw new BackupFailure(BackupFailure.Reason.TOO_LARGE);
             return result;
         });
         App.post(() -> refresh(items, false));
         return snapshot;
     }
 
-    private static int missingFiles(Backup backup) {
-        return (int) backup.getConfig().stream().map(Config::getUrl).distinct().filter(BackupSync::missingFile).count();
+    public static int missingFiles(Backup backup, boolean settings, BackupProgress progress) {
+        return missingFiles(Stream.of(backup), settings ? backup : null, progress);
+    }
+
+    private static int missingFiles(Stream<Backup> backups, Backup settings, BackupProgress progress) {
+        Stream<String> configs = backups.flatMap(backup -> backup.getConfig().stream()).map(Config::getUrl);
+        Stream<String> selections = settings == null ? Stream.empty() : settings.configSelections().stream();
+        List<String> missing = Stream.concat(configs, selections).distinct().filter(BackupSync::missingFile).toList();
+        for (String url : missing) progress.skip(R.string.backup_progress_missing_file, url);
+        return missing.size();
     }
 
     private static void applyRecords(AppDatabase db, Backup backup, int items, String source, boolean merge) {
@@ -496,13 +561,23 @@ public final class BackupSync {
         Records records = selectRecords(db, backup, items, source, merge);
         List<Config> selected = replaceConfigs ? List.of(VodConfig.get().getConfig(), LiveConfig.get().getConfig(), WallConfig.get().getConfig()) : List.of();
         Set<Integer> references = referencedConfigs(records.history(), records.keep());
+        List<TrackBackup> tracks = includes(items, HISTORY) ? backup.getTracks() : List.of();
+        addTrackSources(references, backup.getConfig(), tracks);
         int cid = historySourceId(backup.getConfig(), source);
         if (cid != 0 && !merge) references.add(cid);
         Map<Integer, Integer> ids = importConfigs(db, backup.getConfig(), references, replaceConfigs);
+        TrackBackup.restore(db, tracks, merge);
         if (merge) mergeRecords(db, records, ids);
         else replaceRecords(db, records, ids, items, cid);
         for (RecordDeletion deletion : backup.getDeletions()) if (includesDeletion(deletion, items, source)) applyDeletion(db, deletion);
+        if (!records.history().isEmpty()) compactHistory(db, records.history());
         if (replaceConfigs) replaceConfigList(db, selected, new HashSet<>(ids.values()));
+    }
+
+    private static void compactHistory(AppDatabase db, List<History> history) {
+        Set<Integer> configs = new HashSet<>();
+        for (History item : history) configs.add(item.getCid());
+        for (int cid : configs) History.replacements(db.getHistoryDao().find(cid)).forEach((previous, latest) -> previous.replaceWith(db, latest));
     }
 
     private static Records selectRecords(AppDatabase db, Backup backup, int items, String source, boolean merge) {
@@ -572,10 +647,7 @@ public final class BackupSync {
             if (deletion.getItem() == HISTORY) {
                 History history = db.getHistoryDao().find(cid, key);
                 if (history != null && history.getCreateTime() > deletion.getTime()) return;
-                if (history != null) {
-                    db.getHistoryDao().delete(cid, key);
-                    db.getTrackDao().delete(key);
-                }
+                if (history != null) db.getHistoryDao().delete(cid, key);
             } else {
                 Keep keep = db.getKeepDao().find(cid, key);
                 if (keep != null && keep.getCreateTime() > deletion.getTime()) return;
@@ -650,7 +722,9 @@ public final class BackupSync {
         Set<Integer> retained = referencedConfigs(db.getHistoryDao().findAll(), db.getKeepDao().getVod());
         retained.addAll(importedIds);
         for (Config config : selected) retained.add(config.getId());
-        for (Config config : db.getConfigDao().findAll()) if (!retained.contains(config.getId())) db.getConfigDao().delete(config.getUrl(), config.getType());
+        List<Config> removed = db.getConfigDao().findAll().stream().filter(config -> !retained.contains(config.getId())).toList();
+        TrackBackup.detach(db, removed);
+        for (Config config : removed) db.getConfigDao().delete(config.getUrl(), config.getType());
         for (Config config : selected) preserveSelection(db, config);
     }
 
@@ -670,32 +744,17 @@ public final class BackupSync {
         return ids;
     }
 
-    private static Map<String, Object> exportSettings() {
-        Map<String, ?> prefs = Prefers.getPrefers().getAll();
-        Map<String, Object> values = new HashMap<>();
-        SETTINGS_TYPES.forEach((key, type) -> {
-            Object value = prefs.get(key);
-            if (type.isInstance(value)) values.put(key, value);
-        });
-        return values;
-    }
-
-    private static SharedPreferences.Editor importSettings(Map<String, ?> values) {
-        SharedPreferences.Editor editor = Prefers.getPrefers().edit();
-        SETTINGS_TYPES.forEach((key, type) -> importSetting(editor, key, type, values.get(key)));
-        return editor;
-    }
-
-    private static void importSetting(SharedPreferences.Editor editor, String key, Class<?> type, Object value) {
-        if (value == null) editor.remove(key);
-        else if (type == Boolean.class && value instanceof Boolean flag) editor.putBoolean(key, flag);
-        else if (type == Float.class && value instanceof Number number && Float.isFinite(number.floatValue())) editor.putFloat(key, number.floatValue());
-        else if (type == Integer.class && value instanceof Number number) editor.putInt(key, new JsonPrimitive(number).getAsBigDecimal().intValueExact());
-        else throw new IllegalArgumentException(key);
+    private static void addTrackSources(Set<Integer> references, List<Config> configs, List<TrackBackup> tracks) {
+        if (tracks.isEmpty()) return;
+        Set<String> sources = new HashSet<>();
+        for (TrackBackup track : tracks) if (!track.source().isEmpty()) sources.add(track.source());
+        for (Config config : configs) if (config.getType() == 0 && sources.contains(config.getUrl())) references.add(config.getId());
     }
 
     private static boolean missingFile(String url) {
-        return url.startsWith("file://") && !Path.local(url).canRead();
+        if (!url.startsWith("file://")) return false;
+        File file = ConfigFolderBackup.localFile(url);
+        return !file.isFile() || !file.canRead();
     }
 
     private static void refresh(int items, boolean themeChanged) {

@@ -87,18 +87,13 @@ final class WebDavConnectionForm {
         bindInputFocus();
     }
 
-    private View inputAction() {
-        return remoteInput == null ? save : remoteInput;
-    }
-
     private void bindInputFocus() {
         boolean visible = hasCredentials();
-        int action = inputAction().getId();
-        binding.url.setNextFocusDownId(visible ? R.id.username : action);
-        binding.password.setNextFocusDownId(action);
-        save.setNextFocusUpId(visible ? R.id.password : R.id.url);
-        cancel.setNextFocusUpId(save.getNextFocusUpId());
-        if (remoteInput != null) remoteInput.setNextFocusUpId(save.getNextFocusUpId());
+        int lastInput = visible ? R.id.password : R.id.url;
+        binding.url.setNextFocusDownId(visible ? R.id.username : save.getId());
+        save.setNextFocusUpId(lastInput);
+        cancel.setNextFocusUpId(lastInput);
+        if (remoteInput != null) remoteInput.setNextFocusUpId(lastInput);
     }
 
     void bindRemoteInput(View button) {
@@ -143,8 +138,7 @@ final class WebDavConnectionForm {
         if (binding.passwordInput.hasFocus()) focused = binding.password;
         if (!isInput(focused)) return false;
         int id = key == KeyEvent.KEYCODE_DPAD_UP ? focused.getNextFocusUpId() : focused.getNextFocusDownId();
-        View action = inputAction();
-        View target = id == action.getId() ? action : binding.getRoot().findViewById(id);
+        View target = id == save.getId() ? save : binding.getRoot().findViewById(id);
         return target != null && target.requestFocus();
     }
 
@@ -176,7 +170,7 @@ final class WebDavConnectionForm {
         WebDavSetting setting = readSetting();
         if (setting == null) return true;
         Util.hideKeyboard(binding.url);
-        if (!setting.sameConnection(WebDavSetting.get())) checkUpload(setting, this::onComplete);
+        if (!setting.sameConnection(WebDavSetting.get())) checkConnection(setting, this::onComplete);
         return true;
     }
 
@@ -184,7 +178,7 @@ final class WebDavConnectionForm {
         if (busy) return;
         WebDavSetting setting = readSetting();
         if (setting == null) return;
-        checkUpload(setting, result -> onCheckedForSave(setting, result));
+        checkConnection(setting, result -> onCheckedForSave(setting, result));
     }
 
     private boolean needsCheck(WebDavSetting setting) {
@@ -192,7 +186,7 @@ final class WebDavConnectionForm {
         return checkedConnection == null || !setting.sameConnection(checkedConnection);
     }
 
-    private void checkUpload(WebDavSetting setting, Consumer<WebDavSync.Result> callback) {
+    private void checkConnection(WebDavSetting setting, Consumer<WebDavSync.Result> callback) {
         if (!needsCheck(setting)) {
             callback.accept(WebDavSync.Result.SUCCESS);
             return;
@@ -201,7 +195,7 @@ final class WebDavConnectionForm {
         setBusy(true);
         PermissionUtil.requestLocalNetwork(host, granted -> {
             if (closed) return;
-            if (granted) WebDavSync.checkUpload(setting, result -> onChecked(setting, result, callback));
+            if (granted) WebDavSync.checkConnection(setting, result -> onChecked(setting, result, callback));
             else onComplete(WebDavSync.error(R.string.device_network_denied));
         });
     }

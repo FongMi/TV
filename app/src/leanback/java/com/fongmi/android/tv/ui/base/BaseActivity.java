@@ -65,7 +65,17 @@ public abstract class BaseActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (accent != TvAccent.get()) recreate();
+        ThemePalette current = TvAccent.get();
+        if (accent != current) onAccentChanged(current);
+    }
+
+    protected void onAccentChanged(ThemePalette accent) {
+        recreate();
+    }
+
+    protected final void applyAccent(ThemePalette accent) {
+        getTheme().setTo(TvAccent.createTheme(getResources(), accent));
+        this.accent = accent;
     }
 
     @Override

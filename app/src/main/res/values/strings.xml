@@ -369,9 +369,9 @@
     <!-- Backup & Restore -->
     <string name="restore_select">Select backup</string>
     <string name="restore_success">Restore successful</string>
+    <string name="restore_missing_files">%1$d local configuration files are missing or unreadable.</string>
     <string name="restore_fail">Restore failed</string>
     <string name="backup_success">Backup successful</string>
-    <string name="backup_fail">Backup failed</string>
 
     <!-- Player -->
     <string name="player">Player</string>

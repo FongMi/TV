@@ -1,5 +1,6 @@
 package com.fongmi.android.tv.ui.fragment;
 
+import android.content.res.Configuration;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.ViewGroup;
@@ -158,7 +159,13 @@ public class TypeFragment extends BaseFragment implements CustomScroller.Callbac
     }
 
     public void updateGrid() {
-        if (mAdapter != null) Product.updateGrid(mBinding.recycler, mAdapter.getStyle(), mAdapter::setSize);
+        if (mAdapter != null) Product.updateVodGrid(mBinding.recycler, mAdapter.getStyle(), mAdapter::setSize);
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        updateGrid();
     }
 
     private void setViewModel() {

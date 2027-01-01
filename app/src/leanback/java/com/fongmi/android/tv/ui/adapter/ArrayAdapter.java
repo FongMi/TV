@@ -73,10 +73,11 @@ public class ArrayAdapter extends RecyclerView.Adapter<ArrayAdapter.ViewHolder> 
         if (item.action() == Action.NAMES) {
             bindNamesIcon(text);
         } else {
-            text.setText(item.title());
-            text.setContentDescription(null);
+            boolean reverse = item.action() == Action.REVERSE;
+            text.setText(reverse ? null : item.title());
+            text.setContentDescription(reverse ? item.title() : null);
             ViewCompat.setStateDescription(text, null);
-            text.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0);
+            text.setCompoundDrawablesRelativeWithIntrinsicBounds(reverse ? R.drawable.ic_action_reverse : 0, 0, 0, 0);
         }
         applyFocus(text);
         text.setOnFocusChangeListener(null);

@@ -93,6 +93,7 @@ public final class SkipAdjustDialog extends PlaybackSheetDialog {
     @Override
     public void onStart() {
         super.onStart();
+        DialogButtonFocus.bind(getDialog());
         if (requireDialog() instanceof BottomSheetDialog) sheetLayout.start(requireActivity());
     }
 
@@ -157,7 +158,8 @@ public final class SkipAdjustDialog extends PlaybackSheetDialog {
         binding.cancel.setOnClickListener(view -> dismiss());
         binding.save.setOnClickListener(this::onSave);
         binding.reset.setOnClickListener(this::onReset);
-        requireDialog().setOnKeyListener((dialog, key, event) -> onEscape(key, event));
+        Dialog dialog = requireDialog();
+        dialog.setOnKeyListener((ignored, key, event) -> onDialogKey(dialog, key, event));
         if (Util.isLeanback()) {
             binding.backFive.setOnFocusChangeListener(this::rememberPreviewFocus);
             binding.backOne.setOnFocusChangeListener(this::rememberPreviewFocus);
@@ -166,6 +168,11 @@ public final class SkipAdjustDialog extends PlaybackSheetDialog {
 
     private void rememberPreviewFocus(View view, boolean focused) {
         if (focused) binding.preview.setNextFocusUpId(view.getId());
+    }
+
+    private boolean onDialogKey(Dialog dialog, int key, KeyEvent event) {
+        if (Util.isLeanback() && binding != null && DialogActions.moveFocusAlongLayout(binding.getRoot(), dialog.getCurrentFocus(), event)) return true;
+        return onEscape(key, event);
     }
 
     private boolean onEscape(int key, KeyEvent event) {

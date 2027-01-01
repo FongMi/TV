@@ -1,45 +1,56 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/DialogColumn"
-    android:padding="@dimen/playback_dialog_inset">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
 
-    <com.google.android.material.textview.MaterialTextView
-        style="@style/DialogTitle"
-        android:layout_width="match_parent"
-        android:layout_marginBottom="16dp"
-        android:text="@string/setting_backup" />
-
-    <FrameLayout
-        android:id="@+id/folderRow"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:importantForAccessibility="no"
-        android:minHeight="48dp">
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:id="@+id/optionsPage"
+        style="@style/DialogColumn"
+        android:padding="@dimen/playback_dialog_inset">
 
         <com.google.android.material.textview.MaterialTextView
-            style="@style/PlaybackDialogSwitchLabel"
-            android:text="@string/backup_include_config_folder"
-            android:textColor="?attr/colorOnSurface" />
+            style="@style/DialogTitle"
+            android:layout_width="match_parent"
+            android:layout_marginBottom="16dp"
+            android:text="@string/setting_backup" />
 
         <FrameLayout
-            style="@style/PlaybackDialogSwitchContainer.End">
+            android:id="@+id/folderRow"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:importantForAccessibility="no"
+            android:minHeight="48dp">
 
-            <com.google.android.material.materialswitch.MaterialSwitch
-                android:id="@+id/folder"
-                style="@style/PlaybackDialogSwitch"
-                android:contentDescription="@string/backup_include_config_folder" />
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/PlaybackDialogSwitchLabel"
+                android:text="@string/backup_include_config_folder"
+                android:textColor="?attr/colorOnSurface" />
+
+            <FrameLayout
+                style="@style/PlaybackDialogSwitchContainer.End">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/folder"
+                    style="@style/PlaybackDialogSwitch"
+                    android:contentDescription="@string/backup_include_config_folder" />
+
+            </FrameLayout>
 
         </FrameLayout>
 
-    </FrameLayout>
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/backup"
+            style="@style/Widget.Material3.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:minHeight="48dp"
+            android:text="@string/setting_backup" />
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/backup"
-        style="@style/Widget.Material3.Button"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:minHeight="48dp"
-        android:text="@string/setting_backup" />
+    </androidx.appcompat.widget.LinearLayoutCompat>
 
-</androidx.appcompat.widget.LinearLayoutCompat>
+    <include
+        android:id="@+id/progressPanel"
+        layout="@layout/view_backup_progress" />
+
+</FrameLayout>

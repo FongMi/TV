@@ -12,9 +12,12 @@ import android.os.Build;
 import android.os.SystemClock;
 import android.view.KeyCharacterMap;
 import android.view.KeyEvent;
+import android.view.View;
 import android.view.Window;
 
 import androidx.activity.ComponentActivity;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.Fragment;
 import androidx.fragment.app.FragmentActivity;
@@ -150,21 +153,22 @@ public class Remote implements Process {
         }
     }
 
-    private Window.Callback keyTarget() {
+    private KeyTarget keyTarget() {
         Activity activity = App.activity();
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
-        return activity.hasWindowFocus() ? activity : activity instanceof FragmentActivity owner ? dialogTarget(owner.getSupportFragmentManager()) : null;
+        if (activity.hasWindowFocus()) return new KeyTarget(activity, null);
+        return activity instanceof FragmentActivity owner ? dialogTarget(owner.getSupportFragmentManager()) : null;
     }
 
     private boolean dispatchKey(int keyCode, String action, String id) {
         KeyPress press = pressedKey;
         if (action.equals("up") || action.equals("cancel")) {
-            if (press != null && press.keyCode == keyCode && press.id.equals(id)) press.finish(action.equals("cancel") || keyTarget() != press.target);
+            if (press != null && press.keyCode == keyCode && press.id.equals(id)) press.finish(action.equals("cancel") || !press.target.equals(keyTarget()));
             return true;
         }
         if (action.equals("repeat")) {
             if (press == null || press.keyCode != keyCode || !press.id.equals(id)) return false;
-            if (keyTarget() != press.target) {
+            if (!press.target.equals(keyTarget())) {
                 press.finish(true);
                 return true;
             }
@@ -173,7 +177,7 @@ public class Remote implements Process {
             return true;
         }
         if (press != null) return false;
-        Window.Callback target = keyTarget();
+        KeyTarget target = keyTarget();
         if (target == null) return false;
         press = new KeyPress(target, keyCode, id);
         pressedKey = press;
@@ -185,21 +189,21 @@ public class Remote implements Process {
 
     private final class KeyPress {
 
-        private final Window.Callback target;
+        private final KeyTarget target;
         private final int keyCode;
         private final String id;
         private final long downTime = SystemClock.uptimeMillis();
         private final Runnable expire = () -> finish(true);
         private int repeat;
 
-        private KeyPress(Window.Callback target, int keyCode, String id) {
+        private KeyPress(KeyTarget target, int keyCode, String id) {
             this.target = target;
             this.keyCode = keyCode;
             this.id = id;
         }
 
         private void send(int action, int flags) {
-            if (keyCode == KeyEvent.KEYCODE_BACK && target instanceof ComponentActivity owner) {
+            if (keyCode == KeyEvent.KEYCODE_BACK && target.callback() instanceof ComponentActivity owner) {
                 if (action == KeyEvent.ACTION_UP && flags == 0) owner.getOnBackPressedDispatcher().onBackPressed();
             } else {
                 target.dispatchKeyEvent(new KeyEvent(downTime, SystemClock.uptimeMillis(), action, keyCode, action == KeyEvent.ACTION_DOWN ? repeat : 0, 0, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, flags));
@@ -214,24 +218,53 @@ public class Remote implements Process {
         }
     }
 
-    Window.Callback dialogTarget(FragmentManager manager) {
+    KeyTarget dialogTarget(FragmentManager manager) {
         for (Fragment fragment : manager.getFragments()) {
             if (!fragment.isAdded()) continue;
             if (fragment instanceof DialogFragment owner) {
-                Window.Callback target = focusedDialogTarget(owner.getDialog());
+                KeyTarget target = focusedDialogTarget(owner.getDialog());
                 if (target != null) return target;
             }
-            Window.Callback target = dialogTarget(fragment.getChildFragmentManager());
+            KeyTarget target = dialogTarget(fragment.getChildFragmentManager());
             if (target != null) return target;
         }
         return null;
     }
 
-    private Window.Callback focusedDialogTarget(Dialog dialog) {
+    private KeyTarget focusedDialogTarget(Dialog dialog) {
         Window window = dialog == null ? null : dialog.getWindow();
         if (window == null || !window.getDecorView().hasWindowFocus()) return null;
+        if (!Util.isLeanback()) return new KeyTarget(dialog, null);
         Window.Callback callback = window.getCallback();
-        return Util.isLeanback() && callback != null ? callback : dialog;
+        return new KeyTarget(callback == null ? dialog : callback, window);
+    }
+
+    record KeyTarget(Window.Callback callback, Window window) {
+
+        void dispatchKeyEvent(KeyEvent event) {
+            int direction = window == null ? 0 : focusDirection(event);
+            View focused = direction == 0 ? null : window.getCurrentFocus();
+            if (!callback.dispatchKeyEvent(event) && focused != null) moveFocus(focused, direction);
+        }
+
+        private void moveFocus(View focused, int direction) {
+            if (!focused.isAttachedToWindow() || !focused.hasWindowFocus() || window.getCurrentFocus() != focused) return;
+            WindowInsetsCompat insets = ViewCompat.getRootWindowInsets(focused);
+            if (insets != null && insets.isVisible(WindowInsetsCompat.Type.ime())) return;
+            View next = focused.focusSearch(direction);
+            if (next != null && next != focused) next.requestFocus(direction);
+        }
+
+        private static int focusDirection(KeyEvent event) {
+            if (event.getAction() != KeyEvent.ACTION_DOWN || !event.hasNoModifiers()) return 0;
+            return switch (event.getKeyCode()) {
+                case KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP;
+                case KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN;
+                case KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT;
+                case KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT;
+                default -> 0;
+            };
+        }
     }
 
     private JsonObject buildLogInfo(PlaybackService service, JsonObject playback) {

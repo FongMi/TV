@@ -1,9 +1,12 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.OneShotPreDrawListener;
@@ -23,6 +26,8 @@ public class RestoreDialog extends BaseSideSheetDialog implements RestoreAdapter
 
     private DialogRestoreBinding binding;
     private RestoreAdapter adapter;
+    private RestoreConfirmation restore;
+    private final ActivityResultLauncher<Intent> chooseFile = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> restore.confirm(result));
 
     public static void show(FragmentManager manager) {
         if (manager.isStateSaved() || manager.findFragmentByTag(RestoreConfirmation.RESTORE) != null) return;
@@ -36,6 +41,7 @@ public class RestoreDialog extends BaseSideSheetDialog implements RestoreAdapter
 
     @Override
     protected void initView() {
+        restore = new RestoreConfirmation(this, binding, () -> {});
         adapter = new RestoreAdapter(this);
         binding.recycler.setLayoutManager(new DialogRowLayoutManager(requireContext(), binding.chooseFile));
         binding.recycler.setAdapter(adapter);
@@ -46,12 +52,12 @@ public class RestoreDialog extends BaseSideSheetDialog implements RestoreAdapter
 
     @Override
     protected void initEvent() {
-        binding.chooseFile.setOnClickListener(view -> RestoreConfirmation.chooseFile(this));
+        binding.chooseFile.setOnClickListener(view -> restore.chooseFile(chooseFile));
     }
 
     @Override
     public void onItemClick(File item) {
-        RestoreConfirmation.confirmRestore(this, item);
+        restore.confirm(item);
     }
 
     @Override

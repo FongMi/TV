@@ -15,6 +15,7 @@
             android:layout_marginTop="@dimen/dialog_action_item_spacing"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:nextFocusUp="@id/keep"
             android:text="@string/webdav_auto_upload" />
 
         <com.google.android.material.checkbox.MaterialCheckBox
@@ -22,6 +23,7 @@
             android:layout_marginTop="@dimen/dialog_action_item_spacing"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:nextFocusUp="@id/autoUpload"
             android:text="@string/webdav_auto_download" />
 
         <com.google.android.material.textview.MaterialTextView

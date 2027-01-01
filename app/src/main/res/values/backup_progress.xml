@@ -1,0 +1,35 @@
+<resources>
+
+    <string name="backup_progress_title">Backup progress</string>
+    <string name="restore_progress_title">Restore progress</string>
+    <string name="backup_progress_back">Back</string>
+    <string name="backup_progress_running">In progress</string>
+    <string name="backup_progress_collect">Reading backup data</string>
+    <string name="backup_progress_write">Writing backup</string>
+    <string name="backup_progress_read">Reading backup</string>
+    <string name="backup_progress_apply">Applying backup</string>
+    <string name="backup_progress_upload_item">Backing up %1$s</string>
+    <string name="backup_progress_download_item">Reading %1$s backup</string>
+    <string name="backup_progress_uploaded_item">Backed up %1$s</string>
+    <string name="backup_progress_restored_item">Restored %1$s</string>
+    <string name="backup_progress_missing_file">Skipped unreadable or missing file: %1$s</string>
+    <string name="backup_progress_excluded_file">Skipped file outside the backup scope: %1$s</string>
+    <string name="backup_progress_skipped_item">Skipped %1$s: %2$s</string>
+    <string name="backup_progress_completed">Completed with skipped items</string>
+    <string name="backup_error_no_config">No configuration to back up</string>
+    <string name="backup_error_file_type">Select a .tv backup file</string>
+    <string name="backup_error_read">Cannot read the backup file</string>
+    <string name="backup_error_invalid">Damaged or unsupported backup file</string>
+    <string name="backup_error_too_large">Backup exceeds size limit</string>
+    <string name="backup_error_prepare">Cannot read data to back up</string>
+    <string name="backup_error_write">Cannot write backup. Check space and permissions.</string>
+    <string name="backup_error_install">Cannot restore local configuration files</string>
+    <string name="backup_error_apply">Cannot write to the local database</string>
+    <string name="backup_error_settings">Settings not saved. Some data may have been applied.</string>
+    <string name="backup_error_file_permission">No permission to write the backup</string>
+    <string name="backup_error_network_permission">Local network permission required</string>
+    <string name="backup_error_timeout">Connection timed out</string>
+    <string name="backup_error_connection">Cannot connect</string>
+    <string name="backup_error_tls">WebDAV TLS connection failed</string>
+
+</resources>

@@ -6,6 +6,7 @@ import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -21,6 +22,7 @@ import android.webkit.WebSettings;
 import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.annotation.RequiresApi;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -112,6 +114,14 @@ public final class WebActivity extends BaseActivity implements BrowserWebView.Br
         webView = BrowserWebView.createBrowser(this, options.getUrl(), this);
         binding.container.addView(webView, new ViewGroup.LayoutParams(MATCH_PARENT, MATCH_PARENT));
         webView.requestFocus();
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration config) {
+        super.onConfigurationChanged(config);
+        if (Util.isLeanback() || webView == null || fullscreen) return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && webView.getUrl() != null) onPageReady(webView);
+        else setSystemBars(MaterialColors.getColor(this, android.R.attr.colorBackground, "WebActivity"));
     }
 
     private void setSystemBars(int color) {

@@ -29,10 +29,7 @@
 
     </com.google.android.material.appbar.MaterialToolbar>
 
-    <com.fongmi.android.tv.ui.custom.ContentScrollView
-        style="@style/SettingsScrollView"
-        android:layout_gravity="center_horizontal"
-        android:maxWidth="840dp">
+    <androidx.core.widget.NestedScrollView style="@style/SettingsScrollView">
 
         <androidx.appcompat.widget.LinearLayoutCompat
             android:layout_width="match_parent"
@@ -79,5 +76,5 @@
                 tools:listitem="@layout/adapter_search_word" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>
-    </com.fongmi.android.tv.ui.custom.ContentScrollView>
+    </androidx.core.widget.NestedScrollView>
 </androidx.appcompat.widget.LinearLayoutCompat>

@@ -278,7 +278,13 @@ public class SettingActivity extends BaseActivity implements ConfigListener, Sit
     public void setAccent(ThemePalette accent) {
         if (accent == TvAccent.get()) return;
         TvAccent.save(accent);
-        recreate();
+        onAccentChanged(accent);
+    }
+
+    @Override
+    protected void onAccentChanged(ThemePalette accent) {
+        applyAccent(accent);
+        mBinding.accentText.setText(accent.getLabel());
     }
 
     private void onCache(View view) {

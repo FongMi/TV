@@ -10,6 +10,7 @@ import com.fongmi.android.tv.bean.Episode;
 import com.fongmi.android.tv.bean.EpisodeIdentity;
 import com.fongmi.android.tv.player.media.MediaItemFactory;
 import com.fongmi.android.tv.setting.Setting;
+import com.fongmi.android.tv.utils.Util;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -24,8 +25,6 @@ import java.util.regex.Pattern;
 
 final class EpisodeLabels {
 
-    private static final String SIZE = "\\d+(?:[.,]\\d+)?\\s*(?:[kmgt]i?b|b)";
-    private static final Pattern SIZE_TAG = Pattern.compile("(?:\\[\\s*" + SIZE + "\\s*\\]|【\\s*" + SIZE + "\\s*】|\\(\\s*" + SIZE + "\\s*\\)|（\\s*" + SIZE + "\\s*）|(?<!\\S)" + SIZE + "(?!\\S))\\s*", Pattern.CASE_INSENSITIVE);
     private static final String EPISODE_NUMBER = "(?:第\\s*[0-9一二三四五六七八九十]+\\s*[集話话期][上中下]?|(?i:s\\d{1,4}e\\d{1,4}(?:e\\d{1,4})*)(?![a-zA-Z0-9]))";
     private static final String BRACKETED_PART = "（[^（）]+）|\\([^()]+\\)|【[^【】]+】|\\[[^\\[\\]]+\\]";
     private static final String WORD_PART = "(?:(?!" + EPISODE_NUMBER + ")[\\p{L}\\p{M}\\p{N}])++(?:(?<=\\d)[.,]\\d++(?![\\p{L}\\p{N}]))*+\\+?";
@@ -133,9 +132,7 @@ final class EpisodeLabels {
     }
 
     private static String withoutSize(Episode episode) {
-        String description = SIZE_TAG.matcher(episode.getDesc()).replaceAll(" ");
-        String name = SIZE_TAG.matcher(episode.getName()).replaceAll(" ");
-        return description.concat(name).trim();
+        return Util.removeSize(episode.getDesc()).concat(Util.removeSize(episode.getName())).trim();
     }
 
     private static String originalLabel(Episode episode) {

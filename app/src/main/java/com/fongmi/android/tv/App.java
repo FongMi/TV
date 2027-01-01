@@ -16,6 +16,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.os.HandlerCompat;
 
+import com.fongmi.android.tv.db.SettingsRestoreJournal;
 import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.receiver.RuntimeReceiver;
 import com.fongmi.android.tv.ui.dialog.SpiderDialog;
@@ -100,6 +101,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
     @Override
     public void onCreate() {
         super.onCreate();
+        if (isMainProcess()) SettingsRestoreJournal.recoverAtStartup();
         initRuntime();
         Notify.createChannel();
         registerActivityLifecycleCallbacks(this);
