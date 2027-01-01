@@ -132,7 +132,6 @@ public abstract class BaseSideSheetDialog extends AppCompatDialogFragment {
     @Override
     public void onStart() {
         super.onStart();
-        DialogButtonFocus.bind(requireDialog());
         hostLayout.start(requireActivity());
     }
 

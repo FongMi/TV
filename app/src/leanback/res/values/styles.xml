@@ -251,10 +251,22 @@
         <item name="android:layout_gravity">bottom</item>
         <item name="android:background">@drawable/shape_controller</item>
         <item name="android:orientation">vertical</item>
-        <item name="android:paddingStart">24dp</item>
         <item name="android:paddingTop">24dp</item>
-        <item name="android:paddingEnd">24dp</item>
         <item name="android:paddingBottom">16dp</item>
+    </style>
+
+    <style name="PlaybackControllerSeek">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">@dimen/playback_controller_inset</item>
+        <item name="android:layout_marginEnd">@dimen/playback_controller_inset</item>
+        <item name="android:layout_marginBottom">12dp</item>
+    </style>
+
+    <style name="PlaybackControlScroll.Leanback" parent="PlaybackControlScroll">
+        <item name="android:clipToPadding">true</item>
+        <item name="android:paddingStart">@dimen/playback_controller_inset</item>
+        <item name="android:paddingEnd">@dimen/playback_controller_inset</item>
     </style>
 
     <style name="PlaybackControl">

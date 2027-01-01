@@ -70,12 +70,6 @@ public abstract class BaseAlertDialog extends DialogFragment {
     }
 
     @Override
-    public void onStart() {
-        super.onStart();
-        DialogButtonFocus.bind(getDialog());
-    }
-
-    @Override
     public void onResume() {
         super.onResume();
         appearance.schedule();

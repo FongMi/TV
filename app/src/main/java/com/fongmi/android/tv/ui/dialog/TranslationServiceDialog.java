@@ -23,6 +23,7 @@ import com.fongmi.android.tv.databinding.ViewTranslationServiceBinding;
 import com.fongmi.android.tv.player.audio.AudioTranslationService;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Service;
 import com.fongmi.android.tv.ui.custom.AudioTranslationServiceForm;
+import com.fongmi.android.tv.ui.custom.DialogButtonBar;
 import com.fongmi.android.tv.ui.custom.TranslationServiceForm;
 import com.fongmi.android.tv.utils.Util;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -153,25 +154,35 @@ public final class TranslationServiceDialog extends BaseAlertDialog {
         }
         int next = position + (down ? 1 : -1);
         if (next < 0 || next > fields.size()) return true;
-        View target = next == fields.size() ? firstAction : fields.get(next);
-        return target == null || target.requestFocus();
+        if (next < fields.size()) return fields.get(next).requestFocus();
+        View save = actions.findViewById(android.R.id.button1);
+        if (canFocusAction(save) && save.requestFocus()) return true;
+        return firstAction != null && firstAction.requestFocus();
     }
 
     private boolean isFirstActionRow(View focused, ViewGroup actions, View first) {
+        View firstRow = first.getParent() instanceof View parent && parent != actions ? parent : first;
         if (focused.getParent() == actions) {
             if (actions instanceof LinearLayout row && row.getOrientation() == LinearLayout.VERTICAL) return focused == first;
-            return focused.getTop() == first.getTop();
+            return focused.getTop() == firstRow.getTop();
         }
-        if (!(focused.getParent() instanceof LinearLayout row) || row.getParent() != actions) return false;
-        return row.getTop() == first.getTop() && (row.getOrientation() == LinearLayout.HORIZONTAL || focused == getFirstAction(row));
+        if (!(focused.getParent() instanceof DialogButtonBar row) || row.getParent() != actions) return false;
+        return row.getTop() == firstRow.getTop() && (row.getOrientation() == LinearLayout.HORIZONTAL || focused == getFirstAction(row));
     }
 
     private View getFirstAction(ViewGroup actions) {
         for (int i = 0; i < actions.getChildCount(); i++) {
             View child = actions.getChildAt(i);
-            if (child.isShown() && child.isEnabled() && child.isFocusable()) return child;
+            if (child instanceof DialogButtonBar row) {
+                View target = getFirstAction(row);
+                if (target != null) return target;
+            } else if (canFocusAction(child)) return child;
         }
         return null;
+    }
+
+    private boolean canFocusAction(View view) {
+        return view != null && view.isShown() && view.isEnabled() && view.isFocusable();
     }
 
     private boolean isEndpointFirst() {

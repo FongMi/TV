@@ -15,6 +15,7 @@
 
     <dimen name="list_sheet_min_width">280dp</dimen>
 
+    <dimen name="playback_controller_inset">24dp</dimen>
     <dimen name="playback_dialog_inset">24dp</dimen>
     <dimen name="playback_dialog_spacing">8dp</dimen>
     <dimen name="playback_dialog_switch_width">47dp</dimen>

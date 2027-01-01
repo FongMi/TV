@@ -232,6 +232,7 @@ public class ModuleDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
+        DialogButtonFocus.bind(getDialog());
         if (!Util.isLeanback()) {
             AlertDialog dialog = (AlertDialog) requireDialog();
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(this::onAction);

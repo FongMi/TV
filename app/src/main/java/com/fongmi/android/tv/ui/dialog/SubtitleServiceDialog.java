@@ -114,6 +114,7 @@ public final class SubtitleServiceDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
+        DialogButtonFocus.bind(getDialog());
         AlertDialog dialog = (AlertDialog) requireDialog();
         ServiceDialogActions.bind(dialog, view -> saveAndDismiss());
         Window window = dialog.getWindow();

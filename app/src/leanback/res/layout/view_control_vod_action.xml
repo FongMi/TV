@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<HorizontalScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+<com.fongmi.android.tv.ui.custom.PlaybackControlScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
-    style="@style/PlaybackControlScroll">
+    style="@style/PlaybackControlScroll.Leanback">
 
     <com.fongmi.android.tv.ui.custom.FullscreenControlsView
         android:id="@+id/shortcuts"
@@ -151,4 +151,4 @@
             android:layout_height="wrap_content" />
 
     </com.fongmi.android.tv.ui.custom.FullscreenControlsView>
-</HorizontalScrollView>
+</com.fongmi.android.tv.ui.custom.PlaybackControlScrollView>

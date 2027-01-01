@@ -65,6 +65,12 @@ public final class DeviceSyncDialog extends BaseSideSheetDialog {
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        DialogButtonFocus.bind(getDialog());
+    }
+
+    @Override
     public void onDestroyView() {
         EventBus.getDefault().unregister(this);
         progress = null;

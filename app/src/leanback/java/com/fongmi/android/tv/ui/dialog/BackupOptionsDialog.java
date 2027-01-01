@@ -56,6 +56,7 @@ public final class BackupOptionsDialog extends BaseAlertDialog {
     public void onStart() {
         super.onStart();
         AlertDialog dialog = (AlertDialog) requireDialog();
+        dialog.setOnKeyListener((ignored, key, event) -> dialog.getCurrentFocus() == binding.folder && DialogActions.moveFocusAlongLayout(optionsPage.getRoot(), binding.folder, event));
         progress.bindOptions(this, optionsPage.getRoot(), binding.folder, () -> dialog.setTitle(R.string.setting_backup));
         ServiceDialogActions.bind(dialog, view -> {
             form.backup(view);

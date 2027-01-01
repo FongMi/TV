@@ -126,7 +126,6 @@ public abstract class BaseBottomSheetDialog extends BottomSheetDialogFragment {
     public void onStart() {
         super.onStart();
         Dialog dialog = getDialog();
-        DialogButtonFocus.bind(dialog);
         if (dialog instanceof SideSheetDialog sideSheet) watchSideSheetWidth(sideSheet);
         else if (dialog instanceof BottomSheetDialog bottomSheet) setSheet(bottomSheet);
     }

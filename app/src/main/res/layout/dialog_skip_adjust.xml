@@ -124,7 +124,6 @@
                 android:nextFocusUp="@id/forwardFive"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
-                android:tag="dialog_positive"
                 android:text="@string/play_skip_save" />
 
         </androidx.appcompat.widget.LinearLayoutCompat>

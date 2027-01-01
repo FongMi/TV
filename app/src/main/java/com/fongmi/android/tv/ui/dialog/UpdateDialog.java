@@ -62,6 +62,7 @@ public class UpdateDialog extends BaseAlertDialog {
     @Override
     public void onStart() {
         super.onStart();
+        DialogButtonFocus.bind(getDialog());
         AlertDialog dialog = (AlertDialog) requireDialog();
         TextView confirm = getAction(dialog, android.R.id.button1);
         TextView cancel = getAction(dialog, android.R.id.button2);
