@@ -19,6 +19,8 @@ import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Keep;
 import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.databinding.ActivityKeepBinding;
+import com.fongmi.android.tv.db.BackupSync;
+import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.setting.Setting;
@@ -57,6 +59,12 @@ public class KeepActivity extends BaseActivity implements KeepAdapter.OnClickLis
         setRecyclerView();
         getKeep(false);
         KeepUpdater.schedule();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WebDavSync.onRecordsOpened(BackupSync.KEEP);
     }
 
     private void setRecyclerView() {

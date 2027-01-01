@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/progressPanel"
+    style="@style/DialogColumn"
+    android:padding="@dimen/playback_dialog_inset"
+    android:visibility="gone">
+
+    <com.google.android.material.textview.MaterialTextView
+        android:id="@+id/title"
+        style="@style/DialogTitle"
+        android:layout_width="match_parent"
+        android:layout_marginBottom="@dimen/playback_dialog_spacing" />
+
+    <com.google.android.material.card.MaterialCardView
+        style="@style/Widget.Material3.CardView.Filled"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/playback_dialog_spacing"
+        android:layout_weight="1"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+        app:cardCornerRadius="16dp"
+        app:cardElevation="0dp"
+        app:strokeColor="?attr/colorOutlineVariant"
+        app:strokeWidth="1dp">
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/logScroll"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:focusable="true"
+            android:minHeight="132dp"
+            android:nextFocusDown="@+id/progressBack"
+            android:overScrollMode="ifContentScrolls">
+
+            <com.google.android.material.textview.MaterialTextView
+                android:id="@+id/log"
+                style="@style/DialogStatusText"
+                android:breakStrategy="simple"
+                android:lineSpacingExtra="5dp"
+                android:padding="16dp"
+                android:textAppearance="?attr/textAppearanceBodyMedium"
+                android:textColor="?attr/colorOnSurface" />
+
+        </androidx.core.widget.NestedScrollView>
+
+    </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@id/progressBack"
+        style="@style/WebDavConfirmationCancelButton"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="@dimen/service_dialog_title_spacing"
+        android:nextFocusUp="@id/logScroll"
+        android:text="@string/backup_progress_back" />
+
+</androidx.appcompat.widget.LinearLayoutCompat>

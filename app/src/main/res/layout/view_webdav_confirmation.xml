@@ -14,6 +14,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_weight="1"
+        android:nextFocusDown="@android:id/button1"
         android:overScrollMode="ifContentScrolls">
 
         <com.google.android.material.textview.MaterialTextView

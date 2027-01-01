@@ -23,13 +23,11 @@ import okhttp3.OkHttpClient;
 import okhttp3.Request;
 import okhttp3.RequestBody;
 import okhttp3.Response;
-import okio.ByteString;
 
 public final class WebDav {
 
     private static final int MAX_RETRIES = 3;
     private static final Pattern ETAG = Pattern.compile("(?:W/)?\"[!#-~]*\"");
-    private static final MediaType JSON = MediaType.get("application/json; charset=utf-8");
     private static final MediaType BINARY = MediaType.get("application/octet-stream");
     private static final OkHttpClient CLIENT = new OkHttpClient.Builder()
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
@@ -55,18 +53,14 @@ public final class WebDav {
         return url.encodedPath().endsWith("/") ? url : url.newBuilder().addPathSegment("").build();
     }
 
-    void checkUpload() throws IOException {
-        HttpUrl probe = file("fongmi-tv-check-" + UUID.randomUUID() + ".json");
-        Request check = request(probe).header("If-Match", "*").put(RequestBody.create(ByteString.EMPTY, JSON)).build();
-        if (retry(() -> checkUpload(check))) retry(() -> delete(request(probe).delete().build()));
-    }
-
-    private boolean checkUpload(Request check) throws IOException {
-        try (Response response = CLIENT.newCall(check).execute()) {
-            if (response.code() == 412) return false;
-            checkWrite(response.code());
-            return true;
-        }
+    void checkConnection(String name) throws IOException {
+        Request query = request(file(name)).get().build();
+        retry(() -> {
+            try (Response response = CLIENT.newCall(query).execute()) {
+                if (response.code() != 200 && response.code() != 404) throw new HttpFailure(response.code());
+                return null;
+            }
+        });
     }
 
     Archive read(String name, boolean download) throws IOException {
@@ -110,12 +104,16 @@ public final class WebDav {
             if (previous.exists()) move.header("If", "<" + destination.encodedPath() + "> ([" + previous.etag() + "])");
             write(move.build());
         } catch (IOException | RuntimeException e) {
-            try {
-                delete(request(staging).delete().build());
-            } catch (IOException | RuntimeException cleanup) {
-                e.addSuppressed(cleanup);
-            }
+            discardTemporaryFile(staging, e);
             throw e;
+        }
+    }
+
+    private void discardTemporaryFile(HttpUrl temporary, Exception failure) {
+        try {
+            delete(request(temporary).delete().build());
+        } catch (IOException | RuntimeException cleanup) {
+            failure.addSuppressed(cleanup);
         }
     }
 

@@ -95,4 +95,18 @@ public class Migrations {
             database.execSQL("ALTER TABLE KeepUpdate ADD COLUMN updateHour INTEGER NOT NULL DEFAULT -1");
         }
     };
+
+    public static final Migration MIGRATION_41_42 = new Migration(41, 42) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("CREATE TABLE IF NOT EXISTS PendingSettings (position INTEGER NOT NULL PRIMARY KEY, data BLOB NOT NULL)");
+        }
+    };
+
+    public static final Migration MIGRATION_42_43 = new Migration(42, 43) {
+        @Override
+        public void migrate(@NonNull SupportSQLiteDatabase database) {
+            database.execSQL("ALTER TABLE Track ADD COLUMN updateTime INTEGER NOT NULL DEFAULT 0");
+        }
+    };
 }

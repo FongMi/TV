@@ -13,6 +13,7 @@ import androidx.viewbinding.ViewBinding;
 
 import com.fongmi.android.tv.databinding.DialogWebdavMobileBinding;
 import com.fongmi.android.tv.databinding.DialogWebdavOptionsBinding;
+import com.fongmi.android.tv.databinding.ViewBackupProgressBinding;
 import com.fongmi.android.tv.databinding.ViewWebdavConfirmationBinding;
 import com.fongmi.android.tv.databinding.ViewWebdavConnectionBinding;
 import com.fongmi.android.tv.databinding.ViewWebdavSyncActionsBinding;
@@ -28,6 +29,7 @@ public final class WebDavOptionsDialog extends SettingsSheet {
 
     private DialogWebdavMobileBinding binding;
     private WebDavOptionsForm form;
+    private BackupProgressPanel progress;
     private View secondaryPage;
     private WebDavConnectionForm connectionForm;
 
@@ -37,7 +39,7 @@ public final class WebDavOptionsDialog extends SettingsSheet {
 
     @Override
     protected boolean canAdaptSheet() {
-        return connectionForm == null && form != null && !form.isBusy() && super.canAdaptSheet();
+        return connectionForm == null && form != null && !form.isBusy() && secondaryPage != progress.getView() && super.canAdaptSheet();
     }
 
     @Override
@@ -48,7 +50,9 @@ public final class WebDavOptionsDialog extends SettingsSheet {
     @Override
     protected void initView() {
         DialogWebdavOptionsBinding page = binding.optionsPage;
-        form = new WebDavOptionsForm(this, page.options, this::openConfirmation);
+        progress = new BackupProgressPanel(ViewBackupProgressBinding.inflate(getLayoutInflater(), binding.getRoot(), false));
+        progress.setOnBack(this::showOptions);
+        form = new WebDavOptionsForm(this, page.options, this::openConfirmation, progress, this::openProgress);
         form.bind(page.save, page.syncNow, page.header, this::openConnection);
         page.save.setOnClickListener(view -> form.save());
         page.syncNow.setOnClickListener(view -> openSyncActions());
@@ -66,7 +70,7 @@ public final class WebDavOptionsDialog extends SettingsSheet {
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
         if (connectionForm != null) outState.putInt(PAGE, CONNECTION);
-        else if (secondaryPage != null && form.shouldRestoreSyncActions()) outState.putInt(PAGE, SYNC_ACTIONS);
+        else if (secondaryPage != null && secondaryPage != progress.getView() && form.shouldRestoreSyncActions()) outState.putInt(PAGE, SYNC_ACTIONS);
     }
 
     private void openConnection() {
@@ -88,15 +92,14 @@ public final class WebDavOptionsDialog extends SettingsSheet {
 
     private void openSyncActions() {
         ViewWebdavSyncActionsBinding actions = ViewWebdavSyncActionsBinding.inflate(getLayoutInflater(), binding.getRoot(), false);
-        actions.upload.setOnClickListener(view -> sync(true));
-        actions.download.setOnClickListener(view -> sync(false));
+        actions.upload.setOnClickListener(view -> form.sync(true));
+        actions.download.setOnClickListener(view -> form.sync(false));
         actions.delete.setOnClickListener(view -> form.confirmDelete());
         showPage(actions.getRoot());
     }
 
-    private void sync(boolean upload) {
-        showOptions();
-        form.sync(upload);
+    private void openProgress() {
+        showPage(progress.getView());
     }
 
     private void openConfirmation(WebDavOptionsForm.Confirmation confirmation) {
@@ -106,9 +109,10 @@ public final class WebDavOptionsDialog extends SettingsSheet {
     }
 
     private void finishConfirmation(boolean accepted) {
-        var target = form.finishConfirmation(accepted);
-        if (target == WebDavOptionsForm.Target.DELETE) openSyncActions();
-        else if (target != null) showOptions();
+        var page = form.finishConfirmation(accepted);
+        if (page == WebDavOptionsForm.Page.SYNC_ACTIONS) openSyncActions();
+        else if (page == WebDavOptionsForm.Page.PROGRESS) openProgress();
+        else if (page != null) showOptions();
     }
 
     private void showPage(View page) {
@@ -136,6 +140,7 @@ public final class WebDavOptionsDialog extends SettingsSheet {
     protected void onBackInvoked() {
         if (secondaryPage == null) return;
         if (form.isConfirming()) finishConfirmation(false);
+        else if (secondaryPage == progress.getView()) progress.back();
         else showOptions();
     }
 
@@ -145,6 +150,7 @@ public final class WebDavOptionsDialog extends SettingsSheet {
         if (connectionForm != null) connectionForm.close();
         connectionForm = null;
         secondaryPage = null;
+        progress = null;
         form = null;
         binding = null;
         super.onDestroyView();

@@ -12,13 +12,18 @@ import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Backup;
 import com.fongmi.android.tv.bean.Device;
+import com.fongmi.android.tv.db.BackupFailure;
+import com.fongmi.android.tv.db.BackupFailure.Reason;
+import com.fongmi.android.tv.db.BackupProgress;
 import com.fongmi.android.tv.db.BackupSync;
 import com.fongmi.android.tv.db.ConfigFolderBackup;
 import com.fongmi.android.tv.db.DeviceBackupSelection;
 import com.fongmi.android.tv.db.DeviceBackupSelection.Mode;
+import com.fongmi.android.tv.event.DeviceBackupEvent;
 import com.fongmi.android.tv.server.Nano;
 import com.fongmi.android.tv.ui.dialog.BackupConfirmationDialog;
 import com.fongmi.android.tv.utils.Notify;
+import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Path;
 
 import java.io.File;
@@ -46,6 +51,7 @@ public final class BackupTransfer {
     public static final String PATH = "/sync/backup";
     public static final String ARCHIVE_PATH = "/sync/backup/files";
     public static final String APPROVAL_HEADER = "x-backup-approval";
+    public static final String FAILURE_HEADER = "x-backup-failure";
     public static final int MAX_BYTES = 8 * 1024 * 1024;
     private static final long APPROVAL_DURATION_MS = TimeUnit.MINUTES.toMillis(2);
     private static final int MAX_APPROVAL_BYTES = 4096;
@@ -102,38 +108,65 @@ public final class BackupTransfer {
         if (approval == null || !approval.matches(session, url)) return error(Status.FORBIDDEN, "Sync approval required");
         DeviceBackupSelection selection = approval.selection();
         approval = null;
-        if (!sizeAllowed(session, selection.mode().sends() ? 1 : 0, selection.mode().sends() ? requestLimit(url) : 0)) return error(Status.BAD_REQUEST, "Invalid backup size");
+        BackupProgress progress = DeviceBackupEvent.start();
         try {
-            if (!selection.mode().sends()) return selection.folders() ? export(ConfigFolderBackup.plan(selection.items())) : export(selection);
-            return receive(session, selection);
-        } catch (IOException | ResponseException | RuntimeException e) {
-            return error(Status.BAD_REQUEST, "Invalid backup data");
+            long size = contentLength(session);
+            if (size > (selection.mode().sends() ? requestLimit(url) : 0)) return transferError(Reason.TOO_LARGE, "Backup too large");
+            if (size < (selection.mode().sends() ? 1 : 0)) return transferError(Reason.INVALID, "Invalid backup size");
+            Response response = selection.mode().sends() ? receive(session, selection, progress) : export(selection, progress);
+            DeviceBackupEvent.complete();
+            return response;
+        } catch (BackupFailure e) {
+            return transferError(e.reason(), "Invalid backup data");
+        } catch (ResponseException e) {
+            return transferError(Reason.INVALID, "Invalid backup data");
+        } catch (IOException | RuntimeException e) {
+            return transferError(selection.mode().sends() ? BackupFailure.forRestore(e) : Reason.PREPARE, "Invalid backup data");
         }
     }
 
-    private Response receive(IHTTPSession session, DeviceBackupSelection selection) throws IOException, ResponseException {
+    private Response transferError(Reason reason, String message) {
+        DeviceBackupEvent.fail(ResUtil.getString(reason.message()));
+        Response response = error(Status.BAD_REQUEST, message);
+        response.addHeader(FAILURE_HEADER, reason.code());
+        return response;
+    }
+
+    private Response receive(IHTTPSession session, DeviceBackupSelection selection, BackupProgress progress) throws IOException, ResponseException {
+        progress.step(R.string.backup_progress_read);
         Map<String, String> files = new HashMap<>();
         Nano.parseBody(session, files);
         if (selection.folders()) {
             String archive = files.get("archive");
-            if (archive == null) throw new IOException("Missing configuration archive");
-            return applied(ConfigFolderBackup.restore(new File(archive), selection.items()));
+            if (archive == null) throw new BackupFailure(Reason.INVALID);
+            return applied(ConfigFolderBackup.restore(new File(archive), selection.items(), progress));
         }
-        Backup backup = BackupSync.read(session.getParms().get("snapshot"), selection.items(), selection.historySource());
+        Backup backup;
+        try {
+            backup = BackupSync.read(session.getParms().get("snapshot"), selection.items(), selection.historySource());
+        } catch (IOException | RuntimeException e) {
+            throw BackupFailure.invalid(e);
+        }
+        progress.step(R.string.backup_progress_apply);
         if (selection.mode() == Mode.BOTH) {
             String snapshot = BackupSync.exchange(backup, selection.items(), selection.historySource(), MAX_BYTES);
+            BackupSync.missingFiles(backup, false, progress);
             return completed(snapshot);
         }
-        if (selection.mode().merges()) return applied(BackupSync.merge(backup, selection.items(), selection.historySource()));
-        return applied(BackupSync.overwrite(backup, selection.items(), selection.historySource()));
+        if (selection.mode().merges()) return applied(BackupSync.merge(backup, selection.items(), selection.historySource(), progress));
+        return applied(BackupSync.overwrite(backup, selection.items(), selection.historySource(), progress));
     }
 
     private boolean sizeAllowed(IHTTPSession session, long min, long max) {
+        long size = contentLength(session);
+        return size >= min && size <= max;
+    }
+
+    private long contentLength(IHTTPSession session) {
         try {
-            long size = Long.parseLong(session.getHeaders().get("content-length"));
-            return size >= min && size <= max;
+            return Long.parseLong(session.getHeaders().get("content-length"));
         } catch (NumberFormatException e) {
-            return false;
+            return -1;
         }
     }
 
@@ -157,9 +190,15 @@ public final class BackupTransfer {
         return noStore(Nano.ok(result));
     }
 
-    private Response export(DeviceBackupSelection selection) throws IOException {
+    private Response export(DeviceBackupSelection selection, BackupProgress progress) throws IOException {
+        progress.step(R.string.backup_progress_collect);
+        if (selection.folders()) {
+            var plan = ConfigFolderBackup.plan(selection.items(), progress);
+            progress.step(R.string.backup_progress_write);
+            return export(plan);
+        }
         String snapshot = BackupSync.create(selection.items(), selection.historySource());
-        if (snapshot.length() > MAX_BYTES) return error(Status.BAD_REQUEST, "Backup too large");
+        if (snapshot.length() > MAX_BYTES) throw new BackupFailure(Reason.TOO_LARGE);
         return noStore(Nano.ok(snapshot));
     }
 

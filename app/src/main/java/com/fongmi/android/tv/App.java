@@ -18,6 +18,7 @@ import androidx.core.os.HandlerCompat;
 import androidx.media3.exoplayer.iso.BdjRuntime;
 import androidx.media3.mpvplayer.MpvLibrary;
 
+import com.fongmi.android.tv.db.SettingsRestoreJournal;
 import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.player.mpv.MpvUtil;
 import com.fongmi.android.tv.receiver.RuntimeReceiver;
@@ -108,6 +109,7 @@ public class App extends Application implements Application.ActivityLifecycleCal
     @Override
     public void onCreate() {
         super.onCreate();
+        if (isMainProcess()) SettingsRestoreJournal.recoverAtStartup();
         initRuntime();
         Notify.createChannel();
         registerActivityLifecycleCallbacks(this);

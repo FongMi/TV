@@ -1,58 +1,109 @@
 package com.fongmi.android.tv.ui.dialog;
 
-import android.content.Context;
+import static android.app.Activity.RESULT_OK;
+
+import android.content.Intent;
 import android.os.Bundle;
 
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.ActivityResultLauncher;
 import androidx.appcompat.app.AlertDialog;
 import androidx.fragment.app.DialogFragment;
 import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.LifecycleOwner;
 
 import com.fongmi.android.tv.R;
+import com.fongmi.android.tv.databinding.DialogRestoreBinding;
 import com.fongmi.android.tv.db.BackupManager;
+import com.fongmi.android.tv.db.BackupProgress;
+import com.fongmi.android.tv.impl.Callback;
+import com.fongmi.android.tv.utils.FileChooser;
+import com.fongmi.android.tv.utils.FileUtil;
 
 import java.io.File;
-import java.util.function.Consumer;
 
 public final class RestoreConfirmation {
 
     static final String RESTORE = "restore-backup";
-    private static final String CHOOSE_FILE = "choose-backup-file";
-    private static final String FILE = "file";
 
-    public static void listen(FragmentManager manager, LifecycleOwner owner, Consumer<File> listener, Runnable chooseFile) {
-        manager.setFragmentResultListener(RESTORE, owner, (key, result) -> listener.accept(new File(result.getString(FILE))));
-        manager.setFragmentResultListener(CHOOSE_FILE, owner, (key, result) -> chooseFile.run());
+    private final DialogFragment host;
+    private final DialogRestoreBinding binding;
+    private final BackupProgressPanel panel;
+    private final Callback callback = new Callback() {
+        @Override
+        public void success() {
+            restored();
+        }
+
+        @Override
+        public void error(String reason) {
+            failed(reason);
+        }
+    };
+
+    RestoreConfirmation(DialogFragment host, DialogRestoreBinding binding, Runnable onBack) {
+        this.host = host;
+        this.binding = binding;
+        panel = new BackupProgressPanel(binding.progressPanel);
+        panel.bindOptions(host, binding.optionsPage, binding.chooseFile, onBack);
     }
 
-    static AlertDialog confirmRestore(DialogFragment list, File file) {
-        Context context = list.requireContext();
-        String name = BackupManager.isManual(file) ? context.getString(R.string.backup_manual) : file.getName();
-        return showConfirmation(context, name, () -> selectRestore(list, file));
+    boolean isShowingProgress() {
+        return panel.isShowing();
     }
 
-    public static void confirmRestore(Context context, String name, Runnable onRestore) {
-        showConfirmation(context, name, onRestore);
+    public static void listen(FragmentManager manager, LifecycleOwner owner, Runnable restored) {
+        manager.setFragmentResultListener(RESTORE, owner, (key, result) -> restored.run());
     }
 
-    private static AlertDialog showConfirmation(Context context, String name, Runnable onRestore) {
-        AlertDialog dialog = BackupConfirmationDialog.create(context, R.string.setting_restore, context.getString(R.string.backup_menu_confirm_restore, name),
-                R.string.setting_restore, onRestore);
+    void chooseFile(ActivityResultLauncher<Intent> launcher) {
+        FileChooser.from(launcher).showExtension(BackupManager.BACKUP_EXTENSION);
+    }
+
+    AlertDialog confirm(ActivityResult result) {
+        if (result.getResultCode() != RESULT_OK || result.getData() == null) return null;
+        var uri = result.getData().getData();
+        if (!FileChooser.isFileSource(uri)) {
+            prepare();
+            failed(host.getString(R.string.backup_error_read));
+            return null;
+        }
+        return confirm(FileUtil.getDisplayName(uri), () -> BackupManager.restore(uri, prepare(), callback));
+    }
+
+    AlertDialog confirm(File file) {
+        String name = BackupManager.isManual(file) ? host.getString(R.string.backup_manual) : file.getName();
+        return confirm(name, () -> BackupManager.restore(file, prepare(), callback));
+    }
+
+    private AlertDialog confirm(String name, Runnable restore) {
+        AlertDialog dialog = BackupConfirmationDialog.create(host.requireContext(), R.string.setting_restore, host.getString(R.string.backup_menu_confirm_restore, name),
+                R.string.setting_restore, restore);
         dialog.show();
         return dialog;
     }
 
-    static void chooseFile(DialogFragment list) {
-        FragmentManager manager = list.getParentFragmentManager();
-        list.dismiss();
-        manager.setFragmentResult(CHOOSE_FILE, new Bundle());
+    private BackupProgress prepare() {
+        host.setCancelable(false);
+        binding.chooseFile.setEnabled(false);
+        return panel.start(R.string.restore_progress_title);
     }
 
-    private static void selectRestore(DialogFragment list, File file) {
-        FragmentManager manager = list.getParentFragmentManager();
-        Bundle result = new Bundle();
-        result.putString(FILE, file.getAbsolutePath());
-        list.dismiss();
-        manager.setFragmentResult(RESTORE, result);
+    private void restored() {
+        if (!host.isAdded()) return;
+        host.getParentFragmentManager().setFragmentResult(RESTORE, new Bundle());
+        panel.complete(R.string.restore_success);
+        unlock();
+    }
+
+    private void failed(String reason) {
+        if (!host.isAdded()) return;
+        panel.fail(reason);
+        unlock();
+    }
+
+    private void unlock() {
+        host.setCancelable(true);
+        binding.chooseFile.setEnabled(true);
     }
 }

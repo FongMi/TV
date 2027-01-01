@@ -114,7 +114,7 @@ public class History implements Diffable<History> {
                 db.getHistoryDao().delete(cid);
                 return recorded;
             });
-            if (removed) WebDavSync.onLocalChange(BackupSync.HISTORY);
+            if (removed) WebDavSync.onRecordDeletion(BackupSync.HISTORY);
         });
     }
 
@@ -407,7 +407,7 @@ public class History implements Diffable<History> {
             return true;
         });
         if (saved && exit) WebDavSync.onPlaybackExit();
-        else if (saved) WebDavSync.onLocalChange(BackupSync.HISTORY);
+        else if (saved) WebDavSync.onHistoryProgress();
         return this;
     }
 
@@ -420,13 +420,14 @@ public class History implements Diffable<History> {
             delete();
             return recorded;
         });
-        if (removed) WebDavSync.onLocalChange(BackupSync.HISTORY);
+        if (removed) WebDavSync.onRecordDeletion(BackupSync.HISTORY);
         return this;
     }
 
     public History delete() {
-        AppDatabase.get().getHistoryDao().delete(getCid(), getKey());
-        AppDatabase.get().getTrackDao().delete(getKey());
+        AppDatabase db = AppDatabase.get();
+        db.getHistoryDao().delete(getCid(), getKey());
+        Track.delete(db, getKey());
         return this;
     }
 

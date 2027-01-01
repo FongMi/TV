@@ -82,7 +82,7 @@ public class Keep implements Diffable<Keep> {
             db.getKeepDao().delete();
             return recorded;
         });
-        if (removed) WebDavSync.onLocalChange(BackupSync.KEEP);
+        if (removed) WebDavSync.onRecordDeletion(BackupSync.KEEP);
         KeepNotification.cancelIfRead();
     }
 
@@ -272,7 +272,7 @@ public class Keep implements Diffable<Keep> {
             db.getKeepDao().delete(cid, key);
             return recorded;
         });
-        if (removed) WebDavSync.onLocalChange(BackupSync.KEEP);
+        if (removed) WebDavSync.onRecordDeletion(BackupSync.KEEP);
         KeepNotification.cancelIfRead();
         return this;
     }

@@ -19,6 +19,9 @@ public abstract class ConfigDao extends BaseDao<Config> {
     @Query("SELECT * FROM Config WHERE id = :id")
     public abstract Config findById(int id);
 
+    @Query("SELECT url FROM Config WHERE id = :id AND type = 0")
+    public abstract String findVodUrl(int id);
+
     @Query("SELECT * FROM Config WHERE type = :type ORDER BY time DESC LIMIT 1")
     public abstract Config findOne(int type);
 

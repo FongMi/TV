@@ -1,9 +1,12 @@
 package com.fongmi.android.tv.ui.dialog;
 
+import android.content.Intent;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -22,6 +25,8 @@ public class RestoreDialog extends SettingsSheet implements RestoreAdapter.OnCli
     private DialogRestoreBinding binding;
     private RestoreAdapter adapter;
     private AlertDialog confirmation;
+    private RestoreConfirmation restore;
+    private final ActivityResultLauncher<Intent> chooseFile = registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> onConfirmation(restore.confirm(result)));
 
     public static void show(FragmentManager manager) {
         if (manager.isStateSaved() || manager.findFragmentByTag(RestoreConfirmation.RESTORE) != null) return;
@@ -40,7 +45,7 @@ public class RestoreDialog extends SettingsSheet implements RestoreAdapter.OnCli
 
     @Override
     protected boolean canAdaptSheet() {
-        return confirmation == null && super.canAdaptSheet();
+        return confirmation == null && restore != null && !restore.isShowingProgress() && super.canAdaptSheet();
     }
 
     @Override
@@ -55,6 +60,7 @@ public class RestoreDialog extends SettingsSheet implements RestoreAdapter.OnCli
 
     @Override
     protected void initView() {
+        restore = new RestoreConfirmation(this, binding, this::updatePresentation);
         binding.recycler.setHasFixedSize(false);
         binding.recycler.setAdapter(adapter = new RestoreAdapter(this));
         binding.recycler.addItemDecoration(new SpaceItemDecoration(binding.recycler, R.dimen.dialog_list_spacing));
@@ -63,13 +69,18 @@ public class RestoreDialog extends SettingsSheet implements RestoreAdapter.OnCli
 
     @Override
     protected void initEvent() {
-        binding.chooseFile.setOnClickListener(view -> RestoreConfirmation.chooseFile(this));
+        binding.chooseFile.setOnClickListener(view -> restore.chooseFile(chooseFile));
     }
 
     @Override
     public void onItemClick(File item) {
-        confirmation = RestoreConfirmation.confirmRestore(this, item);
-        confirmation.setOnDismissListener(dialog -> {
+        onConfirmation(restore.confirm(item));
+    }
+
+    private void onConfirmation(AlertDialog dialog) {
+        if (dialog == null) return;
+        confirmation = dialog;
+        confirmation.setOnDismissListener(dismissed -> {
             confirmation = null;
             updatePresentation();
         });

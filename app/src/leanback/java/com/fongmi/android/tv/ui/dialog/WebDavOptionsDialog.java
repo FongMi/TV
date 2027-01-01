@@ -25,6 +25,7 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.databinding.DialogServiceBinding;
 import com.fongmi.android.tv.databinding.DialogWebdavBinding;
 import com.fongmi.android.tv.databinding.DialogWebdavOptionsBinding;
+import com.fongmi.android.tv.databinding.ViewBackupProgressBinding;
 import com.fongmi.android.tv.databinding.ViewWebdavConfirmationBinding;
 import com.fongmi.android.tv.databinding.ViewWebdavOptionsBinding;
 import com.fongmi.android.tv.databinding.ViewWebdavSyncActionsBinding;
@@ -47,6 +48,7 @@ public final class WebDavOptionsDialog extends BaseSideSheetDialog {
         @Override
         public void handleOnBackPressed() {
             if (form.isConfirming()) finishConfirmation(false);
+            else if (isShowingProgress()) progress.back();
             else showOptions();
         }
     };
@@ -54,6 +56,7 @@ public final class WebDavOptionsDialog extends BaseSideSheetDialog {
     private DialogWebdavOptionsBinding binding;
     private DialogServiceBinding optionsPage;
     private WebDavOptionsForm form;
+    private BackupProgressPanel progress;
     private WebDavConnectionForm connectionForm;
     private boolean remoteInputEnabled;
     private final ViewTreeObserver.OnGlobalFocusChangeListener inputFocus = (previous, focused) -> {
@@ -75,7 +78,10 @@ public final class WebDavOptionsDialog extends BaseSideSheetDialog {
         ViewWebdavOptionsBinding options = ViewWebdavOptionsBinding.inflate(inflater);
         optionsPage = ServiceDialogActions.content(inflater, options.getRoot(), R.string.webdav_sync_now, R.string.translation_save);
         showPage(optionsPage.getRoot(), R.dimen.playback_dialog_spacing);
-        form = new WebDavOptionsForm(this, options, this::openConfirmation);
+        progress = new BackupProgressPanel(ViewBackupProgressBinding.inflate(inflater, binding.pages, false));
+        progress.hideTitle();
+        progress.setOnBack(this::showOptions);
+        form = new WebDavOptionsForm(this, options, this::openConfirmation, progress, this::openProgress);
         form.bind(optionsPage.button1, optionsPage.button3, binding.header, this::openConnection);
         OneShotPreDrawListener.add(binding.pages, () -> {
             if (!pageBack.isEnabled()) options.items.config.requestFocusFromTouch();
@@ -116,15 +122,18 @@ public final class WebDavOptionsDialog extends BaseSideSheetDialog {
         if (!optionsPage.button3.isEnabled()) return;
         LayoutInflater inflater = LayoutInflater.from(binding.pages.getContext());
         ViewWebdavSyncActionsBinding actions = ViewWebdavSyncActionsBinding.inflate(inflater, binding.pages, false);
-        actions.upload.setOnClickListener(view -> sync(true));
-        actions.download.setOnClickListener(view -> sync(false));
+        actions.upload.setOnClickListener(view -> form.sync(true));
+        actions.download.setOnClickListener(view -> form.sync(false));
         actions.delete.setOnClickListener(view -> form.confirmDelete());
         openPage(R.string.webdav_sync_now, actions.getRoot(), focusDelete ? actions.delete : actions.upload, R.dimen.dialog_list_spacing);
     }
 
-    private void sync(boolean upload) {
-        showOptions();
-        form.sync(upload);
+    private void openProgress() {
+        openPage(progress.title(), progress.getView(), progress.focusView(), R.dimen.playback_dialog_spacing);
+    }
+
+    private boolean isShowingProgress() {
+        return binding.pages.getChildAt(0) == progress.getView();
     }
 
     private void openConfirmation(WebDavOptionsForm.Confirmation confirmation) {
@@ -141,10 +150,11 @@ public final class WebDavOptionsDialog extends BaseSideSheetDialog {
     }
 
     private void finishConfirmation(boolean accepted) {
-        var target = form.finishConfirmation(accepted);
-        if (target == WebDavOptionsForm.Target.DELETE) openSyncActions(true);
-        else if (target == WebDavOptionsForm.Target.RESET) showOptions(binding.header.reset);
-        else if (target == WebDavOptionsForm.Target.SYNC) showOptions(optionsPage.button3);
+        var page = form.finishConfirmation(accepted);
+        if (page == WebDavOptionsForm.Page.SYNC_ACTIONS) openSyncActions(true);
+        else if (page == WebDavOptionsForm.Page.OPTIONS_RESET) showOptions(binding.header.reset);
+        else if (page == WebDavOptionsForm.Page.PROGRESS) openProgress();
+        else if (page == WebDavOptionsForm.Page.OPTIONS) showOptions(optionsPage.button3);
     }
 
     private void openConnection() {
@@ -225,7 +235,7 @@ public final class WebDavOptionsDialog extends BaseSideSheetDialog {
         optionsPage.getRoot().saveHierarchyState(state);
         outState.putSparseParcelableArray(OPTIONS_STATE, state);
         outState.putBoolean(CONNECTION, connectionForm != null);
-        outState.putBoolean(SYNC_ACTIONS, connectionForm == null && form.shouldRestoreSyncActions());
+        outState.putBoolean(SYNC_ACTIONS, connectionForm == null && !isShowingProgress() && form.shouldRestoreSyncActions());
     }
 
     @Override
@@ -243,6 +253,7 @@ public final class WebDavOptionsDialog extends BaseSideSheetDialog {
         connectionForm = null;
         remoteInputEnabled = false;
         form = null;
+        progress = null;
         optionsPage = null;
         binding = null;
         super.onDestroyView();

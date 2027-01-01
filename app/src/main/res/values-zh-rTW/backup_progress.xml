@@ -1,0 +1,35 @@
+<resources>
+
+    <string name="backup_progress_title">備份進度</string>
+    <string name="restore_progress_title">還原進度</string>
+    <string name="backup_progress_back">返回</string>
+    <string name="backup_progress_running">處理中</string>
+    <string name="backup_progress_collect">正在讀取要備份的資料</string>
+    <string name="backup_progress_write">正在寫入備份</string>
+    <string name="backup_progress_read">正在讀取備份</string>
+    <string name="backup_progress_apply">正在套用備份</string>
+    <string name="backup_progress_upload_item">正在備份%1$s</string>
+    <string name="backup_progress_download_item">正在讀取%1$s備份</string>
+    <string name="backup_progress_uploaded_item">已備份%1$s</string>
+    <string name="backup_progress_restored_item">已還原%1$s</string>
+    <string name="backup_progress_missing_file">已略過遺失或無法讀取的檔案：%1$s</string>
+    <string name="backup_progress_excluded_file">已略過範圍外的檔案：%1$s</string>
+    <string name="backup_progress_skipped_item">已略過%1$s：%2$s</string>
+    <string name="backup_progress_completed">已完成，部分項目已略過</string>
+    <string name="backup_error_no_config">沒有可備份的配置</string>
+    <string name="backup_error_file_type">請選擇 .tv 備份檔</string>
+    <string name="backup_error_read">無法讀取備份檔</string>
+    <string name="backup_error_invalid">備份檔損毀或格式不支援</string>
+    <string name="backup_error_too_large">備份超過大小上限</string>
+    <string name="backup_error_prepare">無法讀取要備份的資料</string>
+    <string name="backup_error_write">無法寫入備份檔，請檢查空間與權限</string>
+    <string name="backup_error_install">無法還原本機配置檔</string>
+    <string name="backup_error_apply">無法寫入本機資料庫</string>
+    <string name="backup_error_settings">無法儲存設定，部分資料可能已套用</string>
+    <string name="backup_error_file_permission">沒有備份檔寫入權限</string>
+    <string name="backup_error_network_permission">沒有區域網路權限</string>
+    <string name="backup_error_timeout">連線逾時</string>
+    <string name="backup_error_connection">無法連線</string>
+    <string name="backup_error_tls">WebDAV TLS 連線失敗</string>
+
+</resources>

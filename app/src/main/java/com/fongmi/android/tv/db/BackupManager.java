@@ -1,17 +1,19 @@
 package com.fongmi.android.tv.db;
 
-import android.content.Context;
-import android.content.SharedPreferences;
 import android.net.Uri;
 import android.util.Log;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Backup;
+import com.fongmi.android.tv.db.BackupFailure.Reason;
 import com.fongmi.android.tv.impl.Callback;
 import com.fongmi.android.tv.utils.FileExport;
 import com.fongmi.android.tv.utils.FileUtil;
 import com.fongmi.android.tv.utils.Formatters;
+import com.fongmi.android.tv.utils.ResUtil;
 import com.github.catvod.utils.Path;
+import com.github.catvod.utils.Prefers;
 import com.github.catvod.utils.Task;
 
 import java.io.BufferedInputStream;
@@ -29,6 +31,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 
 public final class BackupManager {
@@ -41,44 +45,42 @@ public final class BackupManager {
     private static final DateTimeFormatter EXPORT_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss", Locale.ROOT);
 
     public static boolean isAutoBackup() {
-        return preferences().getBoolean("auto_backup", true);
+        return Prefers.getBoolean("auto_backup", true);
     }
 
     public static void putAutoBackup(boolean enabled) {
-        preferences().edit().putBoolean("auto_backup", enabled).apply();
-    }
-
-    private static SharedPreferences preferences() {
-        return App.get().getSharedPreferences("backup", Context.MODE_PRIVATE);
+        Prefers.put("auto_backup", enabled);
     }
 
     public static void backupAutomatically() {
         if (isAutoBackup()) execute(new Callback(), () -> {
             File file = new File(Path.backup(), LocalDate.now().format(Formatters.DATE) + BACKUP_EXTENSION);
-            save(file, false);
+            save(file, false, BackupProgress.NONE);
             trim();
         });
     }
 
-    public static void backup(boolean includeFolders, Callback callback) {
-        execute(callback, () -> {
-            save(manual(), includeFolders);
+    public static void backup(boolean includeFolders, BackupProgress progress, Callback callback) {
+        execute(callback, BackupManager::backupFailure, () -> {
+            save(manual(), includeFolders, progress);
             trim();
         });
     }
 
-    public static void restore(File file, Callback callback) {
-        execute(callback, () -> {
+    public static void restore(File file, BackupProgress progress, Callback callback) {
+        execute(callback, BackupFailure::forRestore, () -> {
+            progress.step(R.string.backup_progress_read);
             checkName(file.getName());
-            restore(file);
+            restore(file, progress);
         });
     }
 
-    public static void restore(Uri uri, Callback callback) {
-        execute(callback, () -> {
+    public static void restore(Uri uri, BackupProgress progress, Callback callback) {
+        execute(callback, BackupFailure::forRestore, () -> {
+            progress.step(R.string.backup_progress_read);
             File file = receive(uri);
             try {
-                restore(file);
+                restore(file, progress);
             } finally {
                 Path.clear(file);
             }
@@ -86,14 +88,14 @@ public final class BackupManager {
     }
 
     private static void checkName(String name) throws IOException {
-        if (!name.toLowerCase(Locale.ROOT).endsWith(BACKUP_EXTENSION)) throw new IOException("Invalid backup filename");
+        if (!name.toLowerCase(Locale.ROOT).endsWith(BACKUP_EXTENSION)) throw new BackupFailure(Reason.FILE_TYPE);
     }
 
     private static File receive(Uri uri) throws IOException {
         checkName(FileUtil.getDisplayName(uri));
         File file = null;
         try (InputStream input = App.get().getContentResolver().openInputStream(uri)) {
-            if (input == null) throw new IOException("Missing backup file");
+            if (input == null) throw new BackupFailure(Reason.READ);
             file = ConfigFolderBackup.receive(input);
             return file;
         } catch (IOException | RuntimeException e) {
@@ -151,12 +153,14 @@ public final class BackupManager {
         return backups;
     }
 
-    private static void save(File target, boolean includeFolders) throws IOException {
+    private static void save(File target, boolean includeFolders, BackupProgress progress) throws IOException {
+        progress.step(R.string.backup_progress_collect);
         Backup backup = Backup.create();
-        if (backup.getConfig().isEmpty()) throw new IOException("No configuration to back up");
+        if (backup.getConfig().isEmpty()) throw new BackupFailure(Reason.NO_CONFIG);
         File temp = File.createTempFile("tv-backup-", ".tmp", target.getParentFile());
         try {
-            ConfigFolderBackup bundle = includeFolders ? ConfigFolderBackup.plan(backup) : null;
+            ConfigFolderBackup bundle = includeFolders ? ConfigFolderBackup.plan(backup, Map.of(), false, progress) : null;
+            progress.step(R.string.backup_progress_write);
             if (bundle != null && bundle.hasFolders()) bundle.write(temp);
             else Files.write(temp.toPath(), backup.encode());
             publish(temp, target);
@@ -165,25 +169,43 @@ public final class BackupManager {
         }
     }
 
-    private static void restore(File file) throws IOException {
+    private static void restore(File file, BackupProgress progress) throws IOException {
         try (BufferedInputStream input = new BufferedInputStream(new FileInputStream(file))) {
             input.mark(2);
             int first = input.read();
             int second = input.read();
             input.reset();
-            if (first == 'P' && second == 'K') ConfigFolderBackup.restore(file);
-            else Backup.read(input).restore();
+            if (first == 'P' && second == 'K') {
+                ConfigFolderBackup.restore(file, progress);
+            } else {
+                Backup backup = Backup.read(input);
+                progress.step(R.string.backup_progress_apply);
+                backup.restore(null, Map.of(), progress);
+            }
         }
     }
 
+    private static Reason backupFailure(Exception cause) {
+        if (cause instanceof BackupFailure failure) return failure.reason();
+        if (cause instanceof ConfigFolderBackup.MissingConfig) return Reason.PREPARE;
+        return cause instanceof IOException || cause instanceof SecurityException ? Reason.WRITE : Reason.PREPARE;
+    }
+
     private static void execute(Callback callback, Operation operation) {
+        execute(callback, null, operation);
+    }
+
+    private static void execute(Callback callback, Function<Exception, Reason> failure, Operation operation) {
         Task.executeSerial(() -> {
             try {
                 operation.run();
                 App.post(callback::success);
             } catch (IOException | RuntimeException e) {
                 Log.w(TAG, "Backup operation failed", e);
-                App.post(callback::error);
+                App.post(() -> {
+                    if (failure == null) callback.error();
+                    else callback.error(ResUtil.getString(failure.apply(e).message()));
+                });
             }
         });
     }

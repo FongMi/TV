@@ -19,6 +19,10 @@ import com.google.gson.JsonParseException;
 
 import java.io.EOFException;
 import java.io.IOException;
+import java.io.InterruptedIOException;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
+import java.net.UnknownHostException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -30,22 +34,15 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.zip.ZipException;
 
+import javax.net.ssl.SSLException;
+
 import okhttp3.HttpUrl;
 
 public final class WebDavSync {
 
     private static final String TAG = WebDavSync.class.getSimpleName();
-    private static final long UPLOAD_DELAY = TimeUnit.SECONDS.toMillis(30);
     private static final long FOLDER_CHECK_INTERVAL = TimeUnit.MINUTES.toMillis(5);
-    private static final Runnable UPLOAD = WebDavSync::onUploadDue;
-    private static final Runnable LAST_RECHECK = WebDavSync::onRecheck;
-    private static final Runnable FIRST_RECHECK = () -> {
-        App.post(LAST_RECHECK, TimeUnit.SECONDS.toMillis(7));
-        onRecheck();
-    };
-    private static final SharedPreferences.OnSharedPreferenceChangeListener SETTINGS = (preferences, key) -> {
-        if (BackupSync.isSyncSetting(key)) onLocalChange(BackupSync.SETTINGS);
-    };
+    private static final SharedPreferences.OnSharedPreferenceChangeListener SETTINGS = (preferences, key) -> onLocalChange(BackupSync.SETTINGS);
     private static final InvalidationTracker.Observer CONFIG = new InvalidationTracker.Observer("Config") {
         @Override
         public void onInvalidated(@NonNull Set<String> tables) {
@@ -54,49 +51,47 @@ public final class WebDavSync {
     };
 
     private static boolean running;
-    private static boolean downloadPending;
-    private static boolean foregroundPending;
+    private static int downloadPending;
+    private static int downloadingItems;
     private static int observedItems;
-    private static Upload uploadState = Upload.IDLE;
+    private static int uploadReady;
+    private static int priorityItems;
+    private static int confirmationItems;
     private static int uploadError;
     private static LastFailure lastFailure;
     private static WebDavBackup.Download pendingRestore;
-    private static long uploadRevision;
+    private static Result pendingUploadConfirmation;
+    private static int changedDuringUpload;
     private static long nextFolderCheck;
 
-    private enum Upload { IDLE, SCHEDULED, NORMAL, PLAYBACK_EXIT }
-
     public static void onForeground() {
-        clearForegroundChecks();
         if (!PermissionUtil.hasLocalNetwork(App.get())) return;
         WebDavSetting setting = WebDavSetting.get();
         updateUploadObservers(setting);
         uploadError = 0;
-        if (uploadState == Upload.IDLE && canUpload(setting)) uploadState = Upload.NORMAL;
         long now = SystemClock.elapsedRealtime();
         if (setting.autoUpload() && setting.folders() && now >= nextFolderCheck) {
             nextFolderCheck = now + FOLDER_CHECK_INTERVAL;
-            queueUpload(BackupSync.CONFIG, false);
+            markPendingUpload(BackupSync.CONFIG);
         }
-        if (canDownload(setting)) {
-            foregroundPending = true;
-            App.post(FIRST_RECHECK, TimeUnit.SECONDS.toMillis(3));
-        }
+        queuePendingUpload(setting);
+        requestDownload(setting, setting.downloadItems());
         runAutomatic();
     }
 
     public static void onBackground() {
-        clearForegroundChecks();
+        downloadPending = 0;
     }
 
-    private static void clearForegroundChecks() {
-        App.removeCallbacks(FIRST_RECHECK, LAST_RECHECK);
-        foregroundPending = false;
-    }
-
-    private static void onRecheck() {
-        foregroundPending = true;
+    public static void onRecordsOpened(int item) {
+        if (credentialsRequired()) return;
+        requestDownload(WebDavSetting.get(), item);
         runAutomatic();
+    }
+
+    private static void requestDownload(WebDavSetting setting, int items) {
+        if (!setting.autoDownload()) return;
+        downloadPending |= items & setting.downloadItems() & ~downloadingItems;
     }
 
     private static void updateUploadObservers(WebDavSetting setting) {
@@ -119,8 +114,8 @@ public final class WebDavSync {
     public static void save(WebDavSetting setting) {
         WebDavSetting previous = WebDavSetting.get();
         saveSetting(setting, previous);
-        schedulePendingUpload();
-        if (canDownload(setting) && (!previous.autoDownload() || !setting.sameConnection(previous) || setting.downloadItems() != previous.downloadItems())) downloadPending = true;
+        queuePendingUpload(setting);
+        if (!previous.autoDownload() || !setting.sameConnection(previous) || setting.downloadItems() != previous.downloadItems()) requestDownload(setting, setting.downloadItems());
         runAutomatic();
     }
 
@@ -136,17 +131,29 @@ public final class WebDavSync {
     public static void reset() {
         WebDavSetting.reset();
         nextFolderCheck = 0;
-        downloadPending = false;
         clearPendingSync();
         updateUploadObservers(WebDavSetting.get());
     }
 
+    public static void onSettingsRestored() {
+        WebDavSetting setting = WebDavSetting.get();
+        nextFolderCheck = 0;
+        clearPendingSync();
+        updateUploadObservers(setting);
+        queuePendingUpload(setting);
+        runAutomatic();
+    }
+
     private static void clearPendingSync() {
-        uploadRevision++;
+        changedDuringUpload = 0;
         uploadError = 0;
         lastFailure = null;
-        clearUploadSchedule();
-        clearForegroundChecks();
+        uploadReady = 0;
+        priorityItems = 0;
+        downloadPending = 0;
+        downloadingItems = 0;
+        pendingUploadConfirmation = null;
+        confirmationItems = 0;
         clearPendingRestore();
     }
 
@@ -158,95 +165,83 @@ public final class WebDavSync {
         postUpload(BackupSync.HISTORY, true);
     }
 
-    private static void postUpload(int item, boolean immediate) {
-        if (shouldUpload(item)) App.post(() -> queueUpload(item, immediate));
+    public static void onRecordDeletion(int item) {
+        postUpload(item, true);
     }
 
-    private static boolean shouldUpload(int item) {
-        WebDavSetting setting = WebDavSetting.get();
+    public static void onHistoryProgress() {
+        if (!shouldUpload(WebDavSetting.get(), BackupSync.HISTORY)) return;
+        App.post(() -> markPendingUpload(BackupSync.HISTORY));
+    }
+
+    private static void postUpload(int item, boolean priority) {
+        if (shouldUpload(WebDavSetting.get(), item)) App.post(() -> queueUpload(item, priority));
+    }
+
+    private static boolean shouldUpload(WebDavSetting setting, int item) {
         return setting.autoUpload() && BackupSync.includes(setting.items(), item);
     }
 
-    private static void queueUpload(int item, boolean immediate) {
-        if (!shouldUpload(item)) return;
-        uploadRevision++;
-        if (!WebDavSetting.hasPendingUpload()) WebDavSetting.putPendingUpload(true);
-        if (!canResumeUpload(uploadError, immediate)) return;
-        uploadError = 0;
-        if (immediate) {
-            clearUploadSchedule();
-            uploadState = Upload.PLAYBACK_EXIT;
-            runAutomatic();
-        } else {
-            schedulePendingUpload();
-        }
-    }
-
-    private static boolean canResumeUpload(int error, boolean exit) {
-        if (error == 0 || error == R.string.webdav_missing_config) return true;
-        return exit && (error == R.string.webdav_sync_failed || error == R.string.webdav_sync_http);
-    }
-
-    private static boolean canUpload(WebDavSetting setting) {
-        return uploadError == 0 && setting.autoUpload() && WebDavSetting.hasPendingUpload();
-    }
-
-    private static boolean canDownload(WebDavSetting setting) {
-        return setting.autoDownload() && setting.downloadItems() != 0;
-    }
-
-    private static void schedulePendingUpload() {
+    private static void queueUpload(int item, boolean priority) {
         WebDavSetting setting = WebDavSetting.get();
-        if (pendingRestore != null || uploadState != Upload.IDLE || !canUpload(setting) || WebDav.directory(setting.url()) == null) return;
-        uploadState = Upload.SCHEDULED;
-        App.post(UPLOAD, UPLOAD_DELAY);
-    }
-
-    private static void onUploadDue() {
-        uploadState = Upload.NORMAL;
+        if (!shouldUpload(setting, item)) return;
+        markPendingUpload(item);
+        if (priority) priorityItems |= item;
+        if (credentialsRequired()) return;
+        uploadError = 0;
+        uploadReady |= item & setting.items();
         runAutomatic();
     }
 
-    private static void clearUploadSchedule() {
-        App.removeCallbacks(UPLOAD);
-        uploadState = Upload.IDLE;
+    private static void markPendingUpload(int item) {
+        synchronized (WebDavSetting.class) {
+            WebDavSetting setting = WebDavSetting.get();
+            int selected = item & setting.items();
+            if (!setting.autoUpload() || selected == 0) return;
+            if (running) changedDuringUpload |= selected;
+            int pending = WebDavSetting.pendingUploadItems();
+            if ((pending | selected) != pending) WebDavSetting.putPendingUploadItems(pending | selected);
+        }
+    }
+
+    private static void queuePendingUpload(WebDavSetting setting) {
+        if (setting.autoUpload() && uploadError == 0) uploadReady |= WebDavSetting.pendingUploadItems() & setting.items();
     }
 
     private static void runAutomatic() {
-        boolean ready = uploadState == Upload.NORMAL || uploadState == Upload.PLAYBACK_EXIT;
-        boolean check = downloadPending || foregroundPending;
-        if (running || pendingRestore != null || (!check && !ready)) return;
+        if (running || pendingRestore != null || awaitingUploadConfirmation() || (uploadReady == 0 && downloadPending == 0) || !PermissionUtil.hasLocalNetwork(App.get())) return;
         WebDavSetting setting = WebDavSetting.get();
-        Upload upload = ready && canUpload(setting) ? uploadState : Upload.IDLE;
-        if (ready) uploadState = Upload.IDLE;
-        int items = check && upload != Upload.PLAYBACK_EXIT ? takeDownloadItems(setting) : 0;
-        if ((upload == Upload.IDLE && items == 0) || !PermissionUtil.hasLocalNetwork(App.get())) return;
         HttpUrl directory = WebDav.directory(setting.url());
         if (directory == null) return;
-        long revision = uploadRevision;
+        int upload = setting.autoUpload() && uploadError == 0 ? uploadReady & setting.items() & ~confirmationItems : 0;
+        confirmationItems = 0;
+        int priority = priorityItems & upload;
+        int download = priority == 0 && setting.autoDownload() ? downloadPending & setting.downloadItems() : 0;
+        uploadReady = 0;
+        priorityItems &= ~upload;
+        if (priority == 0) downloadPending = 0;
+        if (upload == 0 && download == 0) return;
+        downloadingItems = download;
+        changedDuringUpload = 0;
         BooleanSupplier current = setting.current();
         WebDavBackup backup = backup(directory, setting, current);
-        runInBackground(() -> syncAutomatic(backup, items, upload), result -> finishAutomatic(current, revision, result));
+        runInBackground(() -> syncAutomatic(backup, download, upload, priority), result -> finishAutomatic(current, priority, result));
     }
 
-    private static int takeDownloadItems(WebDavSetting setting) {
-        downloadPending = false;
-        foregroundPending = false;
-        return setting.autoDownload() ? setting.downloadItems() : 0;
-    }
-
-    private static AutomaticResult syncAutomatic(WebDavBackup backup, int items, Upload upload) {
-        Result downloadResult = items == 0 ? null : run(() -> backup.restoreRecords(items));
-        Result uploadResult = null;
-        if (upload == Upload.PLAYBACK_EXIT) uploadResult = run(backup::uploadOnExit);
-        else if (upload == Upload.NORMAL) uploadResult = run(() -> backup.upload(true));
+    private static AutomaticResult syncAutomatic(WebDavBackup backup, int download, int upload, int priority) {
+        Result downloadResult = download == 0 ? null : run(() -> backup.restoreRecords(download));
+        UploadOutcome uploadResult = upload == 0 ? null : upload(() -> backup.uploadAutomatic(priority, upload), true);
         return new AutomaticResult(downloadResult, uploadResult);
     }
 
-    private static void finishAutomatic(BooleanSupplier current, long revision, AutomaticResult result) {
+    private static void finishAutomatic(BooleanSupplier current, int priority, AutomaticResult result) {
+        downloadingItems = 0;
         if (!current.getAsBoolean()) return;
-        Result upload = result.upload();
-        if (upload != null) finishUpload(revision, upload.messageId());
+        UploadOutcome upload = result.upload();
+        if (upload != null) {
+            priorityItems |= priority & ~upload.completed();
+            finishUpload(current, upload);
+        }
         Result status = result.status();
         updateStatus(current, status);
         if (status.error() != null) Log.w(TAG, status.error());
@@ -260,10 +255,11 @@ public final class WebDavSync {
         return lastFailure != null && lastFailure.current().getAsBoolean() ? lastFailure.message() : null;
     }
 
-    public static void checkUpload(WebDavSetting setting, Consumer<Result> callback) {
+    public static void checkConnection(WebDavSetting setting, Consumer<Result> callback) {
         HttpUrl directory = requireDirectory(setting, callback);
         if (directory == null) return;
-        execute(() -> new WebDav(directory, setting.username(), setting.password()).checkUpload(), result -> {
+        int item = Integer.lowestOneBit(setting.items());
+        execute(() -> new WebDav(directory, setting.username(), setting.password()).checkConnection(WebDavBackup.name(item)), result -> {
             if (result.error() == null) resumeAfterAuth(setting);
             callback.accept(result);
         });
@@ -272,19 +268,61 @@ public final class WebDavSync {
     private static void resumeAfterAuth(WebDavSetting checked) {
         WebDavSetting setting = WebDavSetting.get();
         if (!checked.sameConnection(setting)) return;
-        if (uploadError == R.string.webdav_auth_failed) uploadError = 0;
-        if (WebDavSetting.getLastResult() != WebDavSetting.AUTH_REQUIRED) return;
-        WebDavSetting.putLastResult(0);
-        if (canDownload(setting)) downloadPending = true;
+        if (!credentialsRequired()) return;
+        uploadError = 0;
+        if (WebDavSetting.getLastResult() == WebDavSetting.AUTH_REQUIRED) WebDavSetting.putLastResult(0);
+        queuePendingUpload(setting);
+        requestDownload(setting, setting.downloadItems());
     }
 
-    public static void upload(WebDavSetting setting, Consumer<Result> callback) {
+    public static void upload(WebDavSetting setting, BackupProgress progress, Consumer<Result> callback) {
         HttpUrl directory = requireDirectory(setting, callback);
         if (directory == null) return;
         saveSetting(setting, WebDavSetting.get());
-        long revision = uploadRevision;
+        changedDuringUpload = 0;
         BooleanSupplier current = setting.current();
-        execute(() -> backup(directory, setting, current).upload(false), result -> complete(current, result, true, revision, callback));
+        WebDavBackup backup = new WebDavBackup(new WebDav(directory, setting.username(), setting.password(), current), setting, current, progress);
+        runInBackground(() -> upload(backup::upload, false), outcome -> {
+            finishUpload(current, outcome);
+            complete(current, outcome.result(), callback);
+        });
+    }
+
+    private static UploadOutcome upload(Upload operation, boolean automatic) {
+        try {
+            WebDavBackup.UploadReport report = operation.run();
+            Result result = report.error() == null ? Result.SUCCESS : failure(report.error());
+            Result retry = report.retry() == null || report.retry() == report.error() ? result : failure(report.retry());
+            if (automatic) return new UploadOutcome(retry, retry.messageId(), report.completed());
+            List<UploadDecision> decisions = report.decisions().stream().map(WebDavSync::uploadDecision).toList();
+            return new UploadOutcome(new Result(result.error(), result.messageId(), decisions, result.itemFailure()), retry.messageId(), report.completed());
+        } catch (IOException | RuntimeException e) {
+            Result result = failure(e);
+            return new UploadOutcome(result, result.messageId(), 0);
+        }
+    }
+
+    private static UploadDecision uploadDecision(WebDavBackup.UploadFailure failure) {
+        Throwable cause = failure.getCause();
+        String reason = failure instanceof WebDavBackup.InvalidRemote ? invalidRemoteReason(cause) : errorForCause(cause).error();
+        return new UploadDecision(failure.replacement, reason);
+    }
+
+    public static void beginUploadConfirmation(Result result) {
+        pendingUploadConfirmation = result;
+        for (UploadDecision decision : result.decisions()) confirmationItems |= decision.replacement().item();
+    }
+
+    public static void endUploadConfirmation(Result result) {
+        if (pendingUploadConfirmation != result) return;
+        pendingUploadConfirmation = null;
+        if (uploadReady == 0) confirmationItems = 0;
+        runAutomatic();
+    }
+
+    private static boolean awaitingUploadConfirmation() {
+        if (pendingUploadConfirmation != null && pendingUploadConfirmation.decisions().isEmpty()) pendingUploadConfirmation = null;
+        return pendingUploadConfirmation != null;
     }
 
     public static void forceUpload(WebDavBackup.Replacement replacement, Consumer<Result> callback) {
@@ -296,9 +334,14 @@ public final class WebDavSync {
             callback.accept(error(R.string.webdav_sync_busy));
             return;
         }
+        changedDuringUpload = 0;
         execute(replacement::upload, result -> {
-            if (replacement.isCurrent() && result.error() == null && uploadError == R.string.webdav_sync_invalid_data) uploadError = 0;
-            complete(replacement::isCurrent, result, false, uploadRevision, callback);
+            if (replacement.isCurrent() && result.error() == null) {
+                clearUploadedItems(replacement::isCurrent, replacement.item());
+                confirmationItems &= ~replacement.item();
+                if (uploadError == R.string.webdav_sync_invalid_data) uploadError = 0;
+            }
+            complete(replacement::isCurrent, result, callback);
         });
     }
 
@@ -325,14 +368,15 @@ public final class WebDavSync {
         return deleted == 0 ? error(R.string.webdav_no_backup) : Result.SUCCESS;
     }
 
-    public static void download(WebDavSetting setting, BiConsumer<Result, WebDavBackup.Download> callback) {
+    public static void download(WebDavSetting setting, BackupProgress progress, BiConsumer<Result, WebDavBackup.Download> callback) {
         HttpUrl directory = requireDirectory(setting, result -> callback.accept(result, null));
         if (directory == null) return;
-        saveSetting(setting, WebDavSetting.get());
-        downloadPending = false;
-        clearForegroundChecks();
+        WebDavSetting previous = WebDavSetting.get();
+        saveSetting(setting, previous);
+        if (!setting.equals(previous)) queuePendingUpload(setting);
+        downloadPending = 0;
         BooleanSupplier current = setting.current();
-        WebDavBackup backup = backup(directory, setting, current);
+        WebDavBackup backup = new WebDavBackup(new WebDav(directory, setting.username(), setting.password(), current), setting, current, progress);
         runInBackground(() -> download(backup, setting.items()), result -> finishDownload(current, result.status(), result.download(), callback));
     }
 
@@ -370,13 +414,17 @@ public final class WebDavSync {
             try (download) {
                 download.restore();
             }
-        }, result -> complete(current, result, false, uploadRevision, callback));
+        }, result -> finishRestore(current, download, result, callback));
+    }
+
+    private static void finishRestore(BooleanSupplier current, WebDavBackup.Download download, Result result, Consumer<Result> callback) {
+        if (result.error() == null && download.webDavSettingsChanged()) callback.accept(result);
+        else complete(current, result, callback);
     }
 
     public static void discard(WebDavBackup.Download download) {
         if (pendingRestore != download) return;
         clearPendingRestore();
-        schedulePendingUpload();
         runAutomatic();
     }
 
@@ -391,7 +439,7 @@ public final class WebDavSync {
     }
 
     private static HttpUrl requireDirectory(WebDavSetting setting, Consumer<Result> callback) {
-        if (running || pendingRestore != null) {
+        if (running || pendingRestore != null || awaitingUploadConfirmation()) {
             callback.accept(error(R.string.webdav_sync_busy));
             return null;
         }
@@ -411,7 +459,6 @@ public final class WebDavSync {
             App.post(() -> {
                 running = false;
                 callback.accept(result);
-                schedulePendingUpload();
                 runAutomatic();
             });
         });
@@ -426,16 +473,25 @@ public final class WebDavSync {
         }
     }
 
-    private static Result failure(Exception cause) {
+    static Result failure(Throwable cause) {
         return cause instanceof WebDavBackup.UploadFailure upload ? uploadFailure(upload) : errorForCause(cause);
     }
 
     private static Result errorForCause(Throwable cause) {
         if (cause instanceof CancellationException) return error(R.string.webdav_sync_changed);
         if (cause instanceof WebDav.HttpFailure http) return httpError(http.code);
-        if (cause instanceof ConfigFolderBackup.MissingConfig missing) return itemError(BackupSync.CONFIG, error(R.string.webdav_missing_config, missing.getMessage()));
+        if (cause instanceof ConfigFolderBackup.MissingConfig missing) {
+            String detail = ResUtil.getString(R.string.webdav_missing_config, missing.getMessage());
+            return itemError(BackupSync.CONFIG, new Result(detail, R.string.webdav_missing_config, List.of(), true));
+        }
         if (cause instanceof WebDav.MissingEtag) return error(R.string.webdav_sync_etag);
         if (cause instanceof WebDav.FileTooLarge) return error(R.string.webdav_sync_too_large);
+        if (cause instanceof BackupFailure failure) return error(failure.reason().message());
+        if (cause instanceof ConfigFolderBackup.InstallFailure || cause instanceof SettingsRestoreJournal.CommittedRestoreException) return error(BackupFailure.forRestore(cause).message());
+        if (cause instanceof InterruptedIOException) return error(R.string.backup_error_timeout);
+        if (cause instanceof SSLException) return error(R.string.backup_error_tls);
+        if (cause instanceof ConnectException || cause instanceof UnknownHostException || cause instanceof NoRouteToHostException) return error(R.string.backup_error_connection);
+        if (cause instanceof EOFException || cause instanceof ZipException) return error(R.string.webdav_remote_compression_invalid);
         if (cause instanceof JsonParseException || cause instanceof IllegalArgumentException) return error(R.string.webdav_sync_invalid_data);
         Log.w(TAG, cause.getClass().getSimpleName());
         return error(R.string.webdav_sync_failed);
@@ -443,21 +499,14 @@ public final class WebDavSync {
 
     private static Result uploadFailure(WebDavBackup.UploadFailure failure) {
         Throwable cause = failure.getCause();
-        if (failure instanceof WebDavBackup.InvalidRemote remote) {
-            Result detail = new Result(invalidRemoteReason(cause), R.string.webdav_sync_invalid_data, remote.replacement);
+        if (failure instanceof WebDavBackup.InvalidRemote) {
+            Result detail = new Result(invalidRemoteReason(cause), R.string.webdav_sync_invalid_data, List.of(), true);
             return itemError(failure.item, detail);
         }
-        int stage = switch (failure.step) {
-            case PREPARE -> R.string.webdav_upload_prepare_failed;
-            case PATHS -> R.string.webdav_upload_paths_failed;
-            case READ -> R.string.webdav_upload_read_failed;
-            case MERGE -> R.string.webdav_upload_merge_failed;
-            case WRITE -> R.string.webdav_upload_write_failed;
-        };
         Result reason = errorForCause(cause);
-        String detail = ResUtil.getString(stage);
+        String detail = ResUtil.getString(failure.step.message);
         if (reason.messageId() != R.string.webdav_sync_invalid_data && reason.messageId() != R.string.webdav_sync_failed) detail = ResUtil.getString(R.string.webdav_upload_error_detail, detail, reason.error());
-        return itemError(failure.item, new Result(detail, reason.messageId()));
+        return itemError(failure.item, new Result(detail, reason.messageId(), List.of(), failure.canSkip()));
     }
 
     private static String invalidRemoteReason(Throwable cause) {
@@ -465,7 +514,7 @@ public final class WebDavSync {
         if (cause instanceof BackupSync.InvalidData data) {
             int field = switch (data.field) {
                 case CONFIG -> R.string.device_backup_config;
-                case HISTORY -> R.string.device_backup_history;
+                case HISTORY, TRACKS -> R.string.device_backup_history;
                 case FAVORITES -> R.string.device_backup_keep;
                 case DELETIONS -> R.string.webdav_remote_deletions;
             };
@@ -477,7 +526,7 @@ public final class WebDavSync {
     }
 
     private static Result itemError(int item, Result reason) {
-        return new Result(ResUtil.getString(R.string.webdav_upload_item_error, itemName(item), reason.error()), reason.messageId(), reason.replacement);
+        return new Result(ResUtil.getString(R.string.webdav_upload_item_error, itemName(item), reason.error()), reason.messageId(), reason.decisions, reason.itemFailure);
     }
 
     public static String itemName(int item) {
@@ -497,10 +546,9 @@ public final class WebDavSync {
         return String.join(" / ", names);
     }
 
-    private static void complete(BooleanSupplier current, Result result, boolean upload, long revision, Consumer<Result> callback) {
+    private static void complete(BooleanSupplier current, Result result, Consumer<Result> callback) {
         if (current.getAsBoolean()) {
             updateStatus(current, result);
-            if (upload) finishUpload(revision, result.messageId());
         } else if (result.error() == null) {
             result = error(R.string.webdav_sync_changed);
         }
@@ -508,17 +556,31 @@ public final class WebDavSync {
     }
 
     private static void updateStatus(BooleanSupplier current, Result result) {
-        if (result.error() != null) clearForegroundChecks();
+        if (result.credentialsRequired()) {
+            downloadPending = 0;
+            uploadReady = 0;
+        }
         lastFailure = result.error() == null ? null : new LastFailure(current, result.error());
         long status = result.error() == null ? System.currentTimeMillis() : result.credentialsRequired() ? WebDavSetting.AUTH_REQUIRED : -1;
         WebDavSetting.putLastResult(status);
     }
 
-    private static void finishUpload(long revision, int error) {
-        if (revision != uploadRevision && canResumeUpload(error, uploadState == Upload.PLAYBACK_EXIT)) return;
-        uploadError = error;
-        if (error == 0) WebDavSetting.putPendingUpload(false);
-        clearUploadSchedule();
+    private static void finishUpload(BooleanSupplier current, UploadOutcome upload) {
+        if (!current.getAsBoolean()) return;
+        clearUploadedItems(current, upload.completed());
+        if (changedDuringUpload != 0 && upload.uploadError() != R.string.webdav_auth_failed) return;
+        uploadError = upload.uploadError();
+    }
+
+    private static void clearUploadedItems(BooleanSupplier current, int completed) {
+        synchronized (WebDavSetting.class) {
+            if (!current.getAsBoolean()) return;
+            int uploaded = completed & ~changedDuringUpload;
+            int pending = WebDavSetting.pendingUploadItems();
+            if ((pending & uploaded) != 0) WebDavSetting.putPendingUploadItems(pending & ~uploaded);
+            uploadReady &= ~uploaded;
+            priorityItems &= ~uploaded;
+        }
     }
 
     public static Result error(int message, Object... args) {
@@ -536,33 +598,43 @@ public final class WebDavSync {
         void run() throws IOException;
     }
 
+    private interface Upload {
+
+        WebDavBackup.UploadReport run() throws IOException;
+    }
+
+    private record UploadOutcome(Result result, int uploadError, int completed) {}
+
     private record DownloadResult(Result status, WebDavBackup.Download download) {}
 
     private record LastFailure(BooleanSupplier current, String message) {}
 
-    private record AutomaticResult(Result download, Result upload) {
+    private record AutomaticResult(Result download, UploadOutcome upload) {
 
         private Result status() {
             if (upload == null) return download;
-            if (download == null || download.error() == null) return upload;
-            if (upload.error() == null) return download;
-            return upload.credentialsRequired() ? combineErrors(upload, download) : combineErrors(download, upload);
+            Result uploaded = upload.result();
+            if (download == null || download.error() == null) return uploaded;
+            if (uploaded.error() == null) return download;
+            return uploaded.credentialsRequired() ? combineErrors(uploaded, download) : combineErrors(download, uploaded);
         }
 
         private static Result combineErrors(Result first, Result second) {
-            return new Result(first.error() + "\n" + second.error(), first.messageId(), first.replacement);
+            return new Result(first.error() + "\n" + second.error(), first.messageId());
         }
     }
 
-    public record Result(String error, int messageId, WebDavBackup.Replacement replacement) {
+    public record UploadDecision(WebDavBackup.Replacement replacement, String error) {}
+
+    public record Result(String error, int messageId, List<UploadDecision> decisions, boolean itemFailure) {
 
         public Result(String error, int messageId) {
-            this(error, messageId, null);
+            this(error, messageId, List.of(), false);
         }
 
         @Override
-        public WebDavBackup.Replacement replacement() {
-            return replacement != null && replacement.isCurrent() ? replacement : null;
+        public List<UploadDecision> decisions() {
+            return decisions.isEmpty() || decisions.get(0).replacement().isCurrent() ? decisions : List.of();
         }
 
         public static final Result SUCCESS = new Result(null, 0);

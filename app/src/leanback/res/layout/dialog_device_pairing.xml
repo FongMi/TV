@@ -1,51 +1,64 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:paddingStart="@dimen/playback_dialog_inset"
-    android:paddingTop="@dimen/playback_dialog_inset"
-    android:paddingEnd="@dimen/playback_dialog_inset"
-    android:paddingBottom="@dimen/playback_dialog_inset">
+    android:layout_height="match_parent">
 
-    <com.google.android.material.textview.MaterialTextView
-        style="@style/PlaybackDialogTitle.FullWidth"
-        android:text="@string/device_backup_title" />
-
-    <com.google.android.material.textview.MaterialTextView
+    <androidx.appcompat.widget.LinearLayoutCompat
+        android:id="@+id/optionsPage"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="@dimen/service_dialog_title_spacing"
-        android:text="@string/backup_menu_pairing"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingStart="@dimen/playback_dialog_inset"
+        android:paddingTop="@dimen/playback_dialog_inset"
+        android:paddingEnd="@dimen/playback_dialog_inset"
+        android:paddingBottom="@dimen/playback_dialog_inset">
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="@dimen/service_dialog_title_spacing"
-        android:layout_weight="1">
+        <com.google.android.material.textview.MaterialTextView
+            style="@style/PlaybackDialogTitle.FullWidth"
+            android:text="@string/device_backup_title" />
 
-        <androidx.appcompat.widget.AppCompatImageView
-            android:id="@+id/qr"
-            android:layout_width="wrap_content"
+        <com.google.android.material.textview.MaterialTextView
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:adjustViewBounds="true"
-            android:background="@drawable/shape_qrcode"
-            android:clipToOutline="true"
-            android:contentDescription="@string/device_connect"
-            android:maxWidth="220dp"
-            android:maxHeight="220dp"
-            android:scaleType="fitCenter" />
+            android:layout_marginTop="@dimen/service_dialog_title_spacing"
+            android:text="@string/backup_menu_pairing"
+            android:textAppearance="?attr/textAppearanceBodyMedium"
+            android:textColor="?attr/colorOnSurfaceVariant" />
 
-    </FrameLayout>
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginTop="@dimen/service_dialog_title_spacing"
+            android:layout_weight="1">
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@android:id/button1"
-        style="@style/DialogPrimaryButton"
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/qr"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="center"
+                android:adjustViewBounds="true"
+                android:background="@drawable/shape_qrcode"
+                android:clipToOutline="true"
+                android:contentDescription="@string/device_connect"
+                android:maxWidth="220dp"
+                android:maxHeight="220dp"
+                android:scaleType="fitCenter" />
+
+        </FrameLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@android:id/button1"
+            style="@style/DialogPrimaryButton"
+            android:layout_width="match_parent"
+            android:layout_marginTop="@dimen/dialog_action_spacing"
+            android:text="@string/dialog_positive" />
+
+    </androidx.appcompat.widget.LinearLayoutCompat>
+
+    <include
+        android:id="@+id/progressPanel"
+        layout="@layout/view_backup_progress"
         android:layout_width="match_parent"
-        android:layout_marginTop="@dimen/dialog_action_spacing"
-        android:text="@string/dialog_positive" />
+        android:layout_height="match_parent" />
 
-</androidx.appcompat.widget.LinearLayoutCompat>
+</FrameLayout>

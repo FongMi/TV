@@ -16,6 +16,8 @@ import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.History;
 import com.fongmi.android.tv.bean.Style;
 import com.fongmi.android.tv.databinding.ActivityHistoryBinding;
+import com.fongmi.android.tv.db.BackupSync;
+import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.event.RefreshEvent;
 import com.fongmi.android.tv.ui.adapter.HistoryAdapter;
 import com.fongmi.android.tv.ui.base.BaseActivity;
@@ -49,6 +51,12 @@ public class HistoryActivity extends BaseActivity implements HistoryAdapter.OnCl
         setSupportActionBar(mBinding.toolbar);
         setRecyclerView();
         getHistory();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        WebDavSync.onRecordsOpened(BackupSync.HISTORY);
     }
 
     private void setRecyclerView() {

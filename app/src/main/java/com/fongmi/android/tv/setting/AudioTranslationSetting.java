@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.setting;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 
 import androidx.annotation.Nullable;
@@ -14,6 +13,7 @@ import com.fongmi.android.tv.player.audio.AudioTranslationService;
 import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.CustomTranslationSetting.Mode;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
+import com.github.catvod.utils.Prefers;
 
 import java.util.List;
 import java.util.Locale;
@@ -23,18 +23,19 @@ import java.util.stream.Stream;
 
 public final class AudioTranslationSetting {
 
-    private static final String PRIORITY = "priority";
-    private static final String TARGET_LANGUAGE = "target_language";
+    static final String PREFIX = "audio_translation_service_";
+    private static final String PRIORITY = PREFIX + "priority";
+    private static final String TARGET_LANGUAGE = PREFIX + "target_language";
 
     public static String getTargetLanguage() {
-        String language = preferences().getString(TARGET_LANGUAGE, "");
+        String language = Prefers.getString(TARGET_LANGUAGE);
         List<String> targets = AudioTranslationService.TARGET_LANGUAGES;
         if (!targets.contains(language)) language = configuredServices().getAudioTranslation().getTargetLanguage();
         return targets.contains(language) ? language : LangUtil.getDeviceTranslationLanguage(App.get(), targets);
     }
 
     public static void putTargetLanguage(String language) {
-        preferences().edit().putString(TARGET_LANGUAGE, language).apply();
+        Prefers.put(TARGET_LANGUAGE, language);
     }
 
     public record Credentials(String key, String account) {
@@ -109,11 +110,11 @@ public final class AudioTranslationSetting {
             CustomTranslationSetting.current().saveEnabled(Mode.AUDIO, enabled);
             return;
         }
-        preferences().edit().putString(enabledKey(service), Boolean.toString(enabled)).apply();
+        Prefers.put(enabledKey(service), Boolean.toString(enabled));
     }
 
     private static String enabledKey(AudioTranslationService service) {
-        return service.name() + "_enabled";
+        return PREFIX + service.name() + "_enabled";
     }
 
     public static List<ServiceOption> getOptions() {
@@ -121,7 +122,7 @@ public final class AudioTranslationSetting {
     }
 
     private static Stream<ServiceOption> options() {
-        SharedPreferences values = preferences();
+        SharedPreferences values = Prefers.getPrefers();
         CustomTranslationSetting custom = CustomTranslationSetting.current();
         List<String> priority = custom.priority(Mode.AUDIO, values.getString(PRIORITY, ""));
         return TranslationServiceOrder.orderedServices(priority, AudioTranslationService.values(), AudioTranslationService::find, service -> service.label)
@@ -129,11 +130,11 @@ public final class AudioTranslationSetting {
     }
 
     public static ServiceOption getOption(AudioTranslationService service) {
-        return resolveOption(preferences(), service, CustomTranslationSetting.current(), null);
+        return resolveOption(Prefers.getPrefers(), service, CustomTranslationSetting.current(), null);
     }
 
     public static ServiceOption resolveOption(AudioTranslationService service, Credentials draft) {
-        return resolveOption(preferences(), service, CustomTranslationSetting.current(), draft);
+        return resolveOption(Prefers.getPrefers(), service, CustomTranslationSetting.current(), draft);
     }
 
     private static ServiceOption resolveOption(SharedPreferences values, AudioTranslationService service, CustomTranslationSetting custom, @Nullable Credentials draft) {
@@ -192,7 +193,7 @@ public final class AudioTranslationSetting {
 
     public static void putPriority(List<AudioTranslationService> services) {
         String priority = services.stream().map(AudioTranslationService::name).collect(Collectors.joining(","));
-        preferences().edit().putString(PRIORITY, priority).apply();
+        Prefers.put(PRIORITY, priority);
     }
 
     public static boolean applyProbeOrder(List<ServiceOption> options, Map<AudioTranslationService, Long> timings) {
@@ -219,7 +220,7 @@ public final class AudioTranslationSetting {
             Config local = SubtitleTranslationSetting.getLocalConfig(SubtitleTranslationSetting.Service.CLOUDFLARE);
             return credentialsOf(local);
         }
-        return getStoredCredentials(preferences(), service);
+        return getStoredCredentials(Prefers.getPrefers(), service);
     }
 
     private static Credentials getStoredCredentials(SharedPreferences values, AudioTranslationService service) {
@@ -247,7 +248,7 @@ public final class AudioTranslationSetting {
             SubtitleTranslationSetting.putConnection(cloudflareConfig(credentials.account(), credentials.key(), ""));
             return;
         }
-        preferences().edit().putString(keyFor(service), credentials.key()).apply();
+        Prefers.put(keyFor(service), credentials.key());
     }
 
     public static Config prefetchConfig(AudioTranslationService.Selection selection) {
@@ -270,14 +271,10 @@ public final class AudioTranslationSetting {
     }
 
     private static String keyFor(AudioTranslationService service) {
-        return service == AudioTranslationService.DOUBAO ? "doubao_voice_key" : service.name() + "_key";
+        return PREFIX + (service == AudioTranslationService.DOUBAO ? "doubao_voice_key" : service.name() + "_key");
     }
 
     private static Service configuredServices() {
         return VodConfig.get().getService();
-    }
-
-    private static SharedPreferences preferences() {
-        return App.get().getSharedPreferences("audio_translation_service", Context.MODE_PRIVATE);
     }
 }

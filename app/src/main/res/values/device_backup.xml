@@ -6,19 +6,18 @@
     <string name="device_backup_download">Receive</string>
     <string name="device_backup_both">Both ways</string>
     <string name="device_backup_merge">Merge</string>
-    <string name="device_backup_current_source">Current on-demand source only</string>
+    <string name="device_backup_current_source">Current VOD source only</string>
     <string name="device_backup_config">Configurations</string>
     <string name="device_backup_history">Recently watched</string>
     <string name="device_backup_keep">My favorites</string>
     <string name="device_backup_settings">Settings</string>
-    <string name="device_backup_folders_preparing">Finding configuration folders…</string>
     <string name="device_backup_overwrite">Overwrite</string>
-    <string name="device_backup_overwrite_remote">Overwrite data on %1$s?</string>
-    <string name="device_backup_overwrite_local">Overwrite local data with the backup from %1$s?</string>
+    <string name="device_backup_overwrite_remote">Overwrite the selected data on %1$s?</string>
+    <string name="device_backup_overwrite_local">Overwrite the selected local data with the backup from %1$s?</string>
     <string name="device_backup_merge_remote">Merge local data into %1$s?</string>
     <string name="device_backup_merge_local">Merge data from %1$s into this device?</string>
     <string name="device_backup_merge_both">Merge data both ways with %1$s?</string>
-    <string name="device_backup_receive_request">%1$s wants to overwrite local data.</string>
+    <string name="device_backup_receive_request">%1$s wants to overwrite the selected local data.</string>
     <string name="device_backup_send_request">%1$s wants to copy local data.</string>
     <string name="device_backup_receive_merge">%1$s wants to merge data into this device.</string>
     <string name="device_backup_receive_both">%1$s wants to merge data both ways.</string>
@@ -26,10 +25,13 @@
     <string name="device_backup_allow">Allow</string>
     <string name="device_backup_progress">Syncing…</string>
     <string name="device_backup_done">Sync complete</string>
-    <string name="device_backup_missing">Sync complete. %1$d local files are missing or unreadable on the receiving device.</string>
-    <string name="device_backup_failed">Could not complete sync.</string>
-    <string name="device_backup_busy">A sync is already in progress on this device.</string>
-    <string name="device_backup_declined">The device declined the sync or the request expired.</string>
-    <string name="device_backup_unsupported">Update the app on the other device to use this sync feature.</string>
+    <string name="device_backup_missing">%1$d files missing or unreadable on the receiving device</string>
+    <string name="device_backup_busy">The other device is syncing</string>
+    <string name="device_backup_declined">Sync declined or confirmation timed out</string>
+    <string name="device_backup_unsupported">The other app version does not support sync</string>
+    <string name="device_backup_missing_approval">No approval from the other device</string>
+    <string name="device_backup_remote_error">Other device: %1$s</string>
+    <string name="device_backup_http_error">The other device could not sync (HTTP %1$d)</string>
+    <string name="device_backup_unconfirmed">Sync unconfirmed. The other device may have applied the data.</string>
 
 </resources>

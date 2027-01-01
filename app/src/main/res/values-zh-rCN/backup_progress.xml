@@ -1,0 +1,35 @@
+<resources>
+
+    <string name="backup_progress_title">备份进度</string>
+    <string name="restore_progress_title">恢复进度</string>
+    <string name="backup_progress_back">返回</string>
+    <string name="backup_progress_running">处理中</string>
+    <string name="backup_progress_collect">正在读取要备份的数据</string>
+    <string name="backup_progress_write">正在写入备份</string>
+    <string name="backup_progress_read">正在读取备份</string>
+    <string name="backup_progress_apply">正在应用备份</string>
+    <string name="backup_progress_upload_item">正在备份%1$s</string>
+    <string name="backup_progress_download_item">正在读取%1$s备份</string>
+    <string name="backup_progress_uploaded_item">已备份%1$s</string>
+    <string name="backup_progress_restored_item">已恢复%1$s</string>
+    <string name="backup_progress_missing_file">已跳过丢失或无法读取的文件：%1$s</string>
+    <string name="backup_progress_excluded_file">已跳过范围外的文件：%1$s</string>
+    <string name="backup_progress_skipped_item">已跳过%1$s：%2$s</string>
+    <string name="backup_progress_completed">已完成，部分项目已跳过</string>
+    <string name="backup_error_no_config">没有可备份的配置</string>
+    <string name="backup_error_file_type">请选择 .tv 备份文件</string>
+    <string name="backup_error_read">无法读取备份文件</string>
+    <string name="backup_error_invalid">备份文件损坏或格式不受支持</string>
+    <string name="backup_error_too_large">备份超过大小上限</string>
+    <string name="backup_error_prepare">无法读取要备份的数据</string>
+    <string name="backup_error_write">无法写入备份文件，请检查空间与权限</string>
+    <string name="backup_error_install">无法还原本机配置文件</string>
+    <string name="backup_error_apply">无法写入本机数据库</string>
+    <string name="backup_error_settings">无法保存设置，部分数据可能已应用</string>
+    <string name="backup_error_file_permission">没有备份文件写入权限</string>
+    <string name="backup_error_network_permission">没有局域网权限</string>
+    <string name="backup_error_timeout">连接超时</string>
+    <string name="backup_error_connection">无法连接</string>
+    <string name="backup_error_tls">WebDAV TLS 连接失败</string>
+
+</resources>

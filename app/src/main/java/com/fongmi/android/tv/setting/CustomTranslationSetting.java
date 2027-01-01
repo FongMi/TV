@@ -1,22 +1,24 @@
 package com.fongmi.android.tv.setting;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 
-import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.api.config.VodConfig;
 import com.fongmi.android.tv.bean.Service;
 import com.fongmi.android.tv.bean.Service.Group;
 import com.fongmi.android.tv.bean.Service.Provider;
 import com.fongmi.android.tv.setting.SubtitleTranslationSetting.Config;
 import com.github.catvod.utils.Crypto;
+import com.github.catvod.utils.Prefers;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
 public final class CustomTranslationSetting {
+
+    static final String PREFIX = "custom_translation_service_";
 
     private static final String CUSTOM = "CUSTOM";
 
@@ -76,7 +78,7 @@ public final class CustomTranslationSetting {
     public Config connection(Mode mode) {
         Config defaults = defaults(mode);
         String prefix = connectionScope(mode);
-        Map<String, ?> values = preferences().getAll();
+        Map<String, ?> values = Prefers.getPrefers().getAll();
         String endpoint = values.get(prefix + "endpoint") instanceof String url ? url : defaults.endpoint();
         Config connection = config(endpoint, "");
         String origin = endpointKey(connection);
@@ -85,11 +87,33 @@ public final class CustomTranslationSetting {
     }
 
     private String connectionScope(Mode mode) {
-        return (hasConfiguredEndpoint(mode) ? configScope : "local_") + mode.name() + "_";
+        return PREFIX + (hasConfiguredEndpoint(mode) ? configScope : "local_") + mode.name() + "_";
+    }
+
+    public static void remap(Map<String, Object> values, Map<String, String> paths) {
+        if (paths.isEmpty()) return;
+        Map<String, String> scopes = new LinkedHashMap<>();
+        paths.forEach((source, target) -> {
+            if (!source.equals(target)) scopes.put(PREFIX + Crypto.sha256(source) + "_", PREFIX + Crypto.sha256(target) + "_");
+        });
+        Map<String, Object> moved = new LinkedHashMap<>();
+        values.entrySet().removeIf(entry -> moveScope(entry, scopes, moved));
+        moved.forEach(values::putIfAbsent);
+    }
+
+    private static boolean moveScope(Map.Entry<String, Object> entry, Map<String, String> scopes, Map<String, Object> moved) {
+        String key = entry.getKey();
+        if (!key.startsWith(PREFIX)) return false;
+        for (var scope : scopes.entrySet()) {
+            if (!key.startsWith(scope.getKey())) continue;
+            moved.putIfAbsent(scope.getValue() + key.substring(scope.getKey().length()), entry.getValue());
+            return true;
+        }
+        return false;
     }
 
     public boolean isEnabled(Mode mode) {
-        return preferences().getBoolean(enabledKey(mode), hasConfiguredEndpoint(mode));
+        return Prefers.getBoolean(enabledKey(mode), hasConfiguredEndpoint(mode));
     }
 
     public boolean isCurrent(Mode mode) {
@@ -99,7 +123,7 @@ public final class CustomTranslationSetting {
 
     public boolean save(Mode mode, Config draft, boolean enabled) {
         if (!isCurrent(mode) || draft.validate() != null) return false;
-        SharedPreferences.Editor edit = preferences().edit();
+        SharedPreferences.Editor edit = Prefers.getPrefers().edit();
         saveConnection(edit, mode, draft);
         saveEnabled(edit, mode, enabled);
         edit.apply();
@@ -108,7 +132,7 @@ public final class CustomTranslationSetting {
 
     public boolean saveEnabled(Mode mode, boolean enabled) {
         if (!isCurrent(mode)) return false;
-        SharedPreferences.Editor edit = preferences().edit();
+        SharedPreferences.Editor edit = Prefers.getPrefers().edit();
         saveEnabled(edit, mode, enabled);
         edit.apply();
         return true;
@@ -143,9 +167,5 @@ public final class CustomTranslationSetting {
 
     public static Config config(String endpoint, String key) {
         return new Config(SubtitleTranslationSetting.Service.CUSTOM, endpoint, key, "");
-    }
-
-    private static SharedPreferences preferences() {
-        return App.get().getSharedPreferences("custom_translation_service", Context.MODE_PRIVATE);
     }
 }

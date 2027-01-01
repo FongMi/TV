@@ -1,30 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.appcompat.widget.LinearLayoutCompat xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    style="@style/DialogColumn">
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
 
     <androidx.appcompat.widget.LinearLayoutCompat
-        style="@style/DialogHeaderWithActions"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:id="@+id/optionsPage"
+        style="@style/DialogColumn">
 
-        <com.google.android.material.textview.MaterialTextView
-            style="@style/DialogTitleWithIcon.Weighted"
-            android:text="@string/restore_select" />
+        <androidx.appcompat.widget.LinearLayoutCompat
+            style="@style/DialogHeaderWithActions"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <com.fongmi.android.tv.ui.custom.DialogActionView
-            android:id="@+id/chooseFile"
-            style="@style/DialogIconButton"
-            android:contentDescription="@string/restore_choose_file"
-            app:icon="@drawable/ic_action_choose" />
+            <com.google.android.material.textview.MaterialTextView
+                style="@style/DialogTitleWithIcon.Weighted"
+                android:text="@string/restore_select" />
+
+            <com.fongmi.android.tv.ui.custom.DialogActionView
+                android:id="@+id/chooseFile"
+                style="@style/DialogIconButton"
+                android:contentDescription="@string/restore_choose_file"
+                app:icon="@drawable/ic_action_choose" />
+
+        </androidx.appcompat.widget.LinearLayoutCompat>
+
+        <com.fongmi.android.tv.ui.custom.DialogRecyclerView
+            android:id="@+id/recycler"
+            style="@style/DialogRecyclerView.Inset"
+            android:nestedScrollingEnabled="false"
+            tools:listitem="@layout/adapter_restore" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
-    <com.fongmi.android.tv.ui.custom.DialogRecyclerView
-        android:id="@+id/recycler"
-        style="@style/DialogRecyclerView.Inset"
-        android:nestedScrollingEnabled="false"
-        tools:listitem="@layout/adapter_restore" />
+    <include
+        android:id="@+id/progressPanel"
+        layout="@layout/view_backup_progress" />
 
-</androidx.appcompat.widget.LinearLayoutCompat>
+</FrameLayout>

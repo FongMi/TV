@@ -1,12 +1,14 @@
 package com.fongmi.android.tv.db;
 
 import android.net.Uri;
-import android.util.Log;
+import android.os.Environment;
 
 import com.fongmi.android.tv.App;
+import com.fongmi.android.tv.R;
 import com.fongmi.android.tv.bean.Backup;
 import com.fongmi.android.tv.bean.Config;
 import com.fongmi.android.tv.bean.Device;
+import com.fongmi.android.tv.db.BackupFailure.Reason;
 import com.fongmi.android.tv.utils.FileChooser;
 import com.github.catvod.utils.Archive;
 import com.github.catvod.utils.Path;
@@ -16,6 +18,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
@@ -31,8 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiFunction;
-import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -44,38 +45,38 @@ public final class ConfigFolderBackup {
 
     private static final long MAX_FOLDER_BYTES = 120L * 1024 * 1024;
     private static final int MAX_ENTRIES = 8192;
-    private static final int MAX_DEPTH = 40;
+    static final int MAX_DEPTH = 40;
     private static final int MAX_MANIFEST_BYTES = 1024 * 1024;
     private static final int MAX_BACKUP_BYTES = 25 * 1024 * 1024;
     private static final String SNAPSHOT = "backup.tv";
     private static final String MANIFEST = "paths.json";
-    private static final String FOLDERS = "files/";
+    static final String FOLDERS = "files/";
     private static final Pattern FOLDER_ID = Pattern.compile("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}");
 
     private final Backup backup;
+    private final boolean protectRemote;
     private final Map<File, String> folders;
     private final Map<String, String> paths;
+    private final Map<String, File> assets;
 
-    public static ConfigFolderBackup plan(int items) throws IOException {
-        return plan(BackupSync.snapshot(items, false));
+    public static ConfigFolderBackup plan(int items, BackupProgress progress) throws IOException {
+        return plan(BackupSync.snapshot(items, false), Map.of(), false, progress);
     }
 
-    static ConfigFolderBackup plan(Backup backup) throws IOException {
-        return plan(backup, Map.of(), false);
-    }
-
-    static ConfigFolderBackup plan(Backup backup, Map<String, String> localPaths, boolean requireFiles) throws IOException {
-        return plan(backup, localPaths, Device.get().getUuid(), sharedRoots(), FileChooser.getCacheDir().getCanonicalFile(), storage().getCanonicalFile(), requireFiles);
+    static ConfigFolderBackup plan(Backup backup, Map<String, String> localPaths, boolean protectRemote, BackupProgress progress) throws IOException {
+        if (protectRemote) BackupAssets.requireStorage();
+        return plan(backup, localPaths, Device.get().getUuid(), sharedRoots(protectRemote), FileChooser.getCacheDir().getCanonicalFile(), storage().getCanonicalFile(), protectRemote, progress);
     }
 
     boolean hasFolders() {
-        return !folders.isEmpty();
+        return !folders.isEmpty() || !assets.isEmpty();
     }
 
-    private static List<File> sharedRoots() throws IOException {
+    private static List<File> sharedRoots(boolean protectRemote) throws IOException {
         List<File> roots = new ArrayList<>();
         roots.add(Path.root().getCanonicalFile());
         for (File external : App.get().getExternalFilesDirs(null)) {
+            if (external == null || protectRemote && !BackupAssets.isReadableState(Environment.getExternalStorageState(external))) continue;
             File parent = external;
             while (parent != null && !"Android".equals(parent.getName())) parent = parent.getParentFile();
             if (parent != null) roots.add(parent.getParentFile().getCanonicalFile());
@@ -83,28 +84,35 @@ public final class ConfigFolderBackup {
         return roots;
     }
 
-    static ConfigFolderBackup plan(Backup backup, Map<String, String> localPaths, String device, List<File> shared, File chooser, File imports, boolean requireFiles) throws IOException {
+    static ConfigFolderBackup plan(Backup backup, Map<String, String> localPaths, String device, List<File> shared, File chooser, File imports, boolean protectRemote, BackupProgress progress) throws IOException {
         Map<String, File> files = new LinkedHashMap<>();
+        Set<String> seen = new HashSet<>();
         Map<File, String> folders = new LinkedHashMap<>();
         File backups = Path.backup().getCanonicalFile();
         for (Config config : backup.getConfig()) {
             String url = config.getUrl();
-            if (config.isEmpty() || !url.startsWith("file://") || files.containsKey(url)) continue;
+            if (config.isEmpty() || !url.startsWith("file://") || !seen.add(url)) continue;
             String local = localPaths.getOrDefault(url, url);
             File file = localFile(local);
             File canonical = file.getCanonicalFile();
-            if (within(canonical, backups)) continue;
-            if (requireFiles && !file.exists() && !hasRoot(canonical, shared, chooser, imports)) throw new MissingConfig(local);
-            if (!allowed(canonical, shared, chooser, imports)) continue;
+            if (within(canonical, backups)) {
+                progress.skip(R.string.backup_progress_excluded_file, local);
+                continue;
+            }
             if (!file.isFile() || !file.canRead() || Files.isSymbolicLink(file.toPath())) {
-                if (requireFiles) throw new MissingConfig(local);
+                if (protectRemote && !hasStorageRoot(canonical, shared, chooser, imports)) throw new MissingConfig(local);
+                progress.skip(R.string.backup_progress_missing_file, local);
+                continue;
+            }
+            if (!allowed(canonical, shared, chooser, imports)) {
+                progress.skip(R.string.backup_progress_excluded_file, local);
                 continue;
             }
             files.put(url, canonical);
             if (localPaths.containsKey(url)) addInstalledFolder(folders, canonical, imports);
         }
         addFolders(folders, files.values().stream().map(File::getParentFile).distinct().toList(), device);
-        return new ConfigFolderBackup(backup, folders, archivePaths(files, folders));
+        return new ConfigFolderBackup(backup, folders, archivePaths(files, folders), protectRemote);
     }
 
     private static Map<String, String> archivePaths(Map<String, File> files, Map<File, String> folders) {
@@ -118,13 +126,15 @@ public final class ConfigFolderBackup {
         return paths;
     }
 
-    private ConfigFolderBackup(Backup backup, Map<File, String> folders, Map<String, String> paths) {
+    private ConfigFolderBackup(Backup backup, Map<File, String> folders, Map<String, String> paths, boolean protectRemote) {
         this.backup = backup;
+        this.protectRemote = protectRemote;
         this.folders = folders;
         this.paths = paths;
+        this.assets = BackupAssets.sources();
     }
 
-    private static File localFile(String url) {
+    static File localFile(String url) {
         File file = Path.local(url);
         if (file.isFile()) return file;
         String decoded = Uri.decode(url);
@@ -133,8 +143,8 @@ public final class ConfigFolderBackup {
         return file.exists() || path.isAbsolute() ? file : Path.root(path.getPath());
     }
 
-    private static boolean hasRoot(File file, List<File> shared, File chooser, File imports) {
-        return within(file, chooser) || within(file, imports) || shared.stream().anyMatch(root -> within(file, root));
+    private static boolean hasStorageRoot(File file, List<File> shared, File chooser, File imports) {
+        return within(file, chooser) || within(file, imports) || shared.stream().anyMatch(root -> root.isDirectory() && within(file, root));
     }
 
     private static boolean allowed(File file, List<File> shared, File chooser, File imports) {
@@ -176,7 +186,7 @@ public final class ConfigFolderBackup {
         byte[] manifest = App.gson().toJson(paths).getBytes(StandardCharsets.UTF_8);
         if (manifest.length > MAX_MANIFEST_BYTES) throw new IOException("Too many local configuration paths");
         write(archive, manifest);
-        if (archive.length() > MAX_ZIP_BYTES) throw new IOException("Configuration archive too large");
+        if (archive.length() > MAX_ZIP_BYTES) throw new BackupFailure(Reason.TOO_LARGE);
         verifyFiles(archive);
     }
 
@@ -196,6 +206,7 @@ public final class ConfigFolderBackup {
                 File dir = folder.getKey();
                 addEntry(zip, dir, dir, backups, FOLDERS + folder.getValue() + "/", budget, 0);
             }
+            for (Map.Entry<String, File> asset : assets.entrySet()) addEntry(zip, asset.getValue(), asset.getValue(), backups, BackupAssets.PREFIX + asset.getKey() + "/", budget, 0);
         }
     }
 
@@ -205,29 +216,45 @@ public final class ConfigFolderBackup {
         zip.closeEntry();
     }
 
-    private static void addEntry(ZipOutputStream zip, File root, File file, File backups, String name, Budget budget, int depth) throws IOException {
+    private void addEntry(ZipOutputStream zip, File root, File file, File backups, String name, Budget budget, int depth) throws IOException {
         if (Files.isSymbolicLink(file.toPath())) return;
         File canonical = file.getCanonicalFile();
         if (within(canonical, backups)) return;
         if (!within(canonical, root) || ++budget.entries > MAX_ENTRIES - 2 || depth > MAX_DEPTH || name.contains("\\")) throw new IOException("Invalid configuration folder");
         if (file.isDirectory()) addFolder(zip, root, file, backups, name, budget, depth);
         else if (file.isFile()) addFile(zip, file, name, budget);
+        else if (!file.exists()) checkMissing(file, new FileNotFoundException(file.getPath()));
     }
 
-    private static void addFolder(ZipOutputStream zip, File root, File folder, File backups, String name, Budget budget, int depth) throws IOException {
-        writeEntry(zip, name, new byte[0]);
+    private void addFolder(ZipOutputStream zip, File root, File folder, File backups, String name, Budget budget, int depth) throws IOException {
         File[] children = folder.listFiles();
-        if (children == null) throw new IOException("Unable to read configuration folder");
+        if (children == null) {
+            checkMissing(folder, new IOException("Unable to read configuration folder"));
+            return;
+        }
+        writeEntry(zip, name, new byte[0]);
         Arrays.sort(children);
         for (File child : children) addEntry(zip, root, child, backups, name + child.getName() + (child.isDirectory() ? "/" : ""), budget, depth + 1);
     }
 
-    private static void addFile(ZipOutputStream zip, File file, String name, Budget budget) throws IOException {
-        zip.putNextEntry(new ZipEntry(name));
-        try (InputStream input = new FileInputStream(file)) {
-            budget.bytes += copy(input, zip, MAX_FOLDER_BYTES - budget.bytes);
+    private void addFile(ZipOutputStream zip, File file, String name, Budget budget) throws IOException {
+        InputStream input;
+        try {
+            input = new FileInputStream(file);
+        } catch (FileNotFoundException e) {
+            checkMissing(file, e);
+            return;
         }
-        zip.closeEntry();
+        try (input) {
+            zip.putNextEntry(new ZipEntry(name));
+            budget.bytes += copy(input, zip, MAX_FOLDER_BYTES - budget.bytes);
+            zip.closeEntry();
+        }
+    }
+
+    private void checkMissing(File file, IOException error) throws IOException {
+        if (!Files.notExists(file.toPath())) throw error;
+        if (protectRemote) throw new MissingConfig(file.getPath());
     }
 
     public static File receive(InputStream input) throws IOException {
@@ -250,15 +277,26 @@ public final class ConfigFolderBackup {
     }
 
     public static int restore(File archive, int items) throws IOException {
-        if (!BackupSync.includes(items, BackupSync.CONFIG)) throw new IOException("Invalid configuration archive");
-        return restore(archive, inspect(archive, items), (backup, paths) -> BackupSync.overwrite(backup, items));
+        return restore(archive, items, BackupProgress.NONE);
     }
 
-    static void restore(File archive) throws IOException {
-        Contents contents = inspect(archive, snapshot -> Backup.read(new ByteArrayInputStream(snapshot)));
-        restore(archive, contents, (backup, paths) -> {
-            backup.restore();
-            return null;
+    public static int restore(File archive, int items, BackupProgress progress) throws IOException {
+        if (!BackupSync.includes(items, BackupSync.CONFIG)) throw new BackupFailure(Reason.INVALID);
+        return restore(archive, inspectForRestore(archive, snapshot -> BackupSync.read(snapshot, items)), (backup, paths, installation) -> {
+            progress.step(R.string.backup_progress_apply);
+            return BackupSync.overwrite(backup, items, "", installation, paths, progress);
+        });
+    }
+
+    static int restore(File archive) throws IOException {
+        return restore(archive, BackupProgress.NONE);
+    }
+
+    static int restore(File archive, BackupProgress progress) throws IOException {
+        Contents contents = inspectForRestore(archive, snapshot -> Backup.read(new ByteArrayInputStream(snapshot)));
+        return restore(archive, contents, (backup, paths, installation) -> {
+            progress.step(R.string.backup_progress_apply);
+            return backup.restore(installation, paths, progress);
         });
     }
 
@@ -266,8 +304,16 @@ public final class ConfigFolderBackup {
         return inspect(archive, snapshot -> BackupSync.read(snapshot, items));
     }
 
+    private static Contents inspectForRestore(File archive, SnapshotReader reader) throws IOException {
+        try {
+            return inspect(archive, reader);
+        } catch (IOException e) {
+            throw BackupFailure.invalid(e);
+        }
+    }
+
     private static Contents inspect(File archive, SnapshotReader reader) throws IOException {
-        if (archive.length() > MAX_ZIP_BYTES) throw new IOException("Invalid configuration archive");
+        if (archive.length() > MAX_ZIP_BYTES) throw new BackupFailure(Reason.TOO_LARGE);
         try (ZipFile zip = new ZipFile(archive)) {
             if (zip.size() > MAX_ENTRIES) throw new IOException("Too many configuration files");
             Backup backup = reader.read(readEntry(zip, SNAPSHOT, MAX_BACKUP_BYTES));
@@ -277,21 +323,49 @@ public final class ConfigFolderBackup {
         }
     }
 
-    static synchronized <T> T restore(File archive, Contents contents, BiFunction<Backup, Map<String, String>, T> restore) throws IOException {
+    static <T> T restore(File archive, Contents contents, Restore<T> restore) throws IOException {
+        synchronized (BackupSync.class) {
+            return restore(AppDatabase.get(), archive, contents, restore);
+        }
+    }
+
+    private static <T> T restore(AppDatabase db, File archive, Contents contents, Restore<T> restore) throws IOException {
+        SettingsRestoreJournal.recover(db);
         File root = storage();
         if (Files.isSymbolicLink(root.toPath())) throw new IOException("Invalid configuration storage");
         Files.createDirectories(root.toPath());
-        File staging = Files.createTempDirectory(root.toPath(), ".incoming-").toFile();
-        File previous = new File(staging, "previous");
-        boolean committed = false;
+        File staging = FolderRestoreJournal.create(root);
+        T result;
         try {
             Archive.extractZip(archive, staging, MAX_ENTRIES, MAX_FOLDER_BYTES + MAX_BACKUP_BYTES + MAX_MANIFEST_BYTES);
             Map<String, String> paths = restorePaths(contents.backup(), contents.paths(), new File(staging, FOLDERS), root);
-            T result = install(staging, previous, root, () -> restore.apply(contents.backup(), paths));
-            committed = true;
-            return result;
-        } finally {
-            if (committed || Path.list(previous).isEmpty()) clean(staging);
+            FolderRestoreJournal.install(staging, restoreFiles(staging));
+            result = restore.apply(contents.backup(), paths, staging.getName());
+        } catch (IOException | RuntimeException e) {
+            try {
+                FolderRestoreJournal.finish(db, staging);
+            } catch (IOException | RuntimeException recovery) {
+                e.addSuppressed(recovery);
+            }
+            if (e instanceof IOException failure && e.getSuppressed().length == 0) throw new InstallFailure(failure);
+            throw e;
+        }
+        FolderRestoreJournal.finish(db, staging);
+        return result;
+    }
+
+    private static List<String> restoreFiles(File staging) {
+        List<String> paths = new ArrayList<>();
+        for (File directory : Path.list(new File(staging, FOLDERS))) paths.add(FOLDERS + directory.getName());
+        collectAssets(new File(staging, BackupAssets.PREFIX), BackupAssets.PREFIX, paths);
+        return paths;
+    }
+
+    private static void collectAssets(File directory, String prefix, List<String> paths) {
+        for (File file : Path.list(directory)) {
+            String name = prefix + file.getName();
+            if (file.isDirectory()) collectAssets(file, name + "/", paths);
+            else paths.add(name);
         }
     }
 
@@ -300,20 +374,15 @@ public final class ConfigFolderBackup {
 
     private static Map<String, String> restorePaths(Backup backup, Map<String, String> paths, File files, File root) throws IOException {
         if (paths.isEmpty()) return Map.of();
-        Map<String, Object> settings = new LinkedHashMap<>(backup.getPrefers());
         Map<String, String> restored = new LinkedHashMap<>();
         for (Config config : backup.getConfig()) {
             String path = paths.get(config.getUrl());
             if (path == null) continue;
             if (!new File(files, path).isFile()) throw new IOException("Missing configuration file");
             String url = "file://" + new File(root, path).getAbsolutePath();
-            String key = "config_" + config.getType();
-            if (config.getUrl().equals(settings.get(key))) settings.put(key, url);
             restored.put(config.getUrl(), url);
-            config.setUrl(url);
         }
-        backup.setPrefers(settings);
-        backup.setDeletions(backup.getDeletions().stream().map(deletion -> deletion.source(restored.getOrDefault(deletion.getSource(), deletion.getSource()))).toList());
+        BackupSync.remap(backup, type -> restored);
         return restored;
     }
 
@@ -356,6 +425,7 @@ public final class ConfigFolderBackup {
             String key = entry.isDirectory() && name.endsWith("/") ? name.substring(0, name.length() - 1) : name;
             if (!seen.add(key)) throw new IOException("Duplicate configuration archive entry");
             if (SNAPSHOT.equals(name) || MANIFEST.equals(name)) continue;
+            if (BackupAssets.valid(name, entry.isDirectory(), MAX_DEPTH)) continue;
             if (!name.startsWith(FOLDERS) || !safePath(name.substring(FOLDERS.length()), entry.isDirectory())) throw new IOException("Invalid configuration archive entry");
             String path = name.substring(FOLDERS.length());
             if (!roots.contains(path.substring(0, path.indexOf('/')))) throw new IOException("Unreferenced configuration folder");
@@ -371,50 +441,13 @@ public final class ConfigFolderBackup {
         return directory || parts.length > 1;
     }
 
-    private static <T> T install(File staging, File previous, File root, Supplier<T> restore) throws IOException {
-        Files.createDirectory(previous.toPath());
-        List<File> moved = new ArrayList<>();
-        try {
-            for (File folder : Path.list(new File(staging, FOLDERS))) place(folder, previous, root, moved);
-            return restore.get();
-        } catch (IOException | RuntimeException e) {
-            rollback(moved, previous, e);
-            throw e;
-        }
-    }
-
-    private static void place(File folder, File previous, File root, List<File> moved) throws IOException {
-        File target = new File(root, folder.getName());
-        if (!folder.isDirectory() || Files.isSymbolicLink(target.toPath())) throw new IOException("Invalid configuration folder");
-        if (target.exists()) Path.move(target, new File(previous, target.getName()));
-        moved.add(target);
-        Path.move(folder, target);
-    }
-
-    private static void rollback(List<File> moved, File previous, Exception cause) {
-        for (File target : moved) {
-            try {
-                if (target.exists()) Path.move(target, new File(previous.getParentFile(), target.getName()));
-                File saved = new File(previous, target.getName());
-                if (saved.exists()) Path.move(saved, target);
-            } catch (IOException e) {
-                cause.addSuppressed(e);
-            }
-        }
-    }
-
-    private static void clean(File directory) {
-        if (!Files.isSymbolicLink(directory.toPath()) && directory.isDirectory()) for (File file : Path.list(directory)) clean(file);
-        if (!directory.delete()) Log.w(ConfigFolderBackup.class.getSimpleName(), "Unable to delete sync staging file");
-    }
-
     private static long copy(InputStream input, OutputStream output, long limit) throws IOException {
         byte[] buffer = new byte[16384];
         long total = 0;
         int size;
         while ((size = input.read(buffer)) != -1) {
             if (Thread.currentThread().isInterrupted()) throw new InterruptedIOException("Canceled");
-            if (size > limit - total) throw new IOException("Configuration archive too large");
+            if (size > limit - total) throw new BackupFailure(Reason.TOO_LARGE);
             output.write(buffer, 0, size);
             total += size;
         }
@@ -432,6 +465,13 @@ public final class ConfigFolderBackup {
         }
     }
 
+    static final class InstallFailure extends IOException {
+
+        InstallFailure(IOException cause) {
+            super(cause.getMessage(), cause);
+        }
+    }
+
     private static final class Budget {
 
         int entries;
@@ -441,5 +481,10 @@ public final class ConfigFolderBackup {
     private interface SnapshotReader {
 
         Backup read(byte[] snapshot) throws IOException;
+    }
+
+    interface Restore<T> {
+
+        T apply(Backup backup, Map<String, String> paths, String installation);
     }
 }

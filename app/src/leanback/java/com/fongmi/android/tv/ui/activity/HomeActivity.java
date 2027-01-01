@@ -43,6 +43,7 @@ import com.fongmi.android.tv.bean.Vod;
 import com.fongmi.android.tv.databinding.ActivityHomeBinding;
 import com.fongmi.android.tv.db.AppDatabase;
 import com.fongmi.android.tv.db.BackupManager;
+import com.fongmi.android.tv.db.BackupSync;
 import com.fongmi.android.tv.db.WebDavSync;
 import com.fongmi.android.tv.event.CastEvent;
 import com.fongmi.android.tv.event.ConfigEvent;
@@ -103,6 +104,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     private Intent pendingAction;
     private boolean actionReady;
     private boolean autoOpenLive;
+    private boolean historySelected;
     private int mKeepCount;
     private Result mResult;
     private Clock mClock;
@@ -167,8 +169,15 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
                 if (position != 0) mBinding.keepClock.reset();
                 mBinding.toolbar.setVisibility(position == 0 ? View.VISIBLE : View.GONE);
                 if (mPresenter.isDelete()) setHistoryDelete(false);
+                updateHistorySelection(child);
             }
         });
+    }
+
+    private void updateHistorySelection(@Nullable RecyclerView.ViewHolder child) {
+        boolean selected = child instanceof ItemBridgeAdapter.ViewHolder holder && holder.getItem() instanceof ListRow row && row.getAdapter() == mHistoryAdapter;
+        if (selected && !historySelected) WebDavSync.onRecordsOpened(BackupSync.HISTORY);
+        historySelected = selected;
     }
 
     private void checkAction(Intent intent) {
@@ -567,6 +576,7 @@ public class HomeActivity extends BaseActivity implements CustomTitleView.Listen
     @Override
     protected void onResume() {
         super.onResume();
+        WebDavSync.onRecordsOpened(BackupSync.HISTORY);
         mClock.start();
         if (actionReady) KeepUpdater.onForeground();
         App.post(mRefreshKeep, 0);

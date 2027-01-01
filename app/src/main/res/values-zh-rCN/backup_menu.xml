@@ -1,15 +1,15 @@
 <resources>
 
-    <string name="setting_backup_sync">备份同步</string>
+    <string name="setting_backup_sync">备份与同步</string>
     <string name="backup_menu_sync">同步</string>
     <string name="backup_auto">自动备份</string>
     <string name="backup_menu_pairing">在手机的「设备同步」扫描此二维码。</string>
     <string name="backup_menu_confirm_restore">要恢复 %1$s 吗？这会覆盖本机数据。</string>
 
-    <string name="backup_export">导出</string>
+    <string name="backup_export">导出备份</string>
     <string name="restore_choose_file">选择文件</string>
     <string name="backup_manual">手动备份</string>
-    <string name="backup_include_config_folder">包含本地配置</string>
+    <string name="backup_include_config_folder">包含本地文件</string>
     <string name="backup_export_empty">请先创建手动备份</string>
     <string name="backup_export_downloads">已导出到下载文件夹</string>
 

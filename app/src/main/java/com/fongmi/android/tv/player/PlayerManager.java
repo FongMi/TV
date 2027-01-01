@@ -1482,7 +1482,7 @@ public class PlayerManager implements ParseCallback {
     public void setSecondarySubtitleSelection(@Nullable TrackSelectionOverride selection) {
         if (!applySecondarySubtitle(selection, false)) return;
         if (selection == null) {
-            Track.delete(getKey(), C.TRACK_TYPE_TEXT, Track.ROLE_SECONDARY);
+            Track.clearSecondary(getKey());
             return;
         }
         Track track = TrackUtil.fromSelection(player.getCurrentTracks(), selection, Track.ROLE_SECONDARY);

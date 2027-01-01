@@ -365,9 +365,9 @@
     <!-- Backup & Restore -->
     <string name="restore_select">选择备份</string>
     <string name="restore_success">恢复成功</string>
+    <string name="restore_missing_files">%1$d 个本地配置文件丢失或无法读取。</string>
     <string name="restore_fail">恢复失败</string>
     <string name="backup_success">备份成功</string>
-    <string name="backup_fail">备份失败</string>
 
     <!-- Player -->
     <string name="player">播放核心</string>

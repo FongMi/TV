@@ -1,6 +1,5 @@
 package com.fongmi.android.tv.setting;
 
-import android.content.Context;
 import android.content.SharedPreferences;
 
 import androidx.annotation.Nullable;
@@ -14,6 +13,7 @@ import com.fongmi.android.tv.bean.Service.Provider;
 import com.fongmi.android.tv.player.track.LangUtil;
 import com.fongmi.android.tv.setting.CustomTranslationSetting.Mode;
 import com.fongmi.android.tv.setting.chatgpt.ChatGptAccount;
+import com.github.catvod.utils.Prefers;
 
 import java.util.List;
 import java.util.Map;
@@ -28,8 +28,9 @@ public final class SubtitleTranslationSetting {
 
     private static final String DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate";
     private static final String DEEPL_PRO_URL = "https://api.deepl.com/v2/translate";
-    private static final String PRIORITY = "priority";
-    private static final String TARGET_LANGUAGE = "target_language";
+    static final String PREFIX = "subtitle_translation_service_";
+    private static final String PRIORITY = PREFIX + "priority";
+    private static final String TARGET_LANGUAGE = PREFIX + "target_language";
 
     public enum Service {
         DEEPL(R.string.translation_deepl),
@@ -190,13 +191,13 @@ public final class SubtitleTranslationSetting {
     }
 
     public static String getTargetLanguage() {
-        String language = preferences().getString(TARGET_LANGUAGE, "");
+        String language = Prefers.getString(TARGET_LANGUAGE);
         if (!TARGET_LANGUAGES.contains(language)) language = group().getTargetLanguage();
         return TARGET_LANGUAGES.contains(language) ? language : LangUtil.getDeviceTranslationLanguage(App.get(), TARGET_LANGUAGES);
     }
 
     public static void putTargetLanguage(String language) {
-        preferences().edit().putString(TARGET_LANGUAGE, language).apply();
+        Prefers.put(TARGET_LANGUAGE, language);
     }
 
     @Nullable
@@ -225,7 +226,7 @@ public final class SubtitleTranslationSetting {
     }
 
     private static Stream<ServiceOption> options() {
-        Map<String, ?> values = preferences().getAll();
+        Map<String, ?> values = Prefers.getPrefers().getAll();
         CustomTranslationSetting custom = CustomTranslationSetting.current();
         List<String> priority = custom.priority(Mode.SUBTITLE, getString(values, PRIORITY));
         return TranslationServiceOrder.orderedServices(priority, Service.values(), Service::find, service -> service.label)
@@ -233,12 +234,12 @@ public final class SubtitleTranslationSetting {
     }
 
     public static ServiceOption getOption(Service service) {
-        return getOption(preferences().getAll(), CustomTranslationSetting.current(), service);
+        return getOption(Prefers.getPrefers().getAll(), CustomTranslationSetting.current(), service);
     }
 
     public static void putPriority(List<Service> services) {
         String priority = services.stream().map(Service::name).collect(Collectors.joining(","));
-        preferences().edit().putString(PRIORITY, priority).apply();
+        Prefers.put(PRIORITY, priority);
     }
 
     public static boolean applyProbeOrder(List<ServiceOption> options, Map<Service, Long> timings) {
@@ -255,7 +256,7 @@ public final class SubtitleTranslationSetting {
 
     public static Config getLocalConfig(Service service) {
         if (service == Service.CUSTOM) return CustomTranslationSetting.current().connection(Mode.SUBTITLE);
-        return getLocalConfig(preferences().getAll(), service);
+        return getLocalConfig(Prefers.getPrefers().getAll(), service);
     }
 
     public static Config resolve(Config local) {
@@ -275,8 +276,8 @@ public final class SubtitleTranslationSetting {
             CustomTranslationSetting.current().save(Mode.SUBTITLE, config, enabled);
             return;
         }
-        String prefix = config.service().name() + "_";
-        SharedPreferences.Editor editor = preferences().edit()
+        String prefix = PREFIX + config.service().name() + "_";
+        SharedPreferences.Editor editor = Prefers.getPrefers().edit()
                 .putString(prefix + "enabled", Boolean.toString(enabled))
                 .putString(prefix + "model", config.model());
         putConnection(editor, config);
@@ -284,19 +285,19 @@ public final class SubtitleTranslationSetting {
     }
 
     static void putConnection(Config config) {
-        SharedPreferences.Editor editor = preferences().edit();
+        SharedPreferences.Editor editor = Prefers.getPrefers().edit();
         putConnection(editor, config);
         editor.apply();
     }
 
     private static void putConnection(SharedPreferences.Editor editor, Config config) {
         if (!config.service().hasKey()) return;
-        String prefix = config.service().name() + "_";
+        String prefix = PREFIX + config.service().name() + "_";
         editor.putString(prefix + "endpoint", config.endpoint()).putString(prefix + "key", config.key());
     }
 
     private static Config getLocalConfig(Map<String, ?> values, Service service) {
-        String prefix = service.name() + "_";
+        String prefix = PREFIX + service.name() + "_";
         String key = service.hasKey() ? getString(values, prefix + "key") : "";
         return new Config(service, getString(values, prefix + "endpoint"), key, getString(values, prefix + "model"));
     }
@@ -308,7 +309,7 @@ public final class SubtitleTranslationSetting {
     }
 
     private static boolean isEnabled(Map<String, ?> values, Service service, Provider provider) {
-        String enabled = getString(values, service.name() + "_enabled");
+        String enabled = getString(values, PREFIX + service.name() + "_enabled");
         if (!enabled.isEmpty()) return Boolean.parseBoolean(enabled);
         if (!service.hasKey()) return service != Service.CHATGPT;
         return !provider.getKey().isEmpty() || service == Service.OPENAI && !provider.getEndpoint().isEmpty();
@@ -320,9 +321,5 @@ public final class SubtitleTranslationSetting {
 
     private static Group group() {
         return VodConfig.get().getService().getSubtitleTranslation();
-    }
-
-    private static SharedPreferences preferences() {
-        return App.get().getSharedPreferences("subtitle_translation_service", Context.MODE_PRIVATE);
     }
 }
